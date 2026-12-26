@@ -221,8 +221,6 @@ moduler/
         theme/             what a theme provides and receives, and what each page gives it
         redirects.ts       old addresses, in the proxy of the storefront
         seo/               sitemap, robots, canonical URLs, structured data
-    theme/                 @modulerjs/theme: example themes, one folder each
-      default/             the theme of a new store: one file for each design, in layout, pages, product, category and email
     module-*/              @modulerjs/module-<family>-<name>, one per outside service, and a sandbox per family
       src/
         index.ts           definition: settings, secrets, consent, addresses
@@ -240,11 +238,13 @@ moduler/
 
 moduler-store/             the starter, in its own repository, copied to open a store
   store/                   what makes the store: config, integrations, MDX pages, texts
+  themes/                  design of the shop and of the emails; its package.json names the theme in use
+    linen/                 the first theme: one file for each design, in layout, pages, product, category and email
   demo/                    sample catalog and its pictures
   local/                   private catalogs and scripts, ignored by Git
   apps/
     backend/               Medusa app: core, suppliers, integrations, scripts to configure and import
-    storefront/            Next.js app: choice of the theme, pages that load the data, trackers, payment components, CDNs
+    storefront/            Next.js app: pages that load the data and give it to the theme, trackers, payment components, CDNs
   e2e/                     test purchase, accessibility and performance budgets
   infra/                   services passed to the apps, Caddy, Postgres, backup and uptime checks
   compose.yaml             one stack per store
@@ -256,8 +256,8 @@ moduler-store/             the starter, in its own repository, copied to open a 
 An arrow reads "depends on".
 
 ```
-store apps -> storefront-kit -> config, languages
-           -> theme          -> storefront-kit, config
+store apps -> store themes   -> storefront-kit; config, for the emails
+           -> storefront-kit -> config, languages
            -> core           -> config, languages, module-payment-paypal
            -> module-*       -> config
 module-marketing-dittofeed -> languages

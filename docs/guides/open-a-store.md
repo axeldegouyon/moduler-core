@@ -41,8 +41,8 @@ It makes you an owner. Do not use `medusa user`: its accounts have no role, and 
 | Pages, articles, pictures, texts for search engines | The admin. See [Pages, blog and pictures](pages.md) |
 | First version of the legal pages, in every language | `store/content/<language>/*.mdx` |
 | Texts of the home, menus and product page | `store/messages/<language>.ts`. See [Languages](languages.md) |
-| Colours, type, spacing, radius | `apps/storefront/src/theme.css` |
-| Header, footer, page layouts | The theme. See [Themes](themes.md) |
+| Colours, type, spacing, radius | `themes/linen/styles/tokens.css` |
+| Header, footer, page layouts, design of the emails | `themes/linen/`. See [Themes](themes.md) |
 | Pictures | `apps/storefront/public/images/` |
 
 [Change the settings](settings.md) says where each setting is, and why.

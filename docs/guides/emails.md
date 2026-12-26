@@ -31,7 +31,7 @@ export const emails: EmailOptions = {
 
 ## Change the design
 
-The design comes from the theme, in `apps/backend/src/emails.ts`:
+The design comes from the theme, in `themes/linen/email/`. `apps/backend/src/emails.ts` gives it the logo and the colours of the store:
 
 ```ts
 layout: emailLayout({

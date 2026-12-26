@@ -40,7 +40,7 @@ As a store developer, I want Moduler as two versioned packages plus a starter st
 
 - Given the Moduler monorepo, when a release is tagged, then `@modulerjs/core` and `@modulerjs/storefront-kit` are published on npm by a trusted workflow, without any token, with a semantic version and changelog.
 - Given the starter, when a developer creates a store from it, adds config and seed data and runs it, then a paid test order (Stripe test mode) completes in under one working day with no change inside Moduler packages.
-- Given the starter storefront, then its views form a complete, neutral default theme (home, category, product, bundle landing, cart, checkout, order confirmation, order status, account, withdrawal, legal pages) built only from kit components and one design-tokens file (colours, type, spacing, radius), meeting WCAG 2.2 AA and the US-08 performance budget, so that a new store starts by replacing tokens, copy and images rather than writing views from scratch.
+- Given the starter storefront, then its views form a complete, neutral theme, Linen (home, category, product, bundle landing, cart, checkout, order confirmation, order status, account, withdrawal, legal pages) built only from kit components and one design-tokens file (colours, type, spacing, radius), meeting WCAG 2.2 AA and the US-08 performance budget, so that a new store starts by replacing tokens, copy and images rather than writing views from scratch.
 - Given any change to Moduler packages, when CI runs, then a brand-neutrality check fails the build on any store name, domain, colour or copy listed in a deny-list, and lint, type check, unit and contract tests pass.
 
 - Moduler ships as versioned packages (`@modulerjs/core`, `@modulerjs/storefront-kit`) plus a starter store repo.
@@ -1123,7 +1123,8 @@ As a store developer, I want the design apart from the logic, so that I can chan
 **Acceptance criteria**
 
 - Given a theme, then the compiler says what is missing.
-- Given another theme, then one import and one stylesheet change it, and the page files stay the same.
+- Given a store, then its themes are in its own folder `themes/`, and an update of Moduler does not change them.
+- Given another theme, then one file names it for the shop and for the emails, and the page files stay the same.
 - Given a product, a category or an email, then the theme chooses its design among several.
 - Given a design, then it is one file, in the folder of its kind.
 - Given the checkout, then it has the logo, the colours and the fonts of the theme, and nothing else of it.
@@ -1131,7 +1132,7 @@ As a store developer, I want the design apart from the logic, so that I can chan
 
 | | |
 |---|---|
-| Technical | `@modulerjs/theme`; the contract is `Theme`, `defineTheme` and `THEME_TOKENS` in `@modulerjs/storefront-kit/theme`; one test suite for every theme. |
+| Technical | The workspace `@store/theme` of `moduler-store`, with Linen as the first theme; the contract is `Theme`, `defineTheme` and `THEME_TOKENS` in `@modulerjs/storefront-kit/theme`; one test suite for every folder of `themes/`. |
 | Security | A theme receives no secret; `config` stays on the server. |
 | Priority | Should |
 | Depends on | US-08, US-11 |

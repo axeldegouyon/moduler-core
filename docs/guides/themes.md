@@ -2,11 +2,11 @@
 
 A theme is the design of a store, all in code: header, navigation, footer, colours, fonts, logo, and the layout of each kind of page. Nothing of it is set in the admin.
 
-`@modulerjs/theme` holds example themes. A new store uses `default`.
+The themes are in the store, in `themes/`, one folder each. A new store has one: Linen, plain and light, made to be changed. It belongs to your store: an update of Moduler does not touch it.
 
-## Change the default theme
+## Change the theme
 
-`apps/storefront/src/theme.css` imports the styles. Change a colour, a font or a space there, after the imports:
+Edit the files of `themes/linen/`. `npm run dev` shows each change at once. Start with the colours, the fonts and the spaces, in `styles/tokens.css`:
 
 ```css
 :root {
@@ -16,22 +16,22 @@ A theme is the design of a store, all in code: header, navigation, footer, colou
 
 The checkout takes the same values. Keep text at a contrast of 4.5:1 or more; `npm run e2e` measures it.
 
-## Make your own
+## Make another theme
 
-1. Copy a theme of `packages/theme/` in your storefront, for example to `src/my-theme/`. Its `email/` folder goes in `apps/backend/src/`, because the backend sends the emails.
-2. In `src/lib/theme.ts`, import it in place of `@modulerjs/theme/default`.
-3. In `src/theme.css`, import its stylesheet.
+1. Copy `themes/linen/` under another name, such as `themes/my-theme/`.
+2. In `themes/package.json`, write its name in the three lines of `exports`:
 
-The copy is yours: an update of Moduler does not change it. The page files of the store stay as they are, because they only load the data and give it to the theme.
-
-To change one part only, keep the rest of the example:
-
-```tsx
-import base from "@modulerjs/theme/default";
-import { MyHome } from "./home";
-
-export const theme = { ...base, Home: MyHome };
+```json
+"exports": {
+  ".": "./my-theme/index.ts",
+  "./email": "./my-theme/email/index.ts",
+  "./theme.css": "./my-theme/theme.css"
+}
 ```
+
+3. Restart `npm run dev`, or deploy.
+
+The shop and the emails both read this file, so nothing else changes. Keep `linen/` to come back to it, or delete it. A theme that someone gives you goes in the same place.
 
 ## How a theme is organized
 
@@ -49,6 +49,8 @@ One file is one design. `index.ts` lists them, and says which one is used.
 | `styles/` | The variables (`tokens.css`), and a stylesheet for each kind of page. `theme.css` imports them |
 | `texts.ts` | The texts that the theme asks the store for |
 
+The name of an imported file ends with `.ts` or `.tsx`, because the backend runs the emails as they are written.
+
 The checkout is not in a theme: it holds the rules on payment, consent and law. It takes the logo, the colours and the fonts.
 
 ## Have several designs
@@ -56,8 +58,8 @@ The checkout is not in a theme: it holds the rules on payment, consent and law. 
 Write each design in its own file, then choose in `index.ts` from what the page shows:
 
 ```ts
-import { StandardProduct } from "./product/standard.js";
-import { StoryProduct } from "./product/story.js";
+import { StandardProduct } from "./product/standard.ts";
+import { StoryProduct } from "./product/story.ts";
 
 productLayout: ({ categories }) =>
   categories.some(({ handle }) => handle === "gifts") ? StoryProduct : StandardProduct,
@@ -100,11 +102,13 @@ Every part receives `context`:
 
 Then what its page needs: `product`, `reviews`, `related`, `bundle` and `parts` for a product; `category`, `products`, `page` and `pageCount` for a category; `articles` for the home page and the blog; `page`, `suggestions`, `products` and `children`, the text, for a content page. The types in `@modulerjs/storefront-kit/theme` describe each field.
 
-A theme that has texts of its own lists their names as a type, such as `DefaultThemeText`. The store writes them in `store/messages/`, in each language.
+A theme that has texts of its own lists their names as a type, such as `LinenText`. The store writes them in `store/messages/`, in each language.
 
 ## Emails
 
-A mailbox reads neither the stylesheet nor the components of the store, so a theme has a separate part for the emails: `packages/theme/default/email/`. `emailLayout` takes a logo, colours and a font, in `apps/backend/src/emails.ts`.
+A mailbox reads neither the stylesheet nor the components of the store, so a theme has a separate part for the emails: the folder `email/`. `emailLayout` takes a logo, colours and a font, in `apps/backend/src/emails.ts`.
+
+The colours of the emails are in `email/options.ts`. Change them with those of `styles/tokens.css`.
 
 For another design, write a function that receives the email and returns its HTML:
 
@@ -139,8 +143,8 @@ export const layout: EmailLayout = ({ locale, direction, subject, text, button, 
 
 A new version of Moduler can give a theme more. It never removes or renames a part, a field or a variable without a new major version, so a theme keeps working.
 
-## Add an example to the package
+The files of the theme are yours, so our later changes to Linen do not reach your store. The `CHANGELOG.md` of the template lists those worth copying. The cart, the checkout and the components are in `@modulerjs/storefront-kit`, and come with its updates.
 
-1. Create `packages/theme/<name>/`, with `index.ts`, `theme.css` and `email/index.ts`.
-2. Add them to `exports` in `packages/theme/package.json`, and to `typedocOptions`.
-3. Add its name to the lists of `testing/themes.test.tsx` and `testing/emails.test.ts`. The same tests run on every theme: they check that each part can be drawn, the variables, and the links that the law asks for.
+## Tests
+
+`npm test -w @store/theme` runs the same tests on every folder of `themes/`: each part can be drawn, every variable has a value, the links that the law asks for are there, and the emails show everything they hold.

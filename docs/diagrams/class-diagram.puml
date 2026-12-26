@@ -129,7 +129,7 @@ package "Presentation   TB1: untrusted input" as P #E3F2FD {
     class Redirects <<used by the proxy>> {
       +find(pathname): Address [0..1]
     }
-    interface Theme <<contract, @modulerjs/theme>> {
+    interface Theme <<contract, themes of the store>> {
       +Logo, Layout, Home, Blog, Content, Landing, AfterPurchase
       +productLayout(product) / categoryLayout(category)
     }
