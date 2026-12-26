@@ -1,5 +1,6 @@
 const { defineStoreConfig } = require("@modulerjs/config");
-const { paypal } = require("@modulerjs/integration-payment-paypal");
+const { emailSandbox } = require("@modulerjs/module-email-sandbox");
+const { paypal } = require("@modulerjs/module-payment-paypal");
 
 const region = { currency: "eur", defaultLocale: "fr" };
 
@@ -16,8 +17,10 @@ module.exports = defineStoreConfig(
     ],
     security: { requestsPerMinute: Number(process.env.TEST_RATE_LIMIT) },
   },
-  [paypal],
+  [paypal, emailSandbox],
   {
+    STORE_EMAIL_ADAPTER_KEY: process.env.TEST_EMAILS_FOLDER ? "sandbox" : "none",
+    STORE_EMAIL_SANDBOX_FOLDER: process.env.TEST_EMAILS_FOLDER,
     STORE_DOMAIN: "localhost:8000",
     STORE_PAYMENTS_PROVIDERS: "system,stripe",
     STORE_PAYMENTS_PAYOUT_PROVIDERS: "PAYPAL,STRIPE",

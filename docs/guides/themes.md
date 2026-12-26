@@ -70,6 +70,33 @@ Then what its page needs: `product`, `reviews`, `related`, `bundle` and `parts` 
 
 A theme that has texts of its own lists their names as a type, such as `DefaultThemeText`. The store writes them in `store/messages/`, in each language.
 
+## Emails
+
+A mailbox reads neither the stylesheet nor the components of the store, so a theme has a separate part for the emails: `packages/theme/default/email.ts`. `emailLayout` takes a logo, colours and a font, in `apps/backend/src/emails.ts`.
+
+For another design, write a function that receives the email and returns its HTML:
+
+```ts
+import { type EmailLayout, html, renderText } from "@modulerjs/config/email";
+
+export const layout: EmailLayout = ({ locale, direction, subject, text, button, legalLinks }) => html`
+  <!doctype html>
+  <html lang="${locale}" dir="${direction}">
+    <head><title>${subject}</title></head>
+    <body>
+      ${renderText(text, { paragraph: "margin:0 0 16px" })}
+      ${button && html`<a href="${button.url}">${button.label}</a>`}
+      ${legalLinks.map(({ label, url }) => html`<a href="${url}">${label}</a>`)}
+    </body>
+  </html>
+`;
+```
+
+- `html` escapes every value, because some come from visitors. Never build the page by joining strings.
+- Show everything the email holds: `EmailContent` lists it. The parcels and the items are empty when an email has none.
+- Write the styles in the `style` attributes, and the columns with tables. Many mailboxes read nothing else.
+- The version without HTML is made by Moduler.
+
 ## What a theme must keep
 
 - The checkout and its layout belong to Moduler. A theme gives them its logo and its variables, nothing else.
@@ -82,6 +109,6 @@ A new version of Moduler can give a theme more. It never removes or renames a pa
 
 ## Add an example to the package
 
-1. Create `packages/theme/<name>/`, with `index.ts` and `theme.css`.
-2. Add both to `exports` in `packages/theme/package.json`, and to `typedocOptions`.
-3. Add its name to the list of `testing/themes.test.tsx`. The same tests run on every theme: they check that each part can be drawn, the variables, and the links that the law asks for.
+1. Create `packages/theme/<name>/`, with `index.ts`, `theme.css` and `email.ts`.
+2. Add them to `exports` in `packages/theme/package.json`, and to `typedocOptions`.
+3. Add its name to the lists of `testing/themes.test.tsx` and `testing/emails.test.ts`. The same tests run on every theme: they check that each part can be drawn, the variables, and the links that the law asks for.

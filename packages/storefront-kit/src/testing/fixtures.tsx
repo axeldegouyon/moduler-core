@@ -44,7 +44,14 @@ export const wallet = defineIntegration({
   origins: () => ({ script: ["https://pay.example.test"], frame: ["https://pay.example.test"] }),
   forBrowser: (settings) => settings,
 });
-const integrations = [ads, stats, wallet] as const;
+/** A CDN that forgets pages by label. */
+export const labels = defineIntegration({
+  family: "cdn",
+  name: "labels",
+  settings: z.strictObject({}),
+  pageLabels: { header: "X-Labels", separator: "," },
+});
+const integrations = [ads, stats, wallet, labels] as const;
 
 /** What differs from the sample store. */
 export interface Overrides {

@@ -4,7 +4,8 @@ import {
   type StorefrontConfig,
   withSettings,
 } from "@modulerjs/config";
-import { type Backend, SETTINGS_TAG } from "./backend.js";
+import type { Backend } from "./backend.js";
+import { SETTINGS_TAG } from "./cache-tags.js";
 
 /**
  * The store config with the settings that the operators change in the admin. The backend holds
@@ -28,7 +29,7 @@ export class LiveConfig {
    */
   readonly read = async (): Promise<StorefrontConfig> => {
     const settings = await this.backend.call<PublicSettings>("/store/moduler/settings", {
-      cacheTag: SETTINGS_TAG,
+      cacheTags: [SETTINGS_TAG],
     });
     return withSettings(this.base, settings);
   };

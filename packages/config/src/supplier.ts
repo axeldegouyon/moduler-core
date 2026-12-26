@@ -96,7 +96,7 @@ export interface SupplierCallback {
 
 /**
  * Port to the store's supplier. One adapter package implements it per supplier; the
- * contract suite of `@modulerjs/supplier-testkit` checks every implementation.
+ * contract suite of `@modulerjs/testkit-supplier` checks every implementation.
  *
  * A method whose capability is off is never called by the workflows.
  */

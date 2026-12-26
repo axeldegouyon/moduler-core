@@ -71,11 +71,14 @@ export function useApi<T>(path: string): Loaded<T> {
  */
 export function useAction(onDone?: () => void) {
   const [isRunning, setRunning] = useState(false);
-  const run = async (action: () => Promise<unknown>, success: string): Promise<boolean> => {
+  const run = async (
+    action: () => Promise<unknown>,
+    success: string | (() => string),
+  ): Promise<boolean> => {
     setRunning(true);
     try {
       await action();
-      toast.success(success);
+      toast.success(typeof success === "string" ? success : success());
       onDone?.();
       return true;
     } catch (error) {

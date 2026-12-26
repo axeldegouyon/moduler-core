@@ -1,13 +1,14 @@
 # Connect another service
 
-An integration connects a store to an email, marketing, analytics or payment service. Each one is a package, and a store installs only those it wants.
+An integration connects a store to an email, marketing, analytics or payment service, or to a CDN. Each one is a package, and a store installs only those it wants.
 
 | Family | Packages of Moduler | Variable that chooses |
 |---|---|---|
-| Email | `integration-email-smtp`, `integration-email-dittofeed` | `STORE_EMAIL_ADAPTER_KEY` |
-| Marketing | `integration-marketing-dittofeed` | `STORE_MARKETING_ADAPTER_KEY` |
-| Analytics and advertising | `integration-analytics-umami`, `integration-analytics-meta`, `integration-analytics-google-tag` | `STORE_ANALYTICS_ADAPTER_KEYS`, one or several |
-| Payment | `integration-payment-paypal`. Stripe is built in | `STORE_PAYMENTS_PROVIDERS`, in the order customers see |
+| Email | `module-email-smtp` | `STORE_EMAIL_ADAPTER_KEY` |
+| Marketing | `module-marketing-dittofeed` | `STORE_MARKETING_ADAPTER_KEY` |
+| Analytics and advertising | `module-analytics-umami`, `module-analytics-meta`, `module-analytics-google-tag` | `STORE_ANALYTICS_ADAPTER_KEYS`, one or several |
+| Payment | `module-payment-paypal`. Stripe is built in | `STORE_PAYMENTS_PROVIDERS`, in the order customers see |
+| CDN | `module-cdn-cloudflare`, `module-cdn-fastly`, `module-cdn-cloudfront` | `STORE_CDN_ADAPTER_KEY` |
 
 Suppliers have [their own guide](supplier-adapter.md).
 
@@ -19,6 +20,24 @@ Suppliers have [their own guide](supplier-adapter.md).
 | Server side: sends the emails, the events or takes the payments | `./server` | `apps/backend/src/integrations.ts` |
 | Browser side of an analytics tool | `./browser` | `apps/storefront/src/lib/trackers.ts` |
 | Browser side of a payment provider | `./browser` | `apps/storefront/src/lib/payments.ts` |
+| Server side of a CDN | `./server` | `apps/storefront/src/lib/cdns.ts` |
+
+## Sandboxes
+
+Each family has a sandbox, `module-<family>-sandbox`: a service that is not real, to develop a store without any account. Name it in `.env` with `sandbox`. No customer must meet it: the backend warns when a store in production uses one.
+
+| Family | What its sandbox does |
+|---|---|
+| Email | Writes each email as a page, in `emails/` |
+| Marketing | Remembers profiles and opt-outs until the backend stops, and writes the requests in `marketing.jsonl` |
+| Analytics | Writes the events in `events.jsonl`, and those of the browser in `window.modulerSandbox` |
+| Payment | Shows two buttons, one that pays and one that fails. With `STORE_PAYMENTS_SANDBOX_ANSWER=decline`, the bank refuses |
+| CDN | Writes what the store asks to forget in `cdn.jsonl` |
+| Supplier | Answers like a supplier: see [its guide](supplier-adapter.md) |
+
+The files are in `.sandbox/`, in the folder of the backend or of the storefront. Git ignores them.
+
+## Add or remove an integration
 
 To remove an integration, delete its lines from these files and its packages from the `package.json` files. To add yours, write its parts in the store, or in a package of your own.
 
@@ -46,7 +65,7 @@ export const sample = defineIntegration({
 | Key | Use |
 |---|---|
 | `settings` | What the store says about its account. Each one is a variable of `.env`, such as `STORE_ANALYTICS_SAMPLE_SITE` |
-| `secrets` | The names of the variables that hold its secrets. The backend does not start without them |
+| `secrets` | The names of the variables that hold its secrets. The backend does not start without them; without those of a CDN, the storefront is not healthy and the deployment fails |
 | `purposes` | The consent it needs. Visitors are asked only for what the tools in use need, and see no banner when they need nothing |
 | `receivesEvents` | The tool has a server side that receives the store's events |
 | `origins` | The addresses its script uses. The browser blocks every other one |
@@ -59,7 +78,7 @@ STORE_ANALYTICS_ADAPTER_KEYS=umami,sample
 STORE_ANALYTICS_SAMPLE_SITE=abc
 ```
 
-Add its variables to `.env.example` and `infra/settings.yaml`: `npm test` names those that are missing. Add its secrets to `.env`, to `.env.example` without their value, and to `x-backend` in `compose.yaml`.
+Add its variables to `.env.example` and `infra/settings.yaml`: `npm test` names those that are missing. Add its secrets to `.env`, to `.env.example` without their value, and to `x-backend` in `compose.yaml`, or to `storefront` for a CDN.
 
 ## 2. Email or marketing
 
@@ -67,7 +86,7 @@ A class that implements an interface of `@modulerjs/config`:
 
 | Interface | Its work |
 |---|---|
-| `TransactionalMailer` | `send(message)`: one email, with its template, address, language and values. Throw when the service refuses it: Moduler tries again |
+| `TransactionalMailer` | `send(message)`: one email, ready to leave, with its subject, its HTML, its text and its attachments. Throw when the service refuses it: Moduler tries again |
 | `MarketingGateway` | Profiles, events, opt-outs and erasure. `listOptOuts` brings the refusals back to the store, and `erase` serves the privacy requests |
 
 ```ts
@@ -75,7 +94,9 @@ A class that implements an interface of `@modulerjs/config`:
 email: { sample: ({ config, env }) => new SampleMailer(settingsOf(config, sample), env.SAMPLE_KEY!) },
 ```
 
-Both can have a `setup()`, which `npm run emails` calls. The values each email receives are in `packages/languages/src/languages/en/emails.ts`.
+A marketing tool can have a `setup()`, which `npm run campaigns` calls. The values each campaign receives are in `packages/languages/src/languages/en/emails.ts`.
+
+Most email providers need no integration: they accept [SMTP](emails.md#smtp).
 
 ## 3. Analytics
 
@@ -111,7 +132,7 @@ Describe the tool in the cookie policy, and raise its `version`.
 
 ## 4. Payment
 
-1. Install the provider's Medusa package, or write one on Medusa's `AbstractPaymentProvider`; `packages/integration-payment-paypal` is an example. Then declare it. Its provider must have the same `identifier` as the integration's name:
+1. Install the provider's Medusa package, or write one on Medusa's `AbstractPaymentProvider`; `packages/module-payment-paypal` is an example. Then declare it. Its provider must have the same `identifier` as the integration's name:
 
 ```ts
 // apps/backend/src/integrations.ts
@@ -140,3 +161,47 @@ paymentProviders: ["stripe", "sample"],
 ```
 
 Orders, refunds and events do not change.
+
+## 5. CDN
+
+A class that implements `ContentDeliveryNetwork` of `@modulerjs/config`:
+
+```ts
+// apps/storefront/src/lib/cdns.ts
+export const cdns: CdnAdapters = {
+  sample: ({ config, env }) => new SampleCdn(settingsOf(config, sample), env.SAMPLE_KEY!),
+};
+```
+
+- `purge(pages)` receives `"all"`, or pages: `paths` such as `/en`, and `prefixes` such as `/en/products/lamp`, for everything under them. When the CDN cannot forget by prefix, forget more, never less.
+- `"all"` means the pages of `config.identity.domain`, not those of the other sites of the account.
+- Throw `new CdnError(message, true)` when the CDN asks to wait: the store tries again, with the changes that came meanwhile. The message is logged, so put no secret in it.
+
+Then add `infra/caddy/visitors/sample.caddy`, which says how Caddy knows the address of a visitor. Believe the header of the CDN only from its own networks, or anyone could choose their address.
+
+A CDN that forgets pages by label, not by address, needs `pageLabels: { header, separator }` in its definition. The storefront then writes the labels of each page in this header, and `labelsToForget(pages)` of `@modulerjs/config` gives those to purge. `module-cdn-fastly` is an example.
+
+The CDN must respect the `Cache-Control` of the pages: those of one visitor are marked private.
+
+## 6. Prove it
+
+Each family has a testkit, `@modulerjs/testkit-<family>`: the tests that every integration of the family must pass. They run on your adapter and on something that stands for the service, without any account.
+
+```ts
+import { emailContract } from "@modulerjs/testkit-email";
+
+describe("SampleMailer", () => {
+  for (const { name, run } of emailContract(createHarness)) it(name, run);
+});
+```
+
+| Testkit | Contract |
+|---|---|
+| `testkit-email` | `emailContract` |
+| `testkit-marketing` | `marketingContract` |
+| `testkit-analytics` | `sinkContract` for the server side, `trackerContract` for the browser side |
+| `testkit-payment` | `paymentContract` |
+| `testkit-cdn` | `cdnContract` |
+| `testkit-supplier` | `supplierContract` |
+
+`createHarness` returns a new adapter and functions that say what the service received, or make it fail. The type of each harness, such as `EmailHarness`, describes them. The tests of the sandboxes are the shortest examples.

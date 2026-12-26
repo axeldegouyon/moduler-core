@@ -6,6 +6,8 @@ import { type Backend, BackendError, type BackendRequest } from "./backend.js";
 
 const revalidateTag = vi.hoisted(() => vi.fn());
 vi.mock("next/cache", () => ({ revalidateTag }));
+/** Runs at once what Next would run after the answer. */
+vi.mock("next/server", () => ({ after: (task: () => unknown) => task() }));
 
 const RAW_CART = {
   id: "cart_1",
@@ -43,7 +45,14 @@ const backend = {
 const api = new StoreApi({
   config: liveConfig(),
   backend,
-  catalog: { regionId: async (locale) => `reg_${locale}` },
+  catalog: {
+    regionId: async (locale) => `reg_${locale}`,
+    readStock: async (id) => {
+      if (id === "prod_draft") throw new BackendError(404, "Unknown product");
+      return { variant_1: id === "prod_1" };
+    },
+  },
+  warmer: { run: async () => ({ opened: 3, failed: 1, skipped: 0 }) },
   revalidateSecret: "a-secret",
 });
 
@@ -333,6 +342,74 @@ describe("revalidation", () => {
     expect((await attempt("a-secret", "?what=settings")).status).toBe(204);
     expect(revalidateTag).toHaveBeenCalledWith("settings", { expire: 0 });
     expect(revalidateTag).toHaveBeenLastCalledWith("catalog", { expire: 0 });
+  });
+});
+
+describe("a change of some products", () => {
+  const SECRET = { origin: "", "x-moduler-revalidate": "a-secret" };
+  const CHANGE = { products: [{ id: "prod_1", handle: "lamp" }], categories: ["cat_1"] };
+  const expired = () => revalidateTag.mock.calls.map(([tag]) => tag as string);
+  beforeEach(() => revalidateTag.mockClear());
+
+  it("refreshes their pages, the lists, and the suggestions of their categories", async () => {
+    await send("POST revalidate?what=catalog", { headers: SECRET, body: CHANGE });
+    expect(expired()).toEqual([
+      "catalog:lists",
+      "product:prod_1",
+      "product:lamp",
+      "category:cat_1",
+    ]);
+    expect(revalidateTag).toHaveBeenLastCalledWith("category:cat_1", "max");
+  });
+
+  it.each([
+    ["nothing", undefined],
+    ["no product", { products: [], categories: [] }],
+    ["a product without a handle", { products: [{ id: "prod_1" }], categories: [] }],
+    ["something else", { products: "prod_1", categories: ["cat_1"] }],
+    ["what is not JSON", "{"],
+  ])("refreshes the whole catalog when the backend names %s", async (_name, body) => {
+    const answer = await send("POST revalidate?what=catalog", { headers: SECRET, body });
+    expect(answer.status).toBe(204);
+    expect(expired()).toEqual(["catalog"]);
+  });
+
+  it("empties the cache in front of the store, once no visit can bring an old page back", async () => {
+    const purge = vi.fn(async () => undefined);
+    const behindCdn = new StoreApi({ ...api["options"], edge: { purge } });
+    const post = (route: string, body?: object) =>
+      behindCdn.handle(
+        new Request(`http://localhost:3000/api/store/${route}`, {
+          method: "POST",
+          headers: SECRET,
+          body: body && JSON.stringify(body),
+        }),
+      );
+    await post("revalidate?what=catalog", CHANGE);
+    expect(revalidateTag).toHaveBeenLastCalledWith("category:cat_1", { expire: 0 });
+    expect(purge).toHaveBeenLastCalledWith(["lamp"]);
+    await post("revalidate?what=settings");
+    expect(purge).toHaveBeenLastCalledWith(undefined);
+    await post("prepare");
+    expect(purge).toHaveBeenLastCalledWith();
+    expect(purge).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("the end of a deployment", () => {
+  it("prepares the pages, only with the secret", async () => {
+    expect((await send("POST prepare")).status).toBe(401);
+    const answer = await send("POST prepare", { headers: { "x-moduler-revalidate": "a-secret" } });
+    expect(await answer.json()).toEqual({ opened: 3, failed: 1, skipped: 0 });
+  });
+});
+
+describe("the stock of now", () => {
+  it("is never kept, and is unknown for a product that is not for sale", async () => {
+    const answer = await send("GET products/prod_1/stock");
+    expect(answer.headers.get("cache-control")).toBe("private, no-store");
+    expect(await answer.json()).toEqual({ in_stock: { variant_1: true } });
+    expect((await send("GET products/prod_draft/stock")).status).toBe(404);
   });
 });
 

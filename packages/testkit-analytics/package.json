@@ -1,0 +1,43 @@
+{
+  "name": "@modulerjs/testkit-analytics",
+  "version": "1.0.0",
+  "description": "Contract tests for analytics and advertising tools.",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "directory": "packages/testkit-analytics"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@modulerjs/config": "1.0.0"
+  },
+  "devDependencies": {
+    "@modulerjs/module-analytics-sandbox": "1.0.0"
+  },
+  "typedocOptions": {
+    "entryPoints": [
+      "src/index.ts"
+    ]
+  }
+}

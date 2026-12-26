@@ -1,22 +1,19 @@
 import { serverPurposesOf } from "./public-config.js";
 import { paymentProviderId } from "@modulerjs/config";
 import { revalidateTag } from "next/cache";
+import { after } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { parseHandle, REFERRAL_COOKIE } from "../affiliates/referral.js";
 import { TRAP_FIELD } from "../client/trap.js";
 import { CONSENT_COOKIE, parseChoice } from "../consent/choice.js";
-import {
-  type Backend,
-  BackendError,
-  type BackendRequest,
-  CATALOG_TAG,
-  PAGES_TAG,
-  SETTINGS_TAG,
-} from "./backend.js";
+import { type Backend, BackendError, type BackendRequest } from "./backend.js";
+import { CATALOG_TAG, PAGES_TAG, readChange, SETTINGS_TAG, tagsOf } from "./cache-tags.js";
 import { CART_FIELDS, type RawCart, toCart } from "./cart.js";
 import type { Catalog } from "./catalog.js";
 import { CookieJar } from "./cookies.js";
+import type { EdgeCache } from "./edge-cache.js";
 import type { LiveConfig } from "./live-config.js";
+import type { PageWarmer } from "./page-warmer.js";
 import { FORWARDED_ROUTES, matchRoute } from "./routes.js";
 import type { Account, Address, Cart, SavedAddress, SavedCard, Subscription } from "./types.js";
 
@@ -41,9 +38,16 @@ type Handler = (call: Call) => Promise<unknown>;
 export interface StoreApiOptions {
   config: Pick<LiveConfig, "base" | "read">;
   backend: Backend;
-  catalog: Pick<Catalog, "regionId">;
-  /** The secret the backend sends when the catalog, a page or a setting changes. */
+  catalog: Pick<Catalog, "readStock" | "regionId">;
+  /**
+   * The secret the backend sends when the catalog, a page or a setting changes, and a deployment
+   * when it ends.
+   */
   revalidateSecret?: string;
+  /** Opens the most visited pages after a deployment. */
+  warmer: Pick<PageWarmer, "run">;
+  /** The cache in front of the store, when there is one. */
+  edge?: Pick<EdgeCache, "purge">;
 }
 
 /**
@@ -77,6 +81,9 @@ export class StoreApi {
           cookies.set(key, null);
         }
       },
+      "GET products/:id/stock": async ({ params }) => ({
+        in_stock: await this.options.catalog.readStock(params.id!),
+      }),
       "GET account": (call) => this.readAccount(call),
       "POST account/reorder": (call) => this.reorder(call),
       "POST events": (call) => this.recordEvent(call),
@@ -93,6 +100,7 @@ export class StoreApi {
     const url = new URL(request.url);
     const path = url.pathname.replace(/^.*?\/api\/store\/?/, "").replace(/\/$/, "");
     if (request.method === "POST" && path === "revalidate") return this.revalidate(request, url);
+    if (request.method === "POST" && path === "prepare") return this.prepare(request);
     const { identity, locales, defaultLocale } = this.options.config.base;
     const cookies = new CookieJar(
       request.headers.get("cookie"),
@@ -453,13 +461,13 @@ export class StoreApi {
   }
 
   /** Expire what shows the catalog, the pages of the admin or the settings, at the request of the backend. */
-  private revalidate(request: Request, url: URL): Response {
-    const expected = Buffer.from(this.options.revalidateSecret ?? "");
-    const given = Buffer.from(request.headers.get(REVALIDATE_HEADER) ?? "");
-    if (!expected.length || expected.length !== given.length || !timingSafeEqual(expected, given)) {
-      return answer(401, { message: "Refused" });
-    }
+  private async revalidate(request: Request, url: URL): Promise<Response> {
+    if (!this.isTrusted(request)) return answer(401, { message: "Refused" });
+    const { edge } = this.options;
     const what = url.searchParams.get("what");
+    // Without the details, everything is refreshed: it is never wrong, only slower.
+    const change =
+      what === "catalog" ? readChange(await readBody(request).catch(() => ({}))) : null;
     if (what === "pages") {
       // A page can be a legal text, and its author opens it as soon as it is saved.
       revalidateTag(PAGES_TAG, { expire: 0 });
@@ -468,10 +476,38 @@ export class StoreApi {
       // one again. What the backend says about a product also depends on it.
       for (const tag of [SETTINGS_TAG, CATALOG_TAG]) revalidateTag(tag, { expire: 0 });
     } else {
-      // The catalog is refreshed behind the next visit.
-      revalidateTag(CATALOG_TAG, "max");
+      // The catalog is refreshed behind the next visit. A cache in front of the store would keep
+      // what this visit gets, so there it must be the new page.
+      const profile = edge ? { expire: 0 } : "max";
+      for (const tag of change ? tagsOf(change) : [CATALOG_TAG]) revalidateTag(tag, profile);
     }
+    // Next expires the pages at the end of the request: before, the CDN could take an old one.
+    if (edge) after(() => edge.purge(change?.products.map(({ handle }) => handle)));
     return answer(204);
+  }
+
+  /** Get the pages ready at the end of a deployment, whose containers start with an empty cache. */
+  private async prepare(request: Request): Promise<Response> {
+    if (!this.isTrusted(request)) return answer(401, { message: "Refused" });
+    const { edge, warmer } = this.options;
+    // Without waiting for the pages: the former ones load scripts that the new version no longer
+    // has. It reports its own failures.
+    void edge?.purge();
+    try {
+      return answer(200, await warmer.run());
+    } catch (error) {
+      if (error instanceof BackendError) return answer(error.status, { message: error.message });
+      throw error;
+    }
+  }
+
+  /** @param request A request. @returns Whether it holds the secret of the store. */
+  private isTrusted(request: Request): boolean {
+    const expected = Buffer.from(this.options.revalidateSecret ?? "");
+    const given = Buffer.from(request.headers.get(REVALIDATE_HEADER) ?? "");
+    return (
+      expected.length > 0 && expected.length === given.length && timingSafeEqual(expected, given)
+    );
   }
 
   /** Credit the cart to the affiliate whose link was followed; the backend checks the consent. */
@@ -636,7 +672,7 @@ function toQuery(query: URLSearchParams): Record<string, string | string[]> {
 
 /** @param status The status. @param body The answer. @param cookies The cookies to set. @returns The response. */
 function answer(status: number, body?: unknown, cookies?: CookieJar): Response {
-  const headers = new Headers({ "cache-control": "no-store" });
+  const headers = new Headers({ "cache-control": "private, no-store" });
   cookies?.writeTo(headers);
   if (status === 204) return new Response(null, { status, headers });
   headers.set("content-type", "application/json");

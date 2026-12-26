@@ -21,6 +21,10 @@
       "types": "./dist/default/index.d.ts",
       "default": "./dist/default/index.js"
     },
+    "./default/email": {
+      "types": "./dist/default/email.d.ts",
+      "default": "./dist/default/email.js"
+    },
     "./default/theme.css": "./default/theme.css",
     "./package.json": "./package.json"
   },
@@ -32,14 +36,30 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --coverage"
   },
+  "dependencies": {
+    "@modulerjs/config": "1.0.0"
+  },
   "peerDependencies": {
     "@modulerjs/storefront-kit": "1.0.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
+  "peerDependenciesMeta": {
+    "@modulerjs/storefront-kit": {
+      "optional": true
+    },
+    "next": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
   "devDependencies": {
-    "@modulerjs/config": "1.0.0",
     "@modulerjs/languages": "1.0.0",
     "@modulerjs/storefront-kit": "1.0.0",
     "@testing-library/react": "16.3.3",
@@ -52,7 +72,8 @@
   },
   "typedocOptions": {
     "entryPoints": [
-      "default/index.ts"
+      "default/index.ts",
+      "default/email.ts"
     ]
   }
 }

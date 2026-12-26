@@ -147,7 +147,11 @@ medusaIntegrationTestRunner({
         (await api.get(`/admin/moduler/logs/audit?${query}`, owner.config)).data;
       const { changes } = await eventually(async () => {
         const log = await read();
-        return log.count === 3 && log;
+        // Under load, a change of the test before can still arrive.
+        const own = log.changes.filter((row: Record<string, string>) =>
+          [owner.email, support.email].includes(row.actor_email!),
+        );
+        return own.length === 3 && { changes: own };
       });
       const byAction = (outcome: string, action: string) =>
         changes.find(

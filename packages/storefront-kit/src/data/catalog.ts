@@ -1,5 +1,6 @@
 import { subscriptionIntervalsOf, translationFor } from "@modulerjs/config";
-import { type Backend, CATALOG_TAG } from "./backend.js";
+import type { Backend } from "./backend.js";
+import { CATALOG_TAG, categoryTag, LISTS_TAG, productTag } from "./cache-tags.js";
 import type { LiveConfig } from "./live-config.js";
 import { regionOf } from "./public-config.js";
 import type {
@@ -19,15 +20,20 @@ const LIST_FIELDS =
   "id,handle,title,subtitle,description,thumbnail,metadata,created_at,*images,*categories,*options,*options.values,*variants,*variants.options,*variants.options.option,*variants.calculated_price,+variants.inventory_quantity";
 const CATEGORY_FIELDS =
   "id,handle,name,description,rank,parent_category.id,parent_category.handle,parent_category.name,category_children.id,category_children.handle,category_children.name";
+const STOCK_FIELDS =
+  "id,variants.id,variants.manage_inventory,variants.allow_backorder,+variants.inventory_quantity";
 const PAGE = 100;
 
-interface RawVariant {
+interface RawStock {
   id: string;
-  sku: string | null;
-  title: string;
   manage_inventory: boolean;
   allow_backorder: boolean;
   inventory_quantity?: number;
+}
+
+interface RawVariant extends RawStock {
+  sku: string | null;
+  title: string;
   options: { value: string; option: { title: string } | null }[] | null;
   calculated_price?: {
     calculated_amount: number;
@@ -98,7 +104,7 @@ export class Catalog {
     const [country] = regionOf(this.config.base, locale).countries;
     const { regions } = await this.backend.call<{
       regions: { id: string; countries: { iso_2: string }[] }[];
-    }>("/store/regions", { query: { limit: PAGE }, cacheTag: CATALOG_TAG });
+    }>("/store/regions", { query: { limit: PAGE }, cacheTags: [CATALOG_TAG] });
     const region = regions.find(({ countries }) =>
       countries.some(({ iso_2 }) => iso_2 === country),
     );
@@ -118,14 +124,9 @@ export class Catalog {
     query: ProductQuery = {},
   ): Promise<{ products: ProductSummary[]; count: number }> {
     if (query.ids?.length === 0) return { products: [], count: 0 };
-    const { products, count } = await this.read(locale, {
-      limit: query.limit ?? 24,
-      offset: query.offset ?? 0,
-      order: "-created_at",
-      ...(query.categoryId && { category_id: [query.categoryId] }),
-      ...(query.ids && { id: query.ids }),
-    });
-    return { products: products.map((product) => summarize(product)), count };
+    // Only the products of a fixed list are known before the answer. Any other list refreshes with
+    // each changed product, which may have entered it or left it.
+    return this.list(locale, query, query.ids?.map(productTag) ?? [LISTS_TAG]);
   }
 
   /**
@@ -136,12 +137,12 @@ export class Catalog {
    * @returns The product, or null when it does not exist.
    */
   async getProduct(handle: string, locale: string): Promise<Product | null> {
-    const { products } = await this.read(locale, { handle, limit: 1 });
+    const { products } = await this.read(locale, { handle, limit: 1 }, [productTag(handle)]);
     const [raw] = products;
     if (!raw) return null;
     const extras = await this.backend.call<ProductExtras>(`/store/moduler/products/${raw.id}`, {
       query: { locale, currency: regionOf(this.config.base, locale).currency },
-      cacheTag: CATALOG_TAG,
+      cacheTags: [CATALOG_TAG, productTag(raw.id)],
     });
     const { flags } = await this.config.read();
     const variants = (raw.variants ?? []).map((variant): Variant => {
@@ -191,6 +192,35 @@ export class Catalog {
   }
 
   /**
+   * Read what can be bought right now, which the pages may show a few minutes late.
+   *
+   * @param productId The product.
+   * @returns Whether each variant is in stock, by id. Never how many are left.
+   * @throws {BackendError} If the product is not for sale, or the backend does not answer.
+   */
+  async readStock(productId: string): Promise<Record<string, boolean>> {
+    const { product } = await this.backend.call<{ product: { variants: RawStock[] | null } }>(
+      `/store/products/${encodeURIComponent(productId)}`,
+      { query: { fields: STOCK_FIELDS } },
+    );
+    return Object.fromEntries(
+      (product.variants ?? []).map((variant) => [variant.id, isInStock(variant)]),
+    );
+  }
+
+  /**
+   * List the products that visitors want most.
+   *
+   * @returns Their handles, the best-selling first, then the most recent ones.
+   */
+  async listBestSellers(): Promise<string[]> {
+    const { handles } = await this.backend.call<{ handles: string[] }>(
+      "/store/moduler/products/best-sellers",
+    );
+    return handles;
+  }
+
+  /**
    * List the handles of every product, for the sitemap and static pages.
    *
    * @returns The handles, with the date of their last change.
@@ -203,7 +233,7 @@ export class Catalog {
         count: number;
       }>("/store/products", {
         query: { fields: "handle,updated_at", limit: PAGE, offset },
-        cacheTag: CATALOG_TAG,
+        cacheTags: [CATALOG_TAG, LISTS_TAG],
       });
       handles.push(
         ...products.map((product) => ({ handle: product.handle, updatedAt: product.updated_at })),
@@ -226,7 +256,7 @@ export class Catalog {
         count: number;
       }>("/store/product-categories", {
         query: { limit: PAGE, offset, locale, fields: CATEGORY_FIELDS },
-        cacheTag: CATALOG_TAG,
+        cacheTags: [CATALOG_TAG],
       });
       categories.push(
         ...product_categories.map((category) => ({
@@ -254,7 +284,7 @@ export class Catalog {
       this.listCategories(locale),
       this.backend.call<{ seo: Record<string, Seo> }>("/store/moduler/seo/categories", {
         query: { locale },
-        cacheTag: CATALOG_TAG,
+        cacheTags: [CATALOG_TAG],
       }),
     ]);
     const category = categories.find((candidate) => candidate.handle === handle);
@@ -271,7 +301,7 @@ export class Catalog {
   listReviews(productId: string, limit = 10): Promise<ReviewPage> {
     return this.backend.call(`/store/moduler/products/${productId}/reviews`, {
       query: { limit },
-      cacheTag: CATALOG_TAG,
+      cacheTags: [CATALOG_TAG, productTag(productId)],
     });
   }
 
@@ -285,15 +315,38 @@ export class Catalog {
    */
   async listRelated(product: Product, locale: string, limit = 4): Promise<ProductSummary[]> {
     const [category] = product.categories;
-    const { products } = await this.listProducts(locale, {
-      ...(category && { categoryId: category.id }),
-      limit: limit + 1,
-    });
+    // With the tag of the lists, one changed product would refresh every product page.
+    const { products } = await this.list(
+      locale,
+      { ...(category && { categoryId: category.id }), limit: limit + 1 },
+      [category ? categoryTag(category.id) : LISTS_TAG],
+    );
     return products.filter(({ id }) => id !== product.id).slice(0, limit);
   }
 
-  /** @param locale The locale. @param query Medusa's filters. @returns The raw products. */
-  private async read(locale: string, query: Record<string, unknown>) {
+  /** @param locale The locale. @param query Which ones. @param tags What refreshes the list. */
+  private async list(locale: string, query: ProductQuery, tags: string[]) {
+    const { products, count } = await this.read(
+      locale,
+      {
+        limit: query.limit ?? 24,
+        offset: query.offset ?? 0,
+        order: "-created_at",
+        ...(query.categoryId && { category_id: [query.categoryId] }),
+        ...(query.ids && { id: query.ids }),
+      },
+      tags,
+    );
+    return { products: products.map((product) => summarize(product)), count };
+  }
+
+  /**
+   * @param locale The locale.
+   * @param query Medusa's filters.
+   * @param tags What refreshes the answer, besides a change of the whole catalog.
+   * @returns The raw products.
+   */
+  private async read(locale: string, query: Record<string, unknown>, tags: string[]) {
     const [country_code] = regionOf(this.config.base, locale).countries;
     return this.backend.call<{ products: RawProduct[]; count: number }>("/store/products", {
       query: {
@@ -303,13 +356,13 @@ export class Catalog {
         region_id: await this.regionId(locale),
         country_code,
       },
-      cacheTag: CATALOG_TAG,
+      cacheTags: [CATALOG_TAG, ...tags],
     });
   }
 }
 
 /** @param variant A variant. @returns Whether it can be bought now. */
-function isInStock(variant: RawVariant): boolean {
+function isInStock(variant: RawStock): boolean {
   return (
     !variant.manage_inventory || variant.allow_backorder || (variant.inventory_quantity ?? 0) > 0
   );

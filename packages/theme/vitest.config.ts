@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     environmentOptions: { jsdom: { url: "http://localhost:3000/en" } },
-    include: ["testing/**/*.test.tsx"],
+    include: ["testing/**/*.test.{ts,tsx}"],
     setupFiles: ["testing/setup.ts"],
     // Next's own files use imports that only a bundler resolves.
     server: { deps: { inline: [/next/, /@modulerjs/] } },

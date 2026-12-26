@@ -20,7 +20,7 @@ defaultLocale: "en",
 | Text | Where | Change it |
 |---|---|---|
 | Interface: cart, checkout, account, consent | `@modulerjs/languages/interface` | `createMessages(locale, { … })` in `apps/storefront/src/lib/texts.ts` |
-| Emails sent by SMTP | `@modulerjs/languages/emails` | See the [emails guide](emails.md#smtp) |
+| Emails | `@modulerjs/languages/emails` | In the admin, or as the [emails guide](emails.md#change-the-words) says |
 | Moduler's pages in the admin | `@modulerjs/languages/admin` | In Moduler |
 | Home page, menus, product page | `store/messages/<language>.ts` | In the store |
 | Pages, guides and legal texts | `store/content/<language>/*.mdx` | In the store |

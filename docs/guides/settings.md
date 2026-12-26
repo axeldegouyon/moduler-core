@@ -48,7 +48,7 @@ Apply a change on a server with `docker compose up -d`. No image is built again,
 
 ## Cache of the catalog
 
-The storefront keeps its pages until the catalog changes, so it reads the backend rarely. The backend can also keep its own answers about products, categories and regions, in Redis. It helps a store with many products, or whose products change often.
+The storefront keeps its [pages](operations.md#fast-pages) until what they show changes, so it reads the backend rarely. The backend can also keep its own answers about products, categories and regions, in Redis. It helps a store with many products, or whose products change often.
 
 Set it in `store/store.config.ts`:
 

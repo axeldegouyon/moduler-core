@@ -5,13 +5,17 @@
   "description": "Moduler packages: a Medusa plugin and a storefront kit to open EU stores from config and content.",
   "type": "module",
   "workspaces": [
+    "packages/config",
+    "packages/languages",
+    "packages/module-*",
+    "packages/testkit-*",
     "packages/*"
   ],
   "engines": {
     "node": ">=22.23.4"
   },
   "scripts": {
-    "build": "npm run build -w @modulerjs/config && npm run build -w @modulerjs/languages && npm run build -w @modulerjs/integration-marketing-dittofeed && npm run build --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
     "lint": "prettier --check . && eslint . && npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
     "audit": "npm audit --audit-level=high && node scripts/check-brand.mjs",

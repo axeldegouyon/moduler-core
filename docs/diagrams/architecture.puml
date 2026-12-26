@@ -27,7 +27,7 @@ rectangle "Outside the server (TB1: untrusted input)" #FFF3E0 {
 }
 
 rectangle "Store repo" #F3E5F5 {
-  component "Store views (Next.js)\nproduct page: server rendered, cached,\nrevalidated when the catalog changes\ncart: per visitor, never cached" as V
+  component "Store views (Next.js)\nproduct page: server rendered, cached,\ndrawn again when the product changes\nstock and cart: never cached" as V
 }
 
 rectangle "Presentation" #E3F2FD {
@@ -47,7 +47,7 @@ rectangle "Application and domain" #E8F5E9 {
 rectangle "Payment providers (TB4)\nStripe: payment intents\nPayPal: orders" as PSP #FFF3E0
 rectangle "Other tools (TB2, TB3)" #FFF3E0 {
   component "Supplier" as SUP
-  component "Emails: SMTP or Dittofeed\nMarketing: Dittofeed or another tool\nMeta: with consent" as SINKS
+  component "Emails: SMTP\nMarketing: Dittofeed or another tool\nMeta: with consent" as SINKS
 }
 
 SHOP --> V

@@ -6,11 +6,12 @@ import { fr } from "./languages/fr/emails.js";
 import { languageOf } from "./text.js";
 
 /**
- * The words of an email. `{name}` shows a property of the event that sends it, `{name|date}`
- * writes it as a date, and a line with `{name?}` is left out when the event has no such value.
+ * The words of an email. `{name}` shows one of its values: `EMAIL_MODELS` of `@modulerjs/config`
+ * lists them, with those that can be missing. A paragraph that lacks a value is left out.
  */
 export interface EmailCopy {
   subject: string;
+  /** Its paragraphs: plain text, with `**bold**`, `*italic*`, `[links](https://…)` and lists. */
   text: readonly string[];
   /** Label of the button, for an email with a link. */
   action?: string;
@@ -39,19 +40,5 @@ export function copiesFor(locale: string, custom: CustomEmailCopies = {}): Email
   return { ...(EMAILS[language] ?? en), ...(custom[locale] ?? custom[language]) } as EmailCopies;
 }
 
-/** A `{name}` placeholder, with its `?` and its filter. */
-export const PLACEHOLDER = /\{(\w+)\??(?:\|(\w+))?\}/g;
-
-/** @param line A line of an email. @returns The property without which it is left out, if any. */
-export function optionalOf(line: string): string | undefined {
-  return /\{(\w+)\?/.exec(line)?.[1];
-}
-
-/** @param value A text. @returns It, safe inside HTML. */
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
+/** A `{name}` placeholder. */
+export const PLACEHOLDER = /\{(\w+)\}/g;

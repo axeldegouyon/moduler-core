@@ -2,6 +2,8 @@
 
 A supplier is one class that implements `SupplierGateway` from `@modulerjs/config`. Checkout, the order pages and the admin stay as they are.
 
+`@modulerjs/module-supplier-sandbox` is a supplier that is not real. A new store uses it, and its code is an example.
+
 ## 1. Write the adapter
 
 Create a package, or a file in `apps/backend/src/`, that depends on `@modulerjs/config` only.
@@ -32,10 +34,10 @@ Give every request a timeout. After three failures, an order goes to the manual 
 
 ## 2. Prove it
 
-`@modulerjs/supplier-testkit` has the tests that every adapter must pass. Run them on recorded answers of the supplier, without any personal data.
+`@modulerjs/testkit-supplier` has the tests that every adapter must pass. Run them on recorded answers of the supplier, without any personal data.
 
 ```ts
-import { supplierContract } from "@modulerjs/supplier-testkit";
+import { supplierContract } from "@modulerjs/testkit-supplier";
 
 describe("supplier contract", () => {
   for (const { name, run } of supplierContract(createHarness)) it(name, run);

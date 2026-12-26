@@ -1,5 +1,6 @@
 import { BLOG_PATH, type PageRole, PAGE_ROLES, translationFor } from "@modulerjs/config";
-import { type Backend, PAGES_TAG } from "../data/backend.js";
+import type { Backend } from "../data/backend.js";
+import { PAGES_TAG } from "../data/cache-tags.js";
 import type { Seo } from "../data/types.js";
 import type { Page as FilePage, PageList } from "./page-list.js";
 import { isGuide } from "./page-list.js";
@@ -133,7 +134,7 @@ export class PageLibrary {
       media: Record<string, RawPicture>;
     }>(`/store/moduler/pages/${page.id}/content`, {
       query: { locale: page.locale },
-      cacheTag: PAGES_TAG,
+      cacheTags: [PAGES_TAG],
     });
     return {
       ...page,
@@ -201,7 +202,7 @@ export class PageLibrary {
   /** @returns The published pages of the admin. */
   private async written(): Promise<RawPage[]> {
     const { pages } = await this.backend.call<{ pages: RawPage[] }>("/store/moduler/pages", {
-      cacheTag: PAGES_TAG,
+      cacheTags: [PAGES_TAG],
     });
     return pages;
   }

@@ -6,7 +6,7 @@ export const de: EmailCopies = {
   order_placed: {
     subject: "Ihre Bestellung {order_number} ist bestätigt",
     text: [
-      "Guten Tag {first_name?},",
+      "Guten Tag {first_name},",
       "vielen Dank für Ihre Bestellung {order_number}. Der Gesamtbetrag ist {total_text}.",
       "Wir schreiben Ihnen erneut, sobald sie versandt wird.",
     ],
@@ -14,18 +14,18 @@ export const de: EmailCopies = {
   },
   order_preparing: {
     subject: "Ihre Bestellung {order_number} wird vorbereitet",
-    text: ["Guten Tag {first_name?},", "Ihre Bestellung {order_number} wird gerade vorbereitet."],
+    text: ["Guten Tag {first_name},", "Ihre Bestellung {order_number} wird gerade vorbereitet."],
     action: "Bestellung verfolgen",
   },
   order_shipped: {
     subject: "Ihre Bestellung {order_number} ist unterwegs",
-    text: ["Guten Tag {first_name?},", "Ihre Bestellung {order_number} hat unser Lager verlassen."],
+    text: ["Guten Tag {first_name},", "Ihre Bestellung {order_number} hat unser Lager verlassen."],
     action: "Bestellung verfolgen",
   },
   order_delivered: {
     subject: "Ihre Bestellung {order_number} wurde zugestellt",
     text: [
-      "Guten Tag {first_name?},",
+      "Guten Tag {first_name},",
       "Ihre Bestellung {order_number} wurde zugestellt. Falls etwas nicht stimmt, antworten Sie auf diese E-Mail.",
     ],
     action: "Bestellung ansehen",
@@ -33,7 +33,7 @@ export const de: EmailCopies = {
   order_cancelled: {
     subject: "Ihre Bestellung {order_number} wurde storniert",
     text: [
-      "Guten Tag {first_name?},",
+      "Guten Tag {first_name},",
       "Ihre Bestellung {order_number} wurde storniert. Falls Sie bereits bezahlt haben, erhalten Sie das Geld über die verwendete Zahlungsart zurück.",
     ],
     action: "Bestellung ansehen",
@@ -41,7 +41,7 @@ export const de: EmailCopies = {
   order_refunded: {
     subject: "Erstattung für Ihre Bestellung {order_number}",
     text: [
-      "Guten Tag {first_name?},",
+      "Guten Tag {first_name},",
       "Wir haben {refunded_text} über die verwendete Zahlungsart erstattet. Bis Ihre Bank den Betrag anzeigt, können einige Tage vergehen.",
     ],
     action: "Bestellung ansehen",
@@ -50,8 +50,8 @@ export const de: EmailCopies = {
     subject: "Wir haben Ihren Widerruf zur Bestellung {order_number} erhalten",
     text: [
       "Guten Tag {withdrawn_by},",
-      "am {withdrawn_at|datetime} (UTC) haben Sie uns mitgeteilt, dass Sie die Bestellung {order_number} für die unten aufgeführten Artikel widerrufen.",
-      "{return_instructions?}",
+      "am {withdrawn_at} (UTC) haben Sie uns mitgeteilt, dass Sie die Bestellung {order_number} für die unten aufgeführten Artikel widerrufen.",
+      "{return_instructions}",
       "Wir erstatten Ihnen den Betrag innerhalb von 14 Tagen. Wir können die Erstattung zurückhalten, bis wir die Artikel erhalten haben oder Sie den Versand nachgewiesen haben.",
     ],
     action: "Bestellung ansehen",
@@ -83,7 +83,7 @@ export const de: EmailCopies = {
   affiliate_payout_method_missing: {
     subject: "Wie sollen wir Ihre Provisionen auszahlen?",
     text: [
-      "Guten Tag {first_name?},",
+      "Guten Tag {first_name},",
       "für Sie liegen Provisionen bereit, aber wir wissen nicht, wohin wir sie senden sollen. Wählen Sie Ihre Auszahlungsart; bis dahin bleibt Ihr Guthaben erhalten.",
     ],
     action: "Auszahlungsart wählen",
@@ -91,24 +91,24 @@ export const de: EmailCopies = {
   affiliate_payout_method_changed: {
     subject: "Ihre Auszahlungsart wurde geändert",
     text: [
-      "Guten Tag {first_name?},",
+      "Guten Tag {first_name},",
       "Ihre Provisionen werden jetzt über {provider} ausgezahlt. Falls diese Änderung nicht von Ihnen stammt, schreiben Sie sofort an {support_email}.",
     ],
   },
   subscription_renewal_notice: {
-    subject: "Ihre nächste Lieferung am {renewal_on|date}",
+    subject: "Ihre nächste Lieferung am {renewal_on}",
     text: [
-      "Guten Tag {first_name?},",
-      "am {renewal_on|date} buchen wir {amount_text} von Ihrer gespeicherten Karte ab und versenden die unten aufgeführten Artikel.",
+      "Guten Tag {first_name},",
+      "am {renewal_on} buchen wir {amount_text} von Ihrer gespeicherten Karte ab und versenden die unten aufgeführten Artikel.",
       "Bis dahin können Sie diese Lieferung auslassen, Ihr Abonnement ändern oder kündigen.",
     ],
     action: "Abonnement verwalten",
   },
   subscription_last_delivery: {
-    subject: "Ihre letzte Lieferung am {renewal_on|date}",
+    subject: "Ihre letzte Lieferung am {renewal_on}",
     text: [
-      "Guten Tag {first_name?},",
-      "am {renewal_on|date} buchen wir {amount_text} von Ihrer gespeicherten Karte ab und versenden die unten aufgeführten Artikel.",
+      "Guten Tag {first_name},",
+      "am {renewal_on} buchen wir {amount_text} von Ihrer gespeicherten Karte ab und versenden die unten aufgeführten Artikel.",
       "Dies ist die letzte Lieferung Ihres Abonnements, da wir es in diesem Intervall nicht mehr anbieten. Danach endet es automatisch, und es wird nichts mehr abgebucht.",
       "Bis dahin können Sie es kündigen oder behalten, indem Sie ein anderes Intervall wählen, falls das Produkt noch eines anbietet.",
     ],
@@ -117,7 +117,7 @@ export const de: EmailCopies = {
   subscription_payment_failed: {
     subject: "Ihre Zahlung ist fehlgeschlagen",
     text: [
-      "Guten Tag {first_name?},",
+      "Guten Tag {first_name},",
       "wir konnten {amount_text} für Ihr Abonnement nicht abbuchen. Bestätigen Sie die Zahlung oder verwenden Sie eine andere Karte; wir versuchen es in einigen Tagen erneut.",
     ],
     action: "Bezahlen oder Karte ändern",
@@ -125,7 +125,7 @@ export const de: EmailCopies = {
   subscription_paused: {
     subject: "Ihr Abonnement ist pausiert",
     text: [
-      "Guten Tag {first_name?},",
+      "Guten Tag {first_name},",
       "wir konnten Ihre Karte auch nach mehreren Versuchen nicht belasten, daher ist Ihr Abonnement pausiert. Es wird nichts abgebucht oder versandt, bis Sie es fortsetzen.",
     ],
     action: "Abonnement fortsetzen",
@@ -133,15 +133,15 @@ export const de: EmailCopies = {
   subscription_postponed: {
     subject: "Ihre nächste Lieferung wurde verschoben",
     text: [
-      "Guten Tag {first_name?},",
-      "wir können Ihre nächste Lieferung derzeit nicht versenden, daher wurde nichts abgebucht. Wir versuchen es am {renewal_on|date} erneut.",
+      "Guten Tag {first_name},",
+      "wir können Ihre nächste Lieferung derzeit nicht versenden, daher wurde nichts abgebucht. Wir versuchen es am {renewal_on} erneut.",
     ],
     action: "Abonnement verwalten",
   },
   subscription_cancelled: {
     subject: "Ihr Abonnement ist gekündigt",
     text: [
-      "Guten Tag {first_name?},",
+      "Guten Tag {first_name},",
       "Ihr Abonnement ist gekündigt. Es wird nichts mehr abgebucht.",
     ],
     action: "Abonnement ansehen",

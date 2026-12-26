@@ -87,7 +87,7 @@ describe("PageLibrary", () => {
     });
     expect(call).toHaveBeenLastCalledWith("/store/moduler/pages/page_blog/content", {
       query: { locale: "fr-BE" },
-      cacheTag: "pages",
+      cacheTags: ["pages"],
     });
     expect(await pages.find("en", "guides/a")).toMatchObject({ format: "mdx", id: null });
     expect(await pages.find("en", "none")).toBeNull();

@@ -4,7 +4,7 @@ You get a store that takes a test order on your computer, then replace what is s
 
 ## Before you start
 
-You need Node.js 22.23.4 or later, Docker, and a repository of your own: open `moduler-web-template` on GitHub and choose **Use this template**.
+You need Node.js 22.23.4 or later, Docker, and a repository of your own: open `moduler-store` on GitHub and choose **Use this template**.
 
 ## 1. Run the store
 
@@ -20,7 +20,7 @@ npm run dev
 
 The storefront is on <http://localhost:3000> and the admin on <http://localhost:9000/app>. Orders are placed without money and sent to a simulated supplier.
 
-To read the emails the store sends, run a test mailbox such as Mailpit and point the [SMTP settings](emails.md) to it.
+Each service has a [sandbox](integrations.md#sandboxes) for development. With `STORE_EMAIL_ADAPTER_KEY=sandbox`, the emails of the store are pages in `apps/backend/.sandbox/emails`.
 
 Create your account, then set up a second factor in your profile: the admin stays closed without one.
 

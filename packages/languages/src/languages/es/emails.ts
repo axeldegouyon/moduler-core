@@ -6,7 +6,7 @@ export const es: EmailCopies = {
   order_placed: {
     subject: "Tu pedido {order_number} está confirmado",
     text: [
-      "Hola, {first_name?}:",
+      "Hola, {first_name}:",
       "Gracias por tu pedido {order_number}. El importe total es de {total_text}.",
       "Te escribiremos de nuevo cuando lo enviemos.",
     ],
@@ -14,18 +14,18 @@ export const es: EmailCopies = {
   },
   order_preparing: {
     subject: "Estamos preparando tu pedido {order_number}",
-    text: ["Hola, {first_name?}:", "Estamos preparando tu pedido {order_number}."],
+    text: ["Hola, {first_name}:", "Estamos preparando tu pedido {order_number}."],
     action: "Seguir mi pedido",
   },
   order_shipped: {
     subject: "Tu pedido {order_number} está en camino",
-    text: ["Hola, {first_name?}:", "Tu pedido {order_number} ha salido de nuestro almacén."],
+    text: ["Hola, {first_name}:", "Tu pedido {order_number} ha salido de nuestro almacén."],
     action: "Seguir mi pedido",
   },
   order_delivered: {
     subject: "Tu pedido {order_number} se ha entregado",
     text: [
-      "Hola, {first_name?}:",
+      "Hola, {first_name}:",
       "Tu pedido {order_number} se ha entregado. Si hay algún problema, responde a este correo.",
     ],
     action: "Ver mi pedido",
@@ -33,7 +33,7 @@ export const es: EmailCopies = {
   order_cancelled: {
     subject: "Tu pedido {order_number} se ha cancelado",
     text: [
-      "Hola, {first_name?}:",
+      "Hola, {first_name}:",
       "Tu pedido {order_number} se ha cancelado. Si ya lo habías pagado, te devolvemos el dinero por la misma forma de pago.",
     ],
     action: "Ver mi pedido",
@@ -41,7 +41,7 @@ export const es: EmailCopies = {
   order_refunded: {
     subject: "Reembolso de tu pedido {order_number}",
     text: [
-      "Hola, {first_name?}:",
+      "Hola, {first_name}:",
       "Te hemos reembolsado {refunded_text} por la misma forma de pago. Tu banco puede tardar unos días en mostrarlo.",
     ],
     action: "Ver mi pedido",
@@ -50,8 +50,8 @@ export const es: EmailCopies = {
     subject: "Hemos recibido tu desistimiento del pedido {order_number}",
     text: [
       "Hola, {withdrawn_by}:",
-      "El {withdrawn_at|datetime} (UTC) nos comunicaste que desistes del pedido {order_number}, para los artículos indicados más abajo.",
-      "{return_instructions?}",
+      "El {withdrawn_at} (UTC) nos comunicaste que desistes del pedido {order_number}, para los artículos indicados más abajo.",
+      "{return_instructions}",
       "Te haremos el reembolso en un plazo de 14 días. Podemos retenerlo hasta recibir los artículos o una prueba de que los has enviado.",
     ],
     action: "Ver mi pedido",
@@ -83,7 +83,7 @@ export const es: EmailCopies = {
   affiliate_payout_method_missing: {
     subject: "Dinos cómo pagarte tus comisiones",
     text: [
-      "Hola, {first_name?}:",
+      "Hola, {first_name}:",
       "Tienes comisiones pendientes de cobro, pero no sabemos dónde enviarlas. Elige cómo quieres recibirlas; guardamos tu saldo hasta entonces.",
     ],
     action: "Elegir cómo cobrar",
@@ -91,24 +91,24 @@ export const es: EmailCopies = {
   affiliate_payout_method_changed: {
     subject: "Ha cambiado la forma en que recibes tus pagos",
     text: [
-      "Hola, {first_name?}:",
+      "Hola, {first_name}:",
       "A partir de ahora recibes tus comisiones a través de {provider}. Si no has hecho este cambio, escribe de inmediato a {support_email}.",
     ],
   },
   subscription_renewal_notice: {
-    subject: "Tu próxima entrega, el {renewal_on|date}",
+    subject: "Tu próxima entrega, el {renewal_on}",
     text: [
-      "Hola, {first_name?}:",
-      "El {renewal_on|date} cobraremos {amount_text} en tu tarjeta guardada y enviaremos los artículos indicados más abajo.",
+      "Hola, {first_name}:",
+      "El {renewal_on} cobraremos {amount_text} en tu tarjeta guardada y enviaremos los artículos indicados más abajo.",
       "Hasta entonces puedes omitir esta entrega, cambiar tu suscripción o cancelarla.",
     ],
     action: "Gestionar mi suscripción",
   },
   subscription_last_delivery: {
-    subject: "Tu última entrega, el {renewal_on|date}",
+    subject: "Tu última entrega, el {renewal_on}",
     text: [
-      "Hola, {first_name?}:",
-      "El {renewal_on|date} cobraremos {amount_text} en tu tarjeta guardada y enviaremos los artículos indicados más abajo.",
+      "Hola, {first_name}:",
+      "El {renewal_on} cobraremos {amount_text} en tu tarjeta guardada y enviaremos los artículos indicados más abajo.",
       "Es la última entrega de tu suscripción, porque ya no la ofrecemos con esta frecuencia. Después terminará automáticamente y no haremos ningún otro cobro.",
       "Hasta entonces puedes cancelarla, o conservarla eligiendo otra frecuencia si el producto aún tiene alguna.",
     ],
@@ -117,7 +117,7 @@ export const es: EmailCopies = {
   subscription_payment_failed: {
     subject: "Tu pago no se ha completado",
     text: [
-      "Hola, {first_name?}:",
+      "Hola, {first_name}:",
       "No hemos podido cobrar {amount_text} por tu suscripción. Confirma el pago o usa otra tarjeta; volveremos a intentarlo dentro de unos días.",
     ],
     action: "Pagar o cambiar de tarjeta",
@@ -125,7 +125,7 @@ export const es: EmailCopies = {
   subscription_paused: {
     subject: "Tu suscripción está en pausa",
     text: [
-      "Hola, {first_name?}:",
+      "Hola, {first_name}:",
       "No hemos podido cobrar en tu tarjeta después de varios intentos, así que tu suscripción está en pausa. No cobraremos ni enviaremos nada hasta que la reanudes.",
     ],
     action: "Reanudar mi suscripción",
@@ -133,14 +133,14 @@ export const es: EmailCopies = {
   subscription_postponed: {
     subject: "Tu próxima entrega se ha aplazado",
     text: [
-      "Hola, {first_name?}:",
-      "Por ahora no podemos enviar tu próxima entrega, así que no hemos cobrado nada. Volveremos a intentarlo el {renewal_on|date}.",
+      "Hola, {first_name}:",
+      "Por ahora no podemos enviar tu próxima entrega, así que no hemos cobrado nada. Volveremos a intentarlo el {renewal_on}.",
     ],
     action: "Gestionar mi suscripción",
   },
   subscription_cancelled: {
     subject: "Tu suscripción está cancelada",
-    text: ["Hola, {first_name?}:", "Tu suscripción está cancelada. No haremos ningún otro cobro."],
+    text: ["Hola, {first_name}:", "Tu suscripción está cancelada. No haremos ningún otro cobro."],
     action: "Ver mi suscripción",
   },
   contact_message: {

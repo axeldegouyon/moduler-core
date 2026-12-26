@@ -5,6 +5,7 @@ import {
   type MedusaRequest,
   type MedusaResponse,
 } from "@medusajs/framework/http";
+import { safeEqual } from "../lib/crypto";
 import { RateLimiter } from "../lib/rate-limit";
 import { getBaseConfig } from "../runtime";
 import { checkInvite, recordChanges, requireRole, requireSecondFactor } from "./admin-guards";
@@ -20,6 +21,8 @@ import {
 } from "./sign-in-guards";
 
 const limiter = new RateLimiter();
+/** Carries the secret shared with the storefront, on the requests of its pages. */
+const STOREFRONT_HEADER = "x-moduler-storefront";
 
 /**
  * Limit how often one address calls a group of endpoints.
@@ -35,6 +38,19 @@ function rateLimit(group: string, factor = 1) {
     res.setHeader("retry-after", "60");
     res.status(429).json({ type: "too_many_requests", message: "Try again in a minute" });
   };
+}
+
+const limitReads = rateLimit("read", 20);
+
+/**
+ * Limit how often one visitor reads the products. The pages of the storefront have no limit: they
+ * are cached, and all come from the address of its server.
+ */
+function limitReaders(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction): void {
+  const secret = process.env.STOREFRONT_REVALIDATE_SECRET;
+  const given = req.headers[STOREFRONT_HEADER];
+  if (secret && typeof given === "string" && safeEqual(given, secret)) return next();
+  limitReads(req, res, next);
 }
 
 const signedInCustomer = authenticate("customer", ["bearer"]);
@@ -95,7 +111,7 @@ export default defineMiddlewares({
     { matcher: "/store/carts/:id/promotions", middlewares: [rateLimit("coupon")] },
     { matcher: "/store/moduler/cart-code", middlewares: [rateLimit("coupon")] },
     { matcher: "/store/moduler/events", middlewares: [rateLimit("events", 10)] },
-    { matcher: "/store/moduler/products/*", middlewares: [rateLimit("read", 20)] },
+    { matcher: "/store/moduler/products/*", middlewares: [limitReaders] },
     { matcher: "/store/moduler/carts/*", middlewares: [rateLimit("checkout", 4)] },
     { matcher: "/store/moduler/delivery-estimate", middlewares: [rateLimit("read", 20)] },
     {

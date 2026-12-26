@@ -63,6 +63,7 @@ export class Store {
       await this.#start(stack, settings);
       await stack.createOperator(email, password);
     } else await this.#start(stack);
+    await this.#openPages(stack);
     this.#tellAddresses(env);
   }
 
@@ -83,6 +84,7 @@ export class Store {
       marketing: ["Campaigns", () => questions.marketing()],
       analytics: ["Analytics and advertising", () => questions.analytics()],
       payments: ["Payments", () => questions.payments()],
+      cdn: ["CDN, in front of the store", () => questions.cdn()],
       other: ["Another variable", () => questions.other()],
     };
     const options = Object.fromEntries(
@@ -99,7 +101,9 @@ export class Store {
     }
     await this.#saveCopy("configure");
     await this.#prepare(env);
-    await this.#start(this.#stack(env));
+    const stack = this.#stack(env);
+    await this.#start(stack);
+    await this.#openPages(stack);
     this.#tellAddresses(env);
   }
 
@@ -160,6 +164,7 @@ export class Store {
     await this.#start(stack, settings);
     await stack.createOperator(operator.email, operator.password);
     if (wantsSamples === "yes") await stack.addSamples();
+    await this.#openPages(stack);
     this.#tellAddresses(env);
   }
 
@@ -200,9 +205,12 @@ export class Store {
       previous.set("RELEASE", before.release);
       previous.save(join(this.root, ".env"));
       await this.#start(this.#stack(previous));
+      await this.#openPages(this.#stack(previous));
       throw new CommandError("The store runs on its previous version again.");
     }
-    await this.#stack(this.#env()).forgetImages([target, before.release]);
+    const stack = this.#stack(this.#env());
+    await this.#openPages(stack);
+    await stack.forgetImages([target, before.release]);
     // The next command runs with the tools of the new version.
     await this.runner.run(["npm", "run", "--silent", "tools"]);
     this.log(`The store runs on ${target.slice(0, 7)}`);
@@ -271,6 +279,18 @@ export class Store {
     await stack.start(settings);
   }
 
+  /** Get the pages ready. The store works without it, so a failure stops nothing. */
+  async #openPages(stack: Stack): Promise<void> {
+    this.log("Preparing the most visited pages");
+    try {
+      const { opened, failed, skipped } = await stack.openPages();
+      const others = [failed && `${failed} failed`, skipped && `${skipped} left for later`];
+      this.log([`${opened} pages are ready`, ...others.filter(Boolean)].join(", "));
+    } catch {
+      this.log("The pages were not prepared: each one is slower the first time it opens.");
+    }
+  }
+
   /** @returns Whether a backup filled the empty database. */
   async #restoreInstead(env: EnvFile): Promise<boolean> {
     const local = this.#localBackups().filter((name) => !name.endsWith("-configure"));
@@ -312,6 +332,7 @@ export class Store {
       rmSync(uploads, { force: true });
     }
     await this.#start(stack);
+    await this.#openPages(stack);
   }
 
   get #folder(): string {

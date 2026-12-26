@@ -75,6 +75,115 @@ restrict,command="cd /srv/store && npm run --silent update -- \"$SSH_ORIGINAL_CO
 
 The images are for x86-64 servers. On an ARM server, leave `IMAGE_PREFIX` empty: it builds its own.
 
+## Fast pages
+
+The storefront keeps each page it draws, and gives it to the next visitors.
+
+| What changes | What is drawn again |
+|---|---|
+| A product or one of its variants, in the admin | Its page, the bundles that hold it, the lists (home, categories, sitemap), and the products that suggest others of its category |
+| More than 50 products together, an import, a category, a sale, a translation | The whole catalog, once |
+| A setting | Every page |
+| A page or a picture of the editor | The pages of the editor, the menus and the footer |
+| The stock alone | Nothing: the page of a product asks for the stock of now when it opens. If that fails, it shows the one it was drawn with, and the cart checks it again |
+
+Without any change, a page is drawn again after 5 minutes. A product that leaves a category can stay among the suggestions of its former neighbours for that time.
+
+At the end of `npm run deploy`, `update` and `restore`, the store opens its home page, its categories and its 50 best-selling products of the last 90 days in every language, 4 at a time and for 2 minutes at most, so that no visitor waits for them. If that fails, the deployment goes on.
+
+### With a CDN
+
+You do not need one. It helps when your visitors are far from the server. The store then empties its cache by itself: the pages of a product that changed, or all the pages of the store after a deployment, an import or a setting. The other sites of the same account keep theirs.
+
+`STORE_CDN_ADAPTER_KEY` names the CDN. Moduler has integrations for Cloudflare, Fastly and Amazon CloudFront; [another CDN](integrations.md#5-cdn) needs its own. When a purge fails for good, the log of the storefront says so, and the page is at most 10 minutes old. The suggestions on other products and the lists inside articles are not purged after the change of one product: they follow within 10 minutes.
+
+| | Cloudflare | Fastly | CloudFront |
+|---|---|---|---|
+| A product changes | Only its pages are forgotten | Only its pages are forgotten | Every page is forgotten |
+| Limit | 5 purges a minute on the free plan | 100,000 purges an hour | 1,000 a month are free, then $0.005 each |
+
+Each CDN is tested against simulated answers. Before you open the store, change a product and check its page through the CDN.
+
+Choose the CDN with `npm run deploy`, **Change the configuration**, **CDN**. The command asks for its account.
+
+#### Cloudflare
+
+1. While the domain of the store is **DNS only** at Cloudflare, deploy the store, so that Caddy gets its certificate.
+2. Create an API token with the permission **Cache Purge**, on this zone only. With `npm run deploy`, **Change the configuration**, **CDN**, choose Cloudflare, then give the zone id and the token. They are `STORE_CDN_CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_API_TOKEN` in `.env`.
+3. In **SSL/TLS**, choose **Full (strict)**. Leave **Always Use HTTPS** off: Caddy does it, and renews its certificate through port 80.
+4. Cloudflare does not keep pages by default. In **Caching**, **Cache Rules**, create a rule with this expression, with your domain:
+
+```
+(http.host eq "shop.example.com" and http.request.uri.path ne "/"
+ and not starts_with(http.request.uri.path, "/api/")
+ and not http.request.uri.path contains "/cart"
+ and not http.request.uri.path contains "/checkout"
+ and not http.request.uri.path contains "/account"
+ and not http.request.uri.path contains "/order-"
+ and not http.request.uri.path contains "/withdrawal"
+ and not http.request.uri.path contains "/subscription"
+ and not http.request.uri.path contains "/review"
+ and not http.request.uri.path contains "/privacy-request"
+ and not http.request.uri.path contains "/affiliates")
+```
+
+| Setting of the rule | Value |
+|---|---|
+| Cache eligibility | Eligible for cache |
+| Edge TTL | Use cache-control header if present, bypass cache if not |
+| Browser TTL | Respect origin TTL |
+
+5. Turn the proxy on for the domain of the store.
+
+- `/` is left out because it sends each visitor to their own language. The admin has another domain, so the rule does not touch it.
+- **Never choose "Ignore cache-control header"**: Cloudflare could then give the page of one visitor to another.
+- Caddy then reads the address of a visitor from Cloudflare, and only from its networks. Otherwise, the limits on repeated requests would count all visitors as one. The networks are in `infra/caddy/visitors/cloudflare.caddy`; compare them with [Cloudflare's list](https://www.cloudflare.com/ips/) once a year.
+- The free plan accepts 5 purges a minute. The store waits and tries again, and joins the changes that come meanwhile.
+
+#### Fastly
+
+1. Deploy the store while its domain points to the server, so that Caddy gets its certificate.
+2. Create a service for the domain, with the address of the server as its host, on port 443. Write the domain of the store as the **certificate hostname** and the **SNI hostname**. Let Fastly get a certificate for the domain.
+3. Create an API token for this service only, with the scope `purge_select`. The service id and the token are `STORE_CDN_FASTLY_SERVICE_ID` and `FASTLY_API_TOKEN` in `.env`.
+4. Point the domain of the store to Fastly.
+
+- Add no rule that sets the time a page is kept: Fastly reads it from the pages, and passes those of one visitor.
+- The storefront writes the labels of each page in `Surrogate-Key`, and Fastly removes them before the visitor.
+- Caddy reads the address of a visitor at the end of `X-Forwarded-For`, from the networks of Fastly only. They are in `infra/caddy/visitors/fastly.caddy`; compare them with [Fastly's list](https://api.fastly.com/public-ip-list) once a year.
+
+#### Amazon CloudFront
+
+1. Deploy the store while its domain points to the server, so that Caddy gets its certificate.
+2. Give the server a second name, such as `origin.example.com`: CloudFront needs one that does not lead back to itself.
+3. In ACM, in the region `us-east-1`, request a certificate for the domain of the store.
+4. Create a **cache policy**:
+
+| Setting | Value |
+|---|---|
+| Minimum TTL, default TTL | 0 |
+| Maximum TTL | 31536000 |
+| Headers, cookies | None |
+| Query strings | All |
+| Compression | Gzip and Brotli |
+
+5. Create the distribution:
+
+| Setting | Value |
+|---|---|
+| Alternate domain name, certificate | The domain of the store, and the certificate of step 3 |
+| Origin | The name of step 2, with **Match viewer** as its protocol |
+| Allowed methods | All, from `GET` to `DELETE` |
+| Viewer protocol policy | HTTP and HTTPS: Caddy redirects to HTTPS, and renews its certificate through port 80 |
+| Cache policy | The one of step 4 |
+| Origin request policy | `AllViewer` |
+
+6. Create an IAM user that may only do `cloudfront:CreateInvalidation` on `arn:aws:cloudfront::<account>:distribution/<id>`. The id of the distribution and the keys of the user are `STORE_CDN_CLOUDFRONT_DISTRIBUTION_ID`, `CLOUDFRONT_ACCESS_KEY_ID` and `CLOUDFRONT_SECRET_ACCESS_KEY` in `.env`.
+7. Point the domain of the store to the distribution.
+
+- **Never raise the minimum TTL above 0**: CloudFront could then give the page of one visitor to another.
+- Each change forgets every page with one path, `/*`. CloudFront bills each path, and one product is in many pages. The changes that come together make one invalidation.
+- Caddy reads the address of a visitor at the end of `X-Forwarded-For`, from the networks of CloudFront only. They are in `infra/caddy/visitors/cloudfront.caddy`; compare them with [Amazon's list](https://ip-ranges.amazonaws.com/ip-ranges.json) every few months.
+
 ## Backups
 
 With the `backup` tool, the databases and the uploaded files are sent every night to `RESTIC_REPOSITORY`, encrypted. Choose a place outside the server. The last backup is restored and checked on the first of each month.
@@ -156,6 +265,8 @@ Without a bucket, uploaded pictures stay on the server and the storefront serves
 |---|---|
 | The menu of the admin does not hide what a role cannot open | The pages say it, and the server refuses |
 | The rate limiter counts in one process | Run one `backend`, or limit the requests in Caddy |
+| The storefront keeps its pages in one process | Run one `storefront`: another one would not hear of the changes |
 | Visitors behind one address share a limit | Raise `security.requestsPerMinute` in `store/store.config.ts`. Two runs of `npm run e2e` within a minute also reach it |
+| `npm run e2e` cannot find an order any more after a few runs | Each run gives a wrong email on purpose, and an address that fails too often must wait. Wait an hour, or empty the table `sign_in_throttle` of the test database |
 | The sandbox supplier lives in the memory of one process | Use it in development only |
 | Several stores never share a stack | Run one server or one Compose project per store |

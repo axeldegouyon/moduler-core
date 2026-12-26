@@ -97,6 +97,7 @@ const MODULER_AREAS: ReadonlyMap<string, Rule> = new Map([
     "commissions",
     "coupons",
     "economics",
+    "emails",
     "media",
     "pages",
     "payouts",

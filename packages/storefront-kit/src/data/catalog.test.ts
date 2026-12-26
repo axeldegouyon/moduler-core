@@ -32,10 +32,10 @@ const PRODUCT = {
 };
 
 function catalogOf(answers: Record<string, unknown>) {
-  const calls: { path: string; query: Record<string, unknown> }[] = [];
+  const calls: { path: string; query: Record<string, unknown>; tags?: readonly string[] }[] = [];
   const backend = {
-    call: async (path: string, { query = {} }: BackendRequest) => {
-      calls.push({ path, query });
+    call: async (path: string, { query = {}, cacheTags: tags }: BackendRequest) => {
+      calls.push({ path, query, tags });
       return answers[path];
     },
   } as Backend;
@@ -133,5 +133,48 @@ describe("Catalog", () => {
     });
     const related = await catalog.listRelated({ id: "prod_1", categories: [] } as never, "en");
     expect(related.map((product) => product.id)).toEqual(["prod_2"]);
+  });
+
+  it("refreshes a product page alone, and each list with any product", async () => {
+    const { catalog, calls } = catalogOf({
+      ...REGIONS,
+      "/store/products": { products: [PRODUCT], count: 1 },
+      "/store/moduler/products/prod_1": { offers: {}, lowest_prior_prices: {} },
+    });
+    const tags = async (read: () => Promise<unknown>) => {
+      calls.length = 0;
+      await read();
+      return calls.filter(({ path }) => path !== "/store/regions").map((call) => call.tags);
+    };
+    expect(await tags(() => catalog.getProduct("lamp", "en"))).toEqual([
+      ["catalog", "product:lamp"],
+      ["catalog", "product:prod_1"],
+    ]);
+    const lists = ["catalog", "catalog:lists"];
+    expect(await tags(() => catalog.listProducts("en", { categoryId: "cat_1" }))).toEqual([lists]);
+    expect(await tags(() => catalog.listProducts("en"))).toEqual([lists]);
+    expect(await tags(() => catalog.listProducts("en", { ids: ["a", "b"] }))).toEqual([
+      ["catalog", "product:a", "product:b"],
+    ]);
+    const related = (categories: object[]) =>
+      tags(() => catalog.listRelated({ id: "prod_1", categories } as never, "en"));
+    expect(await related([{ id: "cat_1" }])).toEqual([["catalog", "category:cat_1"]]);
+    expect(await related([])).toEqual([lists]);
+  });
+
+  it("reads the stock of now without any cache, and only says yes or no", async () => {
+    const { catalog, calls } = catalogOf({
+      "/store/products/prod_1": {
+        product: {
+          variants: [
+            variant("S", 20, 20, 3),
+            variant("L", 30, 30, 0),
+            { ...variant("XL", 30, 30, 0), allow_backorder: true },
+          ],
+        },
+      },
+    });
+    expect(await catalog.readStock("prod_1")).toEqual({ S: true, L: false, XL: true });
+    expect(calls[0]!.tags).toBeUndefined();
   });
 });

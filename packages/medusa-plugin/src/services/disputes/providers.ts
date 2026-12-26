@@ -1,6 +1,6 @@
 import { type BaseConfig, settingsOf } from "@modulerjs/config";
-import { paypal } from "@modulerjs/integration-payment-paypal";
-import { PayPalClient } from "@modulerjs/integration-payment-paypal/server";
+import { paypal } from "@modulerjs/module-payment-paypal";
+import { PayPalClient } from "@modulerjs/module-payment-paypal/server";
 import { PayPalDisputes } from "../../adapters/paypal-disputes";
 import { StripeDisputes } from "../../adapters/stripe-disputes";
 import type { DisputeProvider } from "./ports";

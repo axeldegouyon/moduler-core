@@ -1,9 +1,16 @@
-import type { BaseConfig, StorefrontConfig } from "@modulerjs/config";
+import {
+  type BaseConfig,
+  type CdnAdapters,
+  type StorefrontConfig,
+  StoreConfigError,
+} from "@modulerjs/config";
 import { StoreApi } from "./data/api.js";
 import { Backend } from "./data/backend.js";
 import { Catalog } from "./data/catalog.js";
+import { EdgeCache } from "./data/edge-cache.js";
 import { fileHandler } from "./data/files.js";
 import { LiveConfig } from "./data/live-config.js";
+import { PageWarmer } from "./data/page-warmer.js";
 import { type PublicConfig, toPublicConfig } from "./data/public-config.js";
 import { PageLibrary } from "./pages/page-library.js";
 import { PageList } from "./pages/page-list.js";
@@ -45,8 +52,10 @@ export interface Storefront {
  * Connect a storefront to its backend and content.
  *
  * @param options The store config, where the backend is, the storefront's public key, the
- * content directory, and the secret the backend sends when the catalog, a page or a setting changes.
+ * content directory, the secret the backend sends when the catalog, a page or a setting changes,
+ * and the CDNs the store installs.
  * @returns What the pages of the store read their data from.
+ * @throws {StoreConfigError} If the CDN in use has no adapter, or lacks a secret.
  */
 export function createStorefront(options: {
   config: BaseConfig;
@@ -54,12 +63,21 @@ export function createStorefront(options: {
   publishableKey: string | (() => string);
   contentDirectory: string;
   revalidateSecret?: string;
+  cdns?: CdnAdapters;
 }): Storefront {
   const { config: base, backendUrl, publishableKey, contentDirectory, revalidateSecret } = options;
-  const backend = new Backend({ url: backendUrl, publishableKey });
+  const backend = new Backend({ url: backendUrl, publishableKey, secret: revalidateSecret });
   const config = new LiveConfig(base, backend);
   const catalog = new Catalog(backend, config);
-  const api = new StoreApi({ config, backend, catalog, revalidateSecret });
+  const api = new StoreApi({
+    config,
+    backend,
+    catalog,
+    revalidateSecret,
+    // Next sets PORT for itself, whatever started it.
+    warmer: new PageWarmer(catalog, base.locales, `http://127.0.0.1:${process.env.PORT ?? "3000"}`),
+    edge: edgeCacheOf(base, options.cdns),
+  });
   return {
     base,
     readConfig: config.read,
@@ -69,4 +87,27 @@ export function createStorefront(options: {
     handleApi: api.handle,
     handleFile: fileHandler(backendUrl),
   };
+}
+
+/**
+ * Connect the CDN of a store.
+ *
+ * @param config The store config, which names the CDN.
+ * @param cdns The CDNs the store installs.
+ * @returns The cache, or nothing when the store has no CDN.
+ * @throws {StoreConfigError} If the CDN has no adapter, or lacks a secret; the message names it.
+ */
+function edgeCacheOf(config: BaseConfig, cdns: CdnAdapters = {}): EdgeCache | undefined {
+  const active = config.integrations.find(({ family }) => family === "cdn");
+  if (!active) return undefined;
+  const create = Object.hasOwn(cdns, active.name) ? cdns[active.name] : undefined;
+  if (!create) {
+    throw new StoreConfigError([`STORE_CDN_ADAPTER_KEY: "${active.name}" has no adapter`]);
+  }
+  // The backend checks the other secrets; it does not know this one.
+  const missing = active.secrets.filter((name) => !process.env[name]?.trim());
+  if (missing.length > 0) {
+    throw new StoreConfigError(missing.map((name) => `${name}: environment variable is not set`));
+  }
+  return new EdgeCache(create({ config, env: process.env }), config.locales);
 }

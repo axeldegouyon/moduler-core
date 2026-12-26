@@ -69,26 +69,20 @@ export function createEventSinks(
 }
 
 /**
- * Prepare the store's email and marketing tools, for example create their templates. It can run
- * again after an upgrade.
+ * Prepare the marketing tool of the store, for example create its campaigns. It can run again
+ * after an upgrade.
  *
  * @param config The store config.
  * @param adapters What the store installs.
  * @param env Where secrets are read.
  * @returns What was created, and what the operator has to start.
- * @throws If a tool refuses a request.
+ * @throws If the tool refuses a request.
  */
-export async function setupIntegrations(
+export async function setupMarketing(
   config: StoreConfig,
   adapters: IntegrationAdapters = {},
   env: AdapterContext["env"] = process.env,
 ): Promise<SetupReport> {
-  const context = { config, env };
-  const report: SetupReport = { created: [], toStart: [] };
-  for (const tool of [createMailer(context, adapters), createMarketing(context, adapters)]) {
-    const { created, toStart } = (await tool?.setup?.()) ?? { created: [], toStart: [] };
-    report.created.push(...created);
-    report.toStart.push(...toStart);
-  }
-  return report;
+  const report = await createMarketing({ config, env }, adapters)?.setup?.();
+  return report ?? { created: [], toStart: [] };
 }

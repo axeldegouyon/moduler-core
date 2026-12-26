@@ -106,6 +106,7 @@ The intervals a product offers are in the metadata of Medusa's product, `subscri
 | `page` | A page written in the admin, with its type, status and use |
 | `page_text` | The page in one language |
 | `page_media` | A picture that the page shows |
+| `email_text` | The words of an email in one language, when an operator changed them |
 | `media_file` | A picture of the library; the file is in the file storage |
 | `media_text` | What the picture shows, in one language |
 | `seo_text` | What search engines show of a product or a category, in one language |

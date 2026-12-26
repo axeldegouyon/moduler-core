@@ -99,6 +99,23 @@ describe("the buy area", () => {
     expect(button.disabled).toBe(true);
   });
 
+  it("follows the stock of now, which the page may show late", async () => {
+    const stock = { variant_small: false, variant_large: true };
+    await open({ "GET products/prod_1/stock": { in_stock: stock } });
+    const button = () => screen.getAllByRole<HTMLButtonElement>("button").at(-1)!;
+    expect(button()).toMatchObject({ textContent: "Out of stock", disabled: true });
+    await userEvent.click(screen.getByRole("radio", { name: "Large" }));
+    expect(button()).toMatchObject({ textContent: "Add to cart", disabled: false });
+  });
+
+  it("keeps the stock of the page when the one of now is unknown", async () => {
+    const { calls } = await open();
+    expect(calls.map(({ route }) => route)).toContain("GET products/prod_1/stock");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add to cart" }).disabled).toBe(
+      false,
+    );
+  });
+
   it("never chooses the subscription in advance, and asks to sign in for one", async () => {
     await open();
     const option = screen.getByRole<HTMLInputElement>("radio", { name: /Subscribe and save/ });

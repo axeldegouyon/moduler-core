@@ -1,14 +1,28 @@
+import type { ChangedProducts } from "../changed-products";
 import { REVALIDATE_HEADER, StorefrontCache } from "../storefront-cache";
 
 const logger = { warn: jest.fn() };
+const FOUND: ChangedProducts = {
+  products: [{ id: "prod_1", handle: "lamp" }],
+  categories: ["cat_1"],
+};
+const findProducts = jest.fn(async (): Promise<ChangedProducts | null> => FOUND);
 const cacheWith = (http: jest.Mock, secret: string | undefined = "secret") =>
-  new StorefrontCache("http://storefront", secret, logger, http as typeof fetch, 5);
+  new StorefrontCache({
+    storefrontUrl: "http://storefront",
+    secret,
+    logger,
+    findProducts,
+    http: http as typeof fetch,
+    gatherMs: 5,
+  });
+const accept = () => jest.fn(async (_url: string, _init: RequestInit) => new Response());
 
 describe("StorefrontCache", () => {
   beforeEach(() => jest.clearAllMocks());
 
   it("refreshes once for the changes that come together, and again for a later one", async () => {
-    const http = jest.fn(async () => new Response());
+    const http = accept();
     const cache = cacheWith(http);
     await Promise.all([cache.expireCatalog(), cache.expireCatalog(), cache.expireCatalog()]);
     expect(http).toHaveBeenCalledTimes(1);
@@ -20,8 +34,47 @@ describe("StorefrontCache", () => {
     expect(http).toHaveBeenCalledTimes(2);
   });
 
+  it("names the only products that changed, all at once", async () => {
+    const http = accept();
+    const cache = cacheWith(http);
+    await Promise.all([
+      cache.expireCatalog({ productIds: ["prod_1"] }),
+      cache.expireCatalog({ variantIds: ["variant_1"] }),
+      cache.expireCatalog({ productIds: ["prod_1", "prod_2"] }),
+    ]);
+    expect(findProducts.mock.calls).toEqual([
+      [{ productIds: ["prod_1", "prod_2"], variantIds: ["variant_1"] }],
+    ]);
+    expect(http.mock.calls.map(([, init]) => JSON.parse(init.body as string))).toEqual([FOUND]);
+  });
+
+  it("refreshes everything after another change, whatever came with it, then starts again", async () => {
+    const http = accept();
+    const cache = cacheWith(http);
+    await Promise.all([
+      cache.expireCatalog({ productIds: ["prod_1"] }),
+      cache.expireCatalog(),
+      cache.expireCatalog({ productIds: ["prod_2"] }),
+    ]);
+    expect(findProducts).not.toHaveBeenCalled();
+    expect(http.mock.lastCall![1].body).toBeUndefined();
+    await cache.expireCatalog({ productIds: ["prod_1"] });
+    expect(findProducts).toHaveBeenCalledWith({ productIds: ["prod_1"], variantIds: [] });
+  });
+
+  it("refreshes everything when the products cannot be named", async () => {
+    const http = accept();
+    const cache = cacheWith(http);
+    findProducts.mockResolvedValueOnce(null);
+    await cache.expireCatalog({ productIds: ["prod_1"] });
+    findProducts.mockRejectedValueOnce(new Error("database"));
+    await cache.expireCatalog({ productIds: ["prod_1"] });
+    expect(http.mock.calls.map(([, init]) => init.body)).toEqual([undefined, undefined]);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+  });
+
   it("says at once that a setting changed", async () => {
-    const http = jest.fn(async () => new Response());
+    const http = accept();
     await cacheWith(http).expireSettings();
     expect(http).toHaveBeenCalledWith(
       "http://storefront/api/store/revalidate?what=settings",
@@ -39,9 +92,8 @@ describe("StorefrontCache", () => {
   });
 
   it("does nothing without a secret", async () => {
-    const http = jest.fn();
-    const cache = new StorefrontCache("http://storefront", undefined, logger, http, 5);
-    await cache.expireCatalog();
+    const http = accept();
+    await cacheWith(http, "").expireCatalog();
     expect(http).not.toHaveBeenCalled();
   });
 });
