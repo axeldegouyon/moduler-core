@@ -1,11 +1,12 @@
 import type { EmailContent, EmailLayout } from "@modulerjs/config/email";
 import { describe, expect, it } from "vitest";
-import defaultLayout, { emailLayout } from "../default/email.js";
+import defaultLayout, { emailLayout } from "../default/email/index.js";
 
 /** The email design of every theme of the package: each one keeps the same promises. */
 const LAYOUTS: Record<string, EmailLayout> = { default: defaultLayout };
 
 const email: EmailContent = {
+  template: "order_shipped",
   locale: "ar",
   direction: "rtl",
   subject: "Order <1001>",

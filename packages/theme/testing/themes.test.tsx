@@ -193,7 +193,7 @@ async function open() {
 
 describe.each(Object.entries(THEMES))("the theme %s", (name, theme) => {
   it("gives a value to every variable that the kit draws with", () => {
-    const styles = readFileSync(join(import.meta.dirname, `../${name}/tokens.css`), "utf8");
+    const styles = readFileSync(join(import.meta.dirname, `../${name}/styles/tokens.css`), "utf8");
     const missing = THEME_TOKENS.filter((token) => !styles.includes(`${token}:`));
     expect(missing).toEqual([]);
   });

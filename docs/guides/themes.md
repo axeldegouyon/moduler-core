@@ -18,7 +18,7 @@ The checkout takes the same values. Keep text at a contrast of 4.5:1 or more; `n
 
 ## Make your own
 
-1. Copy a theme of `packages/theme/` in your storefront, for example to `src/my-theme/`.
+1. Copy a theme of `packages/theme/` in your storefront, for example to `src/my-theme/`. Its `email/` folder goes in `apps/backend/src/`, because the backend sends the emails.
 2. In `src/lib/theme.ts`, import it in place of `@modulerjs/theme/default`.
 3. In `src/theme.css`, import its stylesheet.
 
@@ -32,6 +32,38 @@ import { MyHome } from "./home";
 
 export const theme = { ...base, Home: MyHome };
 ```
+
+## How a theme is organized
+
+One file is one design. `index.ts` lists them, and says which one is used.
+
+| Folder or file | Content |
+|---|---|
+| `index.ts` | The designs in use, and the choice between them |
+| `layout/` | The logo, the header, the footer, and how they go around a page |
+| `pages/` | Home, blog, content page, landing page of a bundle, and what follows an order |
+| `product/` | The designs of a product page |
+| `category/` | The designs of a category page |
+| `email/` | The designs of the emails |
+| `parts/` | What several designs share, such as the buy area |
+| `styles/` | The variables (`tokens.css`), and a stylesheet for each kind of page. `theme.css` imports them |
+| `texts.ts` | The texts that the theme asks the store for |
+
+The checkout is not in a theme: it holds the rules on payment, consent and law. It takes the logo, the colours and the fonts.
+
+## Have several designs
+
+Write each design in its own file, then choose in `index.ts` from what the page shows:
+
+```ts
+import { StandardProduct } from "./product/standard.js";
+import { StoryProduct } from "./product/story.js";
+
+productLayout: ({ categories }) =>
+  categories.some(({ handle }) => handle === "gifts") ? StoryProduct : StandardProduct,
+```
+
+`categoryLayout` receives the category in the same way. For the emails, `email/index.ts` chooses from `email.template`, such as `order_shipped`.
 
 ## What a theme provides
 
@@ -72,7 +104,7 @@ A theme that has texts of its own lists their names as a type, such as `DefaultT
 
 ## Emails
 
-A mailbox reads neither the stylesheet nor the components of the store, so a theme has a separate part for the emails: `packages/theme/default/email.ts`. `emailLayout` takes a logo, colours and a font, in `apps/backend/src/emails.ts`.
+A mailbox reads neither the stylesheet nor the components of the store, so a theme has a separate part for the emails: `packages/theme/default/email/`. `emailLayout` takes a logo, colours and a font, in `apps/backend/src/emails.ts`.
 
 For another design, write a function that receives the email and returns its HTML:
 
@@ -109,6 +141,6 @@ A new version of Moduler can give a theme more. It never removes or renames a pa
 
 ## Add an example to the package
 
-1. Create `packages/theme/<name>/`, with `index.ts`, `theme.css` and `email.ts`.
+1. Create `packages/theme/<name>/`, with `index.ts`, `theme.css` and `email/index.ts`.
 2. Add them to `exports` in `packages/theme/package.json`, and to `typedocOptions`.
 3. Add its name to the lists of `testing/themes.test.tsx` and `testing/emails.test.ts`. The same tests run on every theme: they check that each part can be drawn, the variables, and the links that the law asks for.

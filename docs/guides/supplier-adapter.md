@@ -96,7 +96,7 @@ The connector of a supplier never changes. To use another one, add another suppl
 With the connector `manual`, every order waits in the admin for an operator. Give it the shipping rates you agreed with the supplier, or it cannot be activated:
 
 ```ts
-import { ManualSupplierAdapter } from "@modulerjs/medusa-plugin/adapters/manual-supplier";
+import { ManualSupplierAdapter } from "@modulerjs/core/adapters/manual-supplier";
 
 // in supplierConnectors
 manual: defineSupplierConnector({

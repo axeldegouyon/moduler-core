@@ -14,7 +14,8 @@
   },
   "files": [
     "dist",
-    "*/*.css"
+    "*/theme.css",
+    "*/styles/*.css"
   ],
   "exports": {
     "./default": {
@@ -22,8 +23,8 @@
       "default": "./dist/default/index.js"
     },
     "./default/email": {
-      "types": "./dist/default/email.d.ts",
-      "default": "./dist/default/email.js"
+      "types": "./dist/default/email/index.d.ts",
+      "default": "./dist/default/email/index.js"
     },
     "./default/theme.css": "./default/theme.css",
     "./package.json": "./package.json"
@@ -73,7 +74,7 @@
   "typedocOptions": {
     "entryPoints": [
       "default/index.ts",
-      "default/email.ts"
+      "default/email/index.ts"
     ]
   }
 }

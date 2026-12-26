@@ -13,7 +13,7 @@ dist/
 coverage/
 playwright-report/
 test-results/
-packages/medusa-plugin/static/
+packages/core/static/
 .lighthouseci/
 
 # Secrets and local settings
