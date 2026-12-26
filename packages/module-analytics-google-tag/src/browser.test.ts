@@ -1,5 +1,5 @@
 import type { TrackingEvent } from "@modulerjs/config/browser";
-import { trackerContract } from "@modulerjs/testkit-analytics";
+import { trackerContract } from "@modulerjs/analytics-testkit";
 import { beforeEach, describe, expect, it } from "vitest";
 import { googleTagTrackers } from "./browser.js";
 import { googleTag } from "./index.js";

@@ -1,5 +1,5 @@
 import type { StoreConfig } from "@modulerjs/config";
-import { marketingContract } from "@modulerjs/testkit-marketing";
+import { marketingContract } from "@modulerjs/marketing-testkit";
 import { describe, it } from "vitest";
 import { DittofeedClient, DittofeedMarketing } from "./server.js";
 

@@ -1,5 +1,5 @@
 import { defineStoreConfig } from "@modulerjs/config";
-import { cdnContract } from "@modulerjs/testkit-cdn";
+import { cdnContract } from "@modulerjs/cdn-testkit";
 import { describe, expect, it } from "vitest";
 import { cloudfront } from "./index.js";
 import { CloudFrontCdn } from "./server.js";

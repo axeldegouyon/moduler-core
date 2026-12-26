@@ -226,7 +226,7 @@ moduler/
         server.ts          adapters for the backend, or for the storefront for a CDN
         browser.ts         trackers or payment component for the storefront
     cli/                   @modulerjs/cli, the command `moduler`: setup, deploy, update, backup, restore
-    testkit-*/             @modulerjs/testkit-<family>, the tests that every integration of a family must pass
+    *-testkit/             @modulerjs/<family>-testkit, the tests that every integration of a family must pass
   scripts/                 brand check, local registry
   docs/
     README.md
@@ -259,7 +259,7 @@ store apps -> storefront-kit -> config, languages
            -> module-*       -> config
 module-marketing-dittofeed -> languages
 languages        -> config
-testkit-*        -> config; the sandbox of the family in its tests
+*-testkit        -> config; the sandbox of the family in its tests
 module-*         -> the testkit of the family, in its tests
 cli              -> nothing: a server installs it alone
 ```

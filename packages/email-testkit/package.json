@@ -1,12 +1,12 @@
 {
-  "name": "@modulerjs/testkit-cdn",
+  "name": "@modulerjs/email-testkit",
   "version": "1.0.0",
-  "description": "Contract tests for CDNs.",
+  "description": "Contract tests for the services that send emails.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/axeldegouyon/moduler.git",
-    "directory": "packages/testkit-cdn"
+    "directory": "packages/email-testkit"
   },
   "engines": {
     "node": ">=22.23.4"
@@ -33,7 +33,7 @@
     "@modulerjs/config": "1.0.0"
   },
   "devDependencies": {
-    "@modulerjs/module-cdn-sandbox": "1.0.0"
+    "@modulerjs/module-email-sandbox": "1.0.0"
   },
   "typedocOptions": {
     "entryPoints": [

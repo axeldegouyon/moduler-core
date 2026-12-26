@@ -8,7 +8,7 @@
     "packages/config",
     "packages/languages",
     "packages/module-*",
-    "packages/testkit-*",
+    "packages/*-testkit",
     "packages/*"
   ],
   "engines": {

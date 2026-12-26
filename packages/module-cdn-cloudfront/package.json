@@ -38,7 +38,7 @@
     "aws4fetch": "1.0.20"
   },
   "devDependencies": {
-    "@modulerjs/testkit-cdn": "1.0.0"
+    "@modulerjs/cdn-testkit": "1.0.0"
   },
   "typedocOptions": {
     "entryPoints": [

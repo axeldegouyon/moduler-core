@@ -50,7 +50,7 @@ As a store developer, I want Moduler as two versioned packages plus a starter st
 
 | | |
 |---|---|
-| Technical | Monorepo with `packages/medusa-plugin`, `packages/storefront-kit`, `packages/config` (config and event schemas, ports to suppliers, emails, marketing and events), `packages/module-*` (US-46), `packages/testkit-*` (US-64); the starter is its own repository, `moduler-store`; Changesets for versions; Medusa plugin build (`.medusa/server`). Deployment: one Docker Compose stack per store (Medusa, storefront, Postgres, Redis, and the tools the store chooses: Dittofeed lite, Umami, uptime checks, backups) behind Caddy with TLS; nightly off-server backup of the Postgres databases and uploaded files with a monthly restore test; uptime alerts. ClickHouse, which only holds Dittofeed's event history, is not backed up. |
+| Technical | Monorepo with `packages/medusa-plugin`, `packages/storefront-kit`, `packages/config` (config and event schemas, ports to suppliers, emails, marketing and events), `packages/module-*` (US-46), `packages/*-testkit` (US-64); the starter is its own repository, `moduler-store`; Changesets for versions; Medusa plugin build (`.medusa/server`). Deployment: one Docker Compose stack per store (Medusa, storefront, Postgres, Redis, and the tools the store chooses: Dittofeed lite, Umami, uptime checks, backups) behind Caddy with TLS; nightly off-server backup of the Postgres databases and uploaded files with a monthly restore test; uptime alerts. ClickHouse, which only holds Dittofeed's event history, is not backed up. |
 | Security | No secrets in any repo; only `.env.example` committed; npm trusts one workflow and one approved environment, so there is no registry token to leak. |
 | Priority | Must |
 | Depends on | – |
@@ -329,7 +329,7 @@ As a store developer, I want a contract test suite for the supplier port and a s
 
 | | |
 |---|---|
-| Technical | Packages `@modulerjs/testkit-supplier` (contract suite) and `@modulerjs/module-supplier-sandbox` (sandbox adapter); the starter store uses the sandbox adapter by default. Real supplier adapters are separate packages built in each store's project. |
+| Technical | Packages `@modulerjs/supplier-testkit` (contract suite) and `@modulerjs/module-supplier-sandbox` (sandbox adapter); the starter store uses the sandbox adapter by default. Real supplier adapters are separate packages built in each store's project. |
 | Security | Sandbox uses generated data only; fixtures must be stripped of personal data. |
 | Priority | Must |
 | Depends on | US-14 |
@@ -1260,7 +1260,7 @@ As a store developer, I want each kind of service simulated and its rules writte
 
 | | |
 |---|---|
-| Technical | `@modulerjs/module-<family>-sandbox` and `@modulerjs/testkit-<family>`; `contractOf` in `@modulerjs/config/contract`; every integration of Moduler passes the tests of its family. |
+| Technical | `@modulerjs/module-<family>-sandbox` and `@modulerjs/<family>-testkit`; `contractOf` in `@modulerjs/config/contract`; every integration of Moduler passes the tests of its family. |
 | Security | The sandboxes write personal data in `.sandbox/`, which Git and Docker ignore: use sample data. |
 | Priority | Should |
 | Depends on | US-46 |

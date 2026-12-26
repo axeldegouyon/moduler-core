@@ -185,10 +185,10 @@ The CDN must respect the `Cache-Control` of the pages: those of one visitor are 
 
 ## 6. Prove it
 
-Each family has a testkit, `@modulerjs/testkit-<family>`: the tests that every integration of the family must pass. They run on your adapter and on something that stands for the service, without any account.
+Each family has a testkit, `@modulerjs/<family>-testkit`: the tests that every integration of the family must pass. They run on your adapter and on something that stands for the service, without any account.
 
 ```ts
-import { emailContract } from "@modulerjs/testkit-email";
+import { emailContract } from "@modulerjs/email-testkit";
 
 describe("SampleMailer", () => {
   for (const { name, run } of emailContract(createHarness)) it(name, run);
@@ -197,11 +197,11 @@ describe("SampleMailer", () => {
 
 | Testkit | Contract |
 |---|---|
-| `testkit-email` | `emailContract` |
-| `testkit-marketing` | `marketingContract` |
-| `testkit-analytics` | `sinkContract` for the server side, `trackerContract` for the browser side |
-| `testkit-payment` | `paymentContract` |
-| `testkit-cdn` | `cdnContract` |
-| `testkit-supplier` | `supplierContract` |
+| `email-testkit` | `emailContract` |
+| `marketing-testkit` | `marketingContract` |
+| `analytics-testkit` | `sinkContract` for the server side, `trackerContract` for the browser side |
+| `payment-testkit` | `paymentContract` |
+| `cdn-testkit` | `cdnContract` |
+| `supplier-testkit` | `supplierContract` |
 
 `createHarness` returns a new adapter and functions that say what the service received, or make it fail. The type of each harness, such as `EmailHarness`, describes them. The tests of the sandboxes are the shortest examples.

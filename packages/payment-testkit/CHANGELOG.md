@@ -1,4 +1,4 @@
-# @modulerjs/testkit-email
+# @modulerjs/payment-testkit
 
 ## 1.0.0
 

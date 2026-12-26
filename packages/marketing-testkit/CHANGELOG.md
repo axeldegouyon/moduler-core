@@ -1,4 +1,4 @@
-# @modulerjs/testkit-marketing
+# @modulerjs/marketing-testkit
 
 ## 1.0.0
 

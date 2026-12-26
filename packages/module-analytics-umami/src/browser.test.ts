@@ -1,5 +1,5 @@
 import type { TrackingEvent } from "@modulerjs/config/browser";
-import { trackerContract } from "@modulerjs/testkit-analytics";
+import { trackerContract } from "@modulerjs/analytics-testkit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { umamiTrackers } from "./browser.js";
 import { umami } from "./index.js";

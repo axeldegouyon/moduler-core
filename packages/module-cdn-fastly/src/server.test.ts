@@ -1,5 +1,5 @@
 import { defineStoreConfig, labelsOf } from "@modulerjs/config";
-import { cdnContract } from "@modulerjs/testkit-cdn";
+import { cdnContract } from "@modulerjs/cdn-testkit";
 import { describe, expect, it } from "vitest";
 import { fastly } from "./index.js";
 import { FastlyCdn } from "./server.js";

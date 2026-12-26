@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { paymentContract } from "@modulerjs/testkit-payment";
+import { paymentContract } from "@modulerjs/payment-testkit";
 import { describe, it } from "vitest";
 import { PayPalProviderService } from "./service.js";
 

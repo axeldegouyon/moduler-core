@@ -1,5 +1,5 @@
 import { type CdnContext, defineStoreConfig } from "@modulerjs/config";
-import { cdnContract } from "@modulerjs/testkit-cdn";
+import { cdnContract } from "@modulerjs/cdn-testkit";
 import { describe, expect, it, vi } from "vitest";
 import { cloudflare } from "./index.js";
 import { CloudflareCdn } from "./server.js";

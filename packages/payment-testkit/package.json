@@ -1,12 +1,12 @@
 {
-  "name": "@modulerjs/testkit-payment",
+  "name": "@modulerjs/payment-testkit",
   "version": "1.0.0",
   "description": "Contract tests for payment providers.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/axeldegouyon/moduler.git",
-    "directory": "packages/testkit-payment"
+    "directory": "packages/payment-testkit"
   },
   "engines": {
     "node": ">=22.23.4"

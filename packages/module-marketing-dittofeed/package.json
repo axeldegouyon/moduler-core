@@ -38,7 +38,7 @@
     "@modulerjs/languages": "1.0.0"
   },
   "devDependencies": {
-    "@modulerjs/testkit-marketing": "1.0.0"
+    "@modulerjs/marketing-testkit": "1.0.0"
   },
   "typedocOptions": {
     "entryPoints": [

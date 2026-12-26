@@ -38,7 +38,7 @@
     "nodemailer": "11.1.0"
   },
   "devDependencies": {
-    "@modulerjs/testkit-email": "1.0.0",
+    "@modulerjs/email-testkit": "1.0.0",
     "@types/nodemailer": "8.0.2"
   },
   "typedocOptions": {

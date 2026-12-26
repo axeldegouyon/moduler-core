@@ -1,4 +1,4 @@
-# @modulerjs/testkit-supplier
+# @modulerjs/supplier-testkit
 
 ## 1.0.0
 

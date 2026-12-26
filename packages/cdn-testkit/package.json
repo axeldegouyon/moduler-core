@@ -1,12 +1,12 @@
 {
-  "name": "@modulerjs/testkit-supplier",
+  "name": "@modulerjs/cdn-testkit",
   "version": "1.0.0",
-  "description": "Contract tests for supplier adapters.",
+  "description": "Contract tests for CDNs.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/axeldegouyon/moduler.git",
-    "directory": "packages/testkit-supplier"
+    "directory": "packages/cdn-testkit"
   },
   "engines": {
     "node": ">=22.23.4"
@@ -33,7 +33,7 @@
     "@modulerjs/config": "1.0.0"
   },
   "devDependencies": {
-    "@modulerjs/module-supplier-sandbox": "1.0.0"
+    "@modulerjs/module-cdn-sandbox": "1.0.0"
   },
   "typedocOptions": {
     "entryPoints": [

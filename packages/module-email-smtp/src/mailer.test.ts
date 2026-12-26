@@ -1,5 +1,5 @@
 import type { StoreConfig } from "@modulerjs/config";
-import { emailContract } from "@modulerjs/testkit-email";
+import { emailContract } from "@modulerjs/email-testkit";
 import { describe, expect, it } from "vitest";
 import { smtp } from "./index.js";
 import { type MailTransport, SmtpMailer } from "./server.js";

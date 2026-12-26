@@ -1,4 +1,4 @@
-# @modulerjs/testkit-payment
+# @modulerjs/analytics-testkit
 
 ## 1.0.0
 

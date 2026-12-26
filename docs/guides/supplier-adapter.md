@@ -34,10 +34,10 @@ Give every request a timeout. After three failures, an order goes to the manual 
 
 ## 2. Prove it
 
-`@modulerjs/testkit-supplier` has the tests that every adapter must pass. Run them on recorded answers of the supplier, without any personal data.
+`@modulerjs/supplier-testkit` has the tests that every adapter must pass. Run them on recorded answers of the supplier, without any personal data.
 
 ```ts
-import { supplierContract } from "@modulerjs/testkit-supplier";
+import { supplierContract } from "@modulerjs/supplier-testkit";
 
 describe("supplier contract", () => {
   for (const { name, run } of supplierContract(createHarness)) it(name, run);

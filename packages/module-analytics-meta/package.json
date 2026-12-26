@@ -41,7 +41,7 @@
     "@modulerjs/config": "1.0.0"
   },
   "devDependencies": {
-    "@modulerjs/testkit-analytics": "1.0.0",
+    "@modulerjs/analytics-testkit": "1.0.0",
     "jsdom": "31.3.0"
   },
   "typedocOptions": {
