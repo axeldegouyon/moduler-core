@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CommandError } from "./env-file.js";
 import { EnvironmentPrompter } from "./prompter.js";
 import type { Runner, RunOptions } from "./runner.js";
@@ -23,7 +23,7 @@ STORE_ADDRESS=store.localhost
 ADMIN_ADDRESS=admin.localhost
 COMPOSE_PROFILES=
 IMAGE_PREFIX=
-EXTERNAL_DATABASE_URL=
+DATABASE_URL=
 RESTIC_REPOSITORY=
 # COMPOSE_PROJECT_NAME=
 `;
@@ -43,14 +43,26 @@ const HEALTHY = JSON.stringify(
   ["backend", "worker", "storefront"].map((Service) => ({ Service, Health: "healthy" })),
 );
 
+/** @param folder Where. @param path A file. @param text What it holds. */
+function write(folder: string, path: string, text: string): void {
+  mkdirSync(join(folder, path, ".."), { recursive: true });
+  writeFileSync(join(folder, path), text);
+}
+
 /** A server that records what it is asked to run. */
 class FakeServer implements Runner {
   readonly commands: { line: string; options: RunOptions }[] = [];
   volumes = "";
   state = "0 0";
   head = OLD;
-  /** The themes and the modules that are not in the commit. */
+  /** The themes and the modules that are not as in the commit. */
   changes = "";
+  /** What the store works with. */
+  used = "";
+  /** The files of the modules in the nightly backup. */
+  nightly: Record<string, string> = {};
+  /** The questions of npm. */
+  npm: (command: readonly string[]) => string = () => "";
   /** What the storefront says of the pages it opened. */
   pages = JSON.stringify({ opened: 12, failed: 0, skipped: 0 });
   /** The start of the commands that fail once, and what happens then. */
@@ -69,6 +81,11 @@ class FakeServer implements Runner {
       return Promise.reject(new CommandError(`"${line}" failed.`));
     }
     if (options.output) writeFileSync(options.output, "data");
+    if (command[0] === "npm") return Promise.resolve(this.npm(command));
+    if (line.startsWith("tar -xf")) {
+      for (const [path, text] of Object.entries(this.nightly)) write(command.at(-1)!, path, text);
+    }
+    if (line.endsWith("backup used")) return Promise.resolve(this.used);
     if (line.startsWith("git checkout")) {
       this.head = command.at(-1)!;
       this.onCheckout();
@@ -101,6 +118,7 @@ const storeWith = (variables: Record<string, string> = {}) =>
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "store-"));
   writeFileSync(join(root, ".env.example"), EXAMPLE);
+  write(root, "local/themes/plain/package.json", "{}");
   server = new FakeServer();
 });
 afterEach(() => rmSync(root, { recursive: true }));
@@ -116,6 +134,104 @@ describe("setup", () => {
     expect(setup(root).added).toEqual(["REDIS_PASSWORD"]);
     expect(env()).toMatch(new RegExp(`^${before.split("\n")[0]}$`, "m"));
     expect(env()).toMatch(/^REDIS_PASSWORD=[0-9a-f]{64}$/m);
+  });
+});
+
+describe("the database of a store that had two addresses", () => {
+  const FORMER = "postgres://medusa:medusa@localhost:5442/medusa";
+  const OUTSIDE = "postgres://me:pass@db.example.com:5432/shop?sslmode=require";
+  const former = EXAMPLE.replace(
+    "DATABASE_URL=",
+    `DATABASE_URL=${FORMER}\n# A server of your own.\nEXTERNAL_DATABASE_URL=`,
+  );
+  const merge = (text: string) => {
+    writeFileSync(join(root, ".env"), text);
+    setup(root);
+    return env();
+  };
+
+  it("is the outside one when there was one, and the one in Docker otherwise", () => {
+    const merged = merge(
+      former.replace("EXTERNAL_DATABASE_URL=", `EXTERNAL_DATABASE_URL=${OUTSIDE}`),
+    );
+    expect(merged).toContain(`\nDATABASE_URL='${OUTSIDE}'\n`);
+    expect(merged).not.toMatch(/EXTERNAL|A server of your own/);
+    expect(merge(former)).toMatch(/^DATABASE_URL=$/m);
+  });
+
+  it("stays the one that a developer wrote", () => {
+    const own = "postgres://me@localhost/shop";
+    expect(merge(former.replace(FORMER, own))).toContain(`DATABASE_URL=${own}\n`);
+  });
+
+  it("only changes once the files of the store read the new name", () => {
+    writeFileSync(join(root, ".env.example"), former);
+    expect(merge(`JWT_SECRET=a\n${former}`)).toContain("EXTERNAL_DATABASE_URL=");
+  });
+
+  it("is the former one again when an update fails", async () => {
+    writeFileSync(join(root, ".env.example"), former);
+    const line = `EXTERNAL_DATABASE_URL=${OUTSIDE}`;
+    merge(`${former.replace("EXTERNAL_DATABASE_URL=", line)}RELEASE=${OLD}\n`);
+    server.onCheckout = () => writeFileSync(join(root, ".env.example"), EXAMPLE);
+    await storeWith().update(NEW);
+    expect(env()).toContain(`\nDATABASE_URL='${OUTSIDE}'\n`);
+
+    writeFileSync(join(root, ".env.example"), former);
+    writeFileSync(join(root, ".env"), `${former.replace("EXTERNAL_DATABASE_URL=", line)}`);
+    server.failing = ["docker compose up"];
+    await expect(storeWith().update(NEW)).rejects.toThrow("previous version again");
+    expect(env()).toContain(line);
+  });
+
+  it.each(["postgres://me@localhost/shop", "postgres://me@127.0.0.1/shop", "db.example.com"])(
+    "cannot be %s for the containers",
+    async (address) => {
+      setup(root);
+      writeFileSync(join(root, ".env"), env().replace("DATABASE_URL=", `DATABASE_URL=${address}`));
+      await expect(storeWith().deploy()).rejects.toThrow("DATABASE_URL: ");
+      expect(server.commands).toEqual([]);
+    },
+  );
+});
+
+describe("a store without any theme", () => {
+  beforeEach(() => rmSync(join(root, "local/themes/plain"), { recursive: true }));
+
+  it("gets the first one before it is built", async () => {
+    setup(root);
+    // The store of this test has no npm to give it.
+    await expect(storeWith(ANSWERS).deploy()).rejects.toThrow("npm did not answer");
+    rmSync(join(root, ".env"));
+    await expect(storeWith(ANSWERS).create()).rejects.toThrow("npm did not answer");
+    expect(server.that("npm view", " build ")).toEqual([
+      expect.stringContaining("@modulerjs/theme-linen@"),
+      expect.stringContaining("@modulerjs/theme-linen@"),
+    ]);
+  });
+
+  it("is built with a theme that the lock file lacks", async () => {
+    const relocks = () => server.that("npm install --package-lock-only");
+    const lock = (packages: object) =>
+      write(root, "package-lock.json", JSON.stringify({ packages }));
+    write(root, "local/themes/plain/package.json", "{}");
+    setup(root);
+    server.state = "5 1";
+    lock({ "local/themes/plain": {} });
+    await storeWith().deploy();
+    expect(relocks()).toEqual([]);
+    lock({});
+    await storeWith().deploy();
+    expect(relocks()).toHaveLength(1);
+  });
+
+  it("keeps the one it had when an update leaves it to npm", async () => {
+    const file = "local/themes/linen/package.json";
+    setup(root);
+    write(root, file, JSON.stringify({ name: "@modulerjs/theme-linen", version: "1.0.0" }));
+    server.onCheckout = () => rmSync(join(root, "local/themes/linen"), { recursive: true });
+    await storeWith().update(NEW);
+    expect(existsSync(join(root, file))).toBe(true);
   });
 });
 
@@ -154,8 +270,20 @@ describe("a new store", () => {
     );
     const short = storeWith({ ...ANSWERS, MODULER_OPERATOR_PASSWORD: "tooshort" }).create();
     await expect(short).rejects.toThrow(/MODULER_OPERATOR_PASSWORD(?!.*tooshort)/);
-    expect(readdirSync(root)).toEqual([".env.example"]);
+    expect(readdirSync(root).sort()).toEqual([".env.example", "local"]);
     expect(server.that(" up ", " down ")).toEqual([]);
+  });
+
+  it("installs the modules that the operator chose before it is built", async () => {
+    write(root, "local/modules/email-smtp/package.json", "{}");
+    const answers = { ...ANSWERS, MODULER_MODULES: "module-email-smtp,module-email-post" };
+    // The first one is there already, and the store has no npm to ask for the other.
+    await expect(storeWith(answers).create()).rejects.toThrow("npm did not answer");
+    expect(server.that("npm", " build ")).toEqual([
+      expect.stringContaining("npm view @modulerjs/module-email-post@"),
+    ]);
+    await storeWith({ ...answers, IMAGE_PREFIX: "ghcr.io/a/b" }).create();
+    expect(server.that("npm")).toHaveLength(1);
   });
 
   describe("on a server that has one", () => {
@@ -193,12 +321,12 @@ describe("a new store", () => {
     });
 
     it("does not touch a store whose outside database would be used again", async () => {
-      const EXTERNAL_DATABASE_URL = "postgres://db.example.com/store";
-      const line = `EXTERNAL_DATABASE_URL=${EXTERNAL_DATABASE_URL}`;
-      writeFileSync(join(root, ".env"), env().replace("EXTERNAL_DATABASE_URL=", line));
+      const DATABASE_URL = "postgres://db.example.com/store";
+      const line = `DATABASE_URL=${DATABASE_URL}`;
+      writeFileSync(join(root, ".env"), env().replace("DATABASE_URL=", line));
       const answers = {
         ...ANSWERS,
-        EXTERNAL_DATABASE_URL,
+        DATABASE_URL,
         MODULER_REPLACE_STORE: "old.example.com",
       };
       await expect(storeWith(answers).create()).rejects.toThrow("give an empty one");
@@ -252,7 +380,7 @@ describe("a deployment", () => {
   it("restores the nightly backup into an empty database, with the apps stopped", async () => {
     setup(root);
     await storeWith({ RESTIC_REPOSITORY: "s3:bucket", MODULER_RESTORE: "latest" }).deploy();
-    expect(server.that(" rm --stop", "import", "tar", " up ")).toEqual([
+    expect(server.that(" rm --stop", "import", " tar", " up ")).toEqual([
       "docker compose rm --stop --force backend worker storefront",
       "docker compose run --rm -T backup import latest",
       "docker compose run --rm -T --no-deps --entrypoint tar migrate x -C /app/apps/backend/.medusa/server/static",
@@ -306,40 +434,36 @@ describe("an update", () => {
   });
 
   describe("of a server with modules of its own", () => {
-    const list = (version: string) =>
-      JSON.stringify({ packages: { "@modulerjs/module-email-smtp": { version, integrity: "x" } } });
-    const code = "modules/email-smtp/src/index.ts";
+    const code = "local/modules/email-smtp/src/index.ts";
     const read = () => readFileSync(join(root, code), "utf8");
+    const put = (version: string, text: string) => {
+      const about = { name: "@modulerjs/module-email-smtp", version };
+      write(root, "local/modules/email-smtp/package.json", JSON.stringify(about));
+      write(root, code, text);
+    };
     beforeEach(() => {
-      server.changes = " M moduler.json";
-      mkdirSync(join(root, code, ".."), { recursive: true });
-      writeFileSync(join(root, code), "installed here");
-      writeFileSync(join(root, "moduler.json"), list("1.2.0"));
-      // The new commit has another version of the module.
-      server.onCheckout = () => writeFileSync(join(root, code), "of the commit");
+      server.changes = "!! local/modules/email-smtp/";
+      put("1.2.0", "installed here");
     });
 
-    it("keeps them when they are newer than those of the commit", async () => {
-      server.onCheckout = () => {
-        writeFileSync(join(root, code), "of the commit");
-        writeFileSync(join(root, "moduler.json"), list("1.1.9"));
-      };
+    it("keeps them, also when the commit has an older version", async () => {
       await storeWith().update(NEW);
       expect(read()).toBe("installed here");
-      expect(readFileSync(join(root, "moduler.json"), "utf8")).toContain("1.2.0");
+      expect(env()).toMatch(new RegExp(`^RELEASE=${NEW}-[0-9a-f]{12}$`, "m"));
       expect(server.that("package-lock-only")).toHaveLength(1);
+      server.onCheckout = () => put("1.1.9", "of the commit");
+      await storeWith().update(NEW);
+      expect(read()).toBe("installed here");
     });
 
     it("takes those of the commit when they are newer", async () => {
-      server.onCheckout = () => {
-        writeFileSync(join(root, code), "of the commit");
-        writeFileSync(join(root, "moduler.json"), list("1.10.0"));
-      };
+      server.onCheckout = () => put("1.10.0", "of the commit");
       await storeWith().update(NEW);
       expect(read()).toBe("of the commit");
     });
 
     it("puts everything back when the new version does not start", async () => {
+      server.onCheckout = () => put("1.10.0", "of the commit");
       server.failing = ["docker compose up"];
       await expect(storeWith().update(NEW)).rejects.toThrow("previous version again");
       expect(read()).toBe("installed here");
@@ -373,55 +497,89 @@ describe("an update", () => {
   });
 });
 
-describe("a theme or a module installed on the server", () => {
+describe("a change of the modules on the server", () => {
   const NAME = "@modulerjs/module-email-post";
-  const file = () => join(root, "modules/email-post/package.json");
+  const FILE = "local/modules/email-post/package.json";
+  const dispose = vi.fn();
   /** Stands for the download of the package. */
   const packages = {
-    add: async () => {
-      mkdirSync(join(file(), ".."), { recursive: true });
-      writeFileSync(file(), "{}");
-      server.changes = " M moduler.json";
-    },
-    update: () => Promise.reject(new CommandError("npm did not answer.")),
+    prepare: vi.fn(async (_action: string, names: readonly string[]) => ({
+      names: [...names],
+      apply: async () => {
+        write(root, FILE, "{}");
+        server.changes = "!! local/modules/email-post/";
+      },
+      dispose,
+    })),
   };
+  const install = () => storeWith().change("install", [NAME], { packages });
   beforeEach(() => {
+    vi.clearAllMocks();
     setup(root);
     writeFileSync(join(root, ".env"), `${env()}RELEASE=${OLD}\n`);
   });
 
   it("is built under a name of its own, after a backup, then replaces the store", async () => {
-    await storeWith().install("install", NAME, packages);
+    await install();
     expect(env()).toMatch(new RegExp(`^RELEASE=${OLD}-[0-9a-f]{12}$`, "m"));
-    expect(
-      server.that("export", " build ", " up ", "git checkout").map((line) => line.split(" ")[1]),
-    ).toEqual(["compose", "compose", "compose"]);
-    expect(backups()).toHaveLength(1);
-    expect(existsSync(file())).toBe(true);
+    expect(server.that("export", " build ", " up ", "git checkout")).toEqual([
+      "docker compose run --rm -T backup export databases",
+      "docker compose --profile backup build backend storefront backup",
+      "docker compose up --detach --remove-orphans",
+    ]);
+    expect(backups()).toEqual([expect.stringMatching(/-modules$/)]);
+    expect(existsSync(join(root, FILE))).toBe(true);
+    expect(dispose).toHaveBeenCalledTimes(1);
   });
 
   it("goes away when the store does not start with it", async () => {
     server.failing = ["docker compose up"];
-    await expect(storeWith().install("install", NAME, packages)).rejects.toThrow(
-      "previous version again",
-    );
-    expect(existsSync(file())).toBe(false);
+    await expect(install()).rejects.toThrow(/^The change failed: .+ previous version again\.$/);
+    expect(existsSync(join(root, FILE))).toBe(false);
     expect(env()).toMatch(new RegExp(`^RELEASE=${OLD}$`, "m"));
     expect(server.that(" up ")).toHaveLength(2);
   });
 
-  it("does not stop the store when it cannot be built", async () => {
+  it("does not stop the store when it cannot be downloaded or built", async () => {
     server.failing = ["docker compose --profile backup build"];
-    await expect(storeWith().install("install", NAME, packages)).rejects.toThrow("Nothing changed");
-    expect(existsSync(file())).toBe(false);
-    await expect(storeWith().install("update", NAME, packages)).rejects.toThrow("Nothing changed");
-    expect(server.that(" up ")).toEqual([]);
+    await expect(install()).rejects.toThrow("Nothing changed");
+    expect(existsSync(join(root, FILE))).toBe(false);
+    server.commands.length = 0;
+    packages.prepare.mockRejectedValueOnce(new CommandError("npm did not answer."));
+    await expect(install()).rejects.toThrow("npm did not answer");
+    expect(server.that("export", " up ")).toEqual([]);
+  });
+
+  it("saves and builds nothing when everything is already right", async () => {
+    packages.prepare.mockResolvedValueOnce({ names: [], apply: vi.fn(), dispose });
+    await storeWith().change("update", [NAME], { packages, isLenient: true });
+    expect(packages.prepare).toHaveBeenCalledWith("update", [NAME], true);
+    expect(server.commands).toEqual([]);
+    expect(dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it("never takes away what the store works with", async () => {
+    server.used = "local/modules/email-post\nlocal/themes/linen";
+    const remove = (...names: string[]) => storeWith().change("remove", names, { packages });
+    await expect(remove("module-payment-stripe", NAME)).rejects.toThrow("turn it off");
+    await expect(remove("theme-linen")).rejects.toThrow("choose another theme");
+    expect(packages.prepare).not.toHaveBeenCalled();
+    await remove("module-payment-stripe");
+    expect(packages.prepare).toHaveBeenCalledTimes(1);
   });
 
   it("is refused when the images are built elsewhere", async () => {
     writeFileSync(join(root, ".env"), env().replace("IMAGE_PREFIX=", "IMAGE_PREFIX=ghcr.io/a/b"));
-    await expect(storeWith().install("install", NAME, packages)).rejects.toThrow("built elsewhere");
+    await expect(install()).rejects.toThrow("built elsewhere");
     expect(server.commands).toEqual([]);
+  });
+
+  it("needs a store on this server", async () => {
+    expect(await storeWith().isDeployed()).toBe(false);
+    server.volumes = "store_postgres";
+    expect(await storeWith().isDeployed()).toBe(true);
+    rmSync(join(root, ".env"));
+    expect(await storeWith().isDeployed()).toBe(false);
   });
 });
 
@@ -492,6 +650,41 @@ describe("a restoration", () => {
     await storeWith({ MODULER_REPLACE_STORE: "store.localhost" }).restore(name);
     expect(server.that("import")).toEqual(["docker compose run --rm -T backup import"]);
     expect(backups().some((other) => other.endsWith("-restore"))).toBe(true);
+  });
+
+  describe("on a server without the modules of the backup", () => {
+    const FILE = "local/modules/email-post/package.json";
+    const ABOUT = JSON.stringify({ name: "@modulerjs/module-email-post", version: "1.0.0" });
+    const latest = () =>
+      storeWith({ RESTIC_REPOSITORY: "s3:bucket", MODULER_RESTORE: "latest" }).deploy();
+    beforeEach(() => {
+      setup(root);
+      server.nightly = { [FILE]: ABOUT };
+    });
+
+    it("takes them from the backup, and builds the store with them before it starts", async () => {
+      await latest();
+      expect(readFileSync(join(root, FILE), "utf8")).toBe(ABOUT);
+      const steps = server.that("backup code", "package-lock-only", " build ", " import ", " up ");
+      expect(steps.map((line) => / code|lock-only| build | import | up /.exec(line)![0])).toEqual([
+        " build ",
+        " code",
+        "lock-only",
+        " build ",
+        " import ",
+        " up ",
+      ]);
+    });
+
+    it("keeps those that it has, and gives up before the data when npm refuses", async () => {
+      server.failing = ["npm install"];
+      await expect(latest()).rejects.toThrow("npm install");
+      expect(existsSync(join(root, FILE))).toBe(false);
+      expect(server.that(" import ")).toEqual([]);
+      write(root, FILE, "{}");
+      await latest();
+      expect(readFileSync(join(root, FILE), "utf8")).toBe("{}");
+    });
   });
 
   it.each(["../../etc", "missing"])("refuses the backup %j", async (name) => {

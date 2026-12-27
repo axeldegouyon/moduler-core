@@ -10,7 +10,7 @@ You need Node.js 22.23.4 or later, Docker, and a repository of your own: open `m
 
 ```sh
 npm ci
-npm run setup      # writes .env, with random secrets
+npm run setup      # writes .env, with random secrets, and downloads the first theme and the modules you choose
 npm run services   # starts PostgreSQL in Docker
 npm run migrate
 npm run configure  # settings, regions, languages, drafts of the pages, public key
@@ -20,7 +20,7 @@ npm run dev
 
 The storefront is on <http://localhost:3000> and the admin on <http://localhost:9000/app>. Orders are placed without money.
 
-Each service has a [sandbox](modules.md#sandboxes) for development, which you turn on in the admin, under **Configuration**, **Modules**. With the one of the emails, those of the store are pages in `apps/backend/.sandbox/emails`.
+Each service has a [sandbox](modules.md#sandboxes) for development, which `npm run setup` offers and which you turn on in the admin, under **Configuration**, **Modules**. With the one of the emails, those of the store are pages in `apps/backend/.sandbox/emails`.
 
 Create your account, then set up a second factor in your profile: the admin stays closed without one.
 
@@ -41,7 +41,7 @@ Everything is in the admin, and shows in the store at once:
 | Regions with their currency and VAT, languages, theme | **Configuration**, **Regions and theme** |
 | Payments, emails, analytics and the other services | **Configuration**, **Modules**. See [Modules](modules.md) |
 | Legal pages, articles, texts of the home page and of the product page, pictures | **Content**. See [Pages, blog and pictures](pages.md) |
-| Products, categories, bundles, prices, safety information | **Products**, or a [catalog file](#import-a-catalog) |
+| Products, categories, bundles, prices, safety information | **Products**, or [import a file](import-export.md) |
 
 Only the design is code: colours, fonts, header, layouts. See [Themes](themes.md).
 
@@ -51,59 +51,21 @@ The backend and the storefront refuse to start when a secret of `.env` is missin
 
 **Before you open**, publish the legal pages. A new store has drafts of them with a sample text: complete them, and have them checked by counsel. **Pages and blog** says which ones are missing.
 
-### Import a catalog
-
-Write your products in `local/catalog.json`, with your pictures next to it. Git ignores `local/`: a private catalog stays on your computer.
-
-```json
-{
-  "categories": [
-    {
-      "handle": "mugs",
-      "name": "Mugs",
-      "translations": { "fr": { "name": "Tasses" } }
-    }
-  ],
-  "products": [
-    {
-      "handle": "stoneware-mug",
-      "title": "Stoneware mug",
-      "description": "Holds 300 ml.",
-      "categories": ["mugs"],
-      "images": ["images/mug.webp"],
-      "variants": [{ "sku": "MUG-1", "title": "Slate", "weightG": 350, "prices": { "eur": 18 } }],
-      "translations": { "fr": { "title": "Tasse en grès", "description": "Contient 300 ml." } }
-    }
-  ]
-}
-```
-
-```sh
-npm run import -- local/catalog.json
-```
-
-The [sample catalog](../../packages/store-testkit/demo/catalog.json) shows every field: options, bundles, prices by quantity, safety information.
-
-Running it again changes only what differs, by handle and SKU. On a server, `local/` is available to the `migrate` container:
-
-```sh
-docker compose run --rm migrate medusa exec ./src/scripts/import.js local/catalog.json
-```
-
 ### Test the store
 
 ```sh
+npm run add module-payment-sandbox module-analytics-sandbox module-supplier-sandbox
 npx @modulerjs/store-testkit
 ```
 
-It builds the store, starts it on ports 3100 and 9100 with sample products, and tests it in a browser: a purchase, a withdrawal, accessibility, speed. It uses a database of its own, on the server of `DATABASE_URL`, and none of the outside services of `.env`. At the end it deletes this database and the pages it built, so nothing of the test reaches your store. When a test fails, it says where the logs are.
+The tests use these sandboxes. The second command builds the store, starts it on ports 3100 and 9100 with sample products, and tests it in a browser: a purchase, a withdrawal, accessibility, speed. It uses a database of its own, on the PostgreSQL server of the store, and none of the outside services of `.env`. At the end it deletes this database and the pages it built, so nothing of the test reaches your store. When a test fails, it says where the logs are.
 
 ### Sell by subscription
 
 1. In the admin, under **Store settings**, turn **Subscriptions** on. They need [Stripe](#3-take-real-payments), which saves the customer's card.
 2. On the page of a product in the admin, open **Subscription**, tick **Offer this product by subscription** and give its intervals in days, such as `14, 30, 45`. Each product has its own, and each interval must be longer than the notice before a charge, 3 days by default.
 
-In a catalog file, the same list is `"subscriptionIntervalsDays": [14, 30, 45]`. A product without it is sold once only, and an import replaces what was chosen in the admin.
+In [a file to import](import-export.md), the same list is `"subscriptionIntervalsDays": [14, 30, 45]`. A product without it is sold once only, and an import replaces what was chosen in the admin.
 
 **When you remove an interval**, or stop the subscriptions to a product, the customers who have it receive one more delivery, then their subscription ends. The email before that delivery tells them. They can keep the subscription by choosing an interval that the product still has.
 
@@ -113,7 +75,7 @@ The terms of sale of the starter have a sample section about subscriptions: have
 
 ## 3. Take real payments
 
-1. In the admin, under **Configuration**, **Modules**, set up **Stripe**, **PayPal** or both, with the keys of your account.
+1. Install [the module](modules.md#add-update-or-remove-a-module) of Stripe, of PayPal or both. In the admin, under **Configuration**, **Modules**, set them up with the keys of your account.
 2. Create the webhooks at the providers. The page of the modules shows their addresses:
 
 | Provider | Address | Events |

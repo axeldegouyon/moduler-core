@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/** @param store A folder of `fixtures/`. @returns What the built command answers and shows. */
+/** @param store A store, or a theme, of `fixtures/`. @returns What the built command answers and shows. */
 function run(store: string): { status: number | null; output: string } {
   const root = join(import.meta.dirname, "..");
   const { status, stdout, stderr } = spawnSync(
@@ -34,6 +34,12 @@ describe("the command", () => {
       expect(output).toContain(rule);
     }
     expect(output).not.toContain("FAIL  the theme hasty > lists the products");
+  });
+
+  it("checks one theme alone", () => {
+    const { status, output } = run("complete/local/themes/plain");
+    expect(output).not.toContain("FAIL");
+    expect(status).toBe(0);
   });
 
   it("says when there is no theme", () => {

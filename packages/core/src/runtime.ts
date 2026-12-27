@@ -2,6 +2,7 @@ import { container as rootContainer } from "@medusajs/framework";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import type { ContactResolver, EventSink, InstalledModule, StoreConfig } from "@modulerjs/config";
+import { THEMES_FOLDER } from "@modulerjs/config/theme";
 import { MarketingSink } from "./adapters/marketing-sink";
 import { OrderEmailSink } from "./adapters/order-email-sink";
 import { ACCOUNTS_MODULE } from "./modules/accounts";
@@ -121,9 +122,9 @@ type Env = Readonly<Record<string, string | undefined>>;
 export interface ModulerPluginOptions {
   /** The host name customers type. */
   domain: string;
-  /** The modules that the store has in `modules/`. */
+  /** The modules that the store has in `local/modules/`. */
   modules?: readonly InstalledModule[];
-  /** The themes that the store has in `themes/`, by name. */
+  /** The themes that the store has in `local/themes/`, by name. */
   themes?: Readonly<Record<string, StoreTheme>>;
 }
 
@@ -171,7 +172,7 @@ function installationOf(container: MedusaContainer): Installation {
 /**
  * Gather the modules of a store.
  *
- * @param modules Those of its `modules/` folder.
+ * @param modules Those of its `local/modules/` folder.
  * @param domain The host name customers type.
  * @param env Where the secrets of the server are read.
  * @returns The registry.
@@ -529,7 +530,11 @@ function buildRuntime(
       logger,
       applySetup,
     }),
-    installer: new Installer(env.INSTALLER_FOLDER || undefined),
+    installer: new Installer({
+      folder: env.INSTALLER_FOLDER || undefined,
+      used: [...modules.activeFolders(state), `${THEMES_FOLDER}/${config.theme}`],
+      alerts,
+    }),
     setup: new SetupDesk({
       container,
       store: settings,

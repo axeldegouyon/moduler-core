@@ -18,12 +18,22 @@ afterEach(() => rmSync(root, { recursive: true }));
 describe("a store for the tests", () => {
   const options = { log: () => undefined, env: {} };
 
-  it("asks for a database server", () => {
-    expect(() => new TestStore({ root, ...options })).toThrow("Set DATABASE_URL");
+  it("names the theme and the modules that it lacks", async () => {
+    write("local/modules/payment-sandbox/package.json", "{}");
+    const env = { DATABASE_URL: "postgres://nobody@127.0.0.1:1/shop" };
+    const store = new TestStore({ root, ...options, env });
+    await expect(store.open()).rejects.toThrow(
+      "npm run add theme-linen module-analytics-sandbox module-supplier-sandbox",
+    );
+    await store.remove();
   });
 
   it("leaves the build of the developer when the database does not answer", async () => {
     write("apps/storefront/.next/BUILD_ID", "1");
+    write("local/themes/plain/index.ts", "");
+    for (const family of ["payment", "analytics", "supplier"]) {
+      write(`local/modules/${family}-sandbox/package.json`, "{}");
+    }
     const server = createServer((socket) => socket.destroy()).listen(0, "127.0.0.1");
     await once(server, "listening");
     const host = `127.0.0.1:${(server.address() as AddressInfo).port}`;

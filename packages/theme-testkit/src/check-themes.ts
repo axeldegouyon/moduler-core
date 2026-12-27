@@ -1,6 +1,7 @@
+import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { listThemes } from "@modulerjs/config/theme";
+import { basename, join, resolve } from "node:path";
+import { listThemes, THEMES_FOLDER } from "@modulerjs/config/theme";
 import { startVitest } from "vitest/node";
 import type { ViteUserConfig } from "vitest/config";
 
@@ -14,17 +15,24 @@ declare module "vitest" {
 /** What the themes and the checks must share with the store: two copies of React break each other. */
 const SHARED = ["react", "react-dom", "next", "@modulerjs/storefront", "@modulerjs/languages"];
 
+/** @param root A theme, or a store. @returns The theme, or every theme of the store. */
+function themesOf(root: string): { name: string; folder: string }[] {
+  if (existsSync(join(root, "theme.css")))
+    return [{ name: basename(root).replace(/^theme-/, ""), folder: root }];
+  return listThemes(root).map((name) => ({ name, folder: join(root, THEMES_FOLDER, name) }));
+}
+
 /**
- * Run the checks on every theme of a store, and show their result in the terminal.
+ * Run the checks on a theme, or on every theme of a store, and show their result in the terminal.
  *
- * @param folder The root of the store, with its packages installed.
+ * @param folder The theme, or the root of the store, with its packages installed.
  * @returns Whether every theme passes.
- * @throws {Error} If the store has no theme.
+ * @throws {Error} If there is no theme.
  */
 export async function checkThemes(folder: string): Promise<boolean> {
   const root = resolve(folder);
-  const themes = listThemes(root).map((name) => ({ name, folder: join(root, "themes", name) }));
-  if (themes.length === 0) throw new Error(`No theme in ${join(root, "themes")}`);
+  const themes = themesOf(root);
+  if (themes.length === 0) throw new Error(`No theme in ${join(root, THEMES_FOLDER)}`);
   const checks = join(import.meta.dirname, "checks");
   const config: ViteUserConfig = {
     root,

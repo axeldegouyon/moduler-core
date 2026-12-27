@@ -12,19 +12,19 @@ describe("the themes of a store", () => {
   it("are the folders that hold one", () => {
     expect(listThemes(root)).toEqual([]);
     for (const name of ["linen", "atelier", "notes"]) {
-      mkdirSync(join(root, "themes", name), { recursive: true });
+      mkdirSync(join(root, "local/themes", name), { recursive: true });
     }
     for (const name of ["linen", "atelier"])
-      writeFileSync(join(root, "themes", name, "index.ts"), "");
+      writeFileSync(join(root, "local/themes", name, "index.ts"), "");
     expect(listThemes(root)).toEqual(["atelier", "linen"]);
-    expect(themeFolder(root, "linen")).toBe(join(root, "themes/linen"));
+    expect(themeFolder(root, "linen")).toBe(join(root, "local/themes/linen"));
   });
 
   it("are named when the config asks for another one", () => {
-    expect(() => themeFolder(root, "linen")).toThrow("themes/ has: none");
-    mkdirSync(join(root, "themes/linen"), { recursive: true });
-    writeFileSync(join(root, "themes/linen/index.ts"), "");
-    expect(() => themeFolder(root, "linnen")).toThrow('"linnen", but themes/ has: linen');
-    expect(() => themeFolder(root, "../linen")).toThrow("themes/ has: linen");
+    expect(() => themeFolder(root, "linen")).toThrow("local/themes/ has: none");
+    mkdirSync(join(root, "local/themes/linen"), { recursive: true });
+    writeFileSync(join(root, "local/themes/linen/index.ts"), "");
+    expect(() => themeFolder(root, "linnen")).toThrow('"linnen", but local/themes/ has: linen');
+    expect(() => themeFolder(root, "../linen")).toThrow("local/themes/ has: linen");
   });
 });

@@ -1,8 +1,10 @@
 type Env = Readonly<Record<string, string | undefined>>;
 
+/** The PostgreSQL that `npm run services` starts, for a store without a server of its own. */
+const LOCAL_DATABASE_URL = "postgres://medusa:medusa@localhost:5442/medusa";
+
 /** What a store cannot start without. Everything else is in its database. */
 const REQUIRED = [
-  "DATABASE_URL",
   "JWT_SECRET",
   "COOKIE_SECRET",
   "MODULER_SIGNING_SECRET",
@@ -48,4 +50,19 @@ export function storeDomain(env: Env): string {
     throw new EnvironmentError(["STORE_DOMAIN: must be a host name without protocol"]);
   }
   return domain;
+}
+
+/**
+ * Get the address of the database, for the backend.
+ *
+ * @param address The one of the environment, if any.
+ * @returns It, or the one that `npm run services` starts.
+ */
+export function databaseUrl(address: string | undefined): string {
+  if (!address) return LOCAL_DATABASE_URL;
+  const url = new URL(address);
+  // `require` means "encrypted" for PostgreSQL, whose tools make the backups. The driver of Node
+  // also refuses a certificate that no public authority signed, which most providers have.
+  if (url.searchParams.get("sslmode") === "require") url.searchParams.set("uselibpqcompat", "true");
+  return url.href;
 }

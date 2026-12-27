@@ -8,10 +8,18 @@ const isEmail = (text: string) =>
 const isCountry = (text: string) =>
   /^[a-z]{2}$/.test(text) ? undefined : "Write the two letters of a country, such as fr.";
 const isPort = (text: string) => (/^\d{2,5}$/.test(text) ? undefined : "Write a port number.");
-const startsWith = (prefix: string) => (text: string) =>
-  text.startsWith(prefix) ? undefined : `It starts with ${prefix}.`;
 const isLanguage = (text: string) =>
   /^[a-z]{2}(-[A-Z]{2})?$/.test(text) ? undefined : "Write a language, such as en or fr-BE.";
+
+/** @param address The address of a database. @returns Why a container cannot use it, if so. */
+export function databaseProblem(address: string): string | undefined {
+  if (!/^postgres(ql)?:/.test(address) || !URL.canParse(address)) {
+    return "It is like postgres://user:password@db.example.com:5432/store.";
+  }
+  // The brackets are those of an IPv6 address.
+  if (!/^(localhost|127\..*|\[::1\])$/.test(new URL(address).hostname)) return undefined;
+  return "A container cannot reach localhost: write the name of the server, or leave it empty for the PostgreSQL of Docker.";
+}
 
 /** What a new store starts with, in its database. The admin changes all of it after. */
 export interface FirstAnswers {
@@ -76,11 +84,11 @@ export class Questions {
 
   /** Where the store keeps its data. */
   async database(): Promise<void> {
-    await this.#text("EXTERNAL_DATABASE_URL", {
-      label: "Address of another PostgreSQL server (empty: one in Docker, on this server)",
+    await this.#text("DATABASE_URL", {
+      label: "Address of your own PostgreSQL server (empty: one in Docker, on this server)",
       isSecret: true,
       isOptional: true,
-      check: startsWith("postgres"),
+      check: databaseProblem,
     });
   }
 

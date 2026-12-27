@@ -38,12 +38,12 @@ For a supplier without a module: add a supplier with the module **By hand**, and
 
 ## Connect a supplier
 
-A supplier is a [module](modules.md#write-a-module) of the family `supplier`. Its code is one class that implements `SupplierGateway`. `modules/supplier-sandbox` is one that is not real, and its code is an example.
+A supplier is a [module](modules.md#write-a-module) of the family `supplier`. Its code is one class that implements `SupplierGateway`. `local/modules/supplier-sandbox` is one that is not real, and its code is an example.
 
 ### 1. Write the module
 
 ```ts
-// modules/supplier-sample/src/index.ts
+// local/modules/supplier-sample/src/index.ts
 import { defineModule, z } from "@modulerjs/config";
 
 export default defineModule({
@@ -56,7 +56,7 @@ export default defineModule({
 ```
 
 ```ts
-// modules/supplier-sample/src/server.ts
+// local/modules/supplier-sample/src/server.ts
 import { defineServer } from "@modulerjs/config";
 import { SampleSupplier } from "./adapter.ts";
 import sample from "./index.ts";
@@ -110,7 +110,7 @@ describe("supplier contract", () => {
 
 1. In **Configuration**, **Modules**, turn the module on.
 2. In **Shipping and suppliers**, turn **External supplier** on and add the supplier: its module, its name, the country it ships from, its account and its keys. It gets no order yet.
-3. Map the products on the same page: each variant needs the supplier's SKU and cost, by hand or from a CSV. A catalog file maps them to the active supplier.
+3. Map the products on the same page: each variant needs the supplier's SKU and cost, by hand or from a CSV. [An imported file](import-export.md) maps them to the active supplier.
 4. **Activate** it. The store reads its shipping rates and its stock first. Nothing changes when a key, a rate or a product of the current supplier is missing.
 
 A delivery method without a rate for a country and a weight is not offered. The callbacks of the supplier go to the address that the page of the modules shows. Without callbacks, orders are read every two hours.

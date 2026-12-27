@@ -22,7 +22,7 @@ In the admin, **Configuration**, **Regions and theme**, **Languages**:
 | Pages, guides and legal texts | The admin, **Content**, **Pages and blog** |
 | Home page, blog, product page | The admin, **Content**, **Shop texts** |
 | Emails | The admin, **Content**, **Emails** |
-| Products, categories and options | The admin, or the catalog file |
+| Products, categories and options | The admin, or [a file to import](import-export.md) |
 | Small texts: cart, checkout, account, errors | `@modulerjs/languages`, in Moduler. A store does not change them |
 | Pages of Moduler in the admin | `@modulerjs/languages`, in Moduler |
 
@@ -51,4 +51,4 @@ The emails have no plural forms: write sentences that work with any number.
 
 **Right to left.** The page takes its direction from its language, and the theme uses sides that turn with it (`margin-inline-start`, never `margin-left`).
 
-**Fonts.** The theme uses the fonts of the visitor's device, which cover every script. If you add your own in `themes/linen/styles/tokens.css`, keep the others after it.
+**Fonts.** The theme uses the fonts of the visitor's device, which cover every script. If you add your own in `local/themes/linen/styles/tokens.css`, keep the others after it.

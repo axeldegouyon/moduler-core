@@ -109,7 +109,10 @@ export type ModuleServer<Family extends ModuleFamily = ModuleFamily> = (
   context: ModuleContext,
 ) => ModuleAdapters[Family];
 
-/** A module that a store has in its `modules/` folder. */
+/** Where a store has its modules. */
+export const MODULES_FOLDER = "local/modules";
+
+/** A module that a store has in its `local/modules/` folder. */
 export interface InstalledModule<Family extends ModuleFamily = ModuleFamily> {
   definition: ModuleDefinition<Family>;
   /** Missing when it only runs in the browser. */
@@ -250,7 +253,7 @@ export function findModule(
 }
 
 /**
- * Name the folder of a module, in the `modules/` folder of a store: `payment-paypal`, or
+ * Name the folder of a module, in the `local/modules/` folder of a store: `payment-paypal`, or
  * `analytics-google-tag` for the analytics module "googleTag".
  *
  * @param module Its family and its name.

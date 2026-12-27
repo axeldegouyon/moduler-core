@@ -1,10 +1,20 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { closeSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
+import { databaseUrl } from "@modulerjs/config";
+import { listThemes } from "@modulerjs/config/theme";
 import { Client } from "pg";
 import { commandOf, run } from "./run.js";
 import { SAMPLES_SCRIPT } from "./samples.js";
@@ -22,9 +32,12 @@ const SECRETS = [
   "STOREFRONT_REVALIDATE_SECRET",
 ];
 
+/** The modules that the tests use, by the names of their folders. */
+const SANDBOXES = ["payment-sandbox", "analytics-sandbox", "supplier-sandbox"];
+
 /**
  * What the operator of this store answered: four languages, and none of the outside services. The
- * sandboxes of `modules/` stand for some of them.
+ * sandboxes of `local/modules/` stand for some of them.
  */
 const ANSWERS = {
   setup: { locales: ["en", "fr", "es", "de"] },
@@ -65,16 +78,13 @@ export class TestStore {
 
   /**
    * @param options The store, and who hears of the progress.
-   * @throws {Error} If no database server is known.
    */
   constructor({ root, log, env = process.env }: TestStoreOptions) {
     this.#root = root;
     this.#backend = join(root, "apps/backend/.medusa/server");
     this.#log = log;
     const file = readEnvFile(join(root, ".env"));
-    const address = env.DATABASE_URL || file.DATABASE_URL;
-    if (!address) throw new Error("Set DATABASE_URL, or write it in .env with npm run setup");
-    const url = new URL(address);
+    const url = new URL(databaseUrl(env.DATABASE_URL || file.DATABASE_URL));
     const name = `${url.pathname.slice(1)}_testkit`;
     url.pathname = "/postgres";
     // This database is always there, even before the one of the store is created.
@@ -100,9 +110,19 @@ export class TestStore {
   /**
    * Build the store, fill its database and start it.
    *
-   * @throws If a step fails; the message ends with what the step wrote.
+   * @throws If the store lacks a theme or a sandbox that the tests use, or a step fails; the message ends with what the step wrote.
    */
   async open(): Promise<void> {
+    const missing = SANDBOXES.filter(
+      (name) => !existsSync(join(this.#root, "local/modules", name)),
+    );
+    const names = missing.map((name) => `module-${name}`);
+    if (listThemes(this.#root).length === 0) names.unshift("theme-linen");
+    if (names.length > 0) {
+      throw new Error(
+        `The tests need what the store does not have: npm run add ${names.join(" ")}`,
+      );
+    }
     for (const port of [BACKEND_PORT, STOREFRONT_PORT]) {
       if (await isTaken(port)) throw new Error(`Port ${port} is in use: stop what runs on it`);
     }

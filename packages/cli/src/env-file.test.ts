@@ -23,6 +23,13 @@ describe("EnvFile", () => {
     expect(env.defined()).not.toContain("LABEL");
   });
 
+  it("removes a variable with the comment that explains it", () => {
+    const env = new EnvFile("A=1\n# B is\n# old.\nB=2\n# C=3\nB=4\nD=5\n");
+    env.remove("B");
+    env.remove("missing");
+    expect(env.toString()).toBe("A=1\n# C=3\nD=5\n");
+  });
+
   it("sets a value where the file shows it, and keeps the rest", () => {
     const env = new EnvFile(TEXT);
     env.set("LABEL", "Harbour & Co");

@@ -1,4 +1,14 @@
-import type { z } from "zod";
+import { z } from "zod";
+
+/** A text that says something. */
+export const text = z.string().trim().min(1);
+/** The path of a picture, from the folder of the file that names it. */
+export const imagePath = z
+  .string()
+  .regex(
+    /^(?!.*\.\.)[\w-][\w./-]*\.(avif|gif|jpe?g|png|webp)$/i,
+    "must be an address, or the path of a picture next to the file",
+  );
 
 /** The parts of a Zod schema that say what a value is. */
 export interface SchemaDefinition {

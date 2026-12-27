@@ -28,7 +28,7 @@ rectangle "Outside the server (TB1: untrusted input)" #FFF3E0 {
 
 rectangle "Store repo" #F3E5F5 {
   component "Store views (Next.js) and themes\nproduct page: server rendered, cached,\ndrawn again when the product changes\nstock and cart: never cached" as V
-  component "modules/\none folder per outside service,\nturned on in the admin" as MODS
+  component "local/modules/\none folder per outside service,\nturned on in the admin" as MODS
 }
 
 rectangle "Presentation" #E3F2FD {

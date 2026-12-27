@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { catalogSeedSchema, translationFor } from "./catalog.js";
+import { translationFor } from "./catalog.js";
+import { storeFileSchema } from "./store-file.js";
 
 const variant = (sku: string, over = {}) => ({
   sku,
@@ -15,9 +16,9 @@ const product = (handle: string, variants: object[], over = {}) => ({
   ...over,
 });
 const problems = (seed: unknown) =>
-  catalogSeedSchema.safeParse(seed).error?.issues.map((issue) => issue.path.join(".")) ?? [];
+  storeFileSchema.safeParse(seed).error?.issues.map((issue) => issue.path.join(".")) ?? [];
 
-describe("catalogSeedSchema", () => {
+describe("the products of a file", () => {
   it("accepts typed attributes and a bundle without a weight", () => {
     const seed = {
       attributes: [{ key: "materials", label: "Materials", type: "list" }],

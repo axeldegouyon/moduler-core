@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catalogSeedSchema } from "./catalog.js";
+import { storeFileSchema } from "./store-file.js";
 import { SUBSCRIPTION_INTERVALS_KEY, subscriptionIntervalsOf } from "./subscriptions.js";
 
 const of = (value: unknown) => subscriptionIntervalsOf({ [SUBSCRIPTION_INTERVALS_KEY]: value });
@@ -38,15 +38,13 @@ describe("subscriptions in a catalog", () => {
   });
 
   it("are chosen per product, and off by default", () => {
-    const [product] = catalogSeedSchema.parse(seed({})).products;
+    const [product] = storeFileSchema.parse(seed({})).products;
     expect(product!.subscriptionIntervalsDays).toEqual([]);
-    const [other] = catalogSeedSchema.parse(seed({ subscriptionIntervalsDays: [30, 14] })).products;
+    const [other] = storeFileSchema.parse(seed({ subscriptionIntervalsDays: [30, 14] })).products;
     expect(other!.subscriptionIntervalsDays).toEqual([14, 30]);
   });
 
   it("refuse an interval that is not a number of days", () => {
-    expect(catalogSeedSchema.safeParse(seed({ subscriptionIntervalsDays: [0] })).success).toBe(
-      false,
-    );
+    expect(storeFileSchema.safeParse(seed({ subscriptionIntervalsDays: [0] })).success).toBe(false);
   });
 });

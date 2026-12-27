@@ -14,7 +14,7 @@ import {
 } from "@modulerjs/storefront/server";
 import { screen, within } from "@testing-library/dom";
 import { readFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { clear, render } from "./render.js";
@@ -170,7 +170,7 @@ function stylesOf(file: string): string {
   );
 }
 
-describe.each(inject("themes"))("the theme $name", ({ folder }) => {
+describe.each(inject("themes"))("the theme $name", ({ name, folder }) => {
   let theme: Theme<string>;
   beforeAll(async () => {
     unknown.clear();
@@ -181,7 +181,8 @@ describe.each(inject("themes"))("the theme $name", ({ folder }) => {
 
   it("says its name, its version and the Moduler that it works with", () => {
     const about = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as ThemePackage;
-    expect(about.name).toBe(`@modulerjs/theme-${basename(folder)}`);
+    // The scope belongs to the themes of npm; one of the store has the name of its folder.
+    expect([name, `@modulerjs/theme-${name}`]).toContain(about.name);
     expect(about.title).toBeTruthy();
     expect(about.version).toMatch(/^\d+\.\d+\.\d+/);
     expect(about.peerDependencies?.["@modulerjs/storefront"]).toBeTruthy();

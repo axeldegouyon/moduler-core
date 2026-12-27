@@ -9,7 +9,7 @@ import type { TrackingPurpose } from "@modulerjs/config/browser";
 
 /** What the browser part of a module needs. */
 export interface BrowserModule {
-  /** Its folder in `modules/`, where its code is. */
+  /** Its folder in `local/modules/`, where its code is. */
   folder: string;
   settings: Readonly<Record<string, unknown>>;
 }

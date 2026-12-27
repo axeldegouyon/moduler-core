@@ -50,7 +50,7 @@ export interface Storefront {
  * Connect a storefront to its backend.
  *
  * @param options Where the backend is, the storefront's public key, the secret that both share, and
- *   the root of the store, whose `themes/` it reads.
+ *   the root of the store, whose `local/themes/` it reads.
  * @returns What the pages of the store read their data from.
  */
 export function createStorefront(options: {

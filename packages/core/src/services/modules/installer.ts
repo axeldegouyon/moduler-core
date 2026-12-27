@@ -3,16 +3,25 @@ import { readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { MedusaError } from "@medusajs/framework/utils";
 import { z } from "zod";
+import type { OperatorAlerts } from "../alerts/operator-alerts";
 
 /** The service writes its state every ten seconds: after this long, it is not there. */
 const SILENCE_MS = 60_000;
+const HOUR_MS = 3_600_000;
+
+const actionSchema = z.enum(["install", "update", "remove"]);
 
 const stateSchema = z.object({
   seenAt: z.string(),
+  /** The last time npm gave the versions. */
+  checkedAt: z.string().nullable(),
+  /** Whether new versions are installed every night. */
+  isAutomatic: z.boolean(),
   job: z
     .object({
-      action: z.enum(["install", "update"]),
-      name: z.string(),
+      action: actionSchema,
+      names: z.array(z.string()),
+      isAutomatic: z.boolean(),
       status: z.enum(["running", "done", "failed"]),
       startedAt: z.string(),
       finishedAt: z.string().nullable(),
@@ -25,91 +34,169 @@ const stateSchema = z.object({
       folder: z.string(),
       description: z.string(),
       version: z.string().nullable(),
+      /** The last version that goes with this store. */
       latest: z.string().nullable(),
-      state: z.enum(["installed", "changed", "missing", "own", "available"]),
+      /** A later one, which waits for an update of the store. */
+      next: z.string().nullable(),
+      state: z.enum(["installed", "own", "available"]),
     }),
   ),
 });
 type State = z.infer<typeof stateSchema>;
 
+/** What an owner asks for. */
+export const installerRequestSchema = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: actionSchema,
+    names: z.array(z.string().max(200)).min(1).max(50),
+  }),
+  z.strictObject({ action: z.literal("check") }),
+  z.strictObject({ action: z.literal("automatic"), isOn: z.boolean() }),
+]);
+export type InstallerRequest = z.infer<typeof installerRequestSchema>;
+
+/** A theme or a module that the store has or could have. */
+export type StorePackage = State["packages"][number] & {
+  /** Whether the store works with it now: it cannot be removed. */
+  isUsed: boolean;
+  /** Whether {@link Installer.ask} accepts to update it. */
+  canUpdate: boolean;
+};
+
 /** What the admin shows of the themes and the modules, and of the service that installs them. */
-export interface InstallerView extends Pick<State, "job" | "packages"> {
+export interface InstallerView extends Pick<State, "job" | "checkedAt" | "isAutomatic"> {
   /** Whether the service runs on the server. */
   isAvailable: boolean;
   /** Whether a request waits for it. */
   isWaiting: boolean;
+  packages: StorePackage[];
 }
 
-/** What an owner asks for. */
-export interface InstallRequest {
-  action: "install" | "update";
-  name: string;
+interface Dependencies {
+  /** Where the shared folders are; undefined when the server gave none. */
+  folder: string | undefined;
+  /** The folders of the modules that are turned on, and of the theme in use. */
+  used: readonly string[];
+  alerts: Pick<OperatorAlerts, "raise">;
+  now?: () => Date;
 }
+
+const NOTHING: InstallerView = {
+  isAvailable: false,
+  isWaiting: false,
+  checkedAt: null,
+  isAutomatic: false,
+  job: null,
+  packages: [],
+};
 
 /**
- * Asks the service of the server, `moduler installer`, to install a theme or a module. The two
- * only share folders: the store writes a request in one, and can only read the other. So it
+ * Asks the service of the server, `moduler installer`, to change the themes and the modules. The
+ * two only share folders: the store writes a request in one, and can only read the other. So it
  * controls neither the server nor Docker, even when somebody breaks into it.
  */
 export class Installer {
-  /**
-   * @param folder Where the shared folders are; undefined when the server gave none.
-   * @param now The clock.
-   */
-  constructor(
-    private readonly folder: string | undefined,
-    private readonly now: () => Date = () => new Date(),
-  ) {}
+  readonly #now: () => Date;
+
+  /** @param deps The shared folders, and what the store works with. */
+  constructor(private readonly deps: Dependencies) {
+    this.#now = deps.now ?? (() => new Date());
+  }
 
   /** @returns What the service last said, and whether it is there. */
   async view(): Promise<InstallerView> {
-    const nothing = { isAvailable: false, isWaiting: false, job: null, packages: [] };
-    if (!this.folder) return nothing;
-    try {
-      const text = await readFile(join(this.folder, "state", "state.json"), "utf8");
-      const { seenAt, job, packages } = stateSchema.parse(JSON.parse(text));
-      const waiting = await readdir(join(this.folder, "requests"));
-      return {
-        isAvailable: this.now().getTime() - Date.parse(seenAt) < SILENCE_MS,
-        isWaiting: waiting.some((name) => name.endsWith(".json")),
-        job,
-        packages,
-      };
-    } catch {
-      // The service never ran on this server.
-      return nothing;
-    }
+    const state = await this.#read();
+    if (!state) return NOTHING;
+    const { seenAt, checkedAt, isAutomatic, job, packages } = state;
+    return {
+      isAvailable: this.#now().getTime() - Date.parse(seenAt) < SILENCE_MS,
+      isWaiting: await this.#isWaiting(),
+      ...{ checkedAt, isAutomatic, job },
+      packages: packages.map((one) => ({
+        ...one,
+        isUsed: this.deps.used.includes(one.folder),
+        canUpdate: one.state === "installed" && one.latest !== null && one.latest !== one.version,
+      })),
+    };
   }
 
   /**
    * Leave a request to the service.
    *
-   * @param request What to install or update.
-   * @throws {MedusaError} If the service is away or busy, or the store cannot have this.
+   * @param request What to do.
+   * @throws {MedusaError} If the service is away or busy, or the store cannot change like this.
    */
-  async ask({ action, name }: InstallRequest): Promise<void> {
+  async ask(request: InstallerRequest): Promise<void> {
     const { isAvailable, isWaiting, job, packages } = await this.view();
-    if (!this.folder || !isAvailable) {
+    if (!this.deps.folder || !isAvailable) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
         "The installer does not run on the server",
       );
     }
     if (isWaiting || job?.status === "running") {
-      throw new MedusaError(MedusaError.Types.CONFLICT, "Another installation is running");
+      throw new MedusaError(MedusaError.Types.CONFLICT, "The installer is busy");
     }
-    const found = packages.find((one) => one.name === name);
-    const isPossible =
-      action === "install"
-        ? found?.state === "available"
-        : found?.state === "installed" && found.latest !== null && found.latest !== found.version;
-    if (!isPossible) {
-      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `There is nothing to ${action} here`);
+    if ("names" in request) {
+      for (const name of request.names) {
+        const problem = problemOf(
+          request.action,
+          packages.find((one) => one.name === name),
+        );
+        if (problem) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `${name}: ${problem}`);
+      }
     }
     const id = randomUUID();
-    const file = join(this.folder, "requests", `${this.now().getTime()}-${id}`);
-    await writeFile(file, JSON.stringify({ id, action, name }), { mode: 0o644 });
+    const file = join(this.deps.folder, "requests", `${this.#now().getTime()}-${id}`);
+    await writeFile(file, JSON.stringify({ id, ...request }), { mode: 0o644 });
     // The service only looks at names in ".json", so it never reads half of a request.
     await rename(file, `${file}.json`);
   }
+
+  /**
+   * Tell the operators that an update of the night failed: nobody was there to see it. The job that
+   * asks runs every hour, so an older failure already had its alert.
+   */
+  async alertFailure(): Promise<void> {
+    const job = (await this.#read())?.job;
+    if (!job?.isAutomatic || job.status !== "failed") return;
+    const age = this.#now().getTime() - Date.parse(job.finishedAt ?? job.startedAt);
+    if (age > HOUR_MS) return;
+    await this.deps.alerts.raise("moduleUpdateFailed", {
+      names: job.names.join(", "),
+      reason: job.lines.at(-1) ?? "",
+    });
+  }
+
+  /** @returns What the service last wrote; null when it never ran on this server. */
+  async #read(): Promise<State | null> {
+    if (!this.deps.folder) return null;
+    try {
+      const text = await readFile(join(this.deps.folder, "state", "state.json"), "utf8");
+      return stateSchema.parse(JSON.parse(text));
+    } catch {
+      return null;
+    }
+  }
+
+  /** @returns Whether a request is still there. */
+  async #isWaiting(): Promise<boolean> {
+    const names = await readdir(join(this.deps.folder!, "requests")).catch(() => []);
+    return names.some((name) => name.endsWith(".json"));
+  }
+}
+
+/** @param action What an owner wants. @param found The package. @returns Why it cannot be done. */
+function problemOf(
+  action: z.infer<typeof actionSchema>,
+  found: StorePackage | undefined,
+): string | undefined {
+  if (!found) return "there is no such theme or module";
+  if (action === "install") {
+    const isPossible = found.state === "available" && found.latest !== null;
+    return isPossible ? undefined : "there is nothing to install";
+  }
+  if (action === "update") return found.canUpdate ? undefined : "there is nothing to update";
+  if (found.state !== "installed") return "there is nothing to remove";
+  return found.isUsed ? "the store works with it: turn it off first" : undefined;
 }

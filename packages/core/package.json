@@ -91,7 +91,8 @@
     "entryPoints": [
       "src/config/medusa.ts",
       "src/services/store/setup.ts",
-      "src/services/store/import.ts",
+      "src/services/transfer/import.ts",
+      "src/services/transfer/export.ts",
       "src/services/modules/load-modules.ts",
       "src/services/themes/themes.ts"
     ]

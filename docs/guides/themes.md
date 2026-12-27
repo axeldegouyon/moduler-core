@@ -2,11 +2,11 @@
 
 A theme is the design of a store, all in code: header, navigation, footer, colours, fonts, logo, and the layout of each kind of page. The admin chooses the theme, and writes the texts and the home picture that it shows.
 
-The themes are in the store, in `themes/`, one folder each. A new store has one: Linen, plain and light.
+The themes are in the store, in `local/themes/`, one folder each. `npm run setup` and `npm run deploy` download the first one when the store has none: Linen, plain and light.
 
 ## Change the theme
 
-Copy `themes/linen/` under another name first, such as `themes/my-theme/`: the original can then still be [updated](#updates). Give the copy its own `name` and `title` in its `package.json`. Choose it in the admin, then edit its files. `npm run dev` shows each change at once. Start with the colours, the fonts and the spaces, in `styles/tokens.css`:
+Copy `local/themes/linen/` under another name first, such as `local/themes/my-theme/`: the original can then still be [updated](#updates). In the copy, delete `.gitignore`, so that Git keeps your theme, and give `package.json` its own `name` and `title`. Choose it in the admin, then edit its files. `npm run dev` shows each change at once. Start with the colours, the fonts and the spaces, in `styles/tokens.css`:
 
 ```css
 :root {
@@ -18,12 +18,12 @@ The checkout takes the same values. Keep text at a contrast of 4.5:1 or more; [t
 
 ## Choose the theme
 
-In the admin, **Configuration**, **Regions and theme**, **Theme**: the shop and the emails follow at once, without a deployment. Every folder of `themes/` is in the store, so you can come back.
+In the admin, **Configuration**, **Regions and theme**, **Theme**: the shop and the emails follow at once, without a deployment. Every folder of `local/themes/` is in the store, so you can come back.
 
-A new folder needs a deployment first, or a restart of `npm run dev`. To get a theme of Moduler:
+A new folder needs a deployment first, or a restart of `npm run dev`. To get a theme of Moduler, search it [in the admin](operations.md#modules-from-the-admin), or:
 
 ```sh
-npm run add -- theme-linen
+npm run add theme-linen
 ```
 
 `package.json` holds what the admin and npm read:
@@ -169,7 +169,7 @@ export default layout;
 
 A new version of Moduler can give a theme more. It never removes or renames a part, a field or a variable without a new major version, so a theme keeps working.
 
-`npm run update -- theme-linen` replaces Linen with its last version. An update never erases your changes: a theme that you changed is refused, which is why yours has another name. The cart, the checkout and the components are in `@modulerjs/storefront`, and come with its updates.
+`npm run update theme-linen` moves Linen to its last version for your store. An update never erases your changes: a theme that you changed is refused, which is why yours has another name. The cart, the checkout and the components are in `@modulerjs/storefront`, and come with its updates.
 
 ## Tests
 
@@ -180,5 +180,5 @@ npx @modulerjs/theme-testkit   # a few seconds, without a running store
 npx @modulerjs/store-testkit   # about a minute, in a real browser
 ```
 
-- `theme-testkit` checks every folder of `themes/`: each part can be drawn, every variable has a value, the links that the law asks for are there, each text exists in every language of the theme, and the emails show everything they hold.
-- `store-testkit` buys a product, withdraws from the order, and measures accessibility and speed. It makes a temporary database with sample products on the PostgreSQL server of your `.env`, and deletes it at the end. See [Test the store](open-a-store.md#test-the-store).
+- `theme-testkit` checks every folder of `local/themes/`: each part can be drawn, every variable has a value, the links that the law asks for are there, each text exists in every language of the theme, and the emails show everything they hold.
+- `store-testkit` buys a product, withdraws from the order, and measures accessibility and speed. It makes a temporary database with sample products on the PostgreSQL server of the store, and deletes it at the end. See [Test the store](open-a-store.md#test-the-store).

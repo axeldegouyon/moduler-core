@@ -119,11 +119,9 @@ export const fr: AdminTexts = {
   "code.cookies": "Politique de cookies",
   "code.LIVE": "En ligne",
   "code.INCOMPLETE": "Incomplet",
+  "code.PACKAGE_USED": "Utilisé",
   "code.PACKAGE_INSTALLED": "Installé",
-  "code.PACKAGE_CHANGED": "Modifié dans cette boutique",
-  "code.PACKAGE_MISSING": "Dossier absent",
   "code.PACKAGE_OWN": "De cette boutique",
-  "code.PACKAGE_AVAILABLE": "Non installé",
   "code.live": "Réel",
   "code.sandbox": "Test",
   "code.accept": "Accepté",
@@ -940,13 +938,16 @@ export const fr: AdminTexts = {
   "alert.progressNotSaved.text": "Commande fournisseur {id} : {error}",
   "alert.ratesChanged.title": "Les tarifs de livraison du fournisseur ont changé",
   "alert.ratesChanged.text": "{changes}",
+  "alert.moduleUpdateFailed.title": "Une mise à jour automatique a échoué",
+  "alert.moduleUpdateFailed.text":
+    "La boutique fonctionne avec sa version précédente. {names} : {reason}",
 
   "keys.keep": "Déjà enregistrée. Laissez vide pour la garder.",
   "keys.hint": "Gardée chiffrée, et jamais réaffichée.",
   "keys.remove": "Supprimer « {name} »",
 
   "modules.intro":
-    "Les services avec lesquels votre boutique travaille. Activez-en un, et il est utilisé tout de suite.",
+    "Les services avec lesquels votre boutique travaille. Activez-en un, et il est utilisé tout de suite. Vous pouvez en ajouter d’autres en bas de cette page.",
   "modules.module": "Module",
   "modules.empty": "Aucun module de ce type n’est installé.",
   "modules.setUp": "Configurer",
@@ -965,26 +966,36 @@ export const fr: AdminTexts = {
   "modules.webhook.supplier": "Commandes",
   "modules.prepare": "Créer les campagnes",
   "modules.prepared": "Créées : {created}. À démarrer dans le service : {toStart}.",
-  "packages.title": "Thèmes et modules sur le serveur",
+  "packages.title": "Versions et mises à jour",
   "packages.intro":
-    "Les nouvelles versions, et ce que vous pouvez ajouter à la boutique. Une nouvelle version est construite pendant que la boutique fonctionne, et ne la remplace que si elle démarre bien. Activez ensuite un nouveau module ci-dessus, ou choisissez un nouveau thème dans « Régions et thème ».",
+    "Un changement est construit pendant que la boutique fonctionne, après une copie de ses données, et ne la remplace que s’il démarre bien. La boutique peut ne pas répondre pendant quelques secondes.",
   "packages.away":
-    "Pour installer et mettre à jour d’ici, démarrez l’installateur sur le serveur : voir le guide d’exploitation. Sans lui, utilisez « npm run add », « npm run update » et « npm run deploy » sur le serveur.",
+    "Pour installer, mettre à jour et supprimer d’ici, démarrez l’installateur sur le serveur : voir le guide d’exploitation. Sans lui, utilisez-y « npm run add », « npm run update » et « npm run remove », avec les noms des modules.",
   "packages.empty": "Rien n’est installé.",
   "packages.version": "Version",
-  "packages.latest": "Dernière version",
+  "packages.next": "{version}, après une mise à jour de la boutique",
   "packages.install": "Installer",
   "packages.update": "Mettre à jour",
-  "packages.how":
-    "La boutique enregistre d’abord ses données. Elle peut ne pas répondre pendant quelques secondes quand la nouvelle version remplace l’ancienne.",
-  "packages.code": "Code de votre application d’authentification",
-  "packages.codeHint":
-    "Du nouveau code va fonctionner dans votre boutique : nous vérifions encore que c’est vous.",
+  "packages.updateAll": "Tout mettre à jour",
+  "packages.remove": "Supprimer",
+  "packages.removeTitle": "Supprimer {name} ?",
+  "packages.removeText":
+    "Ses réglages restent, pour le jour où vous l’installerez de nouveau. D’ici là, la boutique ne peut plus rembourser les paiements, ni suivre les commandes, qui ont été faits avec lui.",
+  "packages.check": "Vérifier maintenant",
+  "packages.checked": "Dernière vérification : {date}",
+  "packages.automatic": "Mises à jour automatiques",
+  "packages.automaticHint":
+    "Chaque nuit, après une copie des données. Si la nouvelle version ne démarre pas, la précédente revient et vous recevez une alerte. Une version majeure attend votre décision.",
+  "packages.addTitle": "Ajouter un module ou un thème",
+  "packages.search": "Stripe, email, thème…",
+  "packages.noResult": "Rien ne correspond à cette recherche.",
+  "packages.nothingToAdd": "La boutique a déjà tout.",
   "packages.asked": "L’installateur a reçu votre demande",
   "packages.waiting": "Votre demande attend l’installateur.",
   "packages.running": "{name} : en cours",
-  "packages.done": "{name} : dans la boutique. Rechargez cette page pour le voir.",
-  "packages.failed": "{name} : non installé. La boutique fonctionne comme avant.",
+  "packages.done":
+    "{name} : terminé. Activez un nouveau module ci-dessus, ou choisissez un nouveau thème dans « Régions et thème ».",
+  "packages.failed": "{name} : non modifié. La boutique fonctionne comme avant.",
 
   "moduleFamily.payment": "Paiement",
   "moduleFamily.email": "Emails",

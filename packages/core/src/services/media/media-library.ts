@@ -43,11 +43,17 @@ export class MediaLibrary {
   /**
    * Add a picture.
    *
-   * @param input The name and the content of the file, and who sends it.
+   * @param input The name and the content of the file, who sends it, and the id it had in another
+   *   store, if any.
    * @returns The picture.
    * @throws {MedusaError} If the file is too large or is not a photo.
    */
-  async add(input: { name: string; content: Buffer; operatorId: string }): Promise<MediaRecord> {
+  async add(input: {
+    id?: string;
+    name: string;
+    content: Buffer;
+    operatorId: string;
+  }): Promise<MediaRecord> {
     const { content, width, height } = await cleanPhoto(input.content, PICTURE);
     const files = this.container.resolve(Modules.FILE);
     const file = await files.createFiles({
@@ -58,6 +64,7 @@ export class MediaLibrary {
     });
     try {
       const created = await this.store.createMediaFiles({
+        ...(input.id && { id: input.id }),
         file_key: file.id,
         url: file.url,
         name: input.name.slice(0, MAX_NAME),

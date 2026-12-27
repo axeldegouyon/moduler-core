@@ -69,7 +69,7 @@ const built = <T>(file: string): T =>
 export const getRuntime = (container: MedusaContainer) =>
   built<typeof import("../../src/runtime")>("runtime").getRuntime(container);
 const imports = () =>
-  built<typeof import("../../src/services/store/import")>("services/store/import");
+  built<typeof import("../../src/services/transfer/import")>("services/transfer/import");
 
 /** Prepare a store and fill it with a catalog. */
 export async function seedStore(
@@ -78,7 +78,7 @@ export async function seedStore(
   answers: StoreAnswers = {},
 ) {
   const { publishableKey } = await setupStore(container, answers);
-  return { publishableKey, ...(await imports().importCatalog(container, catalog)) };
+  return { publishableKey, ...(await imports().importStore(container, catalog)).products };
 }
 
 /** The settings of the sample store, which has every feature on. */
@@ -103,8 +103,13 @@ export const setupStore = (container: MedusaContainer, answers: StoreAnswers = {
     container,
     { settings: SETTINGS, setup: SETUP, modules: MODULES, ...answers },
   );
-export const importCatalogFile: typeof import("../../src/services/store/import").importCatalogFile =
-  (...args) => imports().importCatalogFile(...args);
+export const importStoreFile: typeof import("../../src/services/transfer/import").importStoreFile =
+  (...args) => imports().importStoreFile(...args);
+export const exportStoreFile: typeof import("../../src/services/transfer/export").exportStoreFile =
+  (...args) =>
+    built<typeof import("../../src/services/transfer/export")>(
+      "services/transfer/export",
+    ).exportStoreFile(...args);
 
 export const operators = () =>
   built<typeof import("../../src/services/store/operator")>("services/store/operator");

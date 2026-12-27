@@ -14,22 +14,24 @@ import {
   Modules,
   ProductStatus,
 } from "@medusajs/framework/utils";
-import { type CatalogSeed, catalogSeedSchema, SUBSCRIPTION_INTERVALS_KEY } from "@modulerjs/config";
+import { type Catalog, SUBSCRIPTION_INTERVALS_KEY } from "@modulerjs/config";
 import type { CatalogPictures, UploadedPictures } from "./catalog-pictures";
 import { CatalogTranslations } from "./catalog-translations";
 import { PRODUCT_INFO_MODULE } from "../../modules/product-info";
 import type ProductInfoModuleService from "../../modules/product-info/service";
 import { assertLeavesNotice } from "../../modules/subscriptions/domain/intervals";
+import { SEO_MODULE } from "../../modules/seo";
+import type SeoModuleService from "../../modules/seo/service";
 import { SUPPLY_MODULE } from "../../modules/supply";
 import type SupplyModuleService from "../../modules/supply/service";
 
 /** Stock given to a variant whose supplier reports none. */
 export const UNLIMITED_STOCK = 1_000_000;
 
-type SeedProduct = CatalogSeed["products"][number];
+type SeedProduct = Catalog["products"][number];
 type SeedVariant = SeedProduct["variants"][number];
 
-interface Targets {
+export interface Targets {
   salesChannelId: string;
   locationId: string;
   shippingProfileId: string;
@@ -41,7 +43,7 @@ interface Targets {
   noticeDays: number;
 }
 
-export interface ImportReport {
+export interface Count {
   created: number;
   updated: number;
 }
@@ -59,7 +61,7 @@ export interface KnownProduct {
   }[];
 }
 
-/** Loads a catalog from its file. Products are matched by handle, variants by SKU. */
+/** Loads the products of a file. They are matched by handle, and their variants by SKU. */
 export class CatalogImport {
   /**
    * @param container Medusa's container.
@@ -75,21 +77,11 @@ export class CatalogImport {
   /**
    * Import a catalog. Running it again with the same content changes nothing.
    *
-   * @param input The seed.
+   * @param seed The catalog.
    * @returns How many products were created and updated.
-   * @throws {MedusaError} If the seed is invalid; the message lists each problem.
+   * @throws {MedusaError} If the store refuses a product.
    */
-  async run(input: unknown): Promise<ImportReport> {
-    const parsed = catalogSeedSchema.safeParse(input);
-    if (!parsed.success) {
-      throw new MedusaError(
-        MedusaError.Types.INVALID_DATA,
-        `Invalid catalog seed:\n${parsed.error.issues
-          .map((issue) => `  - ${issue.path.join(".")}: ${issue.message}`)
-          .join("\n")}`,
-      );
-    }
-    const seed = parsed.data;
+  async run(seed: Catalog): Promise<Count> {
     for (const { subscriptionIntervalsDays } of seed.products) {
       assertLeavesNotice(subscriptionIntervalsDays, this.targets.noticeDays);
     }
@@ -101,7 +93,7 @@ export class CatalogImport {
         product.variants.map((variant) => [variant.sku, variant.weightG ?? 0] as const),
       ),
     );
-    const report: ImportReport = { created: 0, updated: 0 };
+    const report: Count = { created: 0, updated: 0 };
     const isBundle = (product: SeedProduct) =>
       product.variants.some((variant) => variant.components.length > 0);
     // Bundles come last, because they reserve the stock of their components.
@@ -120,7 +112,7 @@ export class CatalogImport {
    * @param categories The categories, in any order.
    * @returns The id of each category, by handle.
    */
-  private async importCategories(categories: CatalogSeed["categories"]) {
+  private async importCategories(categories: Catalog["categories"]) {
     const { data } = await this.query().graph({
       entity: "product_category",
       fields: ["id", "handle"],
@@ -136,11 +128,11 @@ export class CatalogImport {
           `Unknown parent of category ${pending[0].handle}`,
         );
       }
-      const [{ handle, name, description, parent }] = pending.splice(index, 1);
+      const [{ handle, name, description, parent, published, seo }] = pending.splice(index, 1);
       const values = {
         name,
         description,
-        is_active: true,
+        is_active: published,
         parent_category_id: parent ? ids.get(parent)! : null,
       };
       const known = ids.get(handle);
@@ -154,6 +146,7 @@ export class CatalogImport {
         });
         ids.set(handle, result[0].id);
       }
+      await this.importSeo("CATEGORY", ids.get(handle)!, seo);
     }
     return ids;
   }
@@ -170,7 +163,7 @@ export class CatalogImport {
     product: SeedProduct,
     categories: Map<string, string>,
     weights: Map<string, number>,
-  ): Promise<keyof ImportReport> {
+  ): Promise<keyof Count> {
     const existing = await this.findProduct(product.handle);
     const skuToItem = await this.componentItems(product);
     const { urls, uploaded } = await this.pictures.publish(
@@ -252,6 +245,7 @@ export class CatalogImport {
     await this.importStock(product, saved);
     await this.importSupplierProducts(product, saved);
     await this.importProductInfo(product, saved.id);
+    await this.importSeo("PRODUCT", saved.id, product.seo);
     await updateProductsWorkflow(this.container).run({
       input: {
         products: [
@@ -401,6 +395,22 @@ export class CatalogImport {
     }
   }
 
+  /** Save what search engines show, when the file says something of it. */
+  private async importSeo(
+    kind: "PRODUCT" | "CATEGORY",
+    id: string,
+    seo: SeedProduct["seo"],
+  ): Promise<void> {
+    if (!seo) return;
+    const texts = Object.fromEntries(
+      Object.entries(seo).map(([locale, { title = null, description = null }]) => [
+        locale,
+        { title, description },
+      ]),
+    );
+    await this.container.resolve<SeoModuleService>(SEO_MODULE).replace(kind, id, texts);
+  }
+
   /**
    * Find the stock item of each component of a product.
    *
@@ -458,7 +468,7 @@ export class CatalogImport {
 }
 
 /** Option given to a product that has none, because Medusa requires one. */
-const DEFAULT_OPTION = "Default";
+export const DEFAULT_OPTION = "Default";
 
 /** @param variant A seed variant. @returns Its option values. */
 function optionsOf(variant: SeedVariant): Record<string, string> {

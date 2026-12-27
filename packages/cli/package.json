@@ -33,6 +33,12 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --coverage"
   },
+  "dependencies": {
+    "semver": "7.8.6"
+  },
+  "devDependencies": {
+    "@types/semver": "7.8.0"
+  },
   "typedocOptions": {
     "entryPoints": [
       "src/index.ts"
