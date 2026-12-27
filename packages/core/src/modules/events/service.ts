@@ -26,9 +26,7 @@ import {
   WebhookEndpoint,
 } from "./models";
 
-export type OutboxRecord = InferTypeOf<typeof EventOutbox>;
 export type DeliveryRecord = InferTypeOf<typeof EventDelivery>;
-export type EndpointRecord = InferTypeOf<typeof WebhookEndpoint>;
 
 /** Name of the sink that posts to the operator's webhook endpoints. */
 export const WEBHOOK_SINK = "webhook";

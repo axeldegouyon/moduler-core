@@ -1,7 +1,12 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import type { MedusaContainer } from "@medusajs/framework/types";
-import { type StoreFile, type StoreFileInput, storeFileSchema } from "@modulerjs/config";
+import {
+  type StoreFile,
+  type StoreFileInput,
+  type StoreFileKind,
+  storeFileSchema,
+} from "@modulerjs/config";
 import { getRuntime } from "../../runtime";
 import { exportCatalog } from "./catalog-export";
 import { exportCustomers } from "./customers-export";
@@ -32,12 +37,14 @@ const NAMES = {
  *
  * @param container Medusa's container.
  * @param path The path of the JSON file, which must not exist.
+ * @param kind What to write; everything by default.
  * @returns What was written.
  * @throws If the file cannot be written.
  */
 export async function exportStoreFile(
   container: MedusaContainer,
   path: string,
+  kind?: StoreFileKind,
 ): Promise<ExportReport> {
   const target = resolve(path);
   const runtime = await getRuntime(container);
@@ -49,14 +56,14 @@ export async function exportStoreFile(
     S3_BUCKET ? S3_FILE_URL : undefined,
   );
   const leftOut: string[] = [];
+  const isWanted = (one: StoreFileKind) => !kind || kind === one;
+  const media = { store: runtime.pageStore, media: runtime.mediaStore, pictures };
   const content = keepValid(
     {
-      ...(await exportCatalog({ container, supply: runtime.supply, pictures }, leftOut)),
-      ...(await exportPages(
-        { store: runtime.pageStore, media: runtime.mediaStore, pictures },
-        leftOut,
-      )),
-      customers: await exportCustomers(container),
+      ...(isWanted("product") &&
+        (await exportCatalog({ container, supply: runtime.supply, pictures }, leftOut))),
+      ...(isWanted("page") && (await exportPages(media, leftOut))),
+      ...(isWanted("customer") && { customers: await exportCustomers(container) }),
     },
     leftOut,
   );

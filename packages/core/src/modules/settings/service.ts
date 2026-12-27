@@ -158,19 +158,32 @@ export default class SettingsModuleService extends MedusaService({ StoreSetting,
    *
    * @param row The module, with its keys already encrypted.
    * @param turnOff The modules of its family that it replaces, by name.
-   * @param operatorId Who changes it.
+   * @param operatorId Who changes it; null for a command of the server.
    */
-  async saveModule(row: ModuleRow, turnOff: readonly string[], operatorId: string): Promise<void> {
+  async saveModule(
+    row: ModuleRow,
+    turnOff: readonly string[],
+    operatorId: string | null,
+  ): Promise<void> {
     await this.store(async (context) => {
       await this.writeModule(row, operatorId, context);
-      for (const name of turnOff) {
-        await sql(
-          context,
-          "update store_module set is_active = false, updated_by = ?, updated_at = now() where key = ?",
-          [operatorId, keyOf({ family: row.family, name })],
-        );
-      }
+      await this.stopModules(row.family, turnOff, operatorId, context);
     });
+  }
+
+  /**
+   * Turn modules off, and keep their accounts.
+   *
+   * @param family Their family.
+   * @param names Their names.
+   * @param operatorId Who does it; null for a command of the server.
+   */
+  async turnOff(
+    family: ModuleFamily,
+    names: readonly string[],
+    operatorId: string | null,
+  ): Promise<void> {
+    await this.store((context) => this.stopModules(family, names, operatorId, context));
   }
 
   /**
@@ -285,6 +298,22 @@ export default class SettingsModuleService extends MedusaService({ StoreSetting,
     );
   }
 
+  /** Turn modules of a family off, by name. */
+  private async stopModules(
+    family: ModuleFamily,
+    names: readonly string[],
+    operatorId: string | null,
+    sharedContext: Context,
+  ): Promise<void> {
+    for (const name of names) {
+      await sql(
+        sharedContext,
+        "update store_module set is_active = false, updated_by = ?, updated_at = now() where key = ?",
+        [operatorId, keyOf({ family, name })],
+      );
+    }
+  }
+
   /** Create or replace the row of a module. */
   private async writeModule(
     { family, name, is_active, settings, secrets }: ModuleRow,
@@ -330,7 +359,7 @@ export default class SettingsModuleService extends MedusaService({ StoreSetting,
 }
 
 /** @param module A module. @returns The key of its row. */
-function keyOf({ family, name }: Pick<ModuleRow, "family" | "name">): string {
+export function keyOf({ family, name }: Pick<ModuleRow, "family" | "name">): string {
   return `${family}:${name}`;
 }
 

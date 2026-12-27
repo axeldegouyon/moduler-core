@@ -101,7 +101,6 @@ const TONES: Record<string, "green" | "orange" | "red" | "grey" | "blue"> = {
   POSTPONED: "orange",
   PAUSED: "orange",
   FAILED: "red",
-  DEAD: "red",
   REJECTED: "red",
   DONE: "green",
   SUCCEEDED: "green",
@@ -297,6 +296,7 @@ export function FormDrawer(props: {
   children?: ReactNode;
   submit?: string;
   primary?: boolean;
+  disabled?: boolean;
   /** Return false to keep the form open, for example when the change was refused. */
   onSubmit: (values: Record<string, string>, form: HTMLFormElement) => Promise<boolean>;
 }) {
@@ -315,7 +315,11 @@ export function FormDrawer(props: {
   return (
     <Drawer open={isOpen} onOpenChange={setOpen}>
       <Drawer.Trigger asChild>
-        <Button size="small" variant={props.primary ? "primary" : "secondary"}>
+        <Button
+          size="small"
+          variant={props.primary ? "primary" : "secondary"}
+          disabled={props.disabled}
+        >
           {props.button}
         </Button>
       </Drawer.Trigger>

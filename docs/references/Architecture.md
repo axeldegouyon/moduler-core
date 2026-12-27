@@ -39,8 +39,8 @@
 | Storefront: `/api/store/*` | Internal | Calls us | The same APIs from its route handler; publishable key + cart id, customer or affiliate session where an account is needed, signed tokens for email links |
 | Backend: catalog or setting changed | Internal | Calls the storefront | `POST /api/store/revalidate?what=catalog`, `settings` or `pages`, with the products that changed when they are known; shared secret |
 | Backend: a module of a CDN | Internal | Called by the storefront | `POST /store/moduler/cdn` with the pages to forget: the backend has the key of the CDN, and calls it; shared secret |
-| Installer, a program of the server | Internal | Reads the requests of the backend | One file in a shared folder: the names of the packages and what to do with them, a question about new versions, or the switch of the automatic updates; the backend can only read the answers |
-| npm registry | Third party | Called by the installer and the command line | Search, versions, download and signature of the packages of `@modulerjs`; once a night, or when someone asks |
+| Installer, a program of the server | Internal | Reads the requests of the backend | One file in a shared folder: the names of the packages and what to do with them, the archive of another author, a question about new versions, or the switch of the automatic updates; the backend can only read the answers |
+| npm registry | Third party | Called by the installer and the command line | Search, versions, download and signature of the packages of `@modulerjs`; once a night, or when someone asks. Also the names that an archive cannot take |
 | Command line: end of a deployment | Internal | Calls the storefront | `POST /api/store/prepare`, from the container of the storefront, which holds the shared secret |
 | CDN: Cloudflare, Fastly or Amazon CloudFront | Third party, optional | Both | Passes the visitors on to Caddy, and keeps the pages. The backend asks its API to forget them; a token that can only do this |
 | Admin | Internal | Calls us | Medusa and Moduler admin API routes from the operator's browser; admin session with strong password and second factor (TOTP) |
@@ -49,8 +49,8 @@
 | PayPal | Third party | Both | JS SDK buttons in the browser (client id); REST Orders API and Payouts from the backend (secret); verified webhooks |
 | Supplier | Third party | Both | Supplier API through the module of the store (API key); callbacks with a signature or token |
 | Email service | Third party | Called by us | Emails from the backend, by SMTP (user and password) or through a module of the store |
-| Marketing tool | Third party, or self-hosted for Dittofeed | Called by us | Profiles, events from the outbox and hourly reading of opt-outs, through `MarketingGateway`; with Dittofeed, write key and admin key |
-| Analytics tool | Third party, or self-hosted for Umami | Called by the browser, or by us for a server-side sink | Script loaded by a `Tracker`; with Umami, website id |
+| Marketing tool | Third party, or a server of the operator, outside of the store | Called by us | Profiles, events from the outbox and hourly reading of opt-outs, through `MarketingGateway`; with Dittofeed, write key and admin key |
+| Analytics tool | Third party, or a server of the operator, outside of the store | Called by the browser, or by us for a server-side sink | Script loaded by a `Tracker`; with Umami, website id |
 | Meta | Third party | Called by us and the browser | Browser Pixel and server Conversions API, with marketing consent; access token in the backend |
 | Google Ads | Third party | Called by the browser | Google tag with Consent Mode, loaded after marketing consent |
 | Other CRM or tools | Third party | Called by us | Outgoing HTTPS webhooks; HMAC signature, one secret per endpoint |
@@ -75,6 +75,8 @@
 | A key of a module is encrypted in the database with a key of the environment; the admin shows only whether it is set, and only owners change it | A leaked database, backup or admin session gives no key |
 | The secrets that the server needs to start are environment variables | They are never in a setting, which the browser may receive |
 | The admin never controls the server: an owner who is signed in with their second factor leaves the names of official packages in a folder, and the installer checks their signature. A key of the API cannot do it | New code runs with all the rights of the store |
+| An archive of another author is read with limits, and checked before it is written: its files, its name, its dependencies and its variables. Its `scripts` are never run. An owner uploads it, and the log keeps its SHA-256 | Nobody signed it. The checks stop accidents and tricks at the installation, not a module that means harm: the operator has to trust its author |
+| A module or a theme only names variables that start with its own name, and the containers receive no other one | A package cannot replace a secret of the store |
 | The storefront receives the settings of a list, without costs, margins or promotion names | A new setting stays private until someone adds it to the list |
 | Every change made in the admin, Medusa's screens included, is a row of `audit_log`, with the names of the fields and no personal value; the database refuses to change a log or an invoice | We can tell who changed what, and nobody can hide it |
 | The delays of failed sign-ins are in the database, under a keyed hash; the rate limiter counts in the memory of one process | A store runs one web process; a store with several puts the limit in its proxy |
@@ -87,7 +89,7 @@
 
 | Module | Role | Main classes |
 |---|---|---|
-| Settings | What the operators choose about their store: settings, regions, languages, theme, modules | `SettingsModuleService`, `SettingsDesk`, `SetupDesk`, `ModuleRegistry`, `ModulesDesk` |
+| Settings | What the operators choose about their store: settings, regions, languages, theme, modules | `SettingsModuleService`, `SettingsDesk`, `SetupDesk`, `ModuleRegistry`, `ModulesDesk`, `PackageScripts` |
 | Shop | Texts and pictures of the theme, written in the admin | `ShopModuleService`, `ShopDesk` |
 | Product information | Safety information, approved claims, daily prices and translations | `ProductInfoModuleService`, `CatalogImport`, `CatalogTranslations`, `PriceHistory` |
 | Supply | Supplier orders, stages, shipments, shipping rates, supplier catalog | `SupplyModuleService`, `OrderRouting`, `OrderStatusSync`, `OrderStatusService`, `ShippingQuoteService`, `SupplierSync`, `CatalogSync`, `SupplierProducts`, `Suppliers`, `SupplierDesk`, `OwnDelivery`, `ManualSupplierAdapter`, `SupplierGateway`, `SupplierGatewayRegistry`, `StatusMap`, `ShippingPricePolicy`, `SupplierFulfillmentProvider` |
@@ -126,11 +128,14 @@ A module service holds the tables of its module and the rules on them. The class
 
 | Who | Reads |
 |---|---|
-| Backend | `loadModules` runs `index.ts` and `server.ts` of each module at start, `loadThemes` the emails and the texts of each theme |
+| Backend | `loadModules` runs `index.ts` and `server.ts` of each module at start, `loadThemes` the emails and the texts of each theme. `PackageScripts` runs `install.ts` of each one at every deployment, and `remove.ts` when someone deletes its data |
 | Storefront | Its build takes `browser.ts` of each module and every theme. The database says which ones a page uses, so turning a module on or changing the theme needs no build |
-| Command line and installer | The version is in the `package.json` of the folder. npm gives the others, with the versions of Moduler that each one accepts. To know whether the store changed a folder, they compare it with the same version from npm |
-| Git | The themes and the modules that the store writes. What comes from npm has a `.gitignore` of its own that leaves it out: a server keeps it through the updates and in its nightly backup |
-| Database | `store_module`: which ones are on, their settings and their keys. It keeps them after a removal |
+| Command line and installer | The version is in the `package.json` of the folder. npm gives the others, with the versions of Moduler that each one accepts. To know whether the store changed a folder, they compare it with the same version from npm; for one that came from an archive, with the hash in its `.archive.json` |
+| Git | The themes and the modules that the store writes. What a command installs has a `.gitignore` of its own that leaves it out: a server keeps it through the updates and in its nightly backup |
+| Database | `store_module`: which ones are on, their settings and their keys. It keeps them after a removal, unless its data is deleted too |
+| `.env` | The variables that the package names in its `.env.example`, if any. The commands copy them to `.store/modules.env` and `.store/themes.env`, which the containers read |
+
+A removal with the data goes in this order: the new version of the store starts without the package, then the image of the version before runs `remove.ts`, because it is the last one that has it. So a build that fails deletes nothing.
 
 A payment provider is the exception: Medusa starts them with the backend, so all of them start, and each one reads its account at each use.
 
@@ -178,7 +183,7 @@ What serves several features keeps its own folder: `services/payouts/` sends mon
 | Port + Strategy | `SupplierGateway`, `TransactionalMailer`, `MarketingGateway`, `EventSink`, `Tracker`, `AffiliatePayoutGateway`, `DisputeProvider` | A store changes its supplier, email, marketing, analytics or payment service with one module and one choice, without a Moduler release |
 | Descriptor + Factory | `defineModule`, `defineServer`, `ModuleRegistry` | One definition gives the form, the secrets, the consent and the security policy of a service, so that neither the core nor the storefront package knows any service; the registry builds the adapter of each module in use, and again when its account changes |
 | Factory | `SupplierGatewayRegistry`, `SinkRegistry` | One adapter for each supplier of the database, one sink for each analytics module and each webhook endpoint |
-| Null object | Suppliers `own` and `manual` | A store that ships by itself, or by hand, goes through the same checkout and the same order pages as one with a supplier |
+| Null object | `NO_ADAPTERS`, suppliers `own` and `manual` | A family without any module has an adapter that does nothing, so no service asks whether there is one. A store that ships by itself, or by hand, goes through the same checkout and the same order pages as one with a supplier |
 | Proxy | `providers/module-payment` | Medusa builds a payment provider once, at start; this one builds the real one with the account of now |
 | Anti-corruption layer | `SupplierOrderSnapshot`, `StatusMap` | Translates supplier status codes to Moduler's stages, so no service or customer page depends on a supplier string; the raw status is kept for operators only |
 | Strategy + Decorator | `ShippingPricePolicy`, `FreeOverThresholdPolicy` | Lets each store price shipping its own way and keeps supplier cost separate from the customer price |
@@ -190,10 +195,10 @@ What serves several features keeps its own folder: `services/payouts/` sends mon
 | Workflow with compensation | `workflows/hooks/complete-cart.ts` | The order's outbox row is written inside Medusa's cart completion, and removed if the completion fails |
 | Idempotent service + job | Routing, status sync, returns, payouts, renewals | Each step is safe to repeat and a job repeats what is not finished, from a list written with the order, so a crash or an outage at a supplier or a bank needs no rollback across systems |
 | Backend for frontend | `StoreApi` | The browser never holds a key or a session token, and the backend is not on the public internet except for webhooks and the admin |
-| Port + fakes | `Prompter`, `Runner` in `@modulerjs/cli` | The same deployment asks a person or reads variables, and its tests need neither a terminal nor Docker |
+| Port + fakes | `Prompter`, `Runner` in the commands of the store | The same deployment asks a person or reads variables, and its tests need neither a terminal nor Docker |
 | Allow-list decorator | `catalogOnly` | Medusa has one switch to cache all its queries, customers and rights included; this keeps the catalog and refuses the rest, even what Medusa adds later. Only the sign-ins that wait for a second factor are let through: Medusa keeps them nowhere else |
 | Composition root | `runtime.ts`, `StoreConfig` | Single entry point for the settings and the adapters. What is known at start is checked at start, and a changed setting is checked before it is saved |
-| Mailbox | `Installer` in the core and in `@modulerjs/cli` | The backend writes a request, a program outside of the containers does it: the backend has no right on the server |
+| Mailbox | `Installer` in the core and in the commands of the store | The backend writes a request, a program outside of the containers does it: the backend has no right on the server |
 | Contract | `Theme` and `defineTheme` in the storefront package | The storefront package prepares what a page needs, the theme draws it: each one changes without the other |
 | Append-only table | `audit_log`, `auth_log`, `invoice` | A trigger of the database refuses an update, whatever the code does |
 | Tagged cache | `cache-tags.ts` and `Catalog` in the storefront package, `StorefrontCache` and `findChangedProducts` in the core | A changed product refreshes what shows it. A list has the tag of all lists, because Next asks for the tags before the answer: it cannot name the products in it |
@@ -250,7 +255,8 @@ moduler/
         index.ts           definition: settings, secrets, consent, addresses
         server.ts          adapters for the backend
         browser.ts         trackers or payment component for the storefront
-    cli/                   @modulerjs/cli, the command `moduler`: setup, deploy, update, backup, restore, import, export, installer; add, update and remove themes and modules
+        install.ts         prepares the database for it, at each deployment
+        remove.ts          deletes its data
     theme-linen/           @modulerjs/theme-linen, the first theme: one file for each design, in layout, pages, product, category and email
     <family>-testkit/      @modulerjs/<family>-testkit, the tests that every module of a family must pass
     theme-testkit/         @modulerjs/theme-testkit, a command that checks the themes of a store
@@ -266,11 +272,13 @@ moduler/
     images/                rendered diagrams
 
 moduler-store/             the starter, in its own repository, copied to open a store
+  moduler                  starts the commands of the store: `./moduler <command>`
+  cli/                     these commands: setup, deploy, update, backup, restore, import, export, installer; add, update, remove, turn on and off, and pack themes and modules
   local/                   what belongs to this store; Git ignores the private files at its root
     themes/<name>/         design of the shop and of the emails, with its words: Linen at first, downloaded from npm; the admin chooses one
     modules/<family>-<name>/ the outside services, downloaded from npm; empty at first, and the admin turns them on
   apps/
-    backend/               Medusa app: core, scripts to configure, import and export
+    backend/               Medusa app: core, scripts to configure, import, export, turn modules on and off, and delete their data
     storefront/            Next.js app: pages that load the data and give it to the theme, list of the themes and of the browser parts of the modules
   infra/                   Caddy, Postgres, backup, uptime checks, installer
   compose.yaml             one stack per store
@@ -293,7 +301,7 @@ languages        -> config
 theme-testkit    -> config; the storefront package and the React of the store it checks
 store-testkit    -> config; the core of the store it fills
 module-*         -> config; the testkit of the family, in its tests
-cli              -> nothing: a server installs it alone
+cli of a store   -> nothing of Moduler: a server runs it without a build and without the rest of the store
 ```
 
 The ports are in `@modulerjs/config`, and those of the browser in its entry `browser`, so that a module depends on neither the core nor the storefront package.

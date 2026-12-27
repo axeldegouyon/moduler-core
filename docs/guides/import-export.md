@@ -3,15 +3,25 @@
 Two commands move the products, the pages and the customers of a store between the store and a file:
 
 ```sh
-npm run export local/shop.json   # writes a new file, with its pictures in local/shop-pictures/
-npm run import local/shop.json   # adds what the file holds, or updates it
+./moduler export local/shop.json              # writes a new file, with its pictures in local/shop-pictures/
+./moduler import local/shop.json              # adds what the file holds, or updates it
+./moduler import product ~/Downloads/new.json # takes the products of the file, and nothing else
 ```
 
-They work on your computer and on a server, from the folder of the store. On a server, the store must run.
+They work on your computer and on a server. On a server, the store must run. The file can be anywhere, and its name ends with `.json`.
 
-Git ignores what you put at the root of `local/`, and it never enters the images.
+| Kind, before the file | What moves |
+|---|---|
+| `product` | The products, with their categories, their attributes and the words they share |
+| `page` | The pages and their pictures |
+| `customer` | The customers |
+| Nothing | Everything |
 
-**An exported file holds personal data**: names, emails and addresses. Only you can read it on the server. Delete it when you no longer need it: a customer who asks for their data to be erased is still in it.
+With a kind, an import does not even check the rest of the file, and refuses a file that holds nothing of this kind.
+
+Inside the store, Git ignores what you put at the root of `local/`, and it never enters the images.
+
+**A file with customers holds personal data**: names, emails and addresses. Only you can read it on the server. Delete it when you no longer need it: a customer who asks for their data to be erased is still in it.
 
 ## What moves
 

@@ -211,6 +211,77 @@ medusaIntegrationTestRunner({
       expect((await visible()).locales).toEqual(locales);
     });
 
+    it("turns modules on and off without their account, as a command does", async () => {
+      const { modules } = await getRuntime(getContainer());
+      const isOn = async (family: string, name: string) => (await moduleOf(family, name)).is_active;
+      const sandbox = "local/modules/email-sandbox";
+      expect(await isOn("email", "none")).toBe(true);
+      expect(await modules.turn(sandbox, true, null)).toContain("email:sandbox: turned on");
+      expect([await isOn("email", "none"), await isOn("email", "sandbox")]).toEqual([false, true]);
+      expect(await modules.turn("local/modules/email-none", true, null)).toEqual([
+        "email:sandbox: turned off",
+      ]);
+      expect(await isOn("email", "sandbox")).toBe(false);
+      await modules.turn("local/modules/payment-stripe", false, null);
+      await modules.turn("local/modules/payment-stripe", true, null);
+      expect(await moduleOf("payment", "stripe")).toMatchObject({
+        ...{ is_active: true, problems: [], values: { publishableKey: "pk_test_sample" } },
+      });
+      await expect(modules.turn("local/modules/email-other", true, null)).rejects.toThrow(
+        "no local",
+      );
+      expect((await post("modules/email/none", { is_active: false })).status).toBe(400);
+      expect((await post("modules/payment/none", { is_active: true })).status).toBe(400);
+      expect((await get("modules")).modules).not.toContainEqual(
+        expect.objectContaining({ family: "payment", name: "none" }),
+      );
+    });
+
+    it("deletes the data of a module that is off, and only its data", async () => {
+      const { packageScripts, modules } = await getRuntime(getContainer());
+      const paypal = "local/modules/payment-paypal";
+      await expect(packageScripts.remove(paypal)).rejects.toThrow("works with");
+      await modules.turn(paypal, false, null);
+      const secret = async () => (await moduleOf("payment", "paypal")).secrets[0].is_set;
+      await packageScripts.install();
+      expect(await secret()).toBe(true);
+      await packageScripts.remove(paypal);
+      expect(await secret()).toBe(false);
+      expect((await moduleOf("payment", "stripe")).secrets[0].is_set).toBe(true);
+      await expect(packageScripts.remove("local/modules/other")).rejects.toThrow("no local");
+    });
+
+    it("deletes the texts and the pictures that only the removed theme shows", async () => {
+      const { packageScripts } = await getRuntime(getContainer());
+      const service = getContainer().resolve("shopContent") as {
+        change(changes: object, operatorId: string): Promise<void>;
+        listShopTexts(): Promise<{ name: string }[]>;
+        listShopPictures(): Promise<{ name: string }[]>;
+      };
+      const texts = { en: { "slate.note": "Ours", "home.title": "Ours" } };
+      const pictures = { "slate.cover": "media_1", "home.hero": "media_1" };
+      await service.change({ texts, pictures }, "user_1");
+      await expect(packageScripts.remove("local/themes/linen")).rejects.toThrow("no local");
+      await packageScripts.remove("local/themes/slate");
+      const names = (rows: { name: string }[]) => rows.map(({ name }) => name);
+      expect(names(await service.listShopTexts())).toEqual(["home.title"]);
+      expect(names(await service.listShopPictures())).toEqual(["home.hero"]);
+    });
+
+    it("shows a theme that it has when the chosen one is not there", async () => {
+      const { packageScripts } = await getRuntime(getContainer());
+      const store = getContainer().resolve("storeSettings") as {
+        latest(): Promise<{ setup: { theme: string } }>;
+        saveSetup(setup: object, operatorId: string): Promise<void>;
+      };
+      const { setup } = await store.latest();
+      await store.saveSetup({ ...setup, theme: "gone" }, "user_1");
+      await packageScripts.install();
+      expect((await store.latest()).setup.theme).toBe("slate");
+      await packageScripts.install();
+      expect((await store.latest()).setup.theme).toBe("slate");
+    });
+
     it("changes nothing at the next deployment", async () => {
       await post("modules/payment/stripe", {
         is_active: false,

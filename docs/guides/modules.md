@@ -2,6 +2,8 @@
 
 A module connects a store to an outside service: payments, emails, campaigns, analytics, a CDN or a supplier. Each one is a folder of `local/modules/`, in the store. The admin turns it on and off.
 
+A module is only the connector. When the service is a server that you host, such as Umami or Dittofeed, install that server yourself: Moduler neither starts it nor saves its data.
+
 | Family | Modules of Moduler | How many at a time |
 |---|---|---|
 | Payment | `payment-stripe`, `payment-paypal` | Several |
@@ -18,6 +20,15 @@ In the admin, **Configuration**, **Modules**: choose **Set up**, then type in th
 - A module that lacks something is saved, says what is missing, and is not used.
 - The page shows the addresses that the service must call. Copy them to its website.
 - Only owners open this page. The activity log keeps who changed what, without the values.
+- **None** is always in the list. The store then works without this kind of service: what would need it does nothing, and nothing fails. It is the choice of a new store. For the payments, it is **Orders without payment**.
+
+On the server, two commands do the same with the account that the module has:
+
+```sh
+./moduler on module-email-smtp    # uses it; for the emails, the campaigns and the CDN, it replaces the other
+./moduler off module-email-smtp   # stops using it, and keeps it with its account
+./moduler on module-email-none    # uses no module for the emails
+```
 
 **Keys.** They are encrypted in the database with `MODULER_ENCRYPTION_KEY`, and never shown again. To change one, type the new one. An empty field keeps the one before.
 
@@ -25,26 +36,57 @@ In the admin, **Configuration**, **Modules**: choose **Set up**, then type in th
 
 ## Add, update or remove a module
 
-A new store has no module. `npm run setup`, on your computer, and `npm run deploy`, on a server, ask which ones you want and download them from npm. Change them later with these commands, one or several at a time:
+A new store has no module. `./moduler setup`, on your computer, and `./moduler deploy`, on a server, ask which ones you want, one family after the other, and download them from npm. Change them later with these commands, one or several at a time:
 
 ```sh
-npm run list                                         # what the store has, with the versions
-npm run add module-payment-paypal module-email-smtp  # installs them
-npm run update module-payment-paypal                 # moves it to its last version
-npm run remove module-payment-paypal                 # removes it
+./moduler list                                         # what the store has, with the versions
+./moduler add module-payment-paypal module-email-smtp  # installs them
+./moduler update module-payment-paypal                 # moves it to its last version
+./moduler remove module-payment-paypal                 # removes it
 ```
 
-On your computer, they also install what the modules need: start `npm run dev` again afterwards. On a server, they save the data, build the store and put it in service, once for all the names; if it does not start, the previous version comes back. An owner can do the same [from the admin](operations.md#modules-from-the-admin). Themes follow the same commands: `npm run add theme-linen`.
+On Windows, outside of WSL, type `node moduler` instead of `./moduler`.
+
+On your computer, they also install what the modules need: start `npm run dev` again afterwards. On a server, they save the data, build the store and put it in service, once for all the names; if it does not start, the previous version comes back. An owner can do the same [from the admin](operations.md#modules-from-the-admin). Themes follow the same commands: `./moduler add theme-linen`.
 
 - **An update takes the last version that goes with your store.** When a later one needs a later Moduler, it says so: [update the store](operations.md#update) first.
 - **An update never erases your changes.** A module that you changed is refused: keep your copy under another name, or delete the folder and add the module again.
-- **A module that is turned on is not removed** from a server: turn it off first. Its settings stay in the database, for the day you install it again. Until then, the store cannot refund the payments that were made with it.
+- **A module that is turned on is not removed** from a server: turn it off first. Until you install it again, the store cannot refund the payments that were made with it.
+
+### Delete its data
+
+A removal asks whether the data goes too. By default it stays, for the day you install the package again. `--delete-data` answers yes without the question, and so does the box **Delete its data** in the admin.
+
+| Of | What is deleted |
+|---|---|
+| A module | Its account with its keys, its variables in `.env`, and for an analytics tool the events that wait for it |
+| A theme | The texts and the pictures of the shop that no other theme of the store shows, and its variables in `.env` |
+
+The orders, the payments and the customers stay. Only a backup brings the rest back. When the data cannot be deleted, the package is removed all the same, and the command says that its data is still there.
+
+A store whose images are [built by GitHub](operations.md#updates-from-github) removes a module with a commit, which keeps its data.
+
+### From another author
+
+Someone else's theme or module comes as a `.zip` file:
+
+```sh
+./moduler add ~/Downloads/module-email-post-1.2.0.zip
+```
+
+Or, in the admin, **Add from a file**, at the bottom of **Configuration**, **Modules**. The store checks the file, saves the data, builds, and comes back if the new version does not start, as for the others.
+
+**Its code runs with all the rights of the store**, and neither npm nor Moduler checked who wrote it. Add only a file from someone you trust.
+
+- To update it, add the file of its new version. An older one, or the same, is refused.
+- It cannot have the name of a theme or a module of Moduler. The store asks npm for these names, so it installs nothing when npm does not answer.
+- When it does not go with a new version of the store, the update of the store stops and says so: remove it and keep its data, update the store, then add its new version.
 
 ### Themes, modules and Git
 
 There is no list to keep: the folders of `local/themes/` and `local/modules/` are what the store has, and the `package.json` of each one gives its version. npm knows the others.
 
-What comes from npm is not in your repository: its folder has a `.gitignore` that leaves it out. So on another computer, run `npm run add` again. A server keeps its themes and its modules when the store is updated, and in its nightly backup.
+What `./moduler add` installs is not in your repository: its folder has a `.gitignore` that leaves it out. So on another computer, run `./moduler add` again. A server keeps its themes and its modules when the store is updated, and in its nightly backup.
 
 What you write is in the repository like the rest of your code. Delete the `.gitignore` of a downloaded folder to keep that one in Git too. A store whose [images are built by GitHub](operations.md#updates-from-github) needs it, because GitHub only has the repository.
 
@@ -52,7 +94,7 @@ What you write is in the repository like the rest of your code. Delete the `.git
 
 ## Sandboxes
 
-Each family has a sandbox, `module-<family>-sandbox`: a service that is not real, to develop a store without any account. `npm run setup` offers them, and `npm run deploy` does not. No customer must meet it: the backend warns when a store in production uses one.
+Each family has a sandbox, `module-<family>-sandbox`: a service that is not real, to develop a store without any account. `./moduler setup` offers them, and `./moduler deploy` does not. No customer must meet it: the backend warns when a store in production uses one.
 
 | Family | What its sandbox does |
 |---|---|
@@ -73,9 +115,12 @@ local/modules/analytics-sample/
   src/index.ts     what it is, and what it asks an operator
   src/server.ts    what runs on the server
   src/browser.ts   what runs in the browser, for a payment or an analytics tool
+  src/install.ts   prepares the database for it
+  src/remove.ts    deletes its data
+  .env.example     its variables, if the server needs some before it can read the database
 ```
 
-The folder has the name of the family and of the module: `analytics-google-tag` for the analytics module `googleTag`. Nothing else has to list it. A module needs `server.ts`, `browser.ts`, or both.
+The folder has the name of the family and of the module: `analytics-google-tag` for the analytics module `googleTag`. Nothing else has to list it. A module needs `server.ts`, `browser.ts`, or both, and always the two scripts.
 
 ```json
 {
@@ -123,6 +168,35 @@ export default defineModule({
 | `forBrowser` | The settings that everybody may see. Put no secret there |
 | `methods` | For a payment: what customers know it by, such as "Visa" |
 | `isSandbox` | It does nothing real |
+
+### Its data
+
+```ts
+// local/modules/analytics-sample/src/install.ts
+import { defineScript } from "@modulerjs/config";
+
+export default defineScript(async ({ data, query }) => {
+  await data.add();
+  await query("create table if not exists sample_visit (id text primary key)");
+});
+```
+
+```ts
+// local/modules/analytics-sample/src/remove.ts
+import { defineScript } from "@modulerjs/config";
+
+export default defineScript(async ({ data, query }) => {
+  await query("drop table if exists sample_visit");
+  await data.remove();
+});
+```
+
+- `data` is what Moduler keeps about the package. Most modules need nothing else: their scripts only call `data.add()` and `data.remove()`.
+- `query(sql, values)` is for tables of your own, with a `?` for each value. Start their names with the one of your module.
+- `install` runs at **each** deployment, so it must change nothing the second time. `remove` runs only when someone chose to delete the data.
+- Each script is one transaction. If it fails, it changed nothing, and the deployment stops.
+
+**Variables.** Most modules need none: the admin asks for the account, and encrypts the keys. For the others, `.env.example` lists them, and their names start with the ones of the family and the module: `ANALYTICS_SAMPLE_`. An installation adds to `.env` those that it misses, an update too, and never changes one that is there. The value `<random>` becomes a random secret. The module reads them in `process.env`.
 
 ### Email or marketing
 
@@ -224,3 +298,20 @@ describe("SampleMailer", () => {
 | `supplier-testkit` | `supplierContract` |
 
 `createHarness` returns a new adapter and functions that say what the service received, or make it fail. The type of each harness, such as `EmailHarness`, describes them. The tests of the sandboxes are the shortest examples.
+
+## Share it
+
+```sh
+./moduler pack local/modules/analytics-sample
+```
+
+It checks the folder, names everything that a store would refuse, and writes `module-analytics-sample-1.0.0.zip` in the current folder. A theme goes the same way. `package.json` needs:
+
+| Field | Value |
+|---|---|
+| `name` | `module-<family>-<name>` or `theme-<name>`, with your own npm scope if you have one, such as `@you/module-analytics-sample` |
+| `version` | A higher one each time you share it |
+| `peerDependencies` | `@modulerjs/config`, with the versions of Moduler that it works with |
+| `dependencies` | Versions of npm only, such as `^1.0.0`: no address and no Git repository |
+
+`.env`, `node_modules/` and the hidden files stay out of the archive. The store ignores `scripts` and `devDependencies`. An archive has 10 MB and 2,000 files at most.

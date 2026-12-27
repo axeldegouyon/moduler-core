@@ -51,7 +51,7 @@ interface Dependencies {
   contacts: ContactResolver;
   coupons: Pick<CouponIssuer, "issueSingleUse">;
   orders: Pick<OrderReader, "list">;
-  marketing: MarketingGateway | null;
+  marketing: MarketingGateway;
   profiles: Pick<MarketingProfiles, "setOptIn">;
   config: Pick<StoreConfig, "lifecycle" | "flags">;
 }
@@ -307,7 +307,6 @@ export class LifecycleScheduler {
    */
   async suppressUnengaged(now: Date = new Date()): Promise<void> {
     const { marketing, container, profiles, events } = this.deps;
-    if (!marketing) return;
     const since = new Date(now.getTime() - this.settings.suppressAfterDays * DAY);
     const customers = container.resolve(Modules.CUSTOMER);
     let cursor = "";

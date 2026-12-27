@@ -7,11 +7,12 @@ import {
   moduleFolder,
   MODULES_FOLDER,
   type ModuleServer,
+  type PackageScript,
 } from "@modulerjs/config";
 
 /**
- * Read the modules of a store: the files `src/index.ts` and `src/server.ts` of each folder of
- * `local/modules/`. The storefront reads `src/browser.ts` by itself.
+ * Read the modules of a store: the files `src/index.ts`, `src/server.ts`, `src/install.ts` and
+ * `src/remove.ts` of each folder of `local/modules/`. The storefront reads `src/browser.ts` by itself.
  *
  * @param root The root of the store.
  * @returns The modules, in the alphabetical order of their folders.
@@ -39,7 +40,14 @@ function loadModule(directory: string, name: string): InstalledModule {
   // The storefront finds the browser part of a module by the name of its folder.
   if (name !== folder) throw new Error(`${MODULES_FOLDER}/${name} must be named ${folder}`);
   const create = defaultOf(join(source, "server.ts")) as ModuleServer | undefined;
-  return { definition, ...(create && { create }) };
+  const [install, remove] = ["install.ts", "remove.ts"].map((file) => {
+    const script = defaultOf(join(source, file));
+    if (typeof script === "function") return script as PackageScript;
+    throw new Error(
+      `${MODULES_FOLDER}/${name} needs src/${file}, with the result of defineScript by default`,
+    );
+  });
+  return { definition, install, remove, ...(create && { create }) };
 }
 
 /** @param file A file. @returns What it exports by default; nothing when it does not exist. */

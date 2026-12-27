@@ -12,9 +12,9 @@
 | [Languages](guides/languages.md) | Choose, change and add languages |
 | [Ship the orders](guides/supplier-adapter.md) | Ship yourself or through a supplier, statuses, orders by hand, a supplier of your own |
 | [Invoices, VAT and disputes](guides/invoices-and-disputes.md) | Numbering, credit notes, export per country, contested payments |
-| [Emails and campaigns](guides/emails.md) | Words and design of the emails, SMTP, campaigns with Dittofeed |
+| [Emails and campaigns](guides/emails.md) | Words and design of the emails, SMTP, campaigns with your Dittofeed |
 | [Analytics and advertising](guides/analytics.md) | Umami, replays, Meta, Google Ads, outgoing webhooks |
-| [Modules](guides/modules.md) | Payments, emails, analytics, CDN and suppliers: turn on, install, update, write your own |
+| [Modules](guides/modules.md) | Payments, emails, analytics, CDN and suppliers: turn on, install, update, remove, write and share your own |
 | [Run a store](guides/operations.md) | Server, updates, installation from the admin, backups, monitoring, accounts and roles, logs, how long data is kept |
 
 ## References

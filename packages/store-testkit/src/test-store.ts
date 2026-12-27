@@ -120,7 +120,7 @@ export class TestStore {
     if (listThemes(this.#root).length === 0) names.unshift("theme-linen");
     if (names.length > 0) {
       throw new Error(
-        `The tests need what the store does not have: npm run add ${names.join(" ")}`,
+        `The tests need what the store does not have: ./moduler add ${names.join(" ")}`,
       );
     }
     for (const port of [BACKEND_PORT, STOREFRONT_PORT]) {

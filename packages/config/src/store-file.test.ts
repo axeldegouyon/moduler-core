@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { picturesOfPage, storeFileSchema } from "./store-file.js";
+import { onlyKind, picturesOfPage, STORE_FILE_KINDS, storeFileSchema } from "./store-file.js";
 
 const page = (path: string, over = {}) => ({ texts: { en: { path, title: path } }, ...over });
 const problems = (file: unknown) =>
@@ -54,5 +54,15 @@ describe("the file of a store", () => {
       pages: [{ hero: "top", texts: { en: { path: "a", title: "A", content } } }],
     }).pages;
     expect(picturesOfPage(first!)).toEqual(["top", "mug"]);
+  });
+});
+
+describe("one kind of a file", () => {
+  it("keeps the lists of this kind, and the mistakes that nobody knows", () => {
+    const file = { products: [1], words: {}, pages: [2], pictures: [3], customers: [4], other: 5 };
+    expect(onlyKind(file, "product")).toEqual({ products: [1], words: {}, other: 5 });
+    expect(onlyKind(file, "page")).toEqual({ pages: [2], pictures: [3], other: 5 });
+    expect(onlyKind(file, "customer")).toEqual({ customers: [4], other: 5 });
+    expect(STORE_FILE_KINDS).toEqual(["product", "page", "customer"]);
   });
 });

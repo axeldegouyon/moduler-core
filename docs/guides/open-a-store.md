@@ -10,7 +10,7 @@ You need Node.js 22.23.4 or later, Docker, and a repository of your own: open `m
 
 ```sh
 npm ci
-npm run setup      # writes .env, with random secrets, and downloads the first theme and the modules you choose
+./moduler setup    # writes .env, with random secrets, and downloads the first theme and the modules you choose
 npm run services   # starts PostgreSQL in Docker
 npm run migrate
 npm run configure  # settings, regions, languages, drafts of the pages, public key
@@ -20,7 +20,7 @@ npm run dev
 
 The storefront is on <http://localhost:3000> and the admin on <http://localhost:9000/app>. Orders are placed without money.
 
-Each service has a [sandbox](modules.md#sandboxes) for development, which `npm run setup` offers and which you turn on in the admin, under **Configuration**, **Modules**. With the one of the emails, those of the store are pages in `apps/backend/.sandbox/emails`.
+Each service has a [sandbox](modules.md#sandboxes) for development, which `./moduler setup` offers and which you turn on in the admin, under **Configuration**, **Modules**. With the one of the emails, those of the store are pages in `apps/backend/.sandbox/emails`.
 
 Create your account, then set up a second factor in your profile: the admin stays closed without one.
 
@@ -54,7 +54,7 @@ The backend and the storefront refuse to start when a secret of `.env` is missin
 ### Test the store
 
 ```sh
-npm run add module-payment-sandbox module-analytics-sandbox module-supplier-sandbox
+./moduler add module-payment-sandbox module-analytics-sandbox module-supplier-sandbox
 npx @modulerjs/store-testkit
 ```
 
@@ -98,4 +98,4 @@ The terms of sale of the starter have a sample section about subscriptions: have
 
 ## 5. Go live
 
-Use `npm run deploy` and the [operations guide](operations.md) to put the store on a server, then the [emails](emails.md) and [analytics](analytics.md) guides. A store sends no email until a module of the emails is turned on: customers get no confirmation and cannot sign in.
+Use `./moduler deploy` and the [operations guide](operations.md) to put the store on a server, then the [emails](emails.md) and [analytics](analytics.md) guides. A store sends no email until a module of the emails is turned on: customers get no confirmation and cannot sign in.

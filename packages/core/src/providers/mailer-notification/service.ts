@@ -27,8 +27,7 @@ export interface MailerNotificationOptions {
 interface Installed {
   state: StoreState;
   config: StoreConfig;
-  /** Null when no email module is turned on. */
-  mailer: TransactionalMailer | null;
+  mailer: TransactionalMailer;
   composer: EmailComposer;
 }
 
@@ -66,7 +65,6 @@ export default class MailerNotificationProvider extends AbstractNotificationProv
     const state = await this.#settings.current();
     if (this.#built?.state !== state) this.#built = this.#build(state);
     const { config, mailer, composer } = this.#built;
-    if (!mailer) return { id: messageId };
     const template = notification.template as EmailTemplate;
     const locale = language ?? "en";
     const words =

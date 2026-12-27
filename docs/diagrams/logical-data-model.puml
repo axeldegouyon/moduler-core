@@ -335,7 +335,7 @@ package "Events, consent and privacy   personal or pseudonymous data" as EC #F3E
     *id : identifier <<PK>>
     --
     *event_id : identifier <<FK>>
-    *sink : text <<unique per event and endpoint>>  ' dittofeed | meta | webhook
+    *sink : text <<unique per event and endpoint>>  ' marketing | orderEmails | webhook, or the name of an analytics module
     endpoint_id : identifier <<FK>>  ' set when the sink is a webhook
     *status : text  ' PENDING | SENT | SKIPPED_NO_CONSENT | SKIPPED_NO_EMAIL | FAILED
     *attempts : integer

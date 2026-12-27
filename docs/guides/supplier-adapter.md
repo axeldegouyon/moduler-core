@@ -38,7 +38,7 @@ For a supplier without a module: add a supplier with the module **By hand**, and
 
 ## Connect a supplier
 
-A supplier is a [module](modules.md#write-a-module) of the family `supplier`. Its code is one class that implements `SupplierGateway`. `local/modules/supplier-sandbox` is one that is not real, and its code is an example.
+A supplier is a [module](modules.md#write-a-module) of the family `supplier`. Its code is one class that implements `SupplierGateway`. `local/modules/supplier-sandbox` is one that is not real, and its code is an example. It also needs the [two scripts](modules.md#its-data) of every module.
 
 ### 1. Write the module
 

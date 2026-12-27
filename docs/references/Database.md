@@ -11,7 +11,7 @@ PostgreSQL, the database Medusa runs on.
 | Entity | Content |
 |---|---|
 | `store_setting` | The value of one setting of the store. There is a row for each one, even at its default. The row `setup` has the regions, the languages and the theme |
-| `store_module` | What the operators said about a module: whether it is on, its settings, its encrypted keys |
+| `store_module` | What the operators said about a module: whether it is on, its settings, its encrypted keys. Its installation adds the row, turned off; it stays after a removal, unless the data is deleted too |
 
 ### Product information
 

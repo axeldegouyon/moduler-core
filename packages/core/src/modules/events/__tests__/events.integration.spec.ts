@@ -39,10 +39,10 @@ moduleIntegrationTestRunner<EventsModuleService>({
         const subscribed = await endpoint();
         await endpoint({ event_types: ["order.placed"] });
         await endpoint({ is_active: false });
-        const { eventId } = await service.publish(viewed(), ["dittofeed", "meta"]);
+        const { eventId } = await service.publish(viewed(), ["marketing", "meta"]);
         const deliveries = await service.listEventDeliveries({ event_id: eventId });
         expect(deliveries.map((d) => [d.sink, d.endpoint_id]).sort()).toEqual([
-          ["dittofeed", null],
+          ["marketing", null],
           ["meta", null],
           ["webhook", subscribed.id],
         ]);

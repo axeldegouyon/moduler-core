@@ -2,7 +2,13 @@ import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { MedusaError } from "@medusajs/framework/utils";
-import { editedLocales, type StoreFile, storeFileSchema } from "@modulerjs/config";
+import {
+  editedLocales,
+  onlyKind,
+  type StoreFile,
+  type StoreFileKind,
+  storeFileSchema,
+} from "@modulerjs/config";
 import { getRuntime } from "../../runtime";
 import { Pages } from "../pages/pages";
 import { setupStore } from "../store/setup";
@@ -95,15 +101,21 @@ export async function importStore(
  *
  * @param container Medusa's container.
  * @param path The path of the JSON file.
+ * @param kind What to take of it; everything by default.
  * @returns What was done.
- * @throws If the file cannot be read, or its content is not valid.
+ * @throws If the file cannot be read, its content is not valid, or it holds nothing of this kind.
  */
 export async function importStoreFile(
   container: MedusaContainer,
   path: string,
+  kind?: StoreFileKind,
 ): Promise<ImportReport> {
   const file = resolve(path);
-  const content: unknown = JSON.parse(await readFile(file, "utf8"));
+  const everything: unknown = JSON.parse(await readFile(file, "utf8"));
+  const content = kind && isObject(everything) ? onlyKind(everything, kind) : everything;
+  if (kind && isObject(content) && !hasItems(content)) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, `The file holds no ${kind}`);
+  }
   const report = await importStore(container, content, dirname(file));
   const { logger } = await getRuntime(container);
   for (const kind of ["products", "pages", "customers"] as const) {
@@ -113,6 +125,13 @@ export async function importStoreFile(
   for (const line of report.leftOut) logger.warn(line);
   return report;
 }
+
+/** @param value What a file says. @returns Whether it can have lists. */
+const isObject = (value: unknown): value is object => typeof value === "object" && value !== null;
+
+/** @param content The content of a file. @returns Whether one of its lists has something. */
+const hasItems = (content: object): boolean =>
+  Object.values(content).some((list) => isObject(list) && Object.keys(list).length > 0);
 
 /** @param input A content. @returns It, once checked. @throws {MedusaError} If it is not valid. */
 function parse(input: unknown): StoreFile {

@@ -2,7 +2,7 @@
 
 A theme is the design of a store, all in code: header, navigation, footer, colours, fonts, logo, and the layout of each kind of page. The admin chooses the theme, and writes the texts and the home picture that it shows.
 
-The themes are in the store, in `local/themes/`, one folder each. `npm run setup` and `npm run deploy` download the first one when the store has none: Linen, plain and light.
+The themes are in the store, in `local/themes/`, one folder each. `./moduler setup` and `./moduler deploy` download the first one when the store has none: Linen, plain and light.
 
 ## Change the theme
 
@@ -23,7 +23,7 @@ In the admin, **Configuration**, **Regions and theme**, **Theme**: the shop and 
 A new folder needs a deployment first, or a restart of `npm run dev`. To get a theme of Moduler, search it [in the admin](operations.md#modules-from-the-admin), or:
 
 ```sh
-npm run add theme-linen
+./moduler add theme-linen
 ```
 
 `package.json` holds what the admin and npm read:
@@ -58,6 +58,7 @@ One file is one design. `index.ts` lists them, and says which one is used.
 | `parts/` | What several designs share, such as the buy area |
 | `styles/` | The variables (`tokens.css`), and a stylesheet for each kind of page. `theme.css` imports them |
 | `content/` | The texts of the theme in each language, and the pictures it asks for |
+| `install.ts`, `remove.ts` | What the theme adds to the database, and [how to delete it](modules.md#its-data). Keep those of Linen: the first one shows the theme when the store has lost the one it showed, the other deletes the texts and the pictures that only it shows |
 | `package.json` | Its name, its version, and the versions of Moduler it works with |
 
 The name of an imported file ends with `.ts` or `.tsx`, because the backend runs the emails as they are written.
@@ -169,7 +170,9 @@ export default layout;
 
 A new version of Moduler can give a theme more. It never removes or renames a part, a field or a variable without a new major version, so a theme keeps working.
 
-`npm run update theme-linen` moves Linen to its last version for your store. An update never erases your changes: a theme that you changed is refused, which is why yours has another name. The cart, the checkout and the components are in `@modulerjs/storefront`, and come with its updates.
+`./moduler update theme-linen` moves Linen to its last version for your store. An update never erases your changes: a theme that you changed is refused, which is why yours has another name. The cart, the checkout and the components are in `@modulerjs/storefront`, and come with its updates.
+
+To give your theme to another store, [make an archive of it](modules.md#share-it).
 
 ## Tests
 
@@ -180,5 +183,5 @@ npx @modulerjs/theme-testkit   # a few seconds, without a running store
 npx @modulerjs/store-testkit   # about a minute, in a real browser
 ```
 
-- `theme-testkit` checks every folder of `local/themes/`: each part can be drawn, every variable has a value, the links that the law asks for are there, each text exists in every language of the theme, and the emails show everything they hold.
+- `theme-testkit` checks every folder of `local/themes/`: each part can be drawn, every variable has a value, the links that the law asks for are there, each text exists in every language of the theme, the emails show everything they hold, and the two scripts are there.
 - `store-testkit` buys a product, withdraws from the order, and measures accessibility and speed. It makes a temporary database with sample products on the PostgreSQL server of the store, and deletes it at the end. See [Test the store](open-a-store.md#test-the-store).

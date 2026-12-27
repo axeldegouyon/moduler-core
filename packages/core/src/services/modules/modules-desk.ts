@@ -6,6 +6,9 @@ import {
   MODULE_FAMILIES,
   type ModuleDefinition,
   type ModuleFamily,
+  moduleFolder,
+  MODULES_FOLDER,
+  NO_MODULE,
   PAYOUT_PROVIDERS,
   type SchemaField,
   type SetupReport,
@@ -49,7 +52,7 @@ export interface ModuleInput {
 
 interface Dependencies {
   registry: ModuleRegistry;
-  store: Pick<SettingsModuleService, "latest" | "saveModule">;
+  store: Pick<SettingsModuleService, "latest" | "saveModule" | "turnOff">;
   supply: Pick<SupplyModuleService, "listSuppliers">;
   storefrontCache: Pick<StorefrontCache, "expireSettings">;
   /** Where the services reach the backend. */
@@ -59,24 +62,63 @@ interface Dependencies {
   applySetup: () => Promise<void>;
 }
 
+/** What the admin shows of the choice of no module. */
+const NO_ACCOUNT = { fields: [], values: {}, secrets: [], problems: [], webhooks: [] };
+
+/** @param family A family. @returns Whether it uses one module at a time. */
+const isSingle = (family: ModuleFamily) =>
+  (SINGLE_FAMILIES as readonly ModuleFamily[]).includes(family);
+
 /** Shows the modules of the store, turns them on and off, and keeps their accounts. */
 export class ModulesDesk {
   /** @param deps The services it relies on. */
   constructor(private readonly deps: Dependencies) {}
 
-  /** @returns Every module, by family. The supplier that every store has is not one to turn on. */
+  /**
+   * @returns Every module, by family, after the choice of none. The supplier that every store has
+   *   is not one to turn on.
+   */
   async list(): Promise<ModuleView[]> {
     const { registry, store } = this.deps;
     const state = await store.latest();
-    return MODULE_FAMILIES.flatMap((family) =>
-      registry
+    return MODULE_FAMILIES.flatMap((family) => {
+      const modules = registry
         .list(family)
         .filter(
           ({ definition }) =>
             !(family === "supplier" && hasOwnRates({ adapter_key: definition.name })),
         )
-        .map((module) => this.view(state, module)),
-    );
+        .map((module) => this.view(state, module));
+      // A store always has a payment: "Orders without payment" is its choice of none.
+      if (family === "payment") return modules;
+      const none = {
+        ...{ family, name: NO_MODULE, title: "", isSandbox: false, canPrepare: false },
+        ...NO_ACCOUNT,
+        is_active: modules.every((module) => !module.is_active),
+      };
+      return [none, ...modules];
+    });
+  }
+
+  /**
+   * Turn a module on or off with the account that it has.
+   *
+   * @param folder Its folder, such as `local/modules/email-smtp`, or `local/modules/email-none` to
+   *   use no module of a family.
+   * @param isOn Whether the store uses it.
+   * @param operatorId Who changes it; null for a command of the server.
+   * @returns What changed, for the log.
+   * @throws {MedusaError} If the module is not installed, or cannot be turned on or off like this.
+   */
+  async turn(folder: string, isOn: boolean, operatorId: string | null): Promise<string[]> {
+    const { registry, store } = this.deps;
+    const none = MODULE_FAMILIES.map((family) => ({ family, name: NO_MODULE }));
+    const known = [...none, ...registry.list().map(({ definition }) => definition)];
+    const found = known.find((one) => `${MODULES_FOLDER}/${moduleFolder(one)}` === folder);
+    if (!found) throw new MedusaError(MedusaError.Types.NOT_FOUND, `The store has no ${folder}`);
+    const { family, name } = found;
+    const { settings } = registry.row(await store.latest(), family, name);
+    return this.save(family, name, { is_active: isOn, settings, secrets: {} }, operatorId);
   }
 
   /**
@@ -85,7 +127,7 @@ export class ModulesDesk {
    * @param family Its family.
    * @param name Its name.
    * @param input What the operator typed in.
-   * @param operatorId Who changes it.
+   * @param operatorId Who changes it; null for a command of the server.
    * @returns What changed, for the log. The keys are named, never shown.
    * @throws {MedusaError} If the module is not installed, or cannot be turned on or off like this.
    */
@@ -93,8 +135,9 @@ export class ModulesDesk {
     family: ModuleFamily,
     name: string,
     input: ModuleInput,
-    operatorId: string,
+    operatorId: string | null,
   ): Promise<string[]> {
+    if (name === NO_MODULE) return this.useNone(family, input.is_active, operatorId);
     const { registry, store, storefrontCache, logger, applySetup } = this.deps;
     const module = this.find(family, name);
     const { definition } = module;
@@ -110,11 +153,13 @@ export class ModulesDesk {
       throw new MedusaError(MedusaError.Types.INVALID_DATA, problems.join("; "));
     }
     if (before.is_active && !input.is_active) await this.assertCanStop(state, module);
-    const turnOff = input.is_active && SINGLE_FAMILIES.includes(family) ? this.others(module) : [];
+    const turnOff = input.is_active && isSingle(family) ? this.others(module) : [];
     const row = { family, name, is_active: input.is_active, settings, secrets };
     await store.saveModule(row, turnOff, operatorId);
     const changes = describe(before, row, Object.keys(input.secrets));
-    logger.info(`Module ${family}:${name} changed by ${operatorId}: ${changes.join(", ")}`);
+    logger.info(
+      `Module ${family}:${name} changed by ${operatorId ?? "a command"}: ${changes.join(", ")}`,
+    );
     if (family === "payment") await applySetup();
     await storefrontCache.expireSettings();
     return changes.map((change) => `${family}:${name}: ${change}`);
@@ -200,6 +245,39 @@ export class ModulesDesk {
     const module = this.deps.registry.find(family, name);
     if (module) return module;
     throw new MedusaError(MedusaError.Types.NOT_FOUND, `The store has no module ${family}:${name}`);
+  }
+
+  /**
+   * Turn off every module of a family.
+   *
+   * @param family The family.
+   * @param isOn Whether none is wanted. It cannot be turned off: a module takes its place.
+   * @param operatorId Who changes it; null for a command of the server.
+   * @returns What changed, for the log.
+   * @throws {MedusaError} If the store cannot do without one of them.
+   */
+  private async useNone(
+    family: ModuleFamily,
+    isOn: boolean,
+    operatorId: string | null,
+  ): Promise<string[]> {
+    const { registry, store, storefrontCache, logger } = this.deps;
+    const refuse = (message: string) => new MedusaError(MedusaError.Types.NOT_ALLOWED, message);
+    if (!isOn) throw refuse("Turn on a module of this family instead");
+    if (family === "payment") throw refuse("Turn on the orders without payment instead");
+    const state = await store.latest();
+    const active = registry
+      .list(family)
+      .filter(({ definition }) => registry.row(state, family, definition.name).is_active);
+    for (const module of active) await this.assertCanStop(state, module);
+    const names = active.map(({ definition }) => definition.name);
+    if (names.length === 0) return [];
+    await store.turnOff(family, names, operatorId);
+    logger.info(
+      `Modules turned off by ${operatorId ?? "a command"}: ${family}: ${names.join(", ")}`,
+    );
+    await storefrontCache.expireSettings();
+    return names.map((name) => `${family}:${name}: turned off`);
   }
 
   /** @param module A module. @returns The names of the others of its family. */

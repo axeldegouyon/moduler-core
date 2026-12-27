@@ -121,6 +121,7 @@ export const fr: AdminTexts = {
   "code.INCOMPLETE": "Incomplet",
   "code.PACKAGE_USED": "Utilisé",
   "code.PACKAGE_INSTALLED": "Installé",
+  "code.PACKAGE_ARCHIVE": "D’un fichier",
   "code.PACKAGE_OWN": "De cette boutique",
   "code.live": "Réel",
   "code.sandbox": "Test",
@@ -960,6 +961,11 @@ export const fr: AdminTexts = {
   "modules.sandbox": "Pour le développement : rien de réel ne se passe.",
   "modules.supplier": "Son compte est dans la page « Livraison et fournisseurs ».",
   "modules.one": "Un seul à la fois : en activer un désactive l’autre.",
+  "modules.none": "Aucun",
+  "modules.noneText":
+    "La boutique fonctionne sans ce type de service. Ce qui en aurait besoin ne fait rien.",
+  "modules.useNone": "N’en utiliser aucun",
+  "modules.useNoneTitle": "N’utiliser aucun module de ce type ?",
   "modules.webhooks": "Adresses à donner au service",
   "modules.webhook.payments": "Paiements",
   "modules.webhook.payouts": "Versements aux affiliés",
@@ -970,7 +976,7 @@ export const fr: AdminTexts = {
   "packages.intro":
     "Un changement est construit pendant que la boutique fonctionne, après une copie de ses données, et ne la remplace que s’il démarre bien. La boutique peut ne pas répondre pendant quelques secondes.",
   "packages.away":
-    "Pour installer, mettre à jour et supprimer d’ici, démarrez l’installateur sur le serveur : voir le guide d’exploitation. Sans lui, utilisez-y « npm run add », « npm run update » et « npm run remove », avec les noms des modules.",
+    "Pour installer, mettre à jour et supprimer d’ici, démarrez l’installateur sur le serveur : voir le guide d’exploitation. Sans lui, utilisez-y « ./moduler add », « ./moduler update » et « ./moduler remove », avec les noms des modules.",
   "packages.empty": "Rien n’est installé.",
   "packages.version": "Version",
   "packages.next": "{version}, après une mise à jour de la boutique",
@@ -980,13 +986,19 @@ export const fr: AdminTexts = {
   "packages.remove": "Supprimer",
   "packages.removeTitle": "Supprimer {name} ?",
   "packages.removeText":
-    "Ses réglages restent, pour le jour où vous l’installerez de nouveau. D’ici là, la boutique ne peut plus rembourser les paiements, ni suivre les commandes, qui ont été faits avec lui.",
+    "Ses données restent, pour le jour où vous l’installerez de nouveau. D’ici là, la boutique ne peut plus rembourser les paiements, ni suivre les commandes, qui ont été faits avec lui.",
+  "packages.withData": "Supprimer ses données",
+  "packages.withDataHint":
+    "Pour un module : son compte, ses clés et ses variables sur le serveur. Pour un thème : les textes et les images de la boutique que seul ce thème affiche. Les commandes et les clients restent. C’est définitif, sauf depuis une sauvegarde.",
   "packages.check": "Vérifier maintenant",
   "packages.checked": "Dernière vérification : {date}",
   "packages.automatic": "Mises à jour automatiques",
   "packages.automaticHint":
     "Chaque nuit, après une copie des données. Si la nouvelle version ne démarre pas, la précédente revient et vous recevez une alerte. Une version majeure attend votre décision.",
   "packages.addTitle": "Ajouter un module ou un thème",
+  "packages.archive": "Ajouter depuis un fichier",
+  "packages.archiveHint":
+    "Un fichier .zip fait avec « ./moduler pack ». Son code s’exécute dans votre boutique, et personne ne l’a vérifié : n’ajoutez que le fichier de quelqu’un en qui vous avez confiance.",
   "packages.search": "Stripe, email, thème…",
   "packages.noResult": "Rien ne correspond à cette recherche.",
   "packages.nothingToAdd": "La boutique a déjà tout.",

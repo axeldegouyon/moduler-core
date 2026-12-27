@@ -2,7 +2,8 @@
 import { checkThemes } from "./check-themes.js";
 
 const HELP = `Checks every theme of a store: each part can be drawn, the variables have a value,
-the links that the law asks for are there, and the emails show everything they hold.
+the links that the law asks for are there, the emails show everything they hold, and the scripts
+for the database are there.
 
 Usage, from the root of the store, or from the folder of one theme:
   theme-testkit [folder of the store or of the theme]`;

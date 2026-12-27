@@ -8,6 +8,7 @@ import type {
   TransactionalMailer,
 } from "./ports.js";
 import type { ConsentPurpose } from "./events.js";
+import type { PackageScript } from "./scripts.js";
 import type { StoreConfig } from "./settings.js";
 import type { SupplierGateway } from "./supplier.js";
 
@@ -35,7 +36,15 @@ export const MODULE_FAMILIES = [
 ] as const satisfies readonly ModuleFamily[];
 
 /** The families of which a store uses one module at a time: turning one on turns the other off. */
-export const SINGLE_FAMILIES: readonly ModuleFamily[] = ["email", "marketing", "cdn"];
+export const SINGLE_FAMILIES = [
+  "email",
+  "marketing",
+  "cdn",
+] as const satisfies readonly ModuleFamily[];
+export type SingleFamily = (typeof SINGLE_FAMILIES)[number];
+
+/** What a family uses when none of its modules is turned on: it accepts everything, and does nothing. */
+export const NO_MODULE = "none";
 
 /** The addresses a page may reach for a tool. The browser blocks every other one. */
 export interface Origins {
@@ -117,6 +126,9 @@ export interface InstalledModule<Family extends ModuleFamily = ModuleFamily> {
   definition: ModuleDefinition<Family>;
   /** Missing when it only runs in the browser. */
   create?: ModuleServer<Family>;
+  /** Prepares the database for it, and deletes its data. What every store has needs neither. */
+  install?: PackageScript;
+  remove?: PackageScript;
 }
 
 /** A module that is turned on, as everyone may see it. */
@@ -156,7 +168,7 @@ export function defineModule<
   if (!/^[a-z][a-zA-Z0-9]*$/.test(name)) {
     throw new Error(`"${name}" must be in camel case to name a module`);
   }
-  if (family === "analytics" && RESERVED.has(name)) {
+  if (name === NO_MODULE || (family === "analytics" && RESERVED.has(name))) {
     throw new Error(`"${name}" is a name of Moduler`);
   }
   return definition;

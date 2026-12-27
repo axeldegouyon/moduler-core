@@ -33,6 +33,7 @@ describe("defineModule", () => {
       defineModule({ family: "analytics", name, title: name, settings: z.strictObject({}) });
     expect(named("google-tag")).toThrow("camel case");
     expect(named("webhook")).toThrow("name of Moduler");
+    expect(named("none")).toThrow("name of Moduler");
   });
 });
 

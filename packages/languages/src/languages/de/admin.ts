@@ -121,6 +121,7 @@ export const de: AdminTexts = {
   "code.INCOMPLETE": "Unvollständig",
   "code.PACKAGE_USED": "In Verwendung",
   "code.PACKAGE_INSTALLED": "Installiert",
+  "code.PACKAGE_ARCHIVE": "Aus einer Datei",
   "code.PACKAGE_OWN": "Von diesem Shop",
   "code.live": "Echt",
   "code.sandbox": "Test",
@@ -959,6 +960,10 @@ export const de: AdminTexts = {
   "modules.sandbox": "Für die Entwicklung: Es passiert nichts Echtes.",
   "modules.supplier": "Das Konto steht auf der Seite „Versand und Lieferanten“.",
   "modules.one": "Nur eines gleichzeitig: Das Einschalten des einen schaltet das andere aus.",
+  "modules.none": "Keines",
+  "modules.noneText": "Der Shop arbeitet ohne diese Art von Dienst. Was ihn bräuchte, tut nichts.",
+  "modules.useNone": "Keines verwenden",
+  "modules.useNoneTitle": "Kein Modul dieser Art verwenden?",
   "modules.webhooks": "Adressen, die Sie dem Dienst geben",
   "modules.webhook.payments": "Zahlungen",
   "modules.webhook.payouts": "Auszahlungen an Partner",
@@ -969,7 +974,7 @@ export const de: AdminTexts = {
   "packages.intro":
     "Eine Änderung wird gebaut, während der Shop läuft, nach einer Kopie seiner Daten, und ersetzt ihn nur, wenn sie richtig startet. Der Shop antwortet vielleicht einige Sekunden nicht.",
   "packages.away":
-    "Um von hier zu installieren, zu aktualisieren und zu entfernen, starten Sie den Installer auf dem Server: siehe Betriebsanleitung. Ohne ihn verwenden Sie dort „npm run add“, „npm run update“ und „npm run remove“, mit den Namen der Module.",
+    "Um von hier zu installieren, zu aktualisieren und zu entfernen, starten Sie den Installer auf dem Server: siehe Betriebsanleitung. Ohne ihn verwenden Sie dort „./moduler add“, „./moduler update“ und „./moduler remove“, mit den Namen der Module.",
   "packages.empty": "Nichts ist installiert.",
   "packages.version": "Version",
   "packages.next": "{version}, nach einer Aktualisierung des Shops",
@@ -979,13 +984,19 @@ export const de: AdminTexts = {
   "packages.remove": "Entfernen",
   "packages.removeTitle": "{name} entfernen?",
   "packages.removeText":
-    "Die Einstellungen bleiben für den Tag, an dem Sie es wieder installieren. Bis dahin kann der Shop die damit gemachten Zahlungen nicht mehr erstatten und die Bestellungen nicht mehr verfolgen.",
+    "Die Daten bleiben für den Tag, an dem Sie es wieder installieren. Bis dahin kann der Shop die damit gemachten Zahlungen nicht mehr erstatten und die Bestellungen nicht mehr verfolgen.",
+  "packages.withData": "Daten löschen",
+  "packages.withDataHint":
+    "Bei einem Modul: das Konto, die Schlüssel und die Variablen auf dem Server. Bei einem Design: die Texte und die Bilder des Shops, die nur dieses Design zeigt. Die Bestellungen und die Kunden bleiben. Das lässt sich nicht rückgängig machen, außer aus einer Sicherung.",
   "packages.check": "Jetzt prüfen",
   "packages.checked": "Letzte Prüfung: {date}",
   "packages.automatic": "Automatische Aktualisierungen",
   "packages.automaticHint":
     "Jede Nacht, nach einer Kopie der Daten. Wenn die neue Version nicht startet, kommt die vorherige zurück und Sie erhalten eine Meldung. Eine Hauptversion wartet auf Sie.",
   "packages.addTitle": "Ein Modul oder ein Design hinzufügen",
+  "packages.archive": "Aus einer Datei hinzufügen",
+  "packages.archiveHint":
+    "Eine .zip-Datei, die mit „./moduler pack“ erstellt wurde. Ihr Code läuft in Ihrem Shop, und niemand hat ihn geprüft: Fügen Sie nur die Datei von jemandem hinzu, dem Sie vertrauen.",
   "packages.search": "Stripe, E-Mail, Design…",
   "packages.noResult": "Nichts passt zu dieser Suche.",
   "packages.nothingToAdd": "Der Shop hat schon alles.",

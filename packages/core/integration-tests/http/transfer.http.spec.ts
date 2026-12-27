@@ -169,6 +169,27 @@ medusaIntegrationTestRunner({
       await expect(save("first.json")).rejects.toThrow("EEXIST");
     });
 
+    it("takes and gives one kind alone", async () => {
+      const everything = { ...catalog, pages: [{ ...about, hero: null }], customers: [ada] };
+      const file = join(folder, "everything.json");
+      await writeFile(file, JSON.stringify(everything));
+      const zero = { created: 0, updated: 0 };
+      expect(await importStoreFile(getContainer(), file, "customer")).toMatchObject({
+        ...{ products: zero, pages: zero, customers: { created: 1, updated: 0 } },
+      });
+      expect(await importStoreFile(getContainer(), file, "product")).toMatchObject({
+        ...{ products: { created: 3, updated: 0 }, pages: zero, customers: zero },
+      });
+      const { written } = await exportStoreFile(getContainer(), join(folder, "c.json"), "customer");
+      expect(written).toEqual({ products: 0, pages: 0, customers: 1 });
+      const pages = await exportStoreFile(getContainer(), join(folder, "pages.json"), "page");
+      expect(pages.written).toMatchObject({ products: 0, customers: 0 });
+      expect(pages.written.pages).toBeGreaterThan(0);
+      await expect(
+        importStoreFile(getContainer(), join(folder, "c.json"), "product"),
+      ).rejects.toThrow("holds no product");
+    });
+
     it("keeps the pages that the store needs and the languages that the file lacks", async () => {
       const { pageStore } = await getRuntime(getContainer());
       const find = async (path: string) => {

@@ -1,5 +1,4 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { MedusaError } from "@medusajs/framework/utils";
 import { parseInput } from "../../../../lib/http";
 import { getRuntime } from "../../../../runtime";
 import {
@@ -7,6 +6,7 @@ import {
   installerRequestSchema,
 } from "../../../../services/modules/installer";
 import { noteChanges } from "../../../admin-guards";
+import { assertPerson } from "./person";
 
 /** List the themes and the modules, with their versions, and say what the installer does. */
 export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {
@@ -18,11 +18,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
 export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   const request = parseInput(installerRequestSchema, req.body);
   noteChanges(res, [describe(request)]);
-  const { auth_context: auth } = req as MedusaRequest & { auth_context?: { actor_type?: string } };
-  // New code runs in the store: a person decides, never the key of a program.
-  if (auth?.actor_type !== "user") {
-    throw new MedusaError(MedusaError.Types.FORBIDDEN, "Sign in to the admin to do this");
-  }
+  assertPerson(req);
   const { installer } = await getRuntime(req.scope);
   await installer.ask(request);
   res.sendStatus(202);
@@ -30,7 +26,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
 
 /** @param request What an owner asks for. @returns The line of the activity log. */
 function describe(request: InstallerRequest): string {
-  if ("names" in request) return `${request.action} ${request.names.join(", ")}`;
+  if ("names" in request) {
+    const data = request.withData ? " with the data" : "";
+    return `${request.action} ${request.names.join(", ")}${data}`;
+  }
   if (request.action === "check") return "check for new versions";
   return `automatic updates: ${request.isOn ? "on" : "off"}`;
 }

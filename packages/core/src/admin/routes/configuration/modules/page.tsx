@@ -38,6 +38,8 @@ interface RowProps {
 }
 
 const IS_ACTIVE = "is_active";
+/** The choice of no module, which every family has but the payments. */
+const NONE = "none";
 /** The families that use one module at a time. */
 const SINGLE: readonly ModuleFamily[] = ["email", "marketing", "cdn"];
 
@@ -66,6 +68,17 @@ function Webhooks({ webhooks }: Pick<StoreModule, "webhooks">) {
 function Actions({ module, isRunning, save, prepare }: RowProps) {
   const { t } = useText();
   const { title, is_active: isActive, fields, secrets, values, webhooks } = module;
+  if (module.name === NONE) {
+    return isActive ? null : (
+      <ConfirmButton
+        button={t("modules.useNone")}
+        title={t("modules.useNoneTitle")}
+        description={t("modules.turnOffText")}
+        disabled={isRunning}
+        onConfirm={() => save(module, { is_active: true })}
+      />
+    );
+  }
   const submit = async (_values: unknown, form: HTMLFormElement) => {
     const data = new FormData(form);
     return save(module, { is_active: data.has(IS_ACTIVE), ...readAccount(data, module) });
@@ -133,7 +146,8 @@ export default function ModulesPage() {
       () => t("modules.prepared", { created: list(report.created), toStart: list(report.toStart) }),
     );
   };
-  const noteOf = ({ family, isSandbox, problems }: StoreModule) => {
+  const noteOf = ({ family, name, isSandbox, problems }: StoreModule) => {
+    if (name === NONE) return t("modules.noneText");
     if (problems.length > 0) return problems.join("; ");
     if (isSandbox) return t("modules.sandbox");
     return family === "supplier" ? t("modules.supplier") : "";
@@ -165,7 +179,9 @@ export default function ModulesPage() {
                     label: t("modules.module"),
                     cell: (module) => (
                       <>
-                        <Text size="small">{module.title}</Text>
+                        <Text size="small">
+                          {module.name === NONE ? t("modules.none") : module.title}
+                        </Text>
                         <Text size="xsmall" className="text-ui-fg-subtle">
                           {noteOf(module)}
                         </Text>

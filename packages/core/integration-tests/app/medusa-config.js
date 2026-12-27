@@ -43,14 +43,28 @@ const second = defineModule({
   secrets: ["apiKey"],
 });
 
+/** What a module does when it comes, and when it goes with its data. */
+const scriptsOf = (name) => ({
+  install: require(`${name}/install`).default,
+  remove: require(`${name}/remove`).default,
+});
+
 module.exports = defineConfig(
   modulerMedusaConfig({
     themes: require("./themes"),
     modules: [
       { definition: supplierSandbox, create: () => globalThis.sandbox },
       { definition: second, create: defineServer(second, () => globalThis.secondSandbox) },
-      { definition: emailSandbox, create: createMailer },
-      { definition: paypal, create: createPayPal },
+      {
+        definition: emailSandbox,
+        create: createMailer,
+        ...scriptsOf("@modulerjs/module-email-sandbox"),
+      },
+      {
+        definition: paypal,
+        create: createPayPal,
+        ...scriptsOf("@modulerjs/module-payment-paypal"),
+      },
       {
         definition: stripe,
         // Its payments stay on this computer; the disputes and the payouts are the real ones.

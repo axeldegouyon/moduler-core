@@ -9,7 +9,6 @@ import { lockKey, sql } from "../../lib/sql";
 import { addDays, nextChargeAttempt } from "./domain/renewal";
 import { Subscription, SubscriptionRenewal } from "./models";
 
-export type SubscriptionRecord = InferTypeOf<typeof Subscription>;
 export type RenewalRecord = InferTypeOf<typeof SubscriptionRenewal>;
 
 /** How long a claimed renewal stays reserved if its worker stops. Another attempt waits longer. */

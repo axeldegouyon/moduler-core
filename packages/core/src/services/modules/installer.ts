@@ -8,8 +8,13 @@ import type { OperatorAlerts } from "../alerts/operator-alerts";
 /** The service writes its state every ten seconds: after this long, it is not there. */
 const SILENCE_MS = 60_000;
 const HOUR_MS = 3_600_000;
+/** How every archive starts. */
+const ZIP = Buffer.from("PK\u0003\u0004");
 
 const actionSchema = z.enum(["install", "update", "remove"]);
+
+/** The largest archive that the installer of the server reads. */
+export const MAX_ARCHIVE_BYTES = 10_000_000;
 
 const stateSchema = z.object({
   seenAt: z.string(),
@@ -38,7 +43,8 @@ const stateSchema = z.object({
       latest: z.string().nullable(),
       /** A later one, which waits for an update of the store. */
       next: z.string().nullable(),
-      state: z.enum(["installed", "own", "available"]),
+      /** `archive`: it came from a file, and `own`: only the store changes it. */
+      state: z.enum(["installed", "archive", "own", "available"]),
     }),
   ),
 });
@@ -49,6 +55,8 @@ export const installerRequestSchema = z.discriminatedUnion("action", [
   z.strictObject({
     action: actionSchema,
     names: z.array(z.string().max(200)).min(1).max(50),
+    /** For a removal: whether the data goes too, such as accounts, keys, texts and variables. */
+    withData: z.boolean().optional(),
   }),
   z.strictObject({ action: z.literal("check") }),
   z.strictObject({ action: z.literal("automatic"), isOn: z.boolean() }),
@@ -127,16 +135,7 @@ export class Installer {
    * @throws {MedusaError} If the service is away or busy, or the store cannot change like this.
    */
   async ask(request: InstallerRequest): Promise<void> {
-    const { isAvailable, isWaiting, job, packages } = await this.view();
-    if (!this.deps.folder || !isAvailable) {
-      throw new MedusaError(
-        MedusaError.Types.NOT_ALLOWED,
-        "The installer does not run on the server",
-      );
-    }
-    if (isWaiting || job?.status === "running") {
-      throw new MedusaError(MedusaError.Types.CONFLICT, "The installer is busy");
-    }
+    const { packages } = await this.#ready();
     if ("names" in request) {
       for (const name of request.names) {
         const problem = problemOf(
@@ -146,8 +145,46 @@ export class Installer {
         if (problem) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `${name}: ${problem}`);
       }
     }
+    await this.#send(randomUUID(), request);
+  }
+
+  /**
+   * Give the service an archive to install, or to put in place of an older version. The service
+   * checks what it holds.
+   *
+   * @param content The archive.
+   * @throws {MedusaError} If it is not one or is too large, or if the service is away or busy.
+   */
+  async askArchive(content: Buffer): Promise<void> {
+    if (content.length > MAX_ARCHIVE_BYTES || !content.subarray(0, 4).equals(ZIP)) {
+      const message = `Give a .zip archive of ${MAX_ARCHIVE_BYTES / 1_000_000} MB at most`;
+      throw new MedusaError(MedusaError.Types.INVALID_DATA, message);
+    }
+    await this.#ready();
     const id = randomUUID();
-    const file = join(this.deps.folder, "requests", `${this.#now().getTime()}-${id}`);
+    // Before the request, which names it by its id.
+    await writeFile(join(this.deps.folder!, "requests", `${id}.zip`), content, { mode: 0o644 });
+    await this.#send(id, { action: "archive" });
+  }
+
+  /** @returns What the service last said. @throws {MedusaError} If it is away or busy. */
+  async #ready(): Promise<InstallerView> {
+    const view = await this.view();
+    if (!this.deps.folder || !view.isAvailable) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "The installer does not run on the server",
+      );
+    }
+    if (view.isWaiting || view.job?.status === "running") {
+      throw new MedusaError(MedusaError.Types.CONFLICT, "The installer is busy");
+    }
+    return view;
+  }
+
+  /** @param id Names the request. @param request What to do. */
+  async #send(id: string, request: InstallerRequest | { action: "archive" }): Promise<void> {
+    const file = join(this.deps.folder!, "requests", `${this.#now().getTime()}-${id}`);
     await writeFile(file, JSON.stringify({ id, ...request }), { mode: 0o644 });
     // The service only looks at names in ".json", so it never reads half of a request.
     await rename(file, `${file}.json`);
@@ -197,6 +234,6 @@ function problemOf(
     return isPossible ? undefined : "there is nothing to install";
   }
   if (action === "update") return found.canUpdate ? undefined : "there is nothing to update";
-  if (found.state !== "installed") return "there is nothing to remove";
+  if (!["installed", "archive"].includes(found.state)) return "there is nothing to remove";
   return found.isUsed ? "the store works with it: turn it off first" : undefined;
 }
