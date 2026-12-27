@@ -11,63 +11,75 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, relative, sep } from "node:path";
+import semver from "semver";
 import { CommandError } from "./env-file.js";
+import { folderOf, fullName, isModule, isOfficial, shortName } from "./package-names.js";
+import { fits, type Found, type Manifest, manifestText, Registry } from "./registry.js";
 import type { Runner } from "./runner.js";
-import { checkSignature, type RegistryKey, type SignedPackage } from "./signature.js";
+import type { RegistryKey } from "./signature.js";
 
-const SCOPE = "@modulerjs/";
-const LIST = "moduler.json";
-/** What a store has besides its applications, and the lists that say so. */
-const CODE = ["modules", "themes", LIST, "package.json", "package-lock.json"] as const;
-/** `theme-testkit` tests the themes, and is none. */
-const NAME = /^(?:@modulerjs\/)?(theme|module)-((?!testkit$)[a-z0-9]+(?:-[a-z0-9]+)*)$/;
-/** What a package only needs where it is written: npm would install it in every store. */
-const FOR_AUTHORS = ["devDependencies", "scripts", "typedocOptions"] as const;
+const PARENTS = ["local/modules", "local/themes"] as const;
+/** What a store has besides its applications, and what npm notes about it. */
+const CODE = [...PARENTS, "package.json", "package-lock.json"] as const;
+const LOCK = "package-lock.json";
+/** Makes Git leave a folder out. npm never publishes a file of this name. */
+const IGNORE = ".gitignore";
+const IGNORE_TEXT = `# Downloaded by \`npm run add\`, so Git leaves this folder out.
+# Delete this file to keep it in the repository.
+*
+`;
+/** How many questions npm answers at the same time. */
+const AT_ONCE = 4;
 
-/** A theme or a module, as it was installed. */
-interface Installed {
-  version: string;
-  /** The hash of its folder, which tells whether the store changed it. */
-  integrity: string;
-}
-type InstalledList = Record<string, Installed>;
+/** What can be done with a theme or a module. */
+export type PackageAction = "install" | "update" | "remove";
 
-/** How a theme or a module is now. */
+/** A theme or a module that is in the store. */
 export interface PackageState {
   name: string;
   version: string;
   folder: string;
-  /** `own` is a folder of the store itself, which no update touches. */
-  state: "installed" | "changed" | "missing" | "own";
+  /** `own` is a folder of the store itself, which no command touches. */
+  state: "installed" | "own";
 }
 
 /** A theme or a module that a store has or could have. */
-export interface CatalogEntry {
-  name: string;
+export interface CatalogEntry extends Found {
   folder: string;
-  /** What npm says of it; empty for one of the store itself. */
-  description: string;
   /** Null when the store does not have it. */
   version: string | null;
-  /** The last version; null when npm does not know it. */
+  /** The last version that goes with the store; null when there is none. */
   latest: string | null;
+  /** A later one, which waits for an update of the store; null when there is none. */
+  next: string | null;
   state: PackageState["state"] | "available";
 }
 
-/** @param text What the operator typed. @returns Whether it names a theme or a module. */
-export const isPackageName = (text: string): boolean => NAME.test(text);
+/** A change that is downloaded and checked, and that the store does not have yet. */
+export interface PackageChange {
+  /** The packages that change. Those that are already right are not there. */
+  names: string[];
+  /** Put it in the store: all of it, or nothing. */
+  apply: () => Promise<void>;
+  /** Delete the downloads. */
+  dispose: () => void;
+}
 
-/** @param name A package. @returns Whether it is a theme or a module of Moduler, by its full name. */
-export const isOfficial = (name: string): boolean => name.startsWith(SCOPE) && NAME.test(name);
+/** One folder of a change. */
+interface Step {
+  folder: string;
+  /** The new files; null to delete the folder. */
+  fresh: string | null;
+  said: string;
+}
 
-/**
- * The themes and the modules of a store: folders of `themes/` and `modules/`, whose exact versions
- * are in `moduler.json`.
- */
+/** The themes and the modules of a store: the folders of `local/themes/` and `local/modules/`. */
 export class Packages {
+  readonly #registry: Registry;
+
   /**
    * @param root The folder of the store.
-   * @param runner Runs npm and tar.
+   * @param runner Runs npm, Git and tar.
    * @param log Tells the operator what happens.
    * @param keys Reads the keys of npm. With it, a package that npm did not sign is refused.
    */
@@ -75,116 +87,144 @@ export class Packages {
     private readonly root: string,
     private readonly runner: Runner,
     private readonly log: (line: string) => void,
-    private readonly keys?: () => Promise<RegistryKey[]>,
-  ) {}
+    keys?: () => Promise<RegistryKey[]>,
+  ) {
+    this.#registry = new Registry(runner, keys);
+  }
+
+  /** @returns Whether the store has a theme. It cannot be built without one. */
+  hasTheme(): boolean {
+    return foldersOf(this.root).some((folder) => !isModule(folder));
+  }
+
+  /** @param folder A theme or a module. @returns Whether Git leaves it out. */
+  isIgnored(folder: string): boolean {
+    return existsSync(join(this.root, folder, IGNORE));
+  }
 
   /** @returns Every theme and module of the store, in alphabetical order. */
   list(): PackageState[] {
-    const installed = this.#read(this.root);
-    const known = Object.entries(installed).map(([name, { version, integrity }]): PackageState => {
-      const folder = folderOf(name);
-      const path = join(this.root, folder);
-      const state = !existsSync(path)
-        ? "missing"
-        : integrityOf(path) === integrity
-          ? "installed"
-          : "changed";
-      return { name, version, folder, state };
+    return foldersOf(this.root).map((folder) => {
+      const { name = folder, version = "" } = manifestOf(join(this.root, folder));
+      const isKnown = isOfficial(name) && folderOf(name) === folder;
+      return { name, version, folder, state: isKnown ? "installed" : "own" };
     });
-    const listed = new Set(known.map(({ folder }) => folder));
-    const own = ["modules", "themes"].flatMap((parent) =>
-      foldersOf(join(this.root, parent))
-        .map((name) => `${parent}/${name}`)
-        .filter((folder) => !listed.has(folder))
-        .map((folder): PackageState => {
-          const { name = folder, version = "" } = manifestOf(join(this.root, folder));
-          return { name, version, folder, state: "own" };
-        }),
-    );
-    return [...known, ...own].sort((a, b) => a.folder.localeCompare(b.folder));
   }
 
   /**
-   * List the themes and the modules of the store, and the official ones that it could have.
+   * Search npm for the official themes and modules, with their last versions.
    *
-   * @returns The entries, in alphabetical order.
+   * @returns Those of the store, and those that it could have.
    * @throws {CommandError} If npm does not answer.
    */
-  async catalog(): Promise<CatalogEntry[]> {
-    const search = ["npm", "search", "@modulerjs", "--json", "--searchlimit=250"] as const;
-    const found = JSON.parse(await this.runner.run(search, { capture: true })) as {
-      name: string;
-      version: string;
-      description?: string;
-    }[];
-    const official = new Map(
-      found.filter(({ name }) => isOfficial(name)).map((one) => [one.name, one]),
+  async search(): Promise<CatalogEntry[]> {
+    const waiting = await this.#registry.search();
+    const installed = this.#installed();
+    const known: CatalogEntry[] = [];
+    const work = async () => {
+      for (let one = waiting.shift(); one; one = waiting.shift()) {
+        const versions = await this.#registry.versions(one.name, installed);
+        const folder = folderOf(one.name);
+        known.push({ ...one, ...versions, folder, version: null, state: "available" });
+      }
+    };
+    await Promise.all(Array.from({ length: AT_ONCE }, work));
+    return this.catalog(known);
+  }
+
+  /**
+   * Look at the folders again, without asking npm.
+   *
+   * @param known What {@link search} found.
+   * @returns The same, with the versions that the store has now, in alphabetical order.
+   */
+  catalog(known: readonly CatalogEntry[]): CatalogEntry[] {
+    const nothing = { description: "", latest: null, next: null };
+    const mine = new Map(
+      this.list().map((one): [string, CatalogEntry] => [one.name, { ...nothing, ...one }]),
     );
-    const known = this.list().map((one): CatalogEntry => {
-      const { description = "", version = null } = official.get(one.name) ?? {};
-      return { ...one, description, latest: version };
-    });
-    const listed = new Set(known.map(({ name }) => name));
-    const others = [...official.values()]
-      .filter(({ name }) => !listed.has(name))
-      .map(({ name, version, description = "" }): CatalogEntry => ({
-        name,
-        folder: folderOf(name),
-        description,
-        version: null,
-        latest: version,
-        state: "available",
-      }));
-    return [...known, ...others].sort((a, b) => a.folder.localeCompare(b.folder));
+    for (const one of known.filter(({ name }) => isOfficial(name))) {
+      const { description, latest, next } = one;
+      const here = mine.get(one.name);
+      if (here) mine.set(one.name, { ...here, description, latest, next });
+      else mine.set(one.name, { ...one, version: null, state: "available" });
+    }
+    return [...mine.values()].sort((a, b) => a.folder.localeCompare(b.folder));
   }
 
   /** @returns What changes with any file of the themes and the modules. */
   fingerprint(): string {
     const hash = createHash("sha256");
-    for (const parent of ["modules", "themes"]) {
-      const folder = join(this.root, parent);
-      if (existsSync(folder)) hash.update(integrityOf(folder));
+    for (const folder of foldersOf(this.root)) {
+      hash.update(`${folder}\0${integrityOf(join(this.root, folder))}`);
     }
     return hash.digest("hex").slice(0, 12);
   }
 
   /**
-   * Install a theme or a module.
+   * Install, update or remove themes and modules.
    *
-   * @param text Its name, such as `theme-linen` or `module-payment-paypal`.
-   * @throws {CommandError} If it is there already, or does not go with the store.
+   * @param action What to do.
+   * @param texts Their names, such as `theme-linen` or `module-payment-paypal`.
+   * @returns Whether the store changed.
+   * @throws {CommandError} If one of them cannot change; then none did.
    */
-  async add(text: string): Promise<void> {
-    const name = fullName(text);
-    const folder = folderOf(name);
-    if (existsSync(join(this.root, folder))) {
-      throw new CommandError(`The store has ${folder} already: use "moduler update ${text}".`);
+  async change(action: PackageAction, texts: readonly string[]): Promise<boolean> {
+    const change = await this.prepare(action, texts);
+    try {
+      if (change.names.length > 0) await change.apply();
+      return change.names.length > 0;
+    } finally {
+      change.dispose();
     }
-    await this.#install(name);
   }
 
   /**
-   * Replace a theme or a module with its last version.
+   * Check and download a change, without touching the store.
    *
-   * @param text Its name.
-   * @throws {CommandError} If the store changed it, or the new version does not go with the store.
+   * @param action What to do.
+   * @param texts The names of the themes and the modules.
+   * @param isLenient Whether one that the store changed is left as it is, instead of stopping all.
+   * @returns The change.
+   * @throws {CommandError} If one of them cannot change.
    */
-  async update(text: string): Promise<void> {
-    const name = fullName(text);
-    const found = this.list().find((one) => one.name === name && one.state !== "own");
-    if (!found) throw new CommandError(`The store has no ${name}: use "moduler add ${text}".`);
-    if (found.state === "changed") {
-      throw new CommandError(
-        `${found.folder} was changed in this store, and an update would erase that. Keep your changes in a folder with another name, and put the original back.`,
-      );
+  async prepare(
+    action: PackageAction,
+    texts: readonly string[],
+    isLenient = false,
+  ): Promise<PackageChange> {
+    const parent = join(this.root, ".store");
+    mkdirSync(parent, { recursive: true, mode: 0o700 });
+    const work = mkdtempSync(join(parent, "package-"));
+    const steps = new Map<string, Step>();
+    try {
+      for (const name of new Set(texts.map(fullName))) {
+        const folder = mkdtempSync(join(work, "one-"));
+        const step =
+          action === "install"
+            ? await this.#toInstall(name, folder)
+            : await this.#toReplace(action, name, folder, isLenient);
+        if (step) steps.set(name, step);
+      }
+    } catch (error) {
+      rmSync(work, { recursive: true, force: true });
+      throw error;
     }
-    await this.#install(name);
+    return {
+      names: [...steps.keys()],
+      apply: () => this.#apply([...steps.values()], work),
+      dispose: () => rmSync(work, { recursive: true, force: true }),
+    };
   }
 
-  /** @returns Whether this folder has other themes or modules than its commit. */
-  async areAhead(): Promise<boolean> {
-    const command = ["git", "status", "--porcelain", "--", ...CODE] as const;
-    return (await this.runner.run(command, { capture: true })) !== "";
+  /** @returns The folders of `local/modules/` and `local/themes/` that are not as in the commit of the store. */
+  async changedHere(): Promise<string[]> {
+    const command = ["git", "status", "--porcelain", "--ignored", "--", ...PARENTS] as const;
+    const text = await this.runner.run(command, { capture: true });
+    const folders = [...text.matchAll(/local\/(?:modules|themes)\/[^/"\s]+/g)].map(
+      ([folder]) => folder,
+    );
+    return [...new Set(folders)].filter((folder) => !folder.endsWith("/.gitkeep")).sort();
   }
 
   /** @param folder Where to copy the themes, the modules and their list. */
@@ -200,108 +240,162 @@ export class Packages {
     }
   }
 
+  /** @param folders Themes and modules to delete, before another commit writes its own. */
+  clear(folders: readonly string[]): void {
+    for (const folder of folders) {
+      rmSync(join(this.root, folder), { recursive: true, force: true });
+    }
+  }
+
+  /** @param copyFolder A copy of a store. @returns The themes and the modules that only it has. */
+  missingFrom(copyFolder: string): string[] {
+    return foldersOf(copyFolder).filter((folder) => !existsSync(join(this.root, folder)));
+  }
+
   /**
-   * After the code of the store moved to another commit, put back what was installed on this server
-   * and is not in the commit, or is older there.
+   * Put back themes and modules from a copy, unless the store has them already in the same
+   * version or a later one. Those that do not go with the store any more are updated.
    *
-   * @param folder A copy of {@link save}, made before.
-   * @throws {CommandError} If npm refuses them together.
+   * @param copyFolder A copy of a store, such as one of {@link save}.
+   * @param folders The folders to put back.
+   * @throws {CommandError} If one of them has no version for this store.
    */
-  async bringBack(folder: string): Promise<void> {
-    const [before, now] = [this.#read(folder), this.#read(this.root)];
-    const newer = Object.entries(before).filter(
-      ([name, { version }]) => !now[name] || isNewer(version, now[name].version),
-    );
-    for (const [name, installed] of newer) {
-      const path = folderOf(name);
-      if (!existsSync(join(folder, path))) continue;
-      rmSync(join(this.root, path), { recursive: true, force: true });
-      copy(join(folder, path), join(this.root, path));
-      now[name] = installed;
-      this.log(`Keeping ${name} ${installed.version}, installed on this server`);
+  async bringBack(copyFolder: string, folders: readonly string[]): Promise<void> {
+    for (const folder of folders) {
+      const [from, to] = [join(copyFolder, folder), join(this.root, folder)];
+      if (!existsSync(from)) continue;
+      if (existsSync(to) && !isNewer(manifestOf(from).version, manifestOf(to).version)) continue;
+      rmSync(to, { recursive: true, force: true });
+      copy(from, to);
+      this.log(`Keeping ${folder} ${manifestOf(to).version ?? ""}`.trimEnd());
     }
-    if (newer.length === 0) return;
-    this.#write(now);
-    await this.#lock();
+    const installed = this.#installed();
+    const tooOld = this.list().filter(({ folder, state }) => {
+      const { peerDependencies } = manifestOf(join(this.root, folder));
+      return (
+        state === "installed" &&
+        folders.includes(folder) &&
+        !fits(peerDependencies as Record<string, string> | undefined, installed)
+      );
+    });
+    if (tooOld.length === 0) return this.#lock();
+    await this.change(
+      "update",
+      tooOld.map(({ name }) => name),
+    );
   }
 
-  /** Download the last version, put it in place of the one before, and take note of it. */
-  async #install(name: string): Promise<void> {
+  /** @returns The step that installs a package. */
+  async #toInstall(name: string, work: string): Promise<Step> {
     const folder = folderOf(name);
-    const target = join(this.root, folder);
-    const parent = join(this.root, ".store");
-    mkdirSync(parent, { recursive: true });
-    const work = mkdtempSync(join(parent, "package-"));
+    if (existsSync(join(this.root, folder))) {
+      const command = `npm run update ${shortName(name)}`;
+      throw new CommandError(`The store has ${folder} already. To update it: ${command}`);
+    }
+    const latest = await this.#latest(name);
+    const fresh = await this.#registry.download(name, latest, work);
+    writeFileSync(join(fresh, IGNORE), IGNORE_TEXT);
+    return { folder, fresh, said: `${name} ${latest} is in ${folder}` };
+  }
+
+  /** @returns The step that updates or removes a package; null when there is nothing to do. */
+  async #toReplace(
+    action: "update" | "remove",
+    name: string,
+    work: string,
+    isLenient: boolean,
+  ): Promise<Step | null> {
+    const folder = folderOf(name);
+    const found = this.list().find((one) => one.folder === folder);
+    if (!found) {
+      const command = `npm run add ${shortName(name)}`;
+      throw new CommandError(`The store has no ${folder}. To install it: ${command}`);
+    }
+    if (found.state === "own") {
+      throw new CommandError(`${folder} belongs to this store: only you change or delete it.`);
+    }
+    const { version } = found;
+    const latest = action === "update" ? await this.#latest(name) : null;
+    if (latest && !isNewer(latest, version)) {
+      this.log(`${name} ${version} is the last version for this store`);
+      return null;
+    }
+    if (await this.#isChanged(name, version, folder, work)) {
+      const message = `${folder} was changed in this store`;
+      if (isLenient) {
+        this.log(`${message}: it is left as it is`);
+        return null;
+      }
+      throw new CommandError(
+        `${message}, and this would erase the changes. Keep them in a folder with another name, or delete the folder yourself.`,
+      );
+    }
+    if (!latest) return { folder, fresh: null, said: `${folder} is removed` };
+    const target = join(work, "latest");
+    mkdirSync(target);
+    const fresh = await this.#registry.download(name, latest, target);
+    // The store may keep this one in its repository.
+    copy(join(this.root, folder, IGNORE), join(fresh, IGNORE));
+    return { folder, fresh, said: `${name} ${latest} is in ${folder}` };
+  }
+
+  /** @returns The last version of a package that goes with this store. */
+  async #latest(name: string): Promise<string> {
+    const { latest, next } = await this.#registry.versions(name, this.#installed());
+    if (!latest) {
+      throw new CommandError(`Every version of ${name} needs a later store: update it first.`);
+    }
+    if (next) this.log(`${name} ${next} needs a later store: update the store to have it`);
+    return latest;
+  }
+
+  /** @returns Whether a folder is not what npm has for its version. */
+  async #isChanged(name: string, version: string, folder: string, work: string): Promise<boolean> {
+    const place = join(work, "original");
+    mkdirSync(place);
+    const original = await this.#registry.download(name, version, place).catch((error: unknown) => {
+      throw new CommandError(
+        `npm did not give ${name} ${version}, which tells whether this store changed it.`,
+        { cause: error },
+      );
+    });
+    return integrityOf(original) !== integrityOf(join(this.root, folder));
+  }
+
+  /** Put the new folders in place of the old ones, and all the old ones back if npm refuses. */
+  async #apply(steps: readonly Step[], work: string): Promise<void> {
+    const old = mkdtempSync(join(work, "old-"));
+    const lock = join(this.root, LOCK);
+    copy(lock, join(old, LOCK));
+    const moved: string[] = [];
     try {
-      const fresh = await this.#download(name, work);
-      const { version } = manifestOf(fresh);
-      if (this.#read(this.root)[name]?.version === version && existsSync(target)) {
-        this.log(`${name} ${version} is the last version`);
-        return;
+      for (const { folder, fresh } of steps) {
+        const [target, kept] = [join(this.root, folder), join(old, folder)];
+        mkdirSync(join(kept, ".."), { recursive: true });
+        mkdirSync(join(target, ".."), { recursive: true });
+        if (existsSync(target)) renameSync(target, kept);
+        moved.push(folder);
+        if (fresh) renameSync(fresh, target);
       }
-      const old = join(work, "old");
-      if (existsSync(target)) renameSync(target, old);
-      mkdirSync(join(target, ".."), { recursive: true });
-      renameSync(fresh, target);
-      try {
-        await this.#lock();
-      } catch (error) {
-        rmSync(target, { recursive: true });
-        if (existsSync(old)) renameSync(old, target);
-        throw new CommandError(
-          `${name} ${version} does not go with this version of the store: nothing was changed.`,
-          { cause: error },
-        );
+      await this.#lock();
+    } catch (error) {
+      for (const folder of moved) {
+        const [target, kept] = [join(this.root, folder), join(old, folder)];
+        rmSync(target, { recursive: true, force: true });
+        if (existsSync(kept)) renameSync(kept, target);
       }
-      const installed = { version: version!, integrity: integrityOf(target) };
-      this.#write({ ...this.#read(this.root), [name]: installed });
-      this.log(`${name} ${version} is in ${folder}`);
-    } finally {
-      rmSync(work, { recursive: true, force: true });
+      copy(join(old, LOCK), lock);
+      const reason = error instanceof CommandError ? "npm refused this" : "A folder is in use";
+      throw new CommandError(`${reason}: nothing was changed.`, { cause: error });
     }
+    for (const { said } of steps) this.log(said);
   }
 
-  /** @param name A package. @param work A folder for this only. @returns Where its files are. */
-  async #download(name: string, work: string): Promise<string> {
-    const pack = ["npm", "pack", `${name}@latest`, "--silent", "--pack-destination", work] as const;
-    // npm checks the archive against the hash of the registry.
-    await this.runner.run(pack, { capture: true });
-    const archive = readdirSync(work).find((file) => file.endsWith(".tgz"));
-    if (!archive) throw new CommandError(`npm did not give ${name}.`);
-    if (this.keys) await this.#checkSignature(name, join(work, archive), await this.keys());
-    const fresh = join(work, "new");
-    mkdirSync(fresh);
-    await this.runner.run(
-      ["tar", "-xzf", join(work, archive), "-C", fresh, "--strip-components=1"],
-      { capture: true },
-    );
-    const entries = readdirSync(fresh, { recursive: true, withFileTypes: true });
-    if (entries.some((entry) => !entry.isFile() && !entry.isDirectory())) {
-      throw new CommandError(`${name} holds something else than files.`);
-    }
-    const manifest = manifestOf(fresh);
-    if (manifest.name !== name) throw new CommandError(`The package ${name} has another name.`);
-    for (const key of FOR_AUTHORS) delete manifest[key];
-    writeFileSync(join(fresh, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-    return fresh;
-  }
-
-  /** @throws {CommandError} If npm did not sign this archive as the last version of a package. */
-  async #checkSignature(name: string, archive: string, keys: RegistryKey[]): Promise<void> {
-    const view = ["npm", "view", `${name}@latest`, "version", "dist.signatures", "time", "--json"];
-    const about = JSON.parse(
-      await this.runner.run(view as [string, ...string[]], { capture: true }),
-    ) as {
-      version: string;
-      "dist.signatures"?: SignedPackage["signatures"];
-      time: Record<string, string>;
-    };
-    const { version, time, "dist.signatures": signatures = [] } = about;
-    checkSignature(
-      { name, version, signatures, publishedAt: time[version] ?? "" },
-      readFileSync(archive),
-      keys,
-    );
+  /** Name again to npm the folders that `package-lock.json` lacks, once Git put this file back. */
+  async lockMissing(): Promise<void> {
+    if (!existsSync(join(this.root, LOCK))) return;
+    const { packages = {} } = readLock(this.root);
+    if (foldersOf(this.root).some((folder) => !(folder in packages))) await this.#lock();
   }
 
   /** Give the packages of the store to npm, which refuses those that do not go together. */
@@ -310,21 +404,25 @@ export class Packages {
     await this.runner.run(["npm", "install", ...options], { capture: true });
   }
 
-  #read(folder: string): InstalledList {
-    const file = join(folder, LIST);
-    if (!existsSync(file)) return {};
-    return (JSON.parse(readFileSync(file, "utf8")) as { packages: InstalledList }).packages;
-  }
-
-  #write(list: InstalledList): void {
-    const packages = Object.fromEntries(
-      Object.entries(list).sort(([a], [b]) => a.localeCompare(b)),
+  /** @returns The version of each package of the store itself, by name. */
+  #installed(): Map<string, string> {
+    if (!existsSync(join(this.root, LOCK))) return new Map();
+    const { packages = {} } = readLock(this.root);
+    const start = "node_modules/";
+    return new Map(
+      Object.entries(packages).flatMap(([path, { version }]) => {
+        const name = path.slice(start.length);
+        const isOwn = path.startsWith(start) && !name.includes(start);
+        return isOwn && version ? [[name, version] as const] : [];
+      }),
     );
-    writeFileSync(join(this.root, LIST), `${JSON.stringify({ packages }, null, 2)}\n`);
   }
 }
 
-type Manifest = { name?: string; version?: string } & Partial<Record<string, unknown>>;
+/** @param root A store. @returns What its `package-lock.json` says. */
+function readLock(root: string): { packages?: Record<string, { version?: string }> } {
+  return JSON.parse(readFileSync(join(root, LOCK), "utf8")) as ReturnType<typeof readLock>;
+}
 
 /** @param folder A package. @returns What its `package.json` says; nothing when it has none. */
 function manifestOf(folder: string): Manifest {
@@ -332,27 +430,15 @@ function manifestOf(folder: string): Manifest {
   return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Manifest) : {};
 }
 
-/** @param text A name. @returns It with its scope. @throws {CommandError} If it is not one. */
-function fullName(text: string): string {
-  const [, kind, name] = NAME.exec(text) ?? [];
-  if (!kind) {
-    throw new CommandError("Name a theme or a module, such as theme-linen or module-email-smtp.");
-  }
-  return `@modulerjs/${kind}-${name}`;
-}
-
-/** @param name A package. @returns Its folder in a store. */
-function folderOf(name: string): string {
-  const [, kind, short] = NAME.exec(name)!;
-  return `${kind}s/${short}`;
-}
-
-/** @param parent A folder. @returns The names of the folders in it that are packages. */
-function foldersOf(parent: string): string[] {
-  if (!existsSync(parent)) return [];
-  return readdirSync(parent, { withFileTypes: true }).flatMap((entry) =>
-    existsSync(join(parent, entry.name, "package.json")) ? [entry.name] : [],
-  );
+/** @param root A store, or its copy. @returns The folders of its themes and modules. */
+function foldersOf(root: string): string[] {
+  return PARENTS.flatMap((parent) => {
+    if (!existsSync(join(root, parent))) return [];
+    return readdirSync(join(root, parent))
+      .map((name) => `${parent}/${name}`)
+      .filter((folder) => existsSync(join(root, folder, "package.json")))
+      .sort();
+  });
 }
 
 /** @param from A file or a folder, which may not exist. @param to Where its copy goes. */
@@ -372,19 +458,19 @@ export function integrityOf(folder: string): string {
   const files = readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => relative(folder, join(entry.parentPath, entry.name)).split(sep).join("/"))
-    .filter((path) => !path.split("/").includes("node_modules"))
+    .filter((path) => path !== IGNORE && !path.split("/").includes("node_modules"))
     .sort();
   const hash = createHash("sha256");
   for (const path of files) {
-    const content = readFileSync(join(folder, path)).toString("latin1").replaceAll("\r\n", "\n");
-    hash.update(`${path}\0${content.length}\0${content}`, "latin1");
+    const text =
+      path === "package.json"
+        ? manifestText(manifestOf(folder))
+        : readFileSync(join(folder, path)).toString("latin1").replaceAll("\r\n", "\n");
+    hash.update(`${path}\0${text.length}\0${text}`, "latin1");
   }
-  return `sha256-${hash.digest("base64")}`;
+  return hash.digest("hex");
 }
 
-/** @param version A version. @param other Another one. @returns Whether the first one is newer. */
-function isNewer(version: string, other: string): boolean {
-  const [a, b] = [version, other].map((text) => text.split(/[.+-]/).slice(0, 3).map(Number));
-  const index = a!.findIndex((part, at) => part !== b![at]);
-  return index >= 0 && a![index]! > b![index]!;
-}
+/** @returns Whether the first version is later. Without two versions, there is nothing to tell. */
+const isNewer = (version?: string, other?: string): boolean =>
+  Boolean(semver.valid(version) && semver.valid(other) && semver.gt(version!, other!));

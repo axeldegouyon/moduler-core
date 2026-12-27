@@ -79,6 +79,10 @@ jobs:
       - run: npm run publish:local
       - run: npm install --registry http://localhost:4873 --prefer-online --no-audit
         working-directory: store
+      # What the tests of the store use. The template has no theme and no module.
+      - run: npm run add theme-linen module-payment-sandbox module-analytics-sandbox module-supplier-sandbox
+        working-directory: store
+        env: { npm_config_registry: "http://localhost:4873" }
       - run: node ../packages/theme-testkit/dist/main.js
         working-directory: store
       - run: node ../packages/store-testkit/dist/main.js

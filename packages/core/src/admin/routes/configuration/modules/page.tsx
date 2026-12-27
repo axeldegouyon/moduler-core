@@ -189,7 +189,7 @@ export default function ModulesPage() {
           ));
         }}
       </Ready>
-      <PackagesPanel />
+      <PackagesPanel onChange={loaded.reload} />
     </div>
   );
 }

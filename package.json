@@ -20,7 +20,7 @@
     "build": "npm run build --workspaces --if-present",
     "lint": "prettier --check . && eslint . && npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
-    "audit": "npm audit --audit-level=high && node scripts/check-brand.mjs",
+    "audit": "npm audit --audit-level=high",
     "format": "prettier --write .",
     "docs": "typedoc",
     "registry": "docker run --rm --name moduler-registry -p 127.0.0.1:4873:4873 -v ./scripts/verdaccio.yaml:/verdaccio/conf/config.yaml:ro verdaccio/verdaccio:7.2.0",

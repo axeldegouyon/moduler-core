@@ -1,16 +1,10 @@
 import { z } from "zod";
 import { countryCodeSchema, currencyCodeSchema, localeSchema } from "./money.js";
+import { imagePath, text } from "./schema.js";
 import { subscriptionIntervalsSchema } from "./subscriptions.js";
 
-const text = z.string().trim().min(1);
 const handle = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "must be a lower-case slug");
 const price = z.number().nonnegative();
-const imagePath = z
-  .string()
-  .regex(
-    /^(?!.*\.\.)[\w-][\w./-]*\.(avif|gif|jpe?g|png|webp)$/i,
-    "must be an address, or the path of a picture next to the catalog",
-  );
 const prices = z
   .record(currencyCodeSchema, price)
   .refine((value) => Object.keys(value).length > 0, {
@@ -45,13 +39,18 @@ const variantSchema = z.strictObject({
     .default([]),
 });
 
-const productSchema = z.strictObject({
+/** What search engines show of a product or a category, by language, when it is not its own texts. */
+const seo = z
+  .record(localeSchema, z.strictObject({ title: text.optional(), description: text.optional() }))
+  .optional();
+
+export const productSchema = z.strictObject({
   handle,
   title: text,
   subtitle: text.optional(),
   description: z.string().default(""),
   categories: z.array(handle).default([]),
-  /** Addresses, or paths of files next to the catalog, which the import uploads. */
+  /** Addresses, or paths of pictures next to the file, which the import uploads. */
   images: z.array(z.union([z.url(), imagePath])).default([]),
   published: z.boolean().default(true),
   /** How often the product can be delivered by subscription, in days; none by default. */
@@ -69,6 +68,7 @@ const productSchema = z.strictObject({
       }),
     )
     .default({}),
+  seo,
   safety: z
     .strictObject({
       manufacturerName: text,
@@ -86,78 +86,79 @@ const productSchema = z.strictObject({
   variants: z.array(variantSchema).min(1),
 });
 
-/** The catalog of a store, versioned in its repo. */
-export const catalogSeedSchema = z
-  .strictObject({
-    attributes: z.array(attributeSchema).default([]),
-    categories: z
-      .array(
-        z.strictObject({
-          handle,
-          name: text,
-          description: z.string().default(""),
-          parent: handle.optional(),
-          translations: z
-            .record(
-              localeSchema,
-              z.strictObject({ name: text.optional(), description: text.optional() }),
-            )
-            .default({}),
-        }),
-      )
-      .default([]),
-    /** Words that many products share, by language: variant titles, option names and values. */
-    words: z.record(localeSchema, z.record(text, text)).default({}),
-    products: z.array(productSchema).min(1),
-  })
-  .superRefine((seed, ctx) => {
-    const report = (path: (string | number)[], message: string) =>
-      ctx.addIssue({ code: "custom", path, message });
-    const categories = new Set(seed.categories.map((category) => category.handle));
-    const attributes = new Map(seed.attributes.map((attribute) => [attribute.key, attribute.type]));
-    const variants = seed.products.flatMap((product) => product.variants);
-    const simple = new Set(
-      variants.filter((variant) => variant.components.length === 0).map((variant) => variant.sku),
-    );
-    const handles = new Set<string>();
-    const skus = new Set<string>();
+export const categorySchema = z.strictObject({
+  handle,
+  name: text,
+  description: z.string().default(""),
+  parent: handle.optional(),
+  published: z.boolean().default(true),
+  translations: z
+    .record(localeSchema, z.strictObject({ name: text.optional(), description: text.optional() }))
+    .default({}),
+  seo,
+});
 
-    seed.products.forEach((product, index) => {
-      const path = ["products", index];
-      if (handles.has(product.handle)) report([...path, "handle"], "is used twice");
-      handles.add(product.handle);
-      for (const category of product.categories) {
-        if (!categories.has(category)) report([...path, "categories"], `${category} is unknown`);
+/** The products of a store and what they share. */
+export const catalogSchema = z.strictObject({
+  attributes: z.array(attributeSchema).default([]),
+  categories: z.array(categorySchema).default([]),
+  /** Words that many products share, by language: variant titles, option names and values. */
+  words: z.record(localeSchema, z.record(text, text)).default({}),
+  products: z.array(productSchema).default([]),
+});
+export type Catalog = z.output<typeof catalogSchema>;
+
+/**
+ * Report what no single product shows: what is there twice, and what refers to nothing.
+ *
+ * @param seed The catalog.
+ * @param ctx Receives the problems.
+ */
+export function checkCatalog(seed: Catalog, ctx: z.RefinementCtx): void {
+  const report = (path: (string | number)[], message: string) =>
+    ctx.addIssue({ code: "custom", path, message });
+  const categories = new Set(seed.categories.map((category) => category.handle));
+  const attributes = new Map(seed.attributes.map((attribute) => [attribute.key, attribute.type]));
+  const variants = seed.products.flatMap((product) => product.variants);
+  const simple = new Set(
+    variants.filter((variant) => variant.components.length === 0).map((variant) => variant.sku),
+  );
+  const handles = new Set<string>();
+  const skus = new Set<string>();
+
+  seed.products.forEach((product, index) => {
+    const path = ["products", index];
+    if (handles.has(product.handle)) report([...path, "handle"], "is used twice");
+    handles.add(product.handle);
+    for (const category of product.categories) {
+      if (!categories.has(category)) report([...path, "categories"], `${category} is unknown`);
+    }
+    const checkAttributes = (values: Record<string, unknown>, at: (string | number)[]) => {
+      for (const [key, value] of Object.entries(values)) {
+        const type = attributes.get(key);
+        if (!type) report([...at, key], "is not a defined attribute");
+        else if (!isAttributeValue(type, value)) report([...at, key], `must be a ${type}`);
       }
-      const checkAttributes = (values: Record<string, unknown>, at: (string | number)[]) => {
-        for (const [key, value] of Object.entries(values)) {
-          const type = attributes.get(key);
-          if (!type) report([...at, key], "is not a defined attribute");
-          else if (!isAttributeValue(type, value)) report([...at, key], `must be a ${type}`);
+    };
+    checkAttributes(product.attributes, [...path, "attributes"]);
+    for (const [locale, translation] of Object.entries(product.translations)) {
+      checkAttributes(translation.attributes, [...path, "translations", locale, "attributes"]);
+    }
+    product.variants.forEach((variant, position) => {
+      const at = [...path, "variants", position];
+      if (skus.has(variant.sku)) report([...at, "sku"], "is used twice");
+      skus.add(variant.sku);
+      const isBundle = variant.components.length > 0;
+      if (product.published && !variant.weightG && !isBundle)
+        report([...at, "weightG"], "is required");
+      for (const component of variant.components) {
+        if (!simple.has(component.sku)) {
+          report([...at, "components"], `${component.sku} is not a simple variant of this file`);
         }
-      };
-      checkAttributes(product.attributes, [...path, "attributes"]);
-      for (const [locale, translation] of Object.entries(product.translations)) {
-        checkAttributes(translation.attributes, [...path, "translations", locale, "attributes"]);
       }
-      product.variants.forEach((variant, position) => {
-        const at = [...path, "variants", position];
-        if (skus.has(variant.sku)) report([...at, "sku"], "is used twice");
-        skus.add(variant.sku);
-        const isBundle = variant.components.length > 0;
-        if (product.published && !variant.weightG && !isBundle)
-          report([...at, "weightG"], "is required");
-        for (const component of variant.components) {
-          if (!simple.has(component.sku)) {
-            report([...at, "components"], `${component.sku} is not a simple variant of this seed`);
-          }
-        }
-      });
     });
   });
-
-export type CatalogSeed = z.output<typeof catalogSeedSchema>;
-export type CatalogSeedInput = z.input<typeof catalogSeedSchema>;
+}
 
 /**
  * Tell whether a value fits the type of a store attribute.

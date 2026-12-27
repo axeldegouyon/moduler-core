@@ -1,5 +1,5 @@
 import type { InputConfigWithArrayModules } from "@medusajs/framework/types";
-import { assertEnvironment, storeDomain, storeUrl } from "@modulerjs/config";
+import { assertEnvironment, databaseUrl, storeDomain, storeUrl } from "@modulerjs/config";
 import { EMAILS_MODULE } from "../modules/emails";
 import { SETTINGS_MODULE } from "../modules/settings";
 import { SUPPLY_MODULE } from "../modules/supply";
@@ -46,7 +46,7 @@ export function modulerMedusaConfig(options: ModulerMedusaOptions): InputConfigW
   return {
     logger: logger as never,
     projectConfig: {
-      databaseUrl: env.DATABASE_URL,
+      databaseUrl: databaseUrl(env.DATABASE_URL),
       ...(redisUrl && { redisUrl }),
       ...(env.WORKER_MODE && { workerMode: env.WORKER_MODE as "shared" | "worker" | "server" }),
       http: {

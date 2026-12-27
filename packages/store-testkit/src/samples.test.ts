@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { catalogSeedSchema, translationFor } from "@modulerjs/config";
+import { storeFileSchema, translationFor } from "@modulerjs/config";
 import { describe, expect, it } from "vitest";
 
 const FOLDER = join(import.meta.dirname, "../demo");
@@ -8,8 +8,8 @@ const FOLDER = join(import.meta.dirname, "../demo");
 const LOCALES = ["fr", "es", "de"];
 
 describe("the sample products", () => {
-  const catalog = catalogSeedSchema.parse(
-    JSON.parse(readFileSync(join(FOLDER, "catalog.json"), "utf8")),
+  const catalog = storeFileSchema.parse(
+    JSON.parse(readFileSync(join(FOLDER, "store.json"), "utf8")),
   );
 
   it.each(LOCALES)("are translated in %s", (locale) => {

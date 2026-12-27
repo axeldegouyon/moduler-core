@@ -1,8 +1,10 @@
-import { Text } from "@medusajs/ui";
-import { useCallback, useEffect, useState } from "react";
+import { Button, Input, Label, Switch, Text } from "@medusajs/ui";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, useAction } from "../ui/api";
-import { DataTable, FormDrawer, Panel, Status } from "../ui/components";
+import { ConfirmButton, DataTable, Panel, Status } from "../ui/components";
 import { useText } from "../ui/text";
+
+type PackageAction = "install" | "update" | "remove";
 
 interface StorePackage {
   name: string;
@@ -10,19 +12,30 @@ interface StorePackage {
   description: string;
   version: string | null;
   latest: string | null;
-  state: "installed" | "changed" | "missing" | "own" | "available";
+  /** A later version, which waits for an update of the store. */
+  next: string | null;
+  state: "installed" | "own" | "available";
+  isUsed: boolean;
+  canUpdate: boolean;
 }
 
 interface InstallerState {
   isAvailable: boolean;
   isWaiting: boolean;
+  checkedAt: string | null;
+  isAutomatic: boolean;
   job: {
-    action: "install" | "update";
-    name: string;
+    names: string[];
     status: "running" | "done" | "failed";
     lines: string[];
   } | null;
   packages: StorePackage[];
+}
+
+interface ListProps {
+  packages: StorePackage[];
+  isBusy: boolean;
+  change: (action: PackageAction, names: string[]) => Promise<boolean>;
 }
 
 const EVERY_MS = 5000;
@@ -32,7 +45,7 @@ function Progress({ job, isWaiting }: Pick<InstallerState, "job" | "isWaiting">)
   const { t } = useText();
   if (isWaiting)
     return (
-      <Text size="small" className="px-6 py-4">
+      <Text size="small" className="px-6 py-4" role="status">
         {t("packages.waiting")}
       </Text>
     );
@@ -40,7 +53,7 @@ function Progress({ job, isWaiting }: Pick<InstallerState, "job" | "isWaiting">)
   return (
     <div className="flex flex-col gap-1 px-6 py-4" role="status">
       <Text size="small" weight="plus">
-        {t(`packages.${job.status}`, { name: job.name })}
+        {t(`packages.${job.status}`, { name: job.names.map(shortName).join(", ") })}
       </Text>
       {job.lines.slice(-6).map((line, index) => (
         <Text key={index} size="xsmall" className="break-words text-ui-fg-subtle">
@@ -51,12 +64,139 @@ function Progress({ job, isWaiting }: Pick<InstallerState, "job" | "isWaiting">)
   );
 }
 
-/** The versions of the themes and the modules, with a button for the new ones. */
-export function PackagesPanel() {
+/** @param name A package. @returns The name that the commands and the guides use. */
+const shortName = (name: string) => name.replace("@modulerjs/", "");
+
+/** What a theme or a module is for. */
+function About({ name, description }: StorePackage) {
+  return (
+    <>
+      <Text size="small">{shortName(name)}</Text>
+      <Text size="xsmall" className="text-ui-fg-subtle">
+        {description}
+      </Text>
+    </>
+  );
+}
+
+/** The themes and the modules of the store, to update or to remove. */
+function InstalledList({ packages, isBusy, change }: ListProps) {
   const { t } = useText();
+  return (
+    <DataTable
+      rows={packages.filter(({ state }) => state !== "available")}
+      empty={t("packages.empty")}
+      rowKey={({ folder }) => folder}
+      columns={[
+        { label: t("common.name"), cell: About },
+        {
+          label: t("packages.version"),
+          cell: ({ version, latest, next, canUpdate }) => (
+            <>
+              <Text size="small">{canUpdate ? `${version} → ${latest}` : version}</Text>
+              {next && (
+                <Text size="xsmall" className="text-ui-fg-subtle">
+                  {t("packages.next", { version: next })}
+                </Text>
+              )}
+            </>
+          ),
+        },
+        {
+          label: t("common.status"),
+          cell: ({ state, isUsed }) => (
+            <Status code={isUsed ? "PACKAGE_USED" : `PACKAGE_${state.toUpperCase()}`} />
+          ),
+        },
+        {
+          label: t("common.actions"),
+          cell: ({ name, state, isUsed, canUpdate }) => (
+            <div className="flex flex-wrap gap-2">
+              {canUpdate && (
+                <Button
+                  size="small"
+                  variant="secondary"
+                  disabled={isBusy}
+                  onClick={() => change("update", [name])}
+                >
+                  {t("packages.update")}
+                </Button>
+              )}
+              {state === "installed" && !isUsed && (
+                <ConfirmButton
+                  button={t("packages.remove")}
+                  title={t("packages.removeTitle", { name: shortName(name) })}
+                  description={t("packages.removeText")}
+                  disabled={isBusy}
+                  onConfirm={() => change("remove", [name])}
+                />
+              )}
+            </div>
+          ),
+        },
+      ]}
+    />
+  );
+}
+
+/** The themes and the modules that the store could have, with a search. */
+function AvailableList({ packages, isBusy, change }: ListProps) {
+  const { t } = useText();
+  const [text, setText] = useState("");
+  const words = text.toLowerCase().split(/\s+/);
+  const rows = packages.filter(({ state, name, description }) => {
+    const about = `${name} ${description}`.toLowerCase();
+    return state === "available" && words.every((word) => about.includes(word));
+  });
+  return (
+    <>
+      <div className="px-6 py-4">
+        <Input
+          type="search"
+          aria-label={t("common.search")}
+          placeholder={t("packages.search")}
+          value={text}
+          maxLength={100}
+          onChange={({ target }) => setText(target.value)}
+        />
+      </div>
+      <DataTable
+        rows={rows}
+        empty={t(text ? "packages.noResult" : "packages.nothingToAdd")}
+        rowKey={({ folder }) => folder}
+        columns={[
+          { label: t("common.name"), cell: About },
+          {
+            label: t("packages.version"),
+            cell: ({ latest, next }) => latest ?? t("packages.next", { version: next ?? "" }),
+          },
+          {
+            label: t("common.actions"),
+            cell: ({ name, latest }) =>
+              latest && (
+                <Button size="small" disabled={isBusy} onClick={() => change("install", [name])}>
+                  {t("packages.install")}
+                </Button>
+              ),
+          },
+        ]}
+      />
+    </>
+  );
+}
+
+/**
+ * The versions of the themes and the modules: updates, removals and additions, which the installer
+ * of the server does.
+ *
+ * @param props.onChange Called once a change is in the store.
+ */
+export function PackagesPanel({ onChange }: { onChange: () => void }) {
+  const { t, dateTime } = useText();
+  const switchId = useId();
   const [state, setState] = useState<InstallerState | null>(null);
   const load = useCallback(
-    // The store starts again during an installation: what was read before stays on the screen.
+    // The store starts again during a change: what was read before stays on the screen.
     () => api<InstallerState>("packages").then(setState, () => undefined),
     [],
   );
@@ -65,75 +205,83 @@ export function PackagesPanel() {
     const timer = setInterval(() => void load(), EVERY_MS);
     return () => clearInterval(timer);
   }, [load]);
-  const { run } = useAction(() => void load());
+  const status = state?.job?.status;
+  const before = useRef(status);
+  useEffect(() => {
+    if (before.current === "running" && status === "done") onChange();
+    before.current = status;
+  }, [status, onChange]);
+  const { isRunning, run } = useAction(() => void load());
   if (!state) return null;
-  const { isAvailable, isWaiting, job, packages } = state;
-  const isBusy = isWaiting || job?.status === "running";
-  const ask = (action: "install" | "update", name: string, code = "") =>
-    run(
-      () => api("packages", { method: "POST", body: { action, name, code } }),
-      t("packages.asked"),
+  if (!state.isAvailable) {
+    return (
+      <Panel title={t("packages.title")}>
+        <Text size="small" className="px-6 py-4 text-ui-fg-subtle">
+          {t("packages.away")}
+        </Text>
+      </Panel>
     );
+  }
+  const { isWaiting, isAutomatic, checkedAt, job, packages } = state;
+  const isBusy = isRunning || isWaiting || status === "running";
+  const ask = (body: object) =>
+    run(() => api("packages", { method: "POST", body }), t("packages.asked"));
+  const change = (action: PackageAction, names: string[]) => ask({ action, names });
+  const updates = packages.filter(({ canUpdate }) => canUpdate).map(({ name }) => name);
   return (
-    <Panel title={t("packages.title")}>
-      <Text size="small" className="px-6 py-4 text-ui-fg-subtle">
-        {t(isAvailable ? "packages.intro" : "packages.away")}
-      </Text>
-      {isAvailable && (
-        <>
-          <Progress job={job} isWaiting={isWaiting} />
-          <DataTable
-            rows={packages}
-            empty={t("packages.empty")}
-            rowKey={({ folder }) => folder}
-            columns={[
-              {
-                label: t("common.name"),
-                cell: ({ folder, description }) => (
-                  <>
-                    <Text size="small">{folder}</Text>
-                    <Text size="xsmall" className="text-ui-fg-subtle">
-                      {description}
-                    </Text>
-                  </>
-                ),
-              },
-              { label: t("packages.version"), cell: ({ version }) => version ?? "–" },
-              { label: t("packages.latest"), cell: ({ latest }) => latest ?? "–" },
-              {
-                label: t("common.status"),
-                cell: ({ state: code }) => <Status code={`PACKAGE_${code.toUpperCase()}`} />,
-              },
-              {
-                label: t("common.actions"),
-                cell: ({ name, state: code, version, latest }) => {
-                  const isNew = code === "available";
-                  if (isBusy || (!isNew && (code !== "installed" || !latest || latest === version)))
-                    return null;
-                  const action = isNew ? "install" : "update";
-                  return (
-                    <FormDrawer
-                      button={t(`packages.${action}`)}
-                      title={`${t(`packages.${action}`)}: ${name} ${latest ?? ""}`}
-                      description={t("packages.how")}
-                      submit={t(`packages.${action}`)}
-                      fields={[
-                        {
-                          name: "code",
-                          label: t("packages.code"),
-                          hint: t("packages.codeHint"),
-                          autoComplete: "one-time-code",
-                        },
-                      ]}
-                      onSubmit={({ code: typed }) => ask(action, name, typed)}
-                    />
-                  );
-                },
-              },
-            ]}
-          />
-        </>
-      )}
-    </Panel>
+    <>
+      <Panel
+        title={t("packages.title")}
+        actions={
+          <>
+            <Text size="xsmall" className="text-ui-fg-subtle">
+              {t("packages.checked", { date: dateTime(checkedAt) })}
+            </Text>
+            <Button
+              size="small"
+              variant="secondary"
+              disabled={isBusy}
+              onClick={() => ask({ action: "check" })}
+            >
+              {t("packages.check")}
+            </Button>
+            {updates.length > 1 && (
+              <Button size="small" disabled={isBusy} onClick={() => change("update", updates)}>
+                {t("packages.updateAll")}
+              </Button>
+            )}
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3 px-6 py-4">
+          <Text size="small" className="text-ui-fg-subtle">
+            {t("packages.intro")}
+          </Text>
+          <div className="flex items-start gap-3">
+            <Switch
+              id={switchId}
+              size="small"
+              checked={isAutomatic}
+              disabled={isBusy}
+              aria-describedby={`${switchId}-hint`}
+              onCheckedChange={(isOn) => ask({ action: "automatic", isOn })}
+            />
+            <div>
+              <Label htmlFor={switchId} size="small">
+                {t("packages.automatic")}
+              </Label>
+              <Text id={`${switchId}-hint`} size="xsmall" className="text-ui-fg-subtle">
+                {t("packages.automaticHint")}
+              </Text>
+            </div>
+          </div>
+        </div>
+        <Progress job={job} isWaiting={isWaiting} />
+        <InstalledList {...{ packages, isBusy, change }} />
+      </Panel>
+      <Panel title={t("packages.addTitle")}>
+        <AvailableList {...{ packages, isBusy, change }} />
+      </Panel>
+    </>
   );
 }

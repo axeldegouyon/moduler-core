@@ -7,8 +7,8 @@ import { ThemeFiles } from "./theme-files.js";
 
 let root: string;
 const write = (path: string, content: string) => {
-  mkdirSync(join(root, "themes", path, ".."), { recursive: true });
-  writeFileSync(join(root, "themes", path), content);
+  mkdirSync(join(root, "local/themes", path, ".."), { recursive: true });
+  writeFileSync(join(root, "local/themes", path), content);
 };
 const get = (files: ThemeFiles, path: string) =>
   files.handle(new Request(`http://localhost:3000${path}`));
@@ -61,7 +61,7 @@ describe("ThemeFiles", () => {
   it("falls back on another theme when the chosen one is gone", () => {
     expect(new ThemeFiles(root).choose("wool")).toBe("wool");
     expect(new ThemeFiles(root).choose("silk")).toBe("linen");
-    rmSync(join(root, "themes"), { recursive: true });
+    rmSync(join(root, "local/themes"), { recursive: true });
     expect(() => new ThemeFiles(root).choose("linen")).toThrow("has no theme");
   });
 });

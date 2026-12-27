@@ -19,7 +19,7 @@ import { track } from "../tracking/track.js";
 import { storeApi } from "./api.js";
 
 /**
- * Loads the browser part of a module: the file `src/browser` of its folder in `modules/`. Only the
+ * Loads the browser part of a module: the file `src/browser` of its folder in `local/modules/`. Only the
  * application can, because its bundler finds the folders.
  */
 export type ModuleLoader = (folder: string) => Promise<{ default: unknown }>;

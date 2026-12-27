@@ -38,23 +38,27 @@ package "Clients  (outside the server)" as CL #FFF3E0 {
 
 package "Store repo  (per brand)" as S #F3E5F5 {
   class StoreViews <<Next.js pages>>
-  class StoreThemes <<themes/<name>: design, words, emails>>
-  class StoreModules <<modules/<family>-<name>>> {
+  class StoreThemes <<local/themes/<name>: design, words, emails>>
+  class StoreModules <<local/modules/<family>-<name>>> {
     +index.ts: ModuleDefinition
     +server.ts: ModuleServer
     +browser.ts: trackers or payment component
   }
-  class PackageList <<moduler.json: versions, fingerprints>>
-  class CatalogFile <<catalog in JSON>>
+  class StoreFile <<JSON: products, pages, customers>>
   class Environment <<.env: database, Redis, addresses, security keys>>
 }
 
 package "Server of the store  (@modulerjs/cli, outside of the containers)" as SV #ECEFF1 {
   class Store <<deploy, update, backup, restore>> {
-    +install(action, name)
+    +change(action, names)
   }
-  class Packages <<versions of themes and modules>> {
-    +add(name) / update(name) / list() / catalog()
+  class Packages <<folders of the themes and the modules>> {
+    +list() / search()
+    +change(action, names) <<install, update, remove>>
+    +bringBack(copy, folders)
+  }
+  class Registry <<npm>> {
+    +search() / versions(name) / download(name, version)
   }
   class InstallerProgram <<moduler installer>> {
     +beat() / work()
@@ -185,6 +189,7 @@ package "Application  (@modulerjs/core: services, called by routes, jobs, subscr
     }
     class InstallerRequests <<files in a shared folder>> {
       +view() / ask(request)
+      +alertFailure() <<job>>
     }
   }
   package "Invoices and disputes" as AI #F4FBF4 {
@@ -389,8 +394,20 @@ package "Application  (@modulerjs/core: services, called by routes, jobs, subscr
     class StoreSetup {
       +run()
     }
-    class CatalogImport {
-      +run(catalog): ImportReport
+    class StoreImport <<npm run import>> {
+      +importStoreFile(path): ImportReport
+    }
+    class CatalogImport <<by handle and SKU>> {
+      +run(catalog)
+    }
+    class PagesImport <<by use or address>> {
+      +run(file)
+    }
+    class CustomersImport <<by email>> {
+      +run(customers)
+    }
+    class StoreExport <<npm run export>> {
+      +exportStoreFile(path): ExportReport
     }
     class PriceHistory {
       +record() <<job>>
@@ -637,18 +654,24 @@ Theme ..> Components
 Views --> Catalog
 Views --> PageLibrary
 PageLibrary --> Backend
-CatalogFile <.. CatalogImport
+StoreFile <.. StoreImport
+StoreFile <.. StoreExport
+StoreImport --> CatalogImport
+StoreImport --> PagesImport
+StoreImport --> CustomersImport
+PagesImport --> Pages
 StoreModules <.. ModuleRegistry
 StoreModules <.. Tracking
 StoreModules <.. Checkout
 StoreThemes <.. ThemeFiles
 StoreThemes <.. EmailLayout
-Packages --> PackageList
+Packages --> Registry : downloads
 Packages --> StoreModules : copies
 Packages --> StoreThemes : copies
 Store --> Packages
 Store --> Environment
 InstallerProgram --> Store
+InstallerProgram --> Packages : searches every night
 InstallerProgram ..> InstallerRequests : reads
 
 ' Presentation

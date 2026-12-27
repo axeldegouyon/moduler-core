@@ -1,6 +1,6 @@
 # Modules
 
-A module connects a store to an outside service: payments, emails, campaigns, analytics, a CDN or a supplier. Each one is a folder of `modules/`, in the store. The admin turns it on and off.
+A module connects a store to an outside service: payments, emails, campaigns, analytics, a CDN or a supplier. Each one is a folder of `local/modules/`, in the store. The admin turns it on and off.
 
 | Family | Modules of Moduler | How many at a time |
 |---|---|---|
@@ -25,23 +25,34 @@ In the admin, **Configuration**, **Modules**: choose **Set up**, then type in th
 
 ## Add, update or remove a module
 
-A new store has every module of Moduler, turned off. `moduler.json` lists those that come from npm, with their exact version.
+A new store has no module. `npm run setup`, on your computer, and `npm run deploy`, on a server, ask which ones you want and download them from npm. Change them later with these commands, one or several at a time:
 
 ```sh
-npm run list                             # what the store has, with the versions
-npm run add -- module-payment-paypal     # installs a module or a theme
-npm run update -- module-payment-paypal  # replaces it with its last version
+npm run list                                         # what the store has, with the versions
+npm run add module-payment-paypal module-email-smtp  # installs them
+npm run update module-payment-paypal                 # moves it to its last version
+npm run remove module-payment-paypal                 # removes it
 ```
 
-On your computer, run `npm install` afterwards, then commit `modules/`, `moduler.json` and `package-lock.json`. On a server, run `npm run deploy`. An owner can also do it [from the admin](operations.md#install-from-the-admin).
+On your computer, they also install what the modules need: start `npm run dev` again afterwards. On a server, they save the data, build the store and put it in service, once for all the names; if it does not start, the previous version comes back. An owner can do the same [from the admin](operations.md#modules-from-the-admin). Themes follow the same commands: `npm run add theme-linen`.
 
-- **An update never erases your changes.** A module that you changed is not updated: copy it under another name, put the original back, and update that one.
-- A version that does not go with the store is refused, and nothing changes.
-- To remove a module, turn it off, then delete its folder and its lines in `moduler.json`, and run `npm install`.
+- **An update takes the last version that goes with your store.** When a later one needs a later Moduler, it says so: [update the store](operations.md#update) first.
+- **An update never erases your changes.** A module that you changed is refused: keep your copy under another name, or delete the folder and add the module again.
+- **A module that is turned on is not removed** from a server: turn it off first. Its settings stay in the database, for the day you install it again. Until then, the store cannot refund the payments that were made with it.
+
+### Themes, modules and Git
+
+There is no list to keep: the folders of `local/themes/` and `local/modules/` are what the store has, and the `package.json` of each one gives its version. npm knows the others.
+
+What comes from npm is not in your repository: its folder has a `.gitignore` that leaves it out. So on another computer, run `npm run add` again. A server keeps its themes and its modules when the store is updated, and in its nightly backup.
+
+What you write is in the repository like the rest of your code. Delete the `.gitignore` of a downloaded folder to keep that one in Git too. A store whose [images are built by GitHub](operations.md#updates-from-github) needs it, because GitHub only has the repository.
+
+`package-lock.json` changes when you add a module. Commit it or not: a computer without the module ignores its lines.
 
 ## Sandboxes
 
-Each family has a sandbox, `modules/<family>-sandbox`: a service that is not real, to develop a store without any account. No customer must meet it: the backend warns when a store in production uses one.
+Each family has a sandbox, `module-<family>-sandbox`: a service that is not real, to develop a store without any account. `npm run setup` offers them, and `npm run deploy` does not. No customer must meet it: the backend warns when a store in production uses one.
 
 | Family | What its sandbox does |
 |---|---|
@@ -57,7 +68,7 @@ The files are in `.sandbox/`, in the folder of the backend or of the storefront.
 ## Write a module
 
 ```
-modules/analytics-sample/
+local/modules/analytics-sample/
   package.json     its name, its version, and the versions of Moduler it works with
   src/index.ts     what it is, and what it asks an operator
   src/server.ts    what runs on the server
@@ -85,7 +96,7 @@ The name of an imported file ends with `.ts` or `.tsx`, because the backend runs
 ### What it is
 
 ```ts
-// modules/analytics-sample/src/index.ts
+// local/modules/analytics-sample/src/index.ts
 import { defineModule, z } from "@modulerjs/config";
 
 export default defineModule({
@@ -123,7 +134,7 @@ A class that implements an interface of `@modulerjs/config`:
 | `MarketingGateway` | Profiles, events, opt-outs and erasure. `listOptOuts` brings the refusals back to the store, and `erase` serves the privacy requests |
 
 ```ts
-// modules/email-sample/src/server.ts
+// local/modules/email-sample/src/server.ts
 import { defineServer } from "@modulerjs/config";
 import sample from "./index.ts";
 import { SampleMailer } from "./mailer.ts";
@@ -142,7 +153,7 @@ Most email providers need no module of their own: they accept [SMTP](emails.md#s
 **In the browser**, `browser.ts` exports by default a function that gives one or several `Tracker`:
 
 ```ts
-// modules/analytics-sample/src/browser.ts
+// local/modules/analytics-sample/src/browser.ts
 import { loadScript, type TrackerFactory } from "@modulerjs/config/browser";
 
 const sampleTrackers: TrackerFactory<{ site: string }> = ({ site }) => [
@@ -163,7 +174,7 @@ Describe the tool in the cookie policy.
 
 ### Payment
 
-`server.ts` gives a `PaymentAdapter`: `createProvider` returns a payment provider on Medusa's `AbstractPaymentProvider`, and `disputes` and `payouts` are for a service that has them. The provider has the same `identifier` as the name of the module. `modules/payment-paypal` is an example.
+`server.ts` gives a `PaymentAdapter`: `createProvider` returns a payment provider on Medusa's `AbstractPaymentProvider`, and `disputes` and `payouts` are for a service that has them. The provider has the same `identifier` as the name of the module. `local/modules/payment-paypal` is an example.
 
 `browser.tsx` exports by default the component that the checkout shows. It loads only at the payment step, and receives `PaymentRendererProps`:
 
@@ -187,7 +198,7 @@ A region uses every payment that is turned on, or those you choose in **Regions 
 
 Then add `infra/caddy/visitors/sample.caddy`, which says how Caddy knows the address of a visitor, and set `CDN=sample` in `.env`. Believe the header of the CDN only from its own networks, or anyone could choose their address.
 
-A CDN that forgets pages by label, not by address, needs `pageLabels: { header, separator }` in its definition. The storefront then writes the labels of each page in this header, and `labelsToForget(pages)` of `@modulerjs/config` gives those to purge. `modules/cdn-fastly` is an example.
+A CDN that forgets pages by label, not by address, needs `pageLabels: { header, separator }` in its definition. The storefront then writes the labels of each page in this header, and `labelsToForget(pages)` of `@modulerjs/config` gives those to purge. `local/modules/cdn-fastly` is an example.
 
 The CDN must respect the `Cache-Control` of the pages: those of one visitor are marked private.
 

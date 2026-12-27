@@ -11,6 +11,7 @@ export * from "./ports.js";
 export * from "./page-labels.js";
 export * from "./supplier.js";
 export * from "./catalog.js";
+export * from "./store-file.js";
 export * from "./subscriptions.js";
 export * from "./pages.js";
 export * from "./theme-content.js";

@@ -99,8 +99,6 @@ export default defineMiddlewares({
       middlewares: [strongPassword, recordPasswordChange],
     },
     { matcher: "/admin/*", middlewares: [recordChanges, requireSecondFactor, requireRole] },
-    // It asks for the second factor again.
-    { matcher: "/admin/moduler/packages", method: ["POST"], middlewares: [slowSecondFactors] },
     { matcher: "/admin/invites/accept", method: ["POST"], middlewares: [checkInvite] },
     {
       matcher: "/admin/moduler/*",

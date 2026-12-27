@@ -44,14 +44,14 @@ export class ThemeFiles {
    * Choose the theme that draws the store.
    *
    * @param name The one the operators chose.
-   * @returns This one, or the first one when `themes/` no longer has it: a store without its theme
+   * @returns This one, or the first one when `local/themes/` no longer has it: a store without its theme
    *   still sells.
    * @throws {Error} If the store has no theme.
    */
   choose(name: string): string {
     const themes = listThemes(this.root);
     const chosen = themes.includes(name) ? name : themes[0];
-    if (!chosen) throw new Error("The folder themes/ has no theme");
+    if (!chosen) throw new Error("The folder local/themes/ has no theme");
     return chosen;
   }
 

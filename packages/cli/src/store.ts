@@ -1,10 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { CommandError, EnvFile } from "./env-file.js";
 import { installerFolders } from "./installer.js";
+import { askModules } from "./module-question.js";
+import { FIRST_THEME, folderOf, fullName, isModule } from "./package-names.js";
+import { type PackageAction, Packages } from "./packages.js";
 import type { Prompter } from "./prompter.js";
-import { Packages } from "./packages.js";
-import { type FirstAnswers, Questions } from "./questions.js";
+import { databaseProblem, type FirstAnswers, Questions } from "./questions.js";
 import type { Runner } from "./runner.js";
 import { newEnv, readEnv, setup } from "./setup.js";
 import { Stack } from "./stack.js";
@@ -19,10 +21,13 @@ const SERVER_SETTINGS = [
   "LOG_DRIVER",
   "BUILD_NETWORK",
 ];
-/** How many of the backups made before an update stay on the server. */
-const KEPT_UPDATES = 3;
+/** The backups that commands make by themselves, and how many of each stay on the server. */
+const AUTOMATIC = ["-update", "-modules", "-configure"];
+const KEPT = 3;
 /** The folder of a backup that holds the themes and the modules. */
 const CODE = "code";
+/** What the operator types for the last nightly backup. */
+const LATEST = "latest";
 const PASSWORD_LENGTH = 12;
 const COMMIT = /^[0-9a-f]{40}$/;
 
@@ -56,14 +61,17 @@ export class Store {
     setup(this.root);
     const env = this.#env();
     this.#takeVariables(env);
-    await this.#prepare(env);
     const stack = this.#stack(env);
+    await this.#installFirst([], stack);
+    await this.#prepare(env);
     const { products, operators } = await stack.state();
     const isEmpty = products === 0 && operators === 0;
     if (isEmpty && (await this.#restoreInstead(env))) return;
     if (isEmpty) {
       const answers = await new Questions(env, this.prompter).identity();
+      const modules = await this.#askModules(stack);
       const { email, password } = await this.#askOperator();
+      if (await this.#installFirst(modules, stack)) await this.#prepare(env);
       await this.#start(stack, answers);
       await stack.createOperator(email, password);
     } else await this.#start(stack);
@@ -133,15 +141,18 @@ export class Store {
     await questions.addresses();
     await questions.database();
     await questions.tools();
-    const database = env.get("EXTERNAL_DATABASE_URL");
-    if (hasData && database && database === old?.get("EXTERNAL_DATABASE_URL")) {
+    const database = env.get("DATABASE_URL");
+    if (hasData && database && database === old?.get("DATABASE_URL")) {
       throw new CommandError("This database holds the store to replace: give an empty one.");
     }
+    const modules = await this.#askModules(this.#stack(env));
     const operator = await this.#askOperator();
 
     if (old) await this.#saveCopy("replace", hasData ? this.#stack(old) : undefined);
+    if (old && hasData) await this.#confirmReplacement(old);
+    // Before anything is deleted: npm may not answer.
+    await this.#installFirst(modules, this.#stack(env));
     if (old && hasData) {
-      await this.#confirmReplacement(old);
       this.log("Deleting the data of the store before this one");
       await this.#stack(old).wipe();
     }
@@ -177,15 +188,19 @@ export class Store {
       .run(["git", "merge-base", "--is-ancestor", target, "origin/HEAD"])
       .catch(() => Promise.reject(new CommandError("This commit is not in the main branch.")));
     // What was installed on this server is not in the repository: the copy brings it back.
-    const isAhead = await this.#packages.areAhead();
+    const mine = await this.#packages.changedHere();
     await this.#replace("update", {
       change: async (copy) => {
+        this.#packages.clear(mine);
         await this.#checkout(target);
-        if (isAhead) await this.#packages.bringBack(copy);
+        // The repository may leave its theme to npm from this commit on.
+        const themes = this.#packages.missingFrom(copy).filter((folder) => !isModule(folder));
+        const kept = this.#packages.hasTheme() ? mine : [...new Set([...mine, ...themes])];
+        if (kept.length > 0) await this.#packages.bringBack(copy, kept);
       },
       undo: async (copy) => {
         await this.#checkout(before);
-        if (isAhead) this.#packages.restore(copy);
+        this.#packages.restore(copy);
       },
     });
     // The next command runs with the tools of the new version.
@@ -194,29 +209,46 @@ export class Store {
   }
 
   /**
-   * Install or update a theme or a module, and put it in service. When the store does not answer
-   * with it, the store comes back as it was.
+   * Install, update or remove themes and modules, and put the result in service: one build and one
+   * start for all of them. When the store does not answer, it comes back as it was.
    *
    * @param action What to do.
-   * @param name The package.
-   * @param packages What installs it.
-   * @throws {CommandError} If the store gets its images from a registry, or the change failed.
+   * @param names The packages.
+   * @param options What installs them, and whether one that the store changed is left as it is
+   *   instead of stopping everything.
+   * @throws {CommandError} If the images come from a registry, a module to remove is in use, or the
+   *   change failed.
    */
-  async install(
-    action: "install" | "update",
-    name: string,
-    packages: Pick<Packages, "add" | "update"> = this.#packages,
+  async change(
+    action: PackageAction,
+    names: readonly string[],
+    options: { packages?: Pick<Packages, "prepare">; isLenient?: boolean } = {},
   ): Promise<void> {
-    if (this.#stack(this.#env()).isFromRegistry) {
+    const { packages = this.#packages, isLenient = false } = options;
+    const stack = this.#stack(this.#env());
+    if (stack.isFromRegistry) {
       throw new CommandError(
-        "The images of this store are built elsewhere: install the package in its repository.",
+        "The images of this store are built elsewhere: change its modules in its repository.",
       );
     }
-    await this.#replace("install", {
-      change: () => (action === "install" ? packages.add(name) : packages.update(name)),
-      undo: async (copy) => this.#packages.restore(copy),
-    });
-    this.log(`${name} is in the store`);
+    if (action === "remove") await this.#refuseUsed(names, stack);
+    const change = await packages.prepare(action, names, isLenient);
+    try {
+      if (change.names.length === 0) return this.log("There is nothing to change");
+      await this.#replace("modules", {
+        change: change.apply,
+        undo: async (copy) => this.#packages.restore(copy),
+      });
+      this.log("The store runs with this change");
+    } finally {
+      change.dispose();
+    }
+  }
+
+  /** @returns Whether a store runs, or ran, on this server. */
+  async isDeployed(): Promise<boolean> {
+    const env = readEnv(this.root);
+    return env !== null && (await this.#stack(env).hasData());
   }
 
   /**
@@ -228,13 +260,14 @@ export class Store {
    * @throws {CommandError} If the new version is not in service.
    */
   async #replace(
-    reason: "update" | "install",
+    reason: "update" | "modules",
     steps: { change: (copy: string) => Promise<void>; undo: (copy: string) => Promise<void> },
   ): Promise<void> {
     setup(this.root);
     const env = this.#env();
     const release = env.get("RELEASE") ?? "latest";
-    const copy = join(await this.#saveCopy(reason, this.#stack(env), false), CODE);
+    const saved = await this.#saveCopy(reason, this.#stack(env), false);
+    const copy = join(saved, CODE);
     let isStarted = false;
     try {
       await steps.change(copy);
@@ -244,16 +277,19 @@ export class Store {
       isStarted = true;
       await this.#start(this.#stack(next));
     } catch (error) {
-      this.log(`The ${reason} failed: ${error instanceof Error ? error.message : String(error)}`);
+      // The last message says why: it is the one that the alert of a night update repeats.
+      const why = `The change failed: ${error instanceof Error ? error.message : String(error)}`;
+      this.log(why);
       await steps.undo(copy);
-      const previous = this.#env();
+      // The version before may read other variables than the new one.
+      const previous = new EnvFile(readFileSync(join(saved, "env"), "utf8"));
       previous.set("RELEASE", release);
       previous.save(join(this.root, ".env"));
-      if (!isStarted) throw new CommandError("Nothing changed in the store that runs.");
+      if (!isStarted) throw new CommandError(`${why} Nothing changed in the store that runs.`);
       this.log("Going back to the version before it");
       await this.#start(this.#stack(previous));
       await this.#openPages(this.#stack(previous));
-      throw new CommandError("The store runs on its previous version again.");
+      throw new CommandError(`${why} The store runs on its previous version again.`);
     }
     const now = this.#env();
     const stack = this.#stack(now);
@@ -274,14 +310,14 @@ export class Store {
    */
   async restore(name: string): Promise<void> {
     const env = this.#env();
-    const source = this.#source(name);
+    this.#source(name);
     const stack = this.#stack(env);
     const { products, operators } = await stack.state();
     if (products + operators > 0) {
       await this.#saveCopy("restore", stack);
       await this.#confirmReplacement(env);
     }
-    await this.#import(stack, source);
+    await this.#import(env, name);
     this.#tellAddresses(env);
   }
 
@@ -328,13 +364,21 @@ export class Store {
   async #release(isFromRegistry = false): Promise<string> {
     // Without Git, the packages are all there is to tell two releases apart.
     const head = await this.#head().catch(() => null);
-    if (head && (isFromRegistry || !(await this.#packages.areAhead()))) return head;
+    if (head && (isFromRegistry || (await this.#packages.changedHere()).length === 0)) return head;
     return `${head ?? "store"}-${this.#packages.fingerprint()}`;
   }
 
-  /** Save the settings, with the release they are for, and get its images. */
+  /**
+   * Save the settings, with the release they are for, and get its images.
+   *
+   * @throws {CommandError} If no container could reach the database, or an image has a problem.
+   */
   async #prepare(env: EnvFile): Promise<void> {
-    env.set("RELEASE", await this.#release(this.#stack(env).isFromRegistry));
+    const problem = databaseProblem(env.get("DATABASE_URL") ?? "postgres://postgres");
+    if (problem) throw new CommandError(`DATABASE_URL: ${problem}`);
+    const { isFromRegistry } = this.#stack(env);
+    if (!isFromRegistry) await this.#packages.lockMissing();
+    env.set("RELEASE", await this.#release(isFromRegistry));
     env.save(join(this.root, ".env"));
     // Docker would make the folders that it cannot find, for its own user.
     installerFolders(this.root);
@@ -364,7 +408,7 @@ export class Store {
   async #restoreInstead(env: EnvFile): Promise<boolean> {
     const local = this.#localBackups().filter((name) => !name.endsWith("-configure"));
     const options: Record<string, string> = { no: "No: start with an empty store" };
-    if (env.get("RESTIC_REPOSITORY")) options.latest = "The last nightly backup";
+    if (env.get("RESTIC_REPOSITORY")) options[LATEST] = "The last nightly backup";
     for (const name of local) options[name] = `The copy kept here, ${name}`;
     if (Object.keys(options).length === 1) return false;
     const answer = await this.prompter.choice({
@@ -374,14 +418,14 @@ export class Store {
       current: "no",
     });
     if (answer === "no") return false;
-    await this.#import(this.#stack(env), this.#source(answer));
+    await this.#import(env, answer);
     this.#tellAddresses(env);
     return true;
   }
 
   /** @returns The file of a backup, or null for the last nightly one. */
   #source(name: string): string | null {
-    if (name === "latest") return null;
+    if (name === LATEST) return null;
     const file = join(this.#folder, name, "data.tar");
     if (!this.#localBackups().includes(name) || !existsSync(file)) {
       const known = this.#localBackups().join(", ") || "none";
@@ -390,11 +434,18 @@ export class Store {
     return file;
   }
 
-  async #import(stack: Stack, source: string | null): Promise<void> {
+  /** @param env The `.env` of the store. @param name The backup that replaces its data. */
+  async #import(env: EnvFile, name: string): Promise<void> {
+    const source = this.#source(name);
+    const stack = this.#stack(env);
     this.log("Restoring the backup");
+    mkdirSync(this.#folder, { recursive: true, mode: 0o700 });
+    // The images of a registry have the modules of the repository.
+    if (!stack.isFromRegistry && (await this.#restorePackages(stack, name))) {
+      await this.#prepare(env);
+    }
     await stack.removeApps();
     const uploads = join(this.#folder, "uploads.tar");
-    mkdirSync(this.#folder, { recursive: true, mode: 0o700 });
     try {
       await stack.import(source, uploads);
     } finally {
@@ -402,6 +453,71 @@ export class Store {
     }
     await this.#start(stack);
     await this.#openPages(stack);
+  }
+
+  /**
+   * Take from a backup the themes and the modules that this folder does not have. Git does not keep
+   * those of npm, and the data of the store counts on them.
+   *
+   * @param stack The store.
+   * @param name The backup.
+   * @returns Whether there were some.
+   */
+  async #restorePackages(stack: Stack, name: string): Promise<boolean> {
+    const work = mkdtempSync(join(this.root, ".store", "restored-"));
+    try {
+      let from = join(this.#folder, name, CODE);
+      if (name === LATEST) {
+        from = join(work, CODE);
+        mkdirSync(from);
+        await stack.exportCode(join(work, "code.tar"));
+        await this.runner.run(["tar", "-xf", join(work, "code.tar"), "-C", from]);
+      }
+      const missing = this.#packages.missingFrom(from);
+      if (missing.length === 0) return false;
+      try {
+        await this.#packages.bringBack(from, missing);
+      } catch (error) {
+        this.#packages.clear(missing);
+        throw error;
+      }
+      return true;
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  }
+
+  /** @returns The modules that a new store starts with, as the operator chose them. */
+  async #askModules(stack: Stack): Promise<string[]> {
+    if (stack.isFromRegistry) return [];
+    return askModules(this.prompter, this.#packages, this.log);
+  }
+
+  /**
+   * Install what the store lacks to be built.
+   *
+   * @param modules The modules that it starts with. A store without any theme gets the first one.
+   * @param stack The store.
+   * @returns Whether something was missing.
+   */
+  async #installFirst(modules: readonly string[], stack: Stack): Promise<boolean> {
+    // The images of a registry have the themes of the repository.
+    if (stack.isFromRegistry) return false;
+    const names = this.#packages.hasTheme() ? modules : [FIRST_THEME, ...modules];
+    const missing = names.filter((name) => !existsSync(join(this.root, folderOf(fullName(name)))));
+    return missing.length > 0 && this.#packages.change("install", missing);
+  }
+
+  /** @throws {CommandError} If the store works with one of these packages. */
+  async #refuseUsed(names: readonly string[], stack: Stack): Promise<void> {
+    const used = await stack.used();
+    const folder = names.map((name) => folderOf(fullName(name))).find((one) => used.includes(one));
+    if (!folder) return;
+    throw new CommandError(
+      isModule(folder)
+        ? `The store uses ${folder}: turn it off in the admin first.`
+        : `The store shows ${folder}: choose another theme in the admin first.`,
+    );
   }
 
   get #folder(): string {
@@ -436,9 +552,9 @@ export class Store {
       await stack.export(join(folder, "data.tar"), withUploads);
     }
     // Only the copies made by themselves go: nobody asked for them.
-    for (const kind of ["-update", "-install", "-configure"]) {
+    for (const kind of AUTOMATIC) {
       const old = this.#localBackups().filter((other) => other.endsWith(kind));
-      for (const other of old.slice(KEPT_UPDATES)) {
+      for (const other of old.slice(KEPT)) {
         rmSync(join(this.#folder, other), { recursive: true });
       }
     }
@@ -475,11 +591,11 @@ export class Store {
 
   #tellAddresses(env: EnvFile): void {
     this.log(`Store: https://${env.get("STORE_ADDRESS")}`);
-    this.log(`Admin: https://${env.get("ADMIN_ADDRESS")}/app`);
+    this.log(`Admin: https://${env.get("ADMIN_ADDRESS")}`);
     this.log("Set up a second factor in your profile: the admin stays closed without one.");
     const profiles = env.get("COMPOSE_PROFILES") ?? "";
     if (profiles.includes("analytics") || profiles.includes("marketing")) {
-      this.log("To connect Umami or Dittofeed, open it, then turn its module on in the admin.");
+      this.log("To connect Umami or Dittofeed, install its module and turn it on in the admin.");
     }
   }
 }

@@ -29,6 +29,8 @@ export interface PageInput {
   role: string | null;
   tags: string[];
   hero_media_id: string | null;
+  /** When it was first shown, for a page that comes from another store; now by default. */
+  published_at?: Date;
   /** By language. */
   texts: Readonly<Record<string, PageTextInput>>;
   /** Every picture it shows. */
@@ -91,7 +93,7 @@ export default class PagesModuleService extends MedusaService({ Page, PageMedia,
     const row = {
       ...values,
       updated_by: operatorId,
-      published_at: current?.published_at ?? (isShown ? new Date() : null),
+      published_at: input.published_at ?? current?.published_at ?? (isShown ? new Date() : null),
     };
     const page = current
       ? // Written even when only a text changed, so that `updated_at` follows the whole page.

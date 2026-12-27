@@ -24,7 +24,7 @@
 | Customer | Shopper with an account | Everything a shopper can do, plus see past orders, reorder, save cards, manage subscriptions |
 | Operator | Person who runs the store from the admin | Manage catalog, orders, supplier queue, claims, reviews, subscriptions, affiliates, webhooks, reports, invoices, disputes, pages, texts, pictures, suppliers, modules, themes, accounts and the settings of the store, within their role: owner, manager or support. In the supplier queue, sees customer addresses only for orders in that queue |
 | Affiliate | Partner who promotes the store | Share a code or a link, earn commissions, follow payouts |
-| Store developer | Developer who opens a store from the starter | Write a theme, a catalog file, or a module for a service |
+| Store developer | Developer who opens a store from the starter | Write a theme, a file to import, or a module for a service |
 
 ## Interactions
 
@@ -39,8 +39,8 @@
 | Storefront: `/api/store/*` | Internal | Calls us | The same APIs from its route handler; publishable key + cart id, customer or affiliate session where an account is needed, signed tokens for email links |
 | Backend: catalog or setting changed | Internal | Calls the storefront | `POST /api/store/revalidate?what=catalog`, `settings` or `pages`, with the products that changed when they are known; shared secret |
 | Backend: a module of a CDN | Internal | Called by the storefront | `POST /store/moduler/cdn` with the pages to forget: the backend has the key of the CDN, and calls it; shared secret |
-| Installer, a program of the server | Internal | Reads the requests of the backend | One file in a shared folder, with the name of a package and what to do with it; the backend can only read the answers |
-| npm registry | Third party | Called by the installer and the command line | Search, download and signature of the packages of `@modulerjs` |
+| Installer, a program of the server | Internal | Reads the requests of the backend | One file in a shared folder: the names of the packages and what to do with them, a question about new versions, or the switch of the automatic updates; the backend can only read the answers |
+| npm registry | Third party | Called by the installer and the command line | Search, versions, download and signature of the packages of `@modulerjs`; once a night, or when someone asks |
 | Command line: end of a deployment | Internal | Calls the storefront | `POST /api/store/prepare`, from the container of the storefront, which holds the shared secret |
 | CDN: Cloudflare, Fastly or Amazon CloudFront | Third party, optional | Both | Passes the visitors on to Caddy, and keeps the pages. The backend asks its API to forget them; a token that can only do this |
 | Admin | Internal | Calls us | Medusa and Moduler admin API routes from the operator's browser; admin session with strong password and second factor (TOTP) |
@@ -74,7 +74,7 @@
 | Consent is checked by Moduler, not by the adapters | A new tool cannot forget it |
 | A key of a module is encrypted in the database with a key of the environment; the admin shows only whether it is set, and only owners change it | A leaked database, backup or admin session gives no key |
 | The secrets that the server needs to start are environment variables | They are never in a setting, which the browser may receive |
-| The admin never controls the server: it leaves the name of an official package in a folder, and the installer checks its signature. It asks the owner for a new code of their second factor | New code runs with all the rights of the store |
+| The admin never controls the server: an owner who is signed in with their second factor leaves the names of official packages in a folder, and the installer checks their signature. A key of the API cannot do it | New code runs with all the rights of the store |
 | The storefront receives the settings of a list, without costs, margins or promotion names | A new setting stays private until someone adds it to the list |
 | Every change made in the admin, Medusa's screens included, is a row of `audit_log`, with the names of the fields and no personal value; the database refuses to change a log or an invoice | We can tell who changed what, and nobody can hide it |
 | The delays of failed sign-ins are in the database, under a keyed hash; the rate limiter counts in the memory of one process | A store runs one web process; a store with several puts the limit in its proxy |
@@ -122,13 +122,15 @@ A module service holds the tables of its module and the rules on them. The class
 
 #### Modules and themes of a store
 
-`modules/<family>-<name>/` and `themes/<name>/` hold source files that the store owns. Each package of Moduler is copied there; nothing else lists them.
+`local/modules/<family>-<name>/` and `local/themes/<name>/` hold source files that the store owns. The packages of Moduler are copied there. The folders are the only list: there is no file and no table of what is installed.
 
 | Who | Reads |
 |---|---|
 | Backend | `loadModules` runs `index.ts` and `server.ts` of each module at start, `loadThemes` the emails and the texts of each theme |
 | Storefront | Its build takes `browser.ts` of each module and every theme. The database says which ones a page uses, so turning a module on or changing the theme needs no build |
-| `moduler.json` | For each one that comes from npm: its exact version, and the fingerprint that tells whether the store changed it |
+| Command line and installer | The version is in the `package.json` of the folder. npm gives the others, with the versions of Moduler that each one accepts. To know whether the store changed a folder, they compare it with the same version from npm |
+| Git | The themes and the modules that the store writes. What comes from npm has a `.gitignore` of its own that leaves it out: a server keeps it through the updates and in its nightly backup |
+| Database | `store_module`: which ones are on, their settings and their keys. It keeps them after a removal |
 
 A payment provider is the exception: Medusa starts them with the backend, so all of them start, and each one reads its account at each use.
 
@@ -201,7 +203,7 @@ What serves several features keeps its own folder: `services/payouts/` sends mon
 
 ```
 moduler/
-  .github/workflows/       CI: lint, types, tests, brand check, audit, docs, release
+  .github/workflows/       CI: lint, types, tests, audit, docs, release
   .changeset/              pending version bumps and changelogs
   packages/
     config/                @modulerjs/config: StoreConfig, settings, setup and event schemas (Zod), the definition of a module and of the content of a theme, ports for suppliers, emails, marketing, events, trackers and payments, status map
@@ -248,28 +250,27 @@ moduler/
         index.ts           definition: settings, secrets, consent, addresses
         server.ts          adapters for the backend
         browser.ts         trackers or payment component for the storefront
-    cli/                   @modulerjs/cli, the command `moduler`: setup, deploy, update, backup, restore, add and update packages, installer
+    cli/                   @modulerjs/cli, the command `moduler`: setup, deploy, update, backup, restore, import, export, installer; add, update and remove themes and modules
+    theme-linen/           @modulerjs/theme-linen, the first theme: one file for each design, in layout, pages, product, category and email
     <family>-testkit/      @modulerjs/<family>-testkit, the tests that every module of a family must pass
     theme-testkit/         @modulerjs/theme-testkit, a command that checks the themes of a store
     store-testkit/         @modulerjs/store-testkit, a command that tests a whole store in a browser
-      demo/                sample catalog, its pictures and an article
+      demo/                sample products, their pictures and an article
       src/checks/          test purchase, accessibility and performance budgets
-  scripts/                 brand check, local registry
+  scripts/                 local registry
   docs/
     README.md
     guides/                how-to guides
-    references/            backlog, architecture, database
+    references/            architecture, database
     diagrams/              PlantUML sources
     images/                rendered diagrams
 
 moduler-store/             the starter, in its own repository, copied to open a store
-  themes/<name>/           design of the shop and of the emails, with its words; the admin chooses one
-    linen/                 the first theme: one file for each design, in layout, pages, product, category and email
-  modules/<family>-<name>/ the outside services; the admin turns them on
-  moduler.json             versions of the themes and the modules that come from npm
-  local/                   private catalogs and scripts, ignored by Git
+  local/                   what belongs to this store; Git ignores the private files at its root
+    themes/<name>/         design of the shop and of the emails, with its words: Linen at first, downloaded from npm; the admin chooses one
+    modules/<family>-<name>/ the outside services, downloaded from npm; empty at first, and the admin turns them on
   apps/
-    backend/               Medusa app: core, scripts to configure and import
+    backend/               Medusa app: core, scripts to configure, import and export
     storefront/            Next.js app: pages that load the data and give it to the theme, list of the themes and of the browser parts of the modules
   infra/                   Caddy, Postgres, backup, uptime checks, installer
   compose.yaml             one stack per store

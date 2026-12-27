@@ -20,7 +20,7 @@ In the admin, open **Content**, **Emails**. Owners and managers can change the s
 
 ## Change the design
 
-The design comes from the theme, in `themes/linen/email/`. Give it the logo and the colours of the store in its `index.ts`:
+The design comes from the theme, in `local/themes/linen/email/`. Give it the logo and the colours of the store in its `index.ts`:
 
 ```ts
 const standard = standardEmail({

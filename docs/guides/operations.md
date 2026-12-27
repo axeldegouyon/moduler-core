@@ -16,9 +16,9 @@ npm run deploy
 
 | Choice | What happens |
 |---|---|
-| Deploy with the existing `.env` | The database is kept, or created. When it is empty, a backup can be restored; without one, it asks for the store, its company and the first operator |
+| Deploy with the existing `.env` | The database is kept, or created. When it is empty, a backup can be restored; without one, it asks for the store, its company, its modules and the first operator |
 | Change the configuration | Changes `.env` one section at a time, then applies it. The data stays. The [settings and the modules of the store](settings.md) are in its admin |
-| Create a new store | Asks for the domains, the database, the tools, the CDN, the main language, the company and the first operator. On a server that already has a store, it saves `.env` and all the data in `.store/backups`, asks for the address of that store, then replaces both |
+| Create a new store | Asks for the domains, the database, the tools, the main language, the company, the [modules](modules.md) and the first operator. On a server that already has a store, it saves `.env` and all the data in `.store/backups`, asks for the address of that store, then replaces both |
 
 3. Sign in on the admin's address and set up a second factor in your profile. Keep the recovery codes.
 4. Go on in the admin: [payments, emails and who ships the orders](open-a-store.md#2-make-it-yours).
@@ -37,13 +37,16 @@ Caddy gets the TLS certificates by itself. `.env` holds every secret of the stor
 | `MODULER_STORE_NAME`, `MODULER_SUPPORT_EMAIL` | The name of a new store, and the email customers write to |
 | `MODULER_COMPANY_NAME`, `MODULER_COMPANY_ADDRESS`, `MODULER_COMPANY_COUNTRY` | Its company, which the legal pages show. The country has two letters, such as `fr` |
 | `MODULER_LANGUAGE` | Its main language, such as `fr` or `fr-BE` |
+| `MODULER_MODULES` | The modules to install, such as `module-payment-stripe,module-email-smtp`; none by default |
 | `MODULER_OPERATOR_EMAIL`, `MODULER_OPERATOR_PASSWORD` | The first operator |
 | `MODULER_RESTORE` | For an empty database: `latest`, or a folder of `.store/backups` |
 | `MODULER_REPLACE_STORE` | The address of the store whose data is deleted (`STORE_ADDRESS`) |
 
 ### With a database of your own
 
-Set `EXTERNAL_DATABASE_URL`. The nightly backup covers it. Its server must accept connections from this one, with TLS (`?sslmode=require`).
+Set `DATABASE_URL`, in `.env` or in the questions of `npm run deploy`. Empty, the store uses the PostgreSQL that runs next to it in Docker. The nightly backup covers both.
+
+The server of the database must accept connections from this one. End the address with `?sslmode=require` to encrypt them. The certificate of that server is not checked, so prefer the private network of your provider when it has one. `localhost` cannot work here: for a container, it is the container itself.
 
 ## Update
 
@@ -53,11 +56,11 @@ npm run update
 
 It saves the databases, moves to the last commit of the main branch, gets the images, updates the database, and starts the store. When the new version does not answer, the previous one comes back, with its images and its settings. The database keeps the changes: every version of Moduler works with the database of the next one. The last three of these backups stay on the server.
 
-The themes and the modules that were [installed on this server](#install-from-the-admin) stay, with their versions.
+The themes and the modules that npm gave to this server stay, and so do their versions. One that does not go with the new version of the store is updated with it; when it has no such version, the update stops and nothing changes.
 
-### Install from the admin
+### Modules from the admin
 
-An owner can install and update the themes and the modules of Moduler from the admin, at the bottom of **Configuration**, **Modules**. A small program does the work on the server, because the admin never controls it. To start it with the server:
+At the bottom of **Configuration**, **Modules**, an owner can search the themes and the modules of Moduler, install them, update them and remove them, in one click. A small program does the work on the server, because the admin never controls it. To start it with the server:
 
 ```sh
 mkdir -p ~/.config/systemd/user
@@ -66,19 +69,17 @@ systemctl --user enable --now "store-installer@$(systemd-escape --path "$PWD").s
 loginctl enable-linger
 ```
 
-Run them from the folder of the store, as the user who deploys it. `npm run installer` starts it by hand.
+Run them from the folder of the store, as the user who deploys it. `npm run installer` starts it by hand. Without this program, use [the commands](modules.md#add-update-or-remove-a-module) on the server.
 
-- It installs only the packages of `@modulerjs` whose signature npm confirms. The admin sends a name, nothing else.
-- The owner gives a new code of their second factor each time.
+- It installs only the packages of `@modulerjs` whose signature npm confirms. The admin sends names, nothing else, and the activity log keeps who asked.
 - It saves the data, then builds the new version while the store runs. If the build fails, nothing changes. The store then does not answer for the time it takes to start, less than a minute. If the new version does not start, the previous one comes back.
-- What it installs is only on this server, and in its backups. Commit `themes/`, `modules/` and `moduler.json` from there to have it in the repository too. After an update of the store, the newer of the two versions stays.
-- A store that gets its images from GitHub (`IMAGE_PREFIX`) cannot install from the admin: add the package in the repository.
+- It asks npm for the new versions every night, an hour after `BACKUP_AT`, and when it starts. **Check now** asks at once.
+- **Automatic updates**, off by default, installs these versions right after, for the modules and for the themes of npm. A major version waits for your click, and one that you changed is left as it is. When an update fails, the previous version comes back and the operators get an alert in the admin and by email.
+- The list and this switch are in `.store/installer`. On another server, turn the switch on again.
 
-Without this program, use `npm run add` or `npm run update`, then `npm run deploy`: see [Modules](modules.md#add-update-or-remove-a-module).
+### Updates from GitHub
 
-### Automatic updates
-
-GitHub can test each change of the main branch, build its images and update the server:
+The normal way is to run `npm run update` on the server, which builds the store. GitHub can also test each change of the main branch, build its images and update the server:
 
 1. On the server, allow a key that can only do this: start an update, to a commit of the main branch. The line goes in `~/.ssh/authorized_keys`, with the folder of your store:
 
@@ -95,9 +96,10 @@ restrict,command="cd /srv/store && npm run --silent update -- \"$SSH_ORIGINAL_CO
 | `DEPLOY_KNOWN_HOSTS` | What `ssh-keyscan <server>` prints, checked against the server's own key |
 
 3. Set the variable `DEPLOY` of the repository to `true`.
-4. On the server, set `IMAGE_PREFIX=ghcr.io/<owner>/<repository>` in `.env`, in lower case. If the images are private, run `docker login ghcr.io` once, with a token that can only read packages.
+4. Put the modules and the theme in the repository: delete the `.gitignore` in the folder of each one, then commit `local/`. GitHub builds the store with what is there, and nothing can be installed on the server or from the admin. Without any theme there, it takes the last Linen.
+5. On the server, set `IMAGE_PREFIX=ghcr.io/<owner>/<repository>` in `.env`, in lower case. If the images are private, run `docker login ghcr.io` once, with a token that can only read packages.
 
-The images are for x86-64 servers. On an ARM server, leave `IMAGE_PREFIX` empty: it builds its own.
+The images are for x86-64 servers. On an ARM server, leave `IMAGE_PREFIX` empty: it builds its own, with its own modules.
 
 ## Fast pages
 
@@ -213,7 +215,7 @@ The CDN is set in two places:
 
 ## Backups
 
-With the `backup` tool, the databases and the uploaded files are sent every night to `RESTIC_REPOSITORY`, encrypted. Choose a place outside the server. The last backup is restored and checked on the first of each month.
+With the `backup` tool, the databases, the uploaded files, the themes and the modules are sent every night to `RESTIC_REPOSITORY`, encrypted. Choose a place outside the server. The last backup is restored and checked on the first of each month.
 
 | Variable | Default | Use |
 |---|---|---|
@@ -228,9 +230,11 @@ With the `backup` tool, the databases and the uploaded files are sent every nigh
 | `npm run restore latest` | Puts back the last nightly backup |
 | `npm run restore <folder>` | Puts back a folder of `.store/backups` |
 
+To move only the products, the pages and the customers, see [Import and export](import-export.md).
+
 A restoration saves the current data first, then asks for the name of the store.
 
-To move to another server, copy `.env` there, run `npm run deploy` and choose the last nightly backup.
+To move to another server, copy `.env` there, run `npm run deploy` and choose the last nightly backup. The themes and the modules that this server lacks come back with it: they are not in the repository. One that no longer goes with the store is updated.
 
 The history of emails and events in ClickHouse is not backed up. Dittofeed's templates and journeys are, with its database. With an S3 bucket, turn on its versioning: its files are not in the backups.
 

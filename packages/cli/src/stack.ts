@@ -3,6 +3,16 @@ import { CommandError, type EnvFile } from "./env-file.js";
 import type { FirstAnswers } from "./questions.js";
 import type { Runner, RunOptions } from "./runner.js";
 
+/**
+ * Run in a container with the name of a file: its folder travels as an archive, because the user
+ * of the container could not read the files of the server, nor write there.
+ */
+const IMPORT = `mkdir /tmp/data && tar -x -C /tmp/data &&
+  exec medusa exec ./src/scripts/import.js "/tmp/data/$1"`;
+/** The messages go aside: the archive is what this writes. */
+const EXPORT = `mkdir /tmp/data && medusa exec ./src/scripts/export.js "/tmp/data/$1" >&2 &&
+  cd /tmp/data && tar -c *`;
+
 /** The parts of the store itself, apart from its data and its tools. */
 const APPS = ["backend", "worker", "storefront"] as const;
 const IMAGES = ["backend", "storefront", "backup"] as const;
@@ -107,6 +117,11 @@ export class Stack {
     return { products, operators };
   }
 
+  /** @returns The folders of the modules that are turned on, and of the theme in use. */
+  async used(): Promise<string[]> {
+    return (await this.#backup(["used"], { capture: true })).split("\n");
+  }
+
   /** @returns Whether this server already keeps data of the store. */
   async hasData(): Promise<boolean> {
     return (await this.#volumes()).length > 0;
@@ -120,6 +135,11 @@ export class Stack {
    */
   async export(file: string, withUploads: boolean): Promise<void> {
     await this.#backup(["export", withUploads ? "all" : "databases"], { output: file });
+  }
+
+  /** @param file Receives the themes and the modules of the last nightly backup. */
+  async exportCode(file: string): Promise<void> {
+    await this.#backup(["code"], { output: file });
   }
 
   /**
@@ -152,6 +172,16 @@ export class Stack {
     await this.#script("operator", ["-e", "OPERATOR_EMAIL", "-e", "OPERATOR_PASSWORD"], {
       env: { OPERATOR_EMAIL: email, OPERATOR_PASSWORD: password },
     });
+  }
+
+  /** @param archive A file of products, pages and customers, with its pictures. @param name Its name. */
+  async importFile(archive: string, name: string): Promise<void> {
+    await this.#shell(IMPORT, name, { input: archive });
+  }
+
+  /** @param archive Receives the products, the pages and the customers. @param name Their file. */
+  async exportFile(archive: string, name: string): Promise<void> {
+    await this.#shell(EXPORT, name, { output: archive });
   }
 
   /** @param releases The releases to keep. Delete the images of the others. */
@@ -199,6 +229,10 @@ export class Stack {
   #script(name: string, args: string[] = [], options?: RunOptions): Promise<string> {
     const command = ["medusa", "exec", `./src/scripts/${name}.js`];
     return this.#compose(["run", "--rm", "-T", ...args, "migrate", ...command], options);
+  }
+
+  #shell(script: string, name: string, options: RunOptions): Promise<string> {
+    return this.#compose(["run", "--rm", "-T", "migrate", "sh", "-c", script, "sh", name], options);
   }
 
   #backup(args: string[], options: RunOptions): Promise<string> {

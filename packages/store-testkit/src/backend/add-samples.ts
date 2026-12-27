@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { ExecArgs } from "@medusajs/framework/types";
 import type { SettingValues } from "@modulerjs/config";
 import type * as Runtime from "@modulerjs/core/runtime";
-import type * as Import from "@modulerjs/core/services/store/import";
+import type * as Import from "@modulerjs/core/services/transfer/import";
 
 const SAMPLES = join(import.meta.dirname, "../../demo");
 
@@ -27,12 +27,11 @@ export default async function addSamples({ container }: ExecArgs): Promise<void>
   // The core of the store, and not another copy: it holds the services that Medusa started.
   const load = createRequire(join(process.cwd(), "package.json"));
   const { getRuntime } = load("@modulerjs/core/runtime") as typeof Runtime;
-  const { importCatalogFile } = load("@modulerjs/core/services/store/import") as typeof Import;
+  const { importStoreFile } = load("@modulerjs/core/services/transfer/import") as typeof Import;
 
-  const report = await importCatalogFile(container, join(SAMPLES, "catalog.json"), {
-    onlyWhenEmpty: true,
-  });
-  if (!report) throw new Error("This store has products: the samples only go in an empty one");
+  const [known] = await container.resolve("product").listProducts({}, { take: 1, select: ["id"] });
+  if (known) throw new Error("This store has products: the samples only go in an empty one");
+  const { products } = await importStoreFile(container, join(SAMPLES, "store.json"));
   const { settings, pages, pageStore } = await getRuntime(container);
   await settings.change(SETTINGS, "samples");
   await publishDrafts(pages, pageStore);
@@ -56,7 +55,7 @@ export default async function addSamples({ container }: ExecArgs): Promise<void>
     },
     "samples",
   );
-  container.resolve("logger").info(`Sample products: ${report.created}`);
+  container.resolve("logger").info(`Sample products: ${products.created}`);
 }
 
 /**

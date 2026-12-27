@@ -7,7 +7,7 @@ import {
   APP,
   eventually,
   getRuntime,
-  importCatalogFile,
+  importStoreFile,
   seedStore,
   setupStore,
   Shopper,
@@ -87,20 +87,19 @@ medusaIntegrationTestRunner({
           }),
         );
       await write(["mug.png"]);
-      expect(await importCatalogFile(container, file, { onlyWhenEmpty: true })).toBeNull();
-      expect(await importCatalogFile(container, file)).toEqual({ created: 1, updated: 0 });
+      expect((await importStoreFile(container, file)).products).toEqual({ created: 1, updated: 0 });
       const { Modules } = await import("@medusajs/framework/utils");
       const products = container.resolve(Modules.PRODUCT);
       const thumbnail = async () =>
         (await products.listProducts({ handle: "own-mug" }))[0].thumbnail;
       const first = await thumbnail();
       expect(first).toMatch(/mug\.png$/);
-      expect(await importCatalogFile(container, file)).toEqual({ created: 0, updated: 1 });
+      expect((await importStoreFile(container, file)).products).toEqual({ created: 0, updated: 1 });
       expect(await thumbnail()).toBe(first);
 
       // A variant added later can be sold too, whatever added it.
       await write(["mug.png"], ["OWN", "OWN-2"]);
-      expect(await importCatalogFile(container, file)).toEqual({ created: 0, updated: 1 });
+      expect((await importStoreFile(container, file)).products).toEqual({ created: 0, updated: 1 });
       const inventory = container.resolve(Modules.INVENTORY);
       const [item] = await inventory.listInventoryItems({ sku: "OWN-2" });
       const levels = () => inventory.listInventoryLevels({ inventory_item_id: item!.id });
@@ -113,7 +112,7 @@ medusaIntegrationTestRunner({
 
       // The options of a product can change with its variants.
       await write(["mug.png"], ["OWN", "OWN-2", "OWN-3"], "Size");
-      expect(await importCatalogFile(container, file)).toEqual({ created: 0, updated: 1 });
+      expect((await importStoreFile(container, file)).products).toEqual({ created: 0, updated: 1 });
       const [sized] = await products.listProducts(
         { handle: "own-mug" },
         { relations: ["options", "variants.options"] },
@@ -123,9 +122,9 @@ medusaIntegrationTestRunner({
         sized.variants.map(({ sku, options }) => [sku, options.map(({ value }) => value)]).sort(),
       ).toEqual(["OWN", "OWN-2", "OWN-3"].map((sku) => [sku, [sku]]));
       await write(["missing.png"]);
-      await expect(importCatalogFile(container, file)).rejects.toThrow("missing.png");
+      await expect(importStoreFile(container, file)).rejects.toThrow("missing.png");
       await write(["../mug.png"]);
-      await expect(importCatalogFile(container, file)).rejects.toThrow("images");
+      await expect(importStoreFile(container, file)).rejects.toThrow("images");
     });
 
     it("shows the catalog in the customer's language, and keeps it on the order", async () => {

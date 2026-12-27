@@ -12,6 +12,8 @@ import {
   type ModuleAdapters,
   type ModuleDefinition,
   type ModuleFamily,
+  moduleFolder,
+  MODULES_FOLDER,
   type StoreConfig,
   withSettings,
   z,
@@ -41,7 +43,7 @@ function ownRatesSupplier(name: string, title: string): InstalledModule {
   };
 }
 
-/** What every store has, without any folder in `modules/`. */
+/** What every store has, without any folder in `local/modules/`. */
 const BUILT_IN: readonly InstalledModule[] = [
   {
     // Medusa's own provider: an order is placed at once, and nobody pays.
@@ -107,6 +109,13 @@ export class ModuleRegistry {
   row(state: StoreState, family: ModuleFamily, name: string): ModuleRow {
     const known = state.modules.find((one) => one.family === family && one.name === name);
     return known ?? { family, name, ...NOTHING };
+  }
+
+  /** @param state The state of the store. @returns The folders of the modules that are turned on. */
+  activeFolders(state: StoreState): string[] {
+    return this.#modules
+      .filter(({ definition: { family, name } }) => this.row(state, family, name).is_active)
+      .map(({ definition }) => `${MODULES_FOLDER}/${moduleFolder(definition)}`);
   }
 
   /** @param secrets The keys of an account. @returns What the database keeps, or null. */

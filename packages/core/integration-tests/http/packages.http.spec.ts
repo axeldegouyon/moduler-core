@@ -1,7 +1,8 @@
-import { createHmac } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { Modules } from "@medusajs/framework/utils";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
 import { adminHeaders, APP, setupStore, TEST_ENV } from "./helpers";
 
@@ -11,28 +12,16 @@ const PATH = "/admin/moduler/packages";
 const LINEN = "@modulerjs/theme-linen";
 const SMTP = "@modulerjs/module-email-smtp";
 
-/** @returns What an authenticator application shows for this secret, some codes from now. */
-function codeOf(secret: string, later = 0): string {
-  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  const bits = [...secret.replace(/=+$/, "")]
-    .map((letter) => letters.indexOf(letter).toString(2).padStart(5, "0"))
-    .join("");
-  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => parseInt(byte, 2)));
-  const step = Buffer.alloc(8);
-  step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + later));
-  const hash = createHmac("sha1", key).update(step).digest();
-  const number = hash.readUInt32BE(hash.at(-1)! & 15) & 0x7fffffff;
-  return String(number % 1_000_000).padStart(6, "0");
-}
-
 function sayState(change: object = {}): void {
-  const one = (name: string, version: string | null, latest: string, state: string) => ({
-    ...{ name, folder: name, description: "", version, latest, state },
+  const one = (name: string, at: string, version: string | null, state: string) => ({
+    ...{ name, folder: at, description: "", version, latest: "1.0.0", next: null, state },
   });
   const state = {
-    seenAt: new Date().toISOString(),
-    job: null,
-    packages: [one(LINEN, "1.0.0", "1.0.0", "installed"), one(SMTP, null, "1.0.0", "available")],
+    ...{ seenAt: new Date().toISOString(), checkedAt: null, isAutomatic: false, job: null },
+    packages: [
+      one(LINEN, "local/themes/linen", "1.0.0", "installed"),
+      one(SMTP, "local/modules/email-smtp", null, "available"),
+    ],
     ...change,
   };
   writeFileSync(join(folder, "state/state.json"), JSON.stringify(state));
@@ -53,43 +42,44 @@ medusaIntegrationTestRunner({
     afterAll(() => rmSync(folder, { recursive: true, force: true }));
     const requests = () => readdirSync(join(folder, "requests"));
 
-    it("asks the installer of the server, once the owner gave their code again", async () => {
+    it("asks the installer of the server, and notes who did", async () => {
       const { config } = await adminHeaders(getContainer());
-      const { mfa_factor, secret } = (
-        await api.post("/auth/mfa/factors", { provider: "totp" }, config)
-      ).data;
-      const verify = `/auth/mfa/factors/${mfa_factor.id}/verify`;
-      expect((await api.post(verify, { code: codeOf(secret) }, config)).status).toBe(200);
-      const ask = (body: object) =>
-        api.post(PATH, { action: "install", name: SMTP, ...body }, config);
-
+      const ask = (body: object) => api.post(PATH, body, config);
       expect((await api.get(PATH, config)).data).toMatchObject({ isAvailable: false });
       sayState();
-      expect((await api.get(PATH, config)).data).toMatchObject({ isAvailable: true, job: null });
-      expect((await ask({ code: "000000" })).status).toBe(400);
-      expect((await ask({})).status).toBe(400);
+      const { data: view } = await api.get(PATH, config);
+      expect(view).toMatchObject({ isAvailable: true, job: null });
+      // The store shows this theme.
+      expect(view.packages[0]).toMatchObject({ name: LINEN, isUsed: true });
+      expect((await ask({ action: "remove", names: [LINEN] })).status).toBe(400);
+      expect((await ask({ action: "install", names: SMTP })).status).toBe(400);
       expect(requests()).toEqual([]);
 
-      // A code works once, and this one was used above.
-      expect((await ask({ code: codeOf(secret) })).status).toBe(400);
-      expect((await ask({ code: codeOf(secret, 1) })).status).toBe(202);
-      expect(requests()).toHaveLength(1);
+      expect((await ask({ action: "install", names: [SMTP] })).status).toBe(202);
       const request = JSON.parse(readFileSync(join(folder, "requests", requests()[0]!), "utf8"));
-      expect(request).toEqual({ id: expect.any(String), action: "install", name: SMTP });
+      expect(request).toEqual({ id: expect.any(String), action: "install", names: [SMTP] });
       expect((await api.get(PATH, config)).data).toMatchObject({ isWaiting: true });
-      const { data } = await api.get("/admin/moduler/logs/audit", config);
-      expect(JSON.stringify(data)).toContain(`install ${SMTP}`);
+      expect((await ask({ action: "check" })).status).toBe(409);
+      rmSync(join(folder, "requests", requests()[0]!));
+      expect((await ask({ action: "automatic", isOn: true })).status).toBe(202);
+      const log = async () =>
+        JSON.stringify((await api.get("/admin/moduler/logs/audit", config)).data);
+      // The log is written once the answer is sent.
+      while (!(await log()).includes("automatic updates: on")) await sleep(50);
+      expect(await log()).toContain(`install ${SMTP}`);
     });
 
     it("is for owners who signed in", async () => {
       sayState();
       const manager = (await adminHeaders(getContainer(), true, "MANAGER")).config;
       expect((await api.get(PATH, manager)).status).toBe(403);
-      const body = { action: "install", name: SMTP, code: "123456" };
+      const body = { action: "install", names: [SMTP] };
       expect((await api.post(PATH, body, manager)).status).toBe(403);
-      // An owner without a factor has no code to give.
-      const { config } = await adminHeaders(getContainer());
-      expect((await api.post(PATH, body, config)).status).toBe(400);
+      const { token } = await getContainer()
+        .resolve(Modules.API_KEY)
+        .createApiKeys({ title: "A program", type: "secret", created_by: "test" });
+      const program = { auth: { username: token, password: "" }, validateStatus: () => true };
+      expect((await api.post(PATH, body, program)).status).toBe(403);
       expect(requests()).toEqual([]);
     });
   },

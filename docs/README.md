@@ -7,6 +7,7 @@
 | [Open a store](guides/open-a-store.md) | From the starter to a store of your brand that takes payments |
 | [Change the settings](guides/settings.md) | Where each setting is: the admin, and what stays in `.env` |
 | [Pages, blog and pictures](guides/pages.md) | The page editor, legal pages, the texts of the shop, the media library, search engines, old addresses |
+| [Import and export](guides/import-export.md) | Products, pages and customers, to a file and from a file |
 | [Themes](guides/themes.md) | Choose, change, update and write a theme: what it receives and what it must provide |
 | [Languages](guides/languages.md) | Choose, change and add languages |
 | [Ship the orders](guides/supplier-adapter.md) | Ship yourself or through a supplier, statuses, orders by hand, a supplier of your own |
@@ -20,7 +21,6 @@
 
 | Reference | Content |
 | --- | --- |
-| [Backlog](references/Backlog.md) | Technical user stories with acceptance criteria, security notes, priority, dependencies and design rules |
 | [Architecture](references/Architecture.md) | Languages, users, actors and how they communicate, trust boundaries, modules, patterns, file structure |
 | [Database](references/Database.md) | Logical data model: entities by area, personal data and its retention, access, conventions |
 

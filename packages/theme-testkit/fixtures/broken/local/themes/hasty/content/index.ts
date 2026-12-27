@@ -1,5 +1,5 @@
 import type { ThemeContent } from "@modulerjs/config/theme";
-import plain from "../../../../complete/themes/plain/content/index.js";
+import plain from "../../../../../complete/local/themes/plain/content/index.js";
 
 /** Forgets a text in French. */
 export default {

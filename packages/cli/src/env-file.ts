@@ -45,6 +45,17 @@ export class EnvFile {
     else this.#lines.push(line);
   }
 
+  /** @param name A variable that a store has no more. Remove it, with the comment above it. */
+  remove(name: string): void {
+    for (const { index } of this.#entries()
+      .filter((entry) => entry.name === name)
+      .reverse()) {
+      let start = index;
+      while (start > 0 && /^#(?!.*=)/.test(this.#lines[start - 1]!)) start -= 1;
+      this.#lines.splice(start, index - start + 1);
+    }
+  }
+
   /** @returns The content of the file. */
   toString(): string {
     return `${this.#lines.join("\n")}\n`;

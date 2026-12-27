@@ -2,7 +2,7 @@ import {
   createCustomerAccountWorkflow,
   updateCustomersWorkflow,
 } from "@medusajs/medusa/core-flows";
-import type { MedusaContainer } from "@medusajs/framework/types";
+import type { CustomerAddressDTO, MedusaContainer } from "@medusajs/framework/types";
 import {
   ContainerRegistrationKeys,
   generateJwtToken,
@@ -128,7 +128,9 @@ export class SignIn {
    */
   private async ensureCustomer(email: string): Promise<string> {
     const { container } = this.deps;
-    const customers = await container.resolve(Modules.CUSTOMER).listCustomers({ email });
+    const customers = await container
+      .resolve(Modules.CUSTOMER)
+      .listCustomers({ email }, { relations: ["addresses"] });
     const guests = customers.filter((customer) => !customer.has_account);
     let account = customers.find((customer) => customer.has_account);
     if (!account) {
@@ -139,11 +141,21 @@ export class SignIn {
             email,
             first_name: guests[0]?.first_name ?? undefined,
             last_name: guests[0]?.last_name ?? undefined,
+            company_name: guests[0]?.company_name ?? undefined,
+            phone: guests[0]?.phone ?? undefined,
             metadata: guests[0]?.metadata ?? undefined,
           },
         },
       });
       account = result;
+      const addresses = guests[0]?.addresses ?? [];
+      if (addresses.length > 0) {
+        await container
+          .resolve(Modules.CUSTOMER)
+          .createCustomerAddresses(
+            addresses.map((address) => ({ ...addressOf(address), customer_id: result.id })),
+          );
+      }
     } else if (guests[0]?.metadata) {
       await updateCustomersWorkflow(container).run({
         input: {
@@ -210,4 +222,31 @@ export class SignIn {
       { secret: http.jwtSecret, expiresIn: `${days}d` },
     );
   }
+}
+
+/** The fields of an address that do not depend on whose it is. */
+const ADDRESS_FIELDS = [
+  "address_name",
+  "first_name",
+  "last_name",
+  "company",
+  "address_1",
+  "address_2",
+  "postal_code",
+  "city",
+  "province",
+  "country_code",
+  "phone",
+  "is_default_shipping",
+  "is_default_billing",
+] as const;
+
+/** @param row An address of a guest. @returns A copy for their account. */
+function addressOf(row: CustomerAddressDTO) {
+  return Object.fromEntries(
+    ADDRESS_FIELDS.map((field) => [field, row[field] ?? undefined]),
+  ) as Partial<Record<Exclude<(typeof ADDRESS_FIELDS)[number], `is_${string}`>, string>> & {
+    is_default_shipping: boolean;
+    is_default_billing: boolean;
+  };
 }

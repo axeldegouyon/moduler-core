@@ -13,7 +13,7 @@ const TEXTS = {
 describe("the themes of a store", () => {
   let root: string;
   const write = (file: string, text: string) => {
-    const path = join(root, "themes/linen", file);
+    const path = join(root, "local/themes/linen", file);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, text);
   };
@@ -54,7 +54,7 @@ describe("the themes of a store", () => {
   it("stop the backend at its start when a file is missing", () => {
     writeContent({});
     expect(() => loadThemes(root)).toThrow("needs content/index.ts");
-    rmSync(join(root, "themes/linen/email"), { recursive: true });
+    rmSync(join(root, "local/themes/linen/email"), { recursive: true });
     expect(() => loadThemes(root)).toThrow("needs email/index.ts");
   });
 });
