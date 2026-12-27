@@ -2,6 +2,7 @@ import type { MedusaContainer } from "@medusajs/framework/types";
 import { MedusaError } from "@medusajs/framework/utils";
 import {
   type BaseConfig,
+  hasStripe,
   SETTINGS,
   type SettingDefinition,
   SettingsError,
@@ -37,9 +38,9 @@ export class SettingsDesk {
   /** @returns Every setting with its value, in the order the admin shows them. */
   async list(): Promise<SettingView[]> {
     const { store, base } = this.deps;
-    const [settings, rows] = await Promise.all([store.current(), store.rowsByKey()]);
+    const [{ settings }, rows] = await Promise.all([store.latest(), store.rowsByKey()]);
     const values = settingValues(settings);
-    const locked = new Set(base.payments.stripe ? [] : STRIPE_FLAGS.map((flag) => `flags.${flag}`));
+    const locked = new Set(hasStripe(base) ? [] : STRIPE_FLAGS.map((flag) => `flags.${flag}`));
     return SETTINGS.map((setting) => ({
       ...setting,
       value: values[setting.key],

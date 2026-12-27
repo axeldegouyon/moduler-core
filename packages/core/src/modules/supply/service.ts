@@ -5,10 +5,15 @@ import {
   MedusaError,
   MedusaService,
 } from "@medusajs/framework/utils";
-import type { ShippingMethodSpec, ShippingRateSpec } from "@modulerjs/config";
+import type {
+  FulfilmentStage,
+  ShippingMethodSpec,
+  ShippingRateSpec,
+  Tracking,
+} from "@modulerjs/config";
 import { lockKey, sql } from "../../lib/sql";
 import { applySnapshot } from "./domain/fulfilment-stage";
-import { type HandoffStatus, transitionHandoff } from "./domain/handoff-status";
+import { handoffByHand, type HandoffStatus, transitionHandoff } from "./domain/handoff-status";
 import {
   OrderStageEvent,
   Shipment,
@@ -24,14 +29,16 @@ import type {
   ApplySnapshotInput,
   PlaceSupplierOrderInput,
   RateChange,
+  SetStageInput,
   SnapshotOutcome,
+  StageSource,
   SyncReport,
 } from "./types";
 
 export type SupplierOrderRecord = InferTypeOf<typeof SupplierOrder>;
 export type SupplierRecord = Pick<
   InferTypeOf<typeof Supplier>,
-  "id" | "name" | "adapter_key" | "ship_from_country" | "settings" | "is_active"
+  "id" | "name" | "adapter_key" | "ship_from_country" | "settings" | "secrets" | "is_active"
 >;
 
 /** Longest error kept on a supplier order. */
@@ -224,6 +231,7 @@ export default class SupplyModuleService extends MedusaService({
    * @param id The supplier order.
    * @param by Who cancels it.
    * @param sharedContext Medusa's transaction context.
+   * @returns How many times it was already cancelled, before an operator set another stage.
    * @throws {MedusaError} If the order is already shipped.
    * @throws {HandoffTransitionError} If the order is already cancelled.
    */
@@ -232,7 +240,7 @@ export default class SupplyModuleService extends MedusaService({
     id: string,
     by: { source: "callback" | "operator"; operatorId?: string },
     @MedusaContext() sharedContext: Context = {},
-  ): Promise<void> {
+  ): Promise<number> {
     const order = await this.lockOrder(id, sharedContext);
     if (order.stage === "SHIPPED" || order.stage === "DELIVERED") {
       throw new MedusaError(
@@ -250,16 +258,12 @@ export default class SupplyModuleService extends MedusaService({
       },
       sharedContext,
     );
-    await this.createOrderStageEvents(
-      {
-        supplier_order_id: id,
-        stage: "CANCELLED",
-        source: by.source,
-        recorded_by: by.operatorId ?? null,
-        occurred_at: new Date(),
-      },
+    const { timesBefore } = await this.recordStage(
+      order,
+      { stage: "CANCELLED", parcels: [], ...by, occurredAt: new Date() },
       sharedContext,
     );
+    return timesBefore;
   }
 
   /**
@@ -279,13 +283,17 @@ export default class SupplyModuleService extends MedusaService({
   ): Promise<SnapshotOutcome> {
     const { supplierOrderId: id, snapshot, source, operatorId } = input;
     const order = await this.lockOrder(id, sharedContext);
-    const change = applySnapshot({ stage: order.stage, onHold: order.on_hold }, snapshot);
+    const change = applySnapshot(
+      { stage: order.stage, onHold: order.on_hold, supplierStage: order.supplier_stage },
+      snapshot,
+    );
     const occurredAt = snapshot.occurredAt ?? new Date();
 
     await this.updateSupplierOrders(
       {
         id,
         supplier_status: snapshot.supplierStatus,
+        ...(snapshot.stage && { supplier_stage: snapshot.stage }),
         on_hold: change.onHold,
         hold_reason: change.onHold ? (snapshot.holdReason ?? null) : null,
         ...(change.stage && { stage: change.stage }),
@@ -294,50 +302,134 @@ export default class SupplyModuleService extends MedusaService({
       },
       sharedContext,
     );
-    if (change.stage) {
+    const recorded = await this.recordStage(
+      order,
+      {
+        stage: change.stage,
+        parcels: snapshot.trackings,
+        supplierStatus: snapshot.supplierStatus,
+        source,
+        operatorId,
+        occurredAt,
+      },
+      sharedContext,
+    );
+    const outcome = {
+      orderId: order.order_id,
+      stage: change.stage,
+      timesBefore: recorded.timesBefore,
+      occurredAt,
+      holdStarted: change.holdStarted,
+      newTrackingNumbers: recorded.newTrackingNumbers,
+    };
+    await beforeCommit(outcome);
+    return outcome;
+  }
+
+  /**
+   * Set the stage of an order, whatever it is now. An order that no supplier has yet is not sent
+   * any more. The supplier's next change still applies, as long as it moves the order forward.
+   *
+   * @param input The supplier order, the stage, and who sets it.
+   * @param beforeCommit Announces what changed, like for a snapshot.
+   * @param sharedContext Medusa's transaction context.
+   * @returns What changed.
+   */
+  @InjectTransactionManager()
+  async setStage(
+    input: SetStageInput,
+    beforeCommit: (outcome: SnapshotOutcome) => Promise<void> = async () => undefined,
+    @MedusaContext() sharedContext: Context = {},
+  ): Promise<SnapshotOutcome> {
+    const { supplierOrderId: id, stage, parcel, source, operatorId } = input;
+    const order = await this.lockOrder(id, sharedContext);
+    const reached = order.stage === stage ? null : stage;
+    const occurredAt = new Date();
+    await this.updateSupplierOrders(
+      {
+        id,
+        stage,
+        handoff_status: handoffByHand(stage, order.supplier_ref !== null),
+        on_hold: false,
+        hold_reason: null,
+      },
+      sharedContext,
+    );
+    const recorded = await this.recordStage(
+      order,
+      { stage: reached, parcels: parcel ? [parcel] : [], source, operatorId, occurredAt },
+      sharedContext,
+    );
+    const outcome = {
+      orderId: order.order_id,
+      stage: reached,
+      ...recorded,
+      occurredAt,
+      holdStarted: false,
+    };
+    await beforeCommit(outcome);
+    return outcome;
+  }
+
+  /**
+   * Keep the stage an order reaches, with its parcels.
+   *
+   * @param order The supplier order, before the change.
+   * @param change The stage, or null when it stays, and all the parcels known.
+   * @param sharedContext Medusa's transaction context.
+   * @returns How many times the stage was reached before, and the parcels that are new.
+   */
+  private async recordStage(
+    { id }: SupplierOrderRecord,
+    change: {
+      stage: FulfilmentStage | null;
+      parcels: Tracking[];
+      supplierStatus?: string;
+      source: StageSource;
+      operatorId?: string;
+      occurredAt: Date;
+    },
+    sharedContext: Context,
+  ): Promise<Pick<SnapshotOutcome, "timesBefore" | "newTrackingNumbers">> {
+    const { stage, parcels, occurredAt } = change;
+    let timesBefore = 0;
+    if (stage) {
+      const before = { supplier_order_id: id, stage };
+      timesBefore = (await this.listOrderStageEvents(before, {}, sharedContext)).length;
       await this.createOrderStageEvents(
         {
-          supplier_order_id: id,
-          stage: change.stage,
-          supplier_status: snapshot.supplierStatus,
-          source,
-          recorded_by: operatorId ?? null,
+          ...before,
+          supplier_status: change.supplierStatus ?? null,
+          source: change.source,
+          recorded_by: change.operatorId ?? null,
           occurred_at: occurredAt,
         },
         sharedContext,
       );
     }
-
     const shipments = await this.listShipments({ supplier_order_id: id }, {}, sharedContext);
     const known = new Set(shipments.map((shipment) => shipment.tracking_number));
-    const added = snapshot.trackings.filter((tracking) => !known.has(tracking.trackingNumber));
+    const added = parcels.filter((parcel) => !known.has(parcel.trackingNumber));
     if (added.length > 0) {
       await this.createShipments(
-        added.map((tracking) => ({
+        added.map((parcel) => ({
           supplier_order_id: id,
-          carrier: tracking.carrier,
-          tracking_number: tracking.trackingNumber,
-          tracking_url: tracking.trackingUrl ?? null,
+          carrier: parcel.carrier,
+          tracking_number: parcel.trackingNumber,
+          tracking_url: parcel.trackingUrl ?? null,
           shipped_at: occurredAt,
         })),
         sharedContext,
       );
     }
-    if (change.stage === "DELIVERED") {
+    if (stage === "DELIVERED") {
       const delivered = await this.listShipments({ supplier_order_id: id }, {}, sharedContext);
       await this.updateShipments(
         delivered.map((shipment) => ({ id: shipment.id, delivered_at: occurredAt })),
         sharedContext,
       );
     }
-    const outcome = {
-      orderId: order.order_id,
-      stage: change.stage,
-      holdStarted: change.holdStarted,
-      newTrackingNumbers: added.map((tracking) => tracking.trackingNumber),
-    };
-    await beforeCommit(outcome);
-    return outcome;
+    return { timesBefore, newTrackingNumbers: added.map(({ trackingNumber }) => trackingNumber) };
   }
 
   /**

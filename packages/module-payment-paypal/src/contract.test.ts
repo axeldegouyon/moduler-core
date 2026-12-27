@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { paymentContract } from "@modulerjs/payment-testkit";
 import { describe, it } from "vitest";
-import { PayPalProviderService } from "./service.js";
+import { PayPalProviderService } from "./service.ts";
 
 /** The signature covers the exact bytes of the message. */
 const signatureOf = (rawBody: string) => createHash("sha256").update(rawBody).digest("hex");

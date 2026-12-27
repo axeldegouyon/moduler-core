@@ -1,36 +1,11 @@
-import { defineStoreConfig, labelsOf } from "@modulerjs/config";
+import { labelsOf } from "@modulerjs/config";
+import { sampleConfig, sampleContext } from "@modulerjs/config/testing";
 import { cdnContract } from "@modulerjs/cdn-testkit";
 import { describe, expect, it } from "vitest";
-import { fastly } from "./index.js";
-import { FastlyCdn } from "./server.js";
+import fastly from "./index.ts";
+import { FastlyCdn } from "./server.ts";
 
 const TOKEN = "secret-token";
-const config = defineStoreConfig(
-  {
-    id: "sample",
-    theme: "linen",
-    defaultRegion: "fr",
-    defaultLocale: "fr",
-    locales: ["fr"],
-    regions: [
-      {
-        id: "fr",
-        name: "France",
-        currency: "eur",
-        countries: ["fr"],
-        defaultLocale: "fr",
-        vatRates: { fr: 20 },
-      },
-    ],
-  },
-  [fastly],
-  {
-    STORE_DOMAIN: "shop.test",
-    STORE_CDN_ADAPTER_KEY: "fastly",
-    STORE_CDN_FASTLY_SERVICE_ID: "SU1Z0isxPaozGVKXdv0eY",
-  },
-);
-
 /** A Fastly that keeps the labels it is told to forget. */
 class FakeFastly {
   readonly requests: { url: string; headers: Record<string, string>; keys: string[] }[] = [];
@@ -46,7 +21,11 @@ class FakeFastly {
   };
 
   readonly cdn = new FastlyCdn(
-    { config, env: { FASTLY_API_TOKEN: TOKEN } },
+    sampleContext(
+      fastly,
+      { settings: { serviceId: "SU1Z0isxPaozGVKXdv0eY" }, secrets: { apiToken: TOKEN } },
+      sampleConfig({ domain: "shop.test" }),
+    ),
     this.http as unknown as typeof fetch,
   );
 }
@@ -86,7 +65,7 @@ describe("FastlyCdn", () => {
   });
 
   it("tells the store in which header it reads the labels", () => {
-    expect(config.integrations[0]!.pageLabels).toEqual({
+    expect(fastly.pageLabels).toEqual({
       header: "Surrogate-Key",
       separator: " ",
     });

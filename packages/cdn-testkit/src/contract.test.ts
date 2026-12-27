@@ -1,19 +1,17 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CdnError, labelsOf, labelsToForget, type StoreConfig } from "@modulerjs/config";
+import { CdnError, labelsOf, labelsToForget } from "@modulerjs/config";
 import { SandboxCdn } from "@modulerjs/module-cdn-sandbox/server";
 import { afterAll, describe, expect, it } from "vitest";
 import { cdnContract, type CdnHarness } from "./contract.js";
 
 const folder = mkdtempSync(join(tmpdir(), "moduler-sandbox-"));
 afterAll(() => rmSync(folder, { recursive: true }));
-const config = {
-  integrations: [{ family: "cdn", name: "sandbox", settings: { folder } }],
-} as unknown as StoreConfig;
+const settings = { folder };
 
 const harness = () => {
-  const cdn = new SandboxCdn({ config });
+  const cdn = new SandboxCdn({ settings });
   return {
     cdn,
     hasForgotten: (path: string) =>

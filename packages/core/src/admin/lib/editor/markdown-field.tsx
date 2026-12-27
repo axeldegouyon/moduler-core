@@ -68,6 +68,16 @@ export function MarkdownField(props: {
               {t(`pages.${name}`)}
             </Button>
           ))}
+          <Button
+            size="small"
+            variant="secondary"
+            type="button"
+            onClick={() =>
+              replaceSelection((selected) => `\n\n{{products:${selected || "category"}}}\n\n`)
+            }
+          >
+            {t("pages.products")}
+          </Button>
           <MediaPicker
             button={t("pages.picture")}
             onChoose={(item) => {

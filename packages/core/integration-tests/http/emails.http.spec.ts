@@ -3,18 +3,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
 import catalog from "../app/catalog.json";
-import { adminHeaders, APP, eventually, getRuntime, seedStore, TEST_ENV } from "./helpers";
+import { adminHeaders, APP, eventually, getRuntime, MODULES, seedStore, TEST_ENV } from "./helpers";
 
 const folder = mkdtempSync(join(tmpdir(), "moduler-emails-"));
 
 medusaIntegrationTestRunner({
   cwd: APP,
   medusaConfigFile: APP,
-  env: { ...TEST_ENV, TEST_EMAILS_FOLDER: folder },
+  env: TEST_ENV,
   testSuite: ({ api, getContainer }) => {
     let config: object;
     beforeEach(async () => {
-      await seedStore(getContainer(), catalog);
+      await seedStore(getContainer(), catalog, {
+        modules: [...MODULES, { family: "email", name: "sandbox", settings: { folder } }],
+      });
       ({ config } = await adminHeaders(getContainer(), true, "MANAGER"));
     });
     afterEach(() => rmSync(join(folder, "emails"), { recursive: true, force: true }));

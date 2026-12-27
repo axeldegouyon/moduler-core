@@ -1,10 +1,12 @@
 import { MedusaError } from "@medusajs/framework/utils";
 import {
   BLOG_PATH,
+  editedLocales,
   isPagePath,
   mediaInPage,
   PAGE_ROLES,
   pathFromTitle,
+  type PageRole,
   type StoreConfig,
   translationFor,
   unknownPageSettings,
@@ -44,7 +46,7 @@ interface Dependencies {
   media: Pick<MediaLibrary, "pictures">;
   redirects: RedirectsModuleService;
   storefrontCache: Pick<StorefrontCache, "expirePages">;
-  config: Pick<StoreConfig, "locales">;
+  config: Pick<StoreConfig, "locales" | "preparing">;
 }
 
 /** Saves the pages of the admin and gives them to the storefront. */
@@ -91,11 +93,11 @@ export class Pages {
    * Delete a page.
    *
    * @param id The page.
+   * @throws {MedusaError} If the store needs it.
    */
   async remove(id: string): Promise<void> {
     const { store, redirects, storefrontCache } = this.deps;
-    await store.retrievePage(id, { select: ["id"] });
-    await store.deletePages(id);
+    await store.removePage(id);
     await redirects.forget("PAGE", [id]);
     await storefrontCache.expirePages();
   }
@@ -128,6 +130,24 @@ export class Pages {
   }
 
   /**
+   * List what the store still needs: each use that no published page has in one of its languages.
+   *
+   * @returns The uses, with the page that is being written for each one, if there is one.
+   */
+  async missing(): Promise<{ role: PageRole; locales: string[]; page_id: string | null }[]> {
+    const { store, config } = this.deps;
+    const pages = await store.listPages({ role: [...PAGE_ROLES] }, EVERY);
+    return PAGE_ROLES.flatMap((role) => {
+      const page = pages.find((row) => row.role === role);
+      const texts = Object.fromEntries(page?.texts.map((row) => [row.locale, row]) ?? []);
+      const locales = config.locales.filter(
+        (locale) => page?.status !== "PUBLISHED" || !translationFor(texts, locale),
+      );
+      return locales.length > 0 ? [{ role, locales, page_id: page?.id ?? null }] : [];
+    });
+  }
+
+  /**
    * Read the content of a page that visitors may read.
    *
    * @param id The page.
@@ -148,15 +168,13 @@ export class Pages {
   }
 
   /** @param draft A page. @throws {MedusaError} If it cannot be saved as it is. */
-  private check({ status, role, texts }: PageDraft): void {
+  private check({ role, texts }: PageDraft): void {
     const refuse = (message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message);
     const locales = Object.keys(texts);
     if (locales.length === 0) throw refuse("Write the page in one language at least");
-    const unknown = locales.filter((locale) => !this.deps.config.locales.includes(locale));
+    const unknown = locales.filter((locale) => !editedLocales(this.deps.config).includes(locale));
     if (unknown.length > 0) throw refuse(`The store has no language ${unknown.join(", ")}`);
     if (role && !(PAGE_ROLES as readonly string[]).includes(role)) throw refuse("Unknown use");
-    // A draft would leave the store without the page that had this use.
-    if (role && status !== "PUBLISHED") throw refuse("Publish the page before you choose its use");
     for (const [locale, { content }] of Object.entries(texts)) {
       const [key] = unknownPageSettings(content);
       if (key) throw refuse(`The page (${locale}) names a setting it cannot show: ${key}`);

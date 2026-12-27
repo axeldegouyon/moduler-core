@@ -1,19 +1,16 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { StoreConfig } from "@modulerjs/config";
 import { SandboxMarketing } from "@modulerjs/module-marketing-sandbox/server";
 import { afterAll, describe, expect, it } from "vitest";
 import { marketingContract, type MarketingHarness } from "./contract.js";
 
 const folder = mkdtempSync(join(tmpdir(), "moduler-sandbox-"));
 afterAll(() => rmSync(folder, { recursive: true }));
-const config = {
-  integrations: [{ family: "marketing", name: "sandbox", settings: { folder } }],
-} as unknown as StoreConfig;
+const settings = { folder };
 
 const harness = () => {
-  const gateway = new SandboxMarketing({ config });
+  const gateway = new SandboxMarketing({ settings });
   return {
     gateway,
     receivedEvents: () => gateway.events.map(({ event }) => event.eventId),

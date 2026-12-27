@@ -1,23 +1,24 @@
-import { settingsOf, type StoreConfig } from "@modulerjs/config";
+import { sampleContext } from "@modulerjs/config/testing";
 import { expect, it } from "vitest";
-import { paypal } from "./index.js";
-import { paypalPayments } from "./server.js";
+import paypal from "./index.ts";
+import createPayPal, { PayPalProviderService } from "./server.ts";
 
-it("declares the provider with the settings and the secrets of the store", () => {
-  const settings = paypal.settings.parse({ clientId: "client", environment: "live" });
-  const config = {
-    integrations: [{ family: "payments", name: "paypal", settings }],
-  } as unknown as StoreConfig;
-  const env = { PAYPAL_CLIENT_SECRET: "secret", PAYPAL_WEBHOOK_ID: "hook" };
-  expect(paypalPayments({ config, env })).toEqual({
-    resolve: "@modulerjs/module-payment-paypal/provider",
-    options: {
-      clientId: "client",
-      environment: "live",
-      clientSecret: "secret",
-      webhookId: "hook",
-    },
-  });
-  // The browser gets the public id, and nothing about the secrets.
-  expect(paypal.forBrowser!(settingsOf(config, paypal))).toEqual({ clientId: "client" });
+const settings = { clientId: "client", environment: "live", webhookId: "hook" } as const;
+const secrets = { clientSecret: "secret" };
+const build = (over: object = {}) =>
+  createPayPal(sampleContext(paypal, { settings: { ...settings, ...over }, secrets }) as never);
+
+it("takes payments and reads disputes", () => {
+  const { createProvider, disputes, payouts } = build();
+  expect(createProvider({})).toBeInstanceOf(PayPalProviderService);
+  expect(disputes?.provider).toBe("PAYPAL");
+  expect(payouts).toBeUndefined();
+});
+
+it("pays the affiliates once the webhook of the payouts is known", () => {
+  expect(build({ payoutsWebhookId: "payouts" }).payouts?.provider).toBe("PAYPAL");
+});
+
+it("gives the browser the public id, and nothing about the keys", () => {
+  expect(paypal.forBrowser!(settings)).toEqual({ clientId: "client" });
 });

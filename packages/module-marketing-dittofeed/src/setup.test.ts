@@ -1,14 +1,11 @@
-import { CAMPAIGN_NAMES, type StoreConfig } from "@modulerjs/config";
+import { CAMPAIGN_NAMES } from "@modulerjs/config";
+import { sampleConfig, sampleContext } from "@modulerjs/config/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { renderEmail } from "./render.js";
-import { DittofeedMarketing } from "./server.js";
+import dittofeed from "./index.ts";
+import { renderEmail } from "./render.ts";
+import { DittofeedMarketing } from "./server.ts";
 
 const GROUP = "5f0c1d3e-1111-4222-8333-444455556666";
-const env = {
-  DITTOFEED_WRITE_KEY: "Basic a",
-  DITTOFEED_ADMIN_KEY: "b",
-  MODULER_SIGNING_SECRET: "c",
-};
 const sender = {
   storeName: "Sample & Co",
   storeUrl: "https://example.com",
@@ -22,18 +19,11 @@ const settings = {
   workspaceId: "ws",
   marketingGroupId: GROUP,
 };
-const config = {
-  identity: {
-    id: "sample",
-    name: "Sample",
-    domain: "example.com",
-    supportEmail: "help@example.com",
-  },
-  locales: ["en", "fr"],
-  defaultLocale: "en",
-  email: {},
-  integrations: [{ family: "marketing", name: "dittofeed", settings }],
-} as unknown as StoreConfig;
+const context = sampleContext(
+  dittofeed,
+  { settings, secrets: { writeKey: "Basic key", adminKey: "admin" } },
+  sampleConfig({ setup: { locales: ["en", "fr"] } }),
+);
 
 /** A Dittofeed that keeps what it is sent. */
 function fakeDittofeed(existing: { journeys?: object[]; groups?: object[] } = {}) {
@@ -85,7 +75,7 @@ const journeysIn = (saved: ReturnType<typeof fakeDittofeed>) =>
     }));
 
 describe("the setup of Dittofeed", () => {
-  const setup = () => new DittofeedMarketing({ config, env }).setup();
+  const setup = () => new DittofeedMarketing(context).setup();
 
   it("leaves campaigns to the operator, for the people who agreed", async () => {
     const saved = fakeDittofeed();

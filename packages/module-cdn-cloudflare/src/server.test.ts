@@ -1,40 +1,15 @@
-import { type CdnContext, defineStoreConfig } from "@modulerjs/config";
+import { sampleConfig, sampleContext } from "@modulerjs/config/testing";
 import { cdnContract } from "@modulerjs/cdn-testkit";
 import { describe, expect, it, vi } from "vitest";
-import { cloudflare } from "./index.js";
-import { CloudflareCdn } from "./server.js";
+import cloudflare from "./index.ts";
+import { CloudflareCdn } from "./server.ts";
 
 const ZONE = "0123456789abcdef0123456789abcdef";
-const config = defineStoreConfig(
-  {
-    id: "sample",
-    theme: "linen",
-    defaultRegion: "fr",
-    defaultLocale: "fr",
-    locales: ["fr"],
-    regions: [
-      {
-        id: "fr",
-        name: "France",
-        currency: "eur",
-        countries: ["fr"],
-        defaultLocale: "fr",
-        vatRates: { fr: 20 },
-      },
-    ],
-  },
-  [cloudflare],
-  {
-    STORE_DOMAIN: "shop.test",
-    STORE_CDN_ADAPTER_KEY: "cloudflare",
-    STORE_CDN_CLOUDFLARE_ZONE_ID: ZONE,
-  },
-);
-
 /** @param answer Cloudflare's answer. @returns The adapter, and the bodies it sent. */
 function cdnWith(answer: () => Promise<Response> = async () => Response.json({})) {
   const http = vi.fn((_url: string, _init: RequestInit) => answer());
-  const context: CdnContext = { config, env: { CLOUDFLARE_API_TOKEN: "secret-token" } };
+  const account = { settings: { zoneId: ZONE }, secrets: { apiToken: "secret-token" } };
+  const context = sampleContext(cloudflare, account, sampleConfig({ domain: "shop.test" }));
   const cdn = new CloudflareCdn(context, http as unknown as typeof fetch);
   return { cdn, http, sent: () => http.mock.calls.map(([, { body }]) => JSON.parse(String(body))) };
 }

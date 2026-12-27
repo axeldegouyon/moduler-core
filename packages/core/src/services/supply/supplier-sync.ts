@@ -2,6 +2,7 @@ import type { StoreConfig } from "@modulerjs/config";
 import type SupplyModuleService from "../../modules/supply/service";
 import type { SyncReport } from "../../modules/supply/types";
 import type { OperatorAlerts } from "../alerts/operator-alerts";
+import { hasOwnRates } from "./gateway-registry";
 import type { Suppliers } from "./suppliers";
 
 /** Copies the supplier's rates, stock and costs, so that checkout never depends on it. */
@@ -38,7 +39,8 @@ export class SupplierSync {
       { methods, rates },
       this.shipping.rateChangeAlertPercent,
     );
-    if (report.alerts.length > 0) {
+    // Whoever wrote the prices of the store knows that they changed.
+    if (report.alerts.length > 0 && !hasOwnRates(supplier)) {
       await this.alerts.raise("ratesChanged", {
         changes: report.alerts
           .slice(0, 10)

@@ -1,3 +1,4 @@
+import { editedLocales } from "@modulerjs/config";
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { z } from "zod";
 import { actorId, parseInput, shortText } from "../../../../lib/http";
@@ -36,7 +37,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
   res.json({
     media: files.map((file) => describe(file, uses.get(file.id))),
     count,
-    locales: config.locales,
+    locales: editedLocales(config),
   });
 }
 

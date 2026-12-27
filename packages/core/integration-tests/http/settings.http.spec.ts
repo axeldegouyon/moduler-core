@@ -1,5 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
-import type { SandboxSupplierAdapter } from "@modulerjs/module-supplier-sandbox";
+import type { SandboxSupplierAdapter } from "@modulerjs/module-supplier-sandbox/server";
 import { Modules } from "@medusajs/framework/utils";
 import catalog from "../app/catalog.json";
 import { adminHeaders, APP, getRuntime, seedStore, Shopper, TEST_ENV } from "./helpers";
@@ -21,9 +21,6 @@ medusaIntegrationTestRunner({
       shopper = new Shopper(api, publishableKey);
       ({ config } = await adminHeaders(getContainer()));
     });
-    afterEach(() => {
-      delete process.env.SECOND_SUPPLIER_KEY;
-    });
     const get = (path: string) => api.get(`/admin/moduler/${path}`, config);
     const post = (path: string, body: object = {}) =>
       api.post(`/admin/moduler/${path}`, body, config);
@@ -41,7 +38,7 @@ medusaIntegrationTestRunner({
       const values = { "returns.windowDays": 30, "identity.name": "Renamed Store" };
       const saved = await change(values);
       expect(saved.status).toBe(204);
-      const visible = async () => (await shopper.get("/store/moduler/settings")).data;
+      const visible = async () => (await shopper.get("/store/moduler/config")).data;
       expect(await visible()).toMatchObject({
         returns: { windowDays: 30 },
         identity: { name: "Renamed Store" },
@@ -58,10 +55,10 @@ medusaIntegrationTestRunner({
       const refused = await change({ "identity.name": "Not saved", "returns.windowDays": 3 });
       expect(refused.status).toBe(400);
       expect(refused.data.message).toContain("returns.windowDays");
-      const { data } = await shopper.get("/store/moduler/settings");
+      const { data } = await shopper.get("/store/moduler/config");
       expect(data.identity.name).toBe("Sample Store");
       expect((await change({})).status).toBe(400);
-      expect((await change({ "security.requestsPerMinute": 1 })).status).toBe(400);
+      expect((await change({ "security.unknown": 1 })).status).toBe(400);
     });
 
     it("prices the next cart with the new shipping settings", async () => {
@@ -121,20 +118,20 @@ medusaIntegrationTestRunner({
         return (await supply.listSupplierOrders({ order_id: order.id }))[0];
       };
       const old = await buy();
-      const { supplier } = (
-        await post("suppliers", { name: "Second", adapter_key: "second", ship_from_country: "de" })
-      ).data;
+      const account = { name: "Second", ship_from_country: "de" };
+      await post("modules/supplier/second", { is_active: true });
+      const { supplier } = (await post("suppliers", { ...account, adapter_key: "second" })).data;
       expect(supplier.is_active).toBe(false);
       const activate = () => post(`suppliers/${supplier.id}/activate`);
       const noKey = await activate();
-      expect([noKey.status, noKey.data.message]).toEqual([
-        400,
-        expect.stringContaining("SECOND_SUPPLIER_KEY"),
-      ]);
-      expect(JSON.stringify((await get("suppliers")).data)).toContain("SECOND_SUPPLIER_KEY");
-
-      process.env.SECOND_SUPPLIER_KEY = "never-shown";
-      expect(JSON.stringify((await get("suppliers")).data)).not.toContain("never-shown");
+      expect([noKey.status, noKey.data.message]).toEqual([400, expect.stringContaining("apiKey")]);
+      const secrets = { apiKey: "never-shown" };
+      const keyed = await post(`suppliers/${supplier.id}`, { ...account, secrets });
+      expect(keyed.data.supplier).toMatchObject({ known_secrets: ["apiKey"], missing_secrets: [] });
+      for (const path of ["suppliers", "supplier"]) {
+        expect(JSON.stringify((await get(path)).data)).not.toMatch(/never-shown|"secrets":"/);
+      }
+      expect((await post("modules/supplier/sandbox", { is_active: false })).status).toBe(400);
       expect((await activate()).data.message).toContain("S-MUG");
       const mapped = await post("supplier/products", {
         supplier_id: supplier.id,

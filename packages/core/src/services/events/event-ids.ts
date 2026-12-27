@@ -13,12 +13,14 @@ export function orderPlacedEventId(cartId: string): string {
 }
 
 /**
- * Get the event id of a stage, which an order reaches once.
+ * Get the event id of a stage. An order reaches it again only after an operator moved it back.
  *
  * @param orderId The order.
  * @param stage The stage.
+ * @param timesBefore How many times the order had already reached it.
  * @returns The event id.
  */
-export function stageEventId(orderId: string, stage: FulfilmentStage): string {
-  return stableUuid(`order.stage_changed:${orderId}:${stage}`);
+export function stageEventId(orderId: string, stage: FulfilmentStage, timesBefore = 0): string {
+  const again = timesBefore > 0 ? `:${timesBefore}` : "";
+  return stableUuid(`order.stage_changed:${orderId}:${stage}${again}`);
 }

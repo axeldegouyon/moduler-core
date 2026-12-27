@@ -26,7 +26,7 @@ import {
   PaymentActions,
   PaymentSessionStatus,
 } from "@medusajs/framework/utils";
-import { PayPalClient, type PayPalCredentials, PayPalError, toMoney } from "./client.js";
+import { PayPalClient, type PayPalCredentials, PayPalError, toMoney } from "./client.ts";
 
 export interface PayPalOptions extends PayPalCredentials {
   /** Id of the webhook that points to this store. */
@@ -97,20 +97,6 @@ export class PayPalProviderService extends AbstractPaymentProvider<PayPalOptions
     super(cradle, options);
     this.#client = new PayPalClient(options, http);
     this.#webhookId = options.webhookId;
-  }
-
-  /**
-   * Check the options at boot.
-   *
-   * @param options The options of the provider.
-   * @throws {MedusaError} If one is missing; the message names it.
-   */
-  static override validateOptions(options: Record<string, unknown>): void {
-    for (const key of ["clientId", "clientSecret", "environment", "webhookId"]) {
-      if (!options[key]) {
-        throw new MedusaError(MedusaError.Types.INVALID_DATA, `PayPal: option ${key} is required`);
-      }
-    }
   }
 
   /** @inheritdoc */

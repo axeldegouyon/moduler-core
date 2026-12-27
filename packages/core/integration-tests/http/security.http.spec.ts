@@ -9,6 +9,7 @@ import {
   getRuntime,
   operators,
   seedStore,
+  SETTINGS,
   Shopper,
   TEST_ENV,
 } from "./helpers";
@@ -16,11 +17,13 @@ import {
 medusaIntegrationTestRunner({
   cwd: APP,
   medusaConfigFile: APP,
-  env: { ...TEST_ENV, TEST_RATE_LIMIT: "30" },
+  env: TEST_ENV,
   testSuite: ({ api, getContainer }) => {
     let shopper: Shopper;
     beforeEach(async () => {
-      const { publishableKey } = await seedStore(getContainer(), catalog);
+      const { publishableKey } = await seedStore(getContainer(), catalog, {
+        settings: { ...SETTINGS, "security.requestsPerMinute": 30 },
+      });
       shopper = new Shopper(api, publishableKey);
     });
 
@@ -137,7 +140,7 @@ medusaIntegrationTestRunner({
     it("checks the signature of a supplier callback, then processes it once", async () => {
       const { supply, eventStore } = await getRuntime(getContainer());
       const { sandbox } = globalThis as unknown as {
-        sandbox: import("@modulerjs/module-supplier-sandbox").SandboxSupplierAdapter;
+        sandbox: import("@modulerjs/module-supplier-sandbox/server").SandboxSupplierAdapter;
       };
       const order = await shopper.buy([{ sku: "MUG", quantity: 1 }]);
       await (await getRuntime(getContainer())).lifecycle.captureAndRoute(order.id);

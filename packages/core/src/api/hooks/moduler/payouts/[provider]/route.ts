@@ -1,5 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import type { PayoutProvider } from "../../../../../services/payouts/ports";
+import type { PayoutProvider } from "@modulerjs/config";
 import { getRuntime } from "../../../../../runtime";
 
 /** Receive a payout provider's webhook; it is verified, then processed once. */

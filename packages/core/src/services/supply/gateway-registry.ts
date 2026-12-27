@@ -1,55 +1,74 @@
 import { MedusaError } from "@medusajs/framework/utils";
 import {
-  type BaseConfig,
+  checkAccount,
   describeFields,
+  type InstalledModule,
   type SchemaField,
-  type SupplierConnector,
+  type StoreConfig,
   SupplierError,
   type SupplierGateway,
 } from "@modulerjs/config";
-import { ManualSupplierAdapter } from "../../adapters/manual-supplier";
+import type { StoreState } from "../../modules/settings/service";
 import type { SupplierRecord } from "../../modules/supply/service";
+import type { ModuleRegistry } from "../modules/module-registry";
 
-type Env = Readonly<Record<string, string | undefined>>;
-type Account = Pick<SupplierRecord, "id" | "adapter_key" | "settings">;
+type Account = Pick<SupplierRecord, "id" | "adapter_key" | "settings" | "secrets">;
 
-/** A connector, as the admin shows it. */
+/** A way to reach suppliers, as the admin shows it. */
 export interface ConnectorView {
   key: string;
+  title: string;
   /** What the operator types in about the account. */
   fields: SchemaField[];
-  /** The environment variables of its keys. Their values never leave the server. */
-  secrets: { name: string; is_set: boolean }[];
+  /** The keys of the account. Their values never leave the server. */
+  secrets: { name: string; isRequired: boolean }[];
+}
+
+/** The connector that every store has: an operator tells the supplier about each order. */
+export const MANUAL = "manual";
+/** The store itself, when no external supplier prepares its orders. */
+export const OWN = "own";
+
+/** @param supplier A supplier. @returns Whether the operators write its shipping prices. */
+export function hasOwnRates({ adapter_key }: Pick<SupplierRecord, "adapter_key">): boolean {
+  return adapter_key === MANUAL || adapter_key === OWN;
 }
 
 /**
- * The connectors a store installs, and the adapter of each supplier. It is kept while the
- * settings of the store change, because an adapter can hold a session with its supplier.
+ * The supplier modules, and the adapter of each supplier. It is kept while the settings of the
+ * store change, because an adapter can hold a session with its supplier.
  */
 export class SupplierGatewayRegistry {
-  readonly #connectors: Readonly<Record<string, SupplierConnector>>;
   readonly #gateways = new Map<string, { account: string; gateway: SupplierGateway }>();
+  #store: { state: StoreState; config: StoreConfig } | null = null;
 
-  /**
-   * @param connectors The connectors the store installs, by name.
-   * @param config The store.
-   * @param env Where the keys of the suppliers are.
-   */
-  constructor(
-    connectors: Readonly<Record<string, SupplierConnector>>,
-    private readonly config: BaseConfig,
-    private readonly env: Env,
-  ) {
-    this.#connectors = { manual: { create: () => new ManualSupplierAdapter() }, ...connectors };
+  /** @param modules The modules of the store. */
+  constructor(private readonly modules: ModuleRegistry) {}
+
+  /** @param store The state of the store, from now on. */
+  use(store: { state: StoreState; config: StoreConfig }): void {
+    this.#store = store;
   }
 
-  /** @returns The connectors, by name. */
+  /** @returns The connectors a new supplier can have: those of the modules that are turned on. */
   list(): ConnectorView[] {
-    return Object.entries(this.#connectors).map(([key, { settings, secrets = [] }]) => ({
-      key,
-      fields: settings ? describeFields(settings) : [],
-      secrets: secrets.map((name) => ({ name, is_set: Boolean(this.env[name]?.trim()) })),
-    }));
+    const { state } = this.#current();
+    return this.modules
+      .list("supplier")
+      .filter(
+        ({ definition: { name } }) =>
+          name === MANUAL || this.modules.row(state, "supplier", name).is_active,
+      )
+      .map(({ definition }) => ({
+        key: definition.name,
+        title: definition.title,
+        // The shipping prices of the store have a page of their own.
+        fields: definition.name === MANUAL ? [] : describeFields(definition.settings),
+        secrets: [
+          ...(definition.secrets ?? []).map((name) => ({ name, isRequired: true })),
+          ...(definition.optionalSecrets ?? []).map((name) => ({ name, isRequired: false })),
+        ],
+      }));
   }
 
   /**
@@ -60,23 +79,41 @@ export class SupplierGatewayRegistry {
    * @returns The settings, with the defaults of the connector.
    * @throws {MedusaError} If the connector is not installed or refuses a setting.
    */
-  check(key: string, settings: unknown): Record<string, unknown> {
-    const connector = this.#find(key);
-    if (!connector) {
-      throw new MedusaError(MedusaError.Types.INVALID_DATA, `No connector "${key}" is installed`);
-    }
-    if (!connector.settings) return {};
-    const result = connector.settings.safeParse(settings);
-    if (result.success) return result.data;
-    const problems = result.error.issues.map(
-      ({ path, message }) => `${path.join(".") || "settings"}: ${message}`,
-    );
-    throw new MedusaError(MedusaError.Types.INVALID_DATA, problems.join("; "));
+  check(key: string, settings: Record<string, unknown>): Record<string, unknown> {
+    const { definition } = this.#find(key);
+    const result = checkAccount({ ...definition, secrets: [] }, { settings, secrets: {} });
+    if (result.problems.length === 0) return result.settings;
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, result.problems.join("; "));
   }
 
-  /** @param key A connector. @returns The variables of its keys that are not set. */
-  missingSecrets(key: string): string[] {
-    return (this.#find(key)?.secrets ?? []).filter((name) => !this.env[name]?.trim());
+  /**
+   * Change the keys of an account.
+   *
+   * @param key The connector.
+   * @param sealed What the database keeps; null when there is none.
+   * @param changes The new keys, by name; an empty one takes the key away.
+   * @returns What to keep.
+   * @throws {MedusaError} If the connector has no such key.
+   */
+  changeSecrets(
+    key: string,
+    sealed: string | null,
+    changes: Readonly<Record<string, string>>,
+  ): string | null {
+    const { definition } = this.#find(key);
+    return this.modules.changeSecrets(definition, sealed, changes);
+  }
+
+  /** @param supplier A supplier. @returns The names of its keys that are known. */
+  knownSecrets({ secrets }: Pick<Account, "secrets">): string[] {
+    return Object.keys(this.modules.open(secrets));
+  }
+
+  /** @param supplier A supplier. @returns The keys it needs and does not have. */
+  missingSecrets({ adapter_key, secrets }: Omit<Account, "id" | "settings">): string[] {
+    const known = this.modules.open(secrets);
+    const needed = this.modules.find("supplier", adapter_key)?.definition.secrets ?? [];
+    return needed.filter((name) => !known[name]?.trim());
   }
 
   /**
@@ -84,31 +121,42 @@ export class SupplierGatewayRegistry {
    *
    * @param supplier The supplier.
    * @returns The adapter.
-   * @throws {SupplierError} If its connector is not installed, or lacks a key. Orders then wait
-   *   for an operator, like with a supplier that does not answer.
+   * @throws {SupplierError} If its module is not installed, or its account is not complete. Orders
+   *   then wait for an operator, like with a supplier that does not answer.
    */
   of(supplier: Account): SupplierGateway {
-    const { id, adapter_key: key, settings } = supplier;
-    const account = JSON.stringify([key, settings]);
+    const { id, adapter_key: key, settings, secrets } = supplier;
+    const store = this.#current();
+    const account = JSON.stringify([key, settings, secrets, store.config.regions]);
     const known = this.#gateways.get(id);
     if (known?.account === account) return known.gateway;
-    const connector = this.#find(key);
-    if (!connector) throw new SupplierError(`The connector "${key}" is not installed`);
-    const missing = this.missingSecrets(key);
-    if (missing.length > 0) {
-      throw new SupplierError(`The supplier has no key: ${missing.join(", ")} is not set`);
+    if (!this.modules.find("supplier", key)) {
+      throw new SupplierError(`The module of the supplier, "${key}", is not installed`);
     }
-    const gateway = connector.create({
-      config: this.config,
-      env: this.env,
-      settings: this.check(key, settings),
-    });
+    const missing = this.missingSecrets(supplier);
+    if (missing.length > 0) {
+      throw new SupplierError(`The supplier has no key: ${missing.join(", ")}`);
+    }
+    const own = { settings: settings ?? {}, secrets: this.modules.open(secrets) };
+    const gateway = this.modules.build("supplier", key, store, own);
+    if (!gateway) throw new SupplierError("The account of the supplier is not complete");
     this.#gateways.set(id, { account, gateway });
     return gateway;
   }
 
-  /** @param key A name that may come from a request. @returns The connector, if installed. */
-  #find(key: string): SupplierConnector | undefined {
-    return Object.hasOwn(this.#connectors, key) ? this.#connectors[key] : undefined;
+  /** @returns The state of the store. */
+  #current(): { state: StoreState; config: StoreConfig } {
+    if (!this.#store) throw new Error("The suppliers are used before the store is read");
+    return this.#store;
+  }
+
+  /** @param key A name that may come from a request. @returns The module. @throws If none has it. */
+  #find(key: string): InstalledModule<"supplier"> {
+    const module = this.modules.find("supplier", key);
+    if (module) return module;
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `No supplier module "${key}" is installed`,
+    );
   }
 }

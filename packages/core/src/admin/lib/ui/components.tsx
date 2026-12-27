@@ -84,6 +84,12 @@ export function DataTable<T extends object>(props: {
 
 const TONES: Record<string, "green" | "orange" | "red" | "grey" | "blue"> = {
   ACTIVE: "green",
+  LIVE: "green",
+  PREPARING: "orange",
+  INCOMPLETE: "red",
+  PACKAGE_INSTALLED: "green",
+  PACKAGE_CHANGED: "orange",
+  PACKAGE_MISSING: "red",
   PUBLISHED: "green",
   PAID: "green",
   SENT: "green",
@@ -91,6 +97,8 @@ const TONES: Record<string, "green" | "orange" | "red" | "grey" | "blue"> = {
   APPROVED: "blue",
   SUBMITTED: "blue",
   PENDING: "orange",
+  TO_PREPARE: "orange",
+  CANCELLED: "red",
   IN_MANUAL_QUEUE: "orange",
   POSTPONED: "orange",
   PAUSED: "orange",
@@ -184,21 +192,26 @@ export function Choice(props: {
 export interface Field {
   name: string;
   label: string;
-  type?: "text" | "email" | "url" | "number" | "date" | "textarea" | "select" | "file";
+  type?: "text" | "email" | "url" | "number" | "date" | "textarea" | "select" | "file" | "password";
   value?: string | number | null;
   options?: readonly string[];
+  /** Names an option; Moduler's own word for its code by default. */
+  optionLabel?: (option: string) => string;
   required?: boolean;
   hint?: string;
   min?: number;
   max?: number;
   step?: number | "any";
+  /** What the browser fills it with; a key must not get a password that it remembers. */
+  autoComplete?: string;
 }
 
 /** One labelled input of a form. */
 export function FormField({ field }: { field: Field }) {
   const id = useId();
   const { t, words } = useText();
-  const { name, label, type = "text", value, options, required = true, hint, ...limits } = field;
+  const { name, label, type = "text", value, options, required = true, hint, ...rest } = field;
+  const { optionLabel = words, ...limits } = rest;
   const shared = {
     id,
     name,
@@ -218,7 +231,7 @@ export function FormField({ field }: { field: Field }) {
         <select {...shared} className="rounded-md border bg-ui-bg-field px-2 py-1.5 text-sm">
           {options!.map((option) => (
             <option key={option} value={option}>
-              {words(option)}
+              {optionLabel(option)}
             </option>
           ))}
         </select>

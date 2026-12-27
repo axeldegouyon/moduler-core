@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
 import { Modules } from "@medusajs/framework/utils";
 import catalog from "../app/catalog.json";
-import { adminHeaders, APP, eventually, seedStore, Shopper, TEST_ENV } from "./helpers";
+import { adminHeaders, APP, eventually, seedStore, SETTINGS, Shopper, TEST_ENV } from "./helpers";
 
 const PORT = 45_871;
 const SECRET = "a-secret-shared-with-the-storefront";
@@ -18,8 +18,6 @@ medusaIntegrationTestRunner({
   medusaConfigFile: APP,
   env: {
     ...TEST_ENV,
-    // 100 reads a minute.
-    TEST_RATE_LIMIT: "5",
     STOREFRONT_URL: `http://127.0.0.1:${PORT}`,
     STOREFRONT_REVALIDATE_SECRET: SECRET,
   },
@@ -47,7 +45,10 @@ medusaIntegrationTestRunner({
     afterAll(() => new Promise((resolve) => storefront.close(resolve)));
     beforeEach(async () => {
       refreshes = [];
-      ({ publishableKey } = await seedStore(getContainer(), catalog));
+      ({ publishableKey } = await seedStore(getContainer(), catalog, {
+        // 100 reads a minute.
+        settings: { ...SETTINGS, "security.requestsPerMinute": 5 },
+      }));
       shopper = new Shopper(api, publishableKey);
       ({ config } = await adminHeaders(getContainer()));
       const rows = await getContainer().resolve(Modules.PRODUCT).listProducts({});
@@ -91,7 +92,7 @@ medusaIntegrationTestRunner({
 
     it("answers the stock of now", async () => {
       const id = products.get("sample-bowl")!;
-      // The fields of `readStock` in the storefront kit.
+      // The fields of `readStock` in the storefront package.
       const fields = encodeURIComponent(
         "id,variants.id,variants.manage_inventory,variants.allow_backorder,+variants.inventory_quantity",
       );

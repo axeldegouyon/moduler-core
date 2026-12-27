@@ -1,12 +1,12 @@
 import {
-  type AdapterContext,
+  type ContextOf,
+  defineServer,
   type MarketingGateway,
   type OutboundEvent,
   type SetupReport,
-  settingsOf,
 } from "@modulerjs/config";
 import { SandboxLog } from "@modulerjs/config/sandbox";
-import { marketingSandbox } from "./index.js";
+import marketingSandbox from "./index.ts";
 
 /** Remembers the profiles until the next start, and writes each request in `marketing.jsonl`. */
 export class SandboxMarketing implements MarketingGateway {
@@ -17,9 +17,9 @@ export class SandboxMarketing implements MarketingGateway {
   isDown = false;
   readonly #log: SandboxLog;
 
-  /** @param context The store config. */
-  constructor({ config }: Pick<AdapterContext, "config">) {
-    this.#log = new SandboxLog(settingsOf(config, marketingSandbox).folder, "marketing");
+  /** @param context Where the files go. */
+  constructor({ settings }: Pick<ContextOf<typeof marketingSandbox>, "settings">) {
+    this.#log = new SandboxLog(settings.folder, "marketing");
   }
 
   /** @inheritdoc */
@@ -78,3 +78,5 @@ export class SandboxMarketing implements MarketingGateway {
     await this.#log.write({ request, ...details });
   }
 }
+
+export default defineServer(marketingSandbox, (context) => new SandboxMarketing(context));

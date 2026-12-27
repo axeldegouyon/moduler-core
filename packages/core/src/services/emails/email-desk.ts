@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { MedusaError, Modules } from "@medusajs/framework/utils";
 import {
+  editedLocales,
   EMAIL_MODELS,
   EMAIL_TEMPLATES,
   type EmailGroup,
   type EmailTemplate,
+  findModule,
   type StoreConfig,
   storeUrl,
   valuesOf,
@@ -23,7 +25,7 @@ interface Dependencies {
   store: EmailsModuleService;
   composer: EmailComposer;
   emails: Pick<Emails, "send">;
-  config: Pick<StoreConfig, "identity" | "locales" | "email">;
+  config: Pick<StoreConfig, "identity" | "locales" | "preparing" | "modules">;
 }
 
 /** An email of the list. */
@@ -79,7 +81,7 @@ export class EmailDesk {
         isEssential: Boolean(isEssential),
       })),
       texts: Object.fromEntries(
-        config.locales.map((locale) => {
+        editedLocales(config).map((locale) => {
           const usual = composer.defaultWords(template, locale);
           const own = rows.find((row) => row.locale === locale);
           const { subject, body, action } = own ?? usual;
@@ -131,10 +133,10 @@ export class EmailDesk {
    */
   async sendTest(key: EmailKey, words: EmailWords, operatorId: string): Promise<string> {
     const { container, emails, config } = this.deps;
-    if (config.email.adapterKey === "none") {
+    if (!findModule(config, "email")) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
-        "The store sends no email yet: STORE_EMAIL_ADAPTER_KEY names no service",
+        "The store sends no email yet: turn on an email module first",
       );
     }
     const draft = this.check(key, words);
@@ -151,7 +153,7 @@ export class EmailDesk {
   /** @returns The words. @throws {MedusaError} If the email could not be sent like this. */
   private check({ template, locale }: EmailKey, { action, ...words }: EmailWords): EmailWords {
     const refuse = (message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message);
-    if (!this.deps.config.locales.includes(locale)) {
+    if (!editedLocales(this.deps.config).includes(locale)) {
       throw refuse(`The store has no language ${locale}`);
     }
     const values = valuesOf(template);

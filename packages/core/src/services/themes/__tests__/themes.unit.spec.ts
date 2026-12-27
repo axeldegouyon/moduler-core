@@ -1,0 +1,60 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { chooseTheme, loadThemes } from "../themes";
+
+const TEXTS = {
+  "home.title": "Lamps",
+  "home.description": "All lamps",
+  "blog.title": "Blog",
+  "blog.description": "News",
+};
+
+describe("the themes of a store", () => {
+  let root: string;
+  const write = (file: string, text: string) => {
+    const path = join(root, "themes/linen", file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, text);
+  };
+  const writeContent = (texts: object) =>
+    write(
+      "content/index.ts",
+      `module.exports = { default: { texts: ${JSON.stringify(texts)}, pictures: [] } };`,
+    );
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "store-"));
+    write("index.ts", "");
+    write(
+      "package.json",
+      '{ "name": "@modulerjs/theme-linen", "title": "Linen", "version": "1.0.0" }',
+    );
+    write("email/index.ts", "module.exports = { default: () => 'drawn' };");
+    writeContent({ en: TEXTS });
+  });
+  afterEach(() => rmSync(root, { recursive: true }));
+
+  it("give the design of the emails and the texts of the shop", () => {
+    const { emailLayout, content, ...about } = chooseTheme(loadThemes(root), "linen");
+    expect(about).toEqual({ title: "Linen", version: "1.0.0" });
+    expect(emailLayout({} as never)).toBe("drawn");
+    expect(content.texts.en["home.title"]).toBe("Lamps");
+  });
+
+  it("leave a backend without a storefront with plain emails", () => {
+    expect(chooseTheme(undefined, "linen").content.pictures).toEqual([]);
+    expect(chooseTheme(loadThemes(root), "constructor").emailLayout).toBeInstanceOf(Function);
+  });
+
+  it("stop the backend at its start when a text is missing", () => {
+    writeContent({ en: TEXTS, fr: { ...TEXTS, "home.title": "" } });
+    expect(() => loadThemes(root)).toThrow('The theme "linen": fr: "home.title" has no text');
+  });
+
+  it("stop the backend at its start when a file is missing", () => {
+    writeContent({});
+    expect(() => loadThemes(root)).toThrow("needs content/index.ts");
+    rmSync(join(root, "themes/linen/email"), { recursive: true });
+    expect(() => loadThemes(root)).toThrow("needs email/index.ts");
+  });
+});

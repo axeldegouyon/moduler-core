@@ -100,7 +100,7 @@ export function itemsOf(event: TrackingEvent): { id: string; quantity: number }[
 /**
  * Add a script to the page.
  *
- * @param src Its address, whose origin the integration's definition must list.
+ * @param src Its address, whose origin the definition of the module must list.
  * @param attributes Its other attributes.
  * @returns A promise that ends once the script has run, and never when it is blocked.
  */

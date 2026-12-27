@@ -1,10 +1,10 @@
+import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { defineIntegration, z } from "@modulerjs/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CommandFailed, commandOf, run } from "./run.js";
-import { missingVariables } from "./store-files.js";
 import { TestStore } from "./test-store.js";
 
 let root: string;
@@ -15,22 +15,6 @@ const write = (file: string, text: string) => {
 beforeEach(() => (root = mkdtempSync(join(tmpdir(), "store-"))));
 afterEach(() => rmSync(root, { recursive: true }));
 
-describe("the files of a store", () => {
-  it("offer every variable of its services", () => {
-    const post = defineIntegration({
-      family: "email",
-      name: "post",
-      settings: z.strictObject({ box: z.string() }),
-    });
-    write(".env.example", "# STORE_DOMAIN=\nSTORE_EMAIL_POST_BOX=\n");
-    write("infra/settings.yaml", "services:\n  settings:\n    environment:\n      STORE_DOMAIN:\n");
-    const missing = missingVariables(root, [post]);
-    expect(missing).toContain("infra/settings.yaml does not have STORE_EMAIL_POST_BOX");
-    expect(missing).not.toContain(".env.example does not have STORE_EMAIL_POST_BOX");
-    expect(missing.join()).not.toContain("STORE_DOMAIN");
-  });
-});
-
 describe("a store for the tests", () => {
   const options = { log: () => undefined, env: {} };
 
@@ -38,15 +22,16 @@ describe("a store for the tests", () => {
     expect(() => new TestStore({ root, ...options })).toThrow("Set DATABASE_URL");
   });
 
-  it("names the variables that the files of the store forgot, before it touches anything", async () => {
-    write(".env.example", "");
-    write("infra/settings.yaml", "");
-    write("store/integrations.ts", "export const integrations = [];");
+  it("leaves the build of the developer when the database does not answer", async () => {
     write("apps/storefront/.next/BUILD_ID", "1");
-    const env = { DATABASE_URL: "postgres://nobody@localhost:1/shop" };
+    const server = createServer((socket) => socket.destroy()).listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const env = { DATABASE_URL: `postgres://nobody@${host}/shop` };
     const store = new TestStore({ root, ...options, env });
-    await expect(store.open()).rejects.toThrow("does not have STORE_DOMAIN");
+    await expect(store.open()).rejects.toThrow(`The database server ${host} refused`);
     await store.remove();
+    server.close();
     expect(existsSync(join(root, "apps/storefront/.next/BUILD_ID"))).toBe(true);
   });
 });

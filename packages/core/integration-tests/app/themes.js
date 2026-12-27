@@ -1,0 +1,20 @@
+const { plainLayout } = require("@modulerjs/core/services/emails/plain-layout");
+
+const texts = {
+  "home.title": "Sample things",
+  "home.description": "All of them",
+  "home.lead": "Back in {days} days",
+  "blog.title": "Blog",
+  "blog.description": "News",
+};
+
+/** The theme of the sample store: its texts, a place for a picture, and plain emails. */
+const linen = {
+  emailLayout: plainLayout,
+  content: {
+    texts: { en: texts, fr: { ...texts, "home.lead": "Retour en {days} jours" } },
+    pictures: ["home.hero"],
+  },
+};
+
+module.exports = { linen };

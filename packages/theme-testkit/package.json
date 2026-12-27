@@ -40,13 +40,13 @@
     "vitest": "5.1.2"
   },
   "peerDependencies": {
-    "@modulerjs/storefront-kit": "1.0.0",
+    "@modulerjs/storefront": "1.0.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "peerDependenciesMeta": {
-    "@modulerjs/storefront-kit": {
+    "@modulerjs/storefront": {
       "optional": true
     },
     "next": {
@@ -60,7 +60,7 @@
     }
   },
   "devDependencies": {
-    "@modulerjs/storefront-kit": "1.0.0",
+    "@modulerjs/storefront": "1.0.0",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "next": "16.5.3",

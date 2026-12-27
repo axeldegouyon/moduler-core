@@ -4,6 +4,7 @@ import { cleanPhoto } from "../../lib/photo";
 import type MediaModuleService from "../../modules/media/service";
 import type { MediaRecord } from "../../modules/media/service";
 import type PagesModuleService from "../../modules/pages/service";
+import type ShopModuleService from "../../modules/shop/service";
 
 /** Wide enough for a picture as large as the screen of a computer. */
 const PICTURE = { maxMegabytes: 20, width: 2560 };
@@ -18,9 +19,9 @@ export interface Picture {
   alt: Record<string, string>;
 }
 
-/** A page that shows a picture. */
+/** Where a picture is shown: a page, or a place of the theme such as `home.hero`. */
 export interface MediaUse {
-  page_id: string;
+  page_id: string | null;
   title: string;
 }
 
@@ -30,11 +31,13 @@ export class MediaLibrary {
    * @param container Medusa's container, whose file storage keeps the files.
    * @param store What is known of each picture.
    * @param pages The pages that show them.
+   * @param shop The places of the theme that show them.
    */
   constructor(
     private readonly container: MedusaContainer,
     private readonly store: MediaModuleService,
     private readonly pages: PagesModuleService,
+    private readonly shop: ShopModuleService,
   ) {}
 
   /**
@@ -74,19 +77,23 @@ export class MediaLibrary {
    * Find where pictures are shown.
    *
    * @param ids The pictures.
-   * @returns The pages, by picture.
+   * @returns The pages and the places of the theme, by picture.
    */
   async usesOf(ids: string[]): Promise<Map<string, MediaUse[]>> {
     const uses = new Map<string, MediaUse[]>();
     if (ids.length === 0) return uses;
-    const rows = await this.pages.listPageMedias(
-      { media_id: ids },
-      { relations: ["page", "page.texts"], take: null as never },
-    );
+    const add = (id: string, use: MediaUse) => uses.set(id, [...(uses.get(id) ?? []), use]);
+    const [rows, places] = await Promise.all([
+      this.pages.listPageMedias(
+        { media_id: ids },
+        { relations: ["page", "page.texts"], take: null as never },
+      ),
+      this.shop.listShopPictures({ media_id: ids }, { take: null as never }),
+    ]);
     for (const { media_id, page } of rows) {
-      const use = { page_id: page.id, title: page.texts[0]?.title ?? page.id };
-      uses.set(media_id, [...(uses.get(media_id) ?? []), use]);
+      add(media_id, { page_id: page.id, title: page.texts[0]?.title ?? page.id });
     }
+    for (const { media_id, name } of places) add(media_id, { page_id: null, title: name });
     return uses;
   }
 
@@ -94,7 +101,7 @@ export class MediaLibrary {
    * Delete a picture and its file.
    *
    * @param id The picture.
-   * @throws {MedusaError} If a page still shows it; the message names the pages.
+   * @throws {MedusaError} If the shop still shows it; the message says where.
    */
   async remove(id: string): Promise<void> {
     const { file_key } = await this.store.retrieveMediaFile(id);

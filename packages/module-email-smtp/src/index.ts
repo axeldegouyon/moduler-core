@@ -1,9 +1,10 @@
-import { defineIntegration, z } from "@modulerjs/config";
+import { defineModule, z } from "@modulerjs/config";
 
 /** Any SMTP server: every email provider has one. */
-export const smtp = defineIntegration({
+export const smtp = defineModule({
   family: "email",
   name: "smtp",
+  title: "SMTP",
   settings: z.strictObject({
     host: z.string().min(1),
     port: z.number().int().min(1).max(65_535).default(587),
@@ -14,5 +15,8 @@ export const smtp = defineIntegration({
     /** Allows a server without encryption. Only for a test server on the same machine. */
     allowPlainText: z.boolean().default(false),
   }),
-  secrets: ({ user }) => (user ? ["SMTP_PASSWORD"] : []),
+  /** Of the user. */
+  optionalSecrets: ["password"],
 });
+
+export default smtp;

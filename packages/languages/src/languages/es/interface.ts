@@ -331,4 +331,21 @@ export const es: Messages = {
   "affiliate.useStripe": "Recibir mis pagos en mi cuenta bancaria, con Stripe",
   "affiliate.signInAgain":
     "Por tu seguridad, inicia sesión de nuevo para cambiar cómo recibes tus pagos.",
+
+  "nav.main": "Principal",
+  "nav.skip": "Ir al contenido",
+  "nav.menu": "Menú",
+  "nav.account": "Cuenta",
+  "nav.blog": "Blog",
+  "footer.pages": "Información",
+  "footer.help": "Ayuda",
+  "footer.order": "¿Dónde está mi pedido?",
+  "footer.privacy": "Mis datos personales",
+  "footer.affiliates": "Afiliados",
+  "blog.more": "Más artículos",
+  "notFound.title": "Esta página no existe",
+  "notFound.text": "Puede que haya cambiado de dirección. Empieza de nuevo desde el inicio.",
+  "error.title": "Algo ha salido mal",
+  "error.text": "Inténtalo de nuevo. Si el problema continúa, escríbenos.",
+  "error.retry": "Reintentar",
 };

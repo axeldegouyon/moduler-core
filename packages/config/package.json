@@ -1,7 +1,7 @@
 {
   "name": "@modulerjs/config",
   "version": "1.0.0",
-  "description": "Store configuration schema and commerce event schema shared by the plugin and the storefront kit.",
+  "description": "Store configuration schema and commerce event schema shared by the plugin and the storefront package.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
@@ -39,6 +39,10 @@
       "types": "./dist/sandbox.d.ts",
       "default": "./dist/sandbox.js"
     },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -59,7 +63,8 @@
       "src/contract.ts",
       "src/email.ts",
       "src/theme.ts",
-      "src/sandbox.ts"
+      "src/sandbox.ts",
+      "src/testing.ts"
     ]
   }
 }

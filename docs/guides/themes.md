@@ -1,12 +1,12 @@
 # Themes
 
-A theme is the design of a store, all in code: header, navigation, footer, colours, fonts, logo, and the layout of each kind of page. Nothing of it is set in the admin.
+A theme is the design of a store, all in code: header, navigation, footer, colours, fonts, logo, and the layout of each kind of page. The admin chooses the theme, and writes the texts and the home picture that it shows.
 
-The themes are in the store, in `themes/`, one folder each. A new store has one: Linen, plain and light, made to be changed. It belongs to your store: an update of Moduler does not touch it.
+The themes are in the store, in `themes/`, one folder each. A new store has one: Linen, plain and light.
 
 ## Change the theme
 
-Edit the files of `themes/linen/`. `npm run dev` shows each change at once. Start with the colours, the fonts and the spaces, in `styles/tokens.css`:
+Copy `themes/linen/` under another name first, such as `themes/my-theme/`: the original can then still be [updated](#updates). Give the copy its own `name` and `title` in its `package.json`. Choose it in the admin, then edit its files. `npm run dev` shows each change at once. Start with the colours, the fonts and the spaces, in `styles/tokens.css`:
 
 ```css
 :root {
@@ -16,18 +16,32 @@ Edit the files of `themes/linen/`. `npm run dev` shows each change at once. Star
 
 The checkout takes the same values. Keep text at a contrast of 4.5:1 or more; [the tests of the store](#tests) measure it.
 
-## Make another theme
+## Choose the theme
 
-1. Copy `themes/linen/` under another name, such as `themes/my-theme/`.
-2. Write its name in `store/store.config.ts`:
+In the admin, **Configuration**, **Regions and theme**, **Theme**: the shop and the emails follow at once, without a deployment. Every folder of `themes/` is in the store, so you can come back.
 
-```ts
-theme: "my-theme",
+A new folder needs a deployment first, or a restart of `npm run dev`. To get a theme of Moduler:
+
+```sh
+npm run add -- theme-linen
 ```
 
-3. Restart `npm run dev`, or deploy.
+`package.json` holds what the admin and npm read:
 
-The shop and the emails both follow this line, so nothing else changes. A name that `themes/` does not have stops the build and the backend, with the names it could be. Keep `linen/` to come back to it, or delete it. A theme that someone gives you goes in the same place.
+```json
+{
+  "name": "theme-mine",
+  "title": "My theme",
+  "version": "1.0.0",
+  "private": true,
+  "peerDependencies": {
+    "@modulerjs/config": "^1.0.0",
+    "@modulerjs/storefront": "^1.0.0"
+  }
+}
+```
+
+`peerDependencies` says which versions of Moduler the theme works with. npm refuses the others.
 
 ## How a theme is organized
 
@@ -43,7 +57,8 @@ One file is one design. `index.ts` lists them, and says which one is used.
 | `email/` | The designs of the emails |
 | `parts/` | What several designs share, such as the buy area |
 | `styles/` | The variables (`tokens.css`), and a stylesheet for each kind of page. `theme.css` imports them |
-| `texts.ts` | The texts that the theme asks the store for |
+| `content/` | The texts of the theme in each language, and the pictures it asks for |
+| `package.json` | Its name, its version, and the versions of Moduler it works with |
 
 The name of an imported file ends with `.ts` or `.tsx`, because the backend runs the emails as they are written.
 
@@ -65,11 +80,12 @@ productLayout: ({ categories }) =>
 
 ## What a theme provides
 
-`defineTheme`, from `@modulerjs/storefront-kit/theme`, checks it: the compiler names what is missing.
+`defineTheme`, from `@modulerjs/storefront/theme`, checks it: the compiler names what is missing.
 
 | Part | What it is |
 |---|---|
 | `color` | The colour of the browser around the pages, on phones |
+| `content` | The texts and the pictures that the store can replace |
 | `Logo` | Also shown above the checkout |
 | `Layout` | Header, navigation and footer around a page |
 | `Home` | The home page |
@@ -80,7 +96,7 @@ productLayout: ({ categories }) =>
 | `productLayout(product)` | Returns the layout of this product, for example from its category |
 | `categoryLayout(category)` | Returns the layout of this category |
 
-Its stylesheet gives a value to every variable of `THEME_TOKENS`: colours, fonts, sizes, spaces, radius and widths. The components of the kit and the checkout are drawn with them.
+Its stylesheet gives a value to every variable of `THEME_TOKENS`: colours, fonts, sizes, spaces, radius and widths. The components of the storefront package and the checkout are drawn with them.
 
 ## What a theme receives
 
@@ -89,16 +105,29 @@ Every part receives `context`:
 | Field | Content |
 |---|---|
 | `locale` | The language of the page |
-| `t(key)` | Writes a text of the kit, or one that the theme asks the store for |
+| `t(key)` | Writes a small text of Moduler, or one of `content` |
 | `config` | The store and its settings. It stays on the server: never give it to a client component |
 | `categories` | Every category, with its parent |
 | `pages` | Every page of this language, without its content |
 | `paymentMethods` | The names of the payment methods |
 | `href(path)` | The address of a page in the language of the visitor |
 
-Then what its page needs: `product`, `reviews`, `related`, `bundle` and `parts` for a product; `category`, `products`, `page` and `pageCount` for a category; `articles` for the home page and the blog; `page`, `suggestions`, `products` and `children`, the text, for a content page. The types in `@modulerjs/storefront-kit/theme` describe each field.
+Then what its page needs: `product`, `reviews`, `related`, `bundle` and `parts` for a product; `category`, `products`, `page` and `pageCount` for a category; `articles` for the home page and the blog; `page`, `suggestions`, `products` and `children`, the text, for a content page. The types in `@modulerjs/storefront/theme` describe each field.
 
-A theme that has texts of its own lists their names as a type, such as `LinenText`. The store writes them in `store/messages/`, in each language.
+### Texts and pictures
+
+`content/` has the words of the theme, one file for each language. The admin shows them under **Content**, **Shop texts**, where the store writes its own. An empty field there shows the words of the theme.
+
+```ts
+import type { ThemeContent } from "@modulerjs/config/theme";
+
+export default {
+  texts: { en: { "home.title": "Everyday things, made to last" }, fr: { … } },
+  pictures: ["home.hero"],
+} satisfies ThemeContent;
+```
+
+Small texts such as "Add to cart" come from Moduler, in every language.
 
 ## Emails
 
@@ -134,13 +163,13 @@ export default layout;
 
 - The checkout and its layout belong to Moduler. A theme gives them its logo and its variables, nothing else.
 - The links that the law asks for in every page: legal pages, withdrawal, personal data, privacy choices. The default footer shows them.
-- `BuyArea` and the other components of the kit hold the rules on prices, stock and consent. Arrange them, but do not rewrite them.
+- `BuyArea` and the other components of the storefront package hold the rules on prices, stock and consent. Arrange them, but do not rewrite them.
 
 ## Updates
 
 A new version of Moduler can give a theme more. It never removes or renames a part, a field or a variable without a new major version, so a theme keeps working.
 
-The files of the theme are yours, so our later changes to Linen do not reach your store. The `CHANGELOG.md` of the template lists those worth copying. The cart, the checkout and the components are in `@modulerjs/storefront-kit`, and come with its updates.
+`npm run update -- theme-linen` replaces Linen with its last version. An update never erases your changes: a theme that you changed is refused, which is why yours has another name. The cart, the checkout and the components are in `@modulerjs/storefront`, and come with its updates.
 
 ## Tests
 
@@ -151,5 +180,5 @@ npx @modulerjs/theme-testkit   # a few seconds, without a running store
 npx @modulerjs/store-testkit   # about a minute, in a real browser
 ```
 
-- `theme-testkit` checks every folder of `themes/`: each part can be drawn, every variable has a value, the links that the law asks for are there, each text exists in `store/messages`, and the emails show everything they hold.
+- `theme-testkit` checks every folder of `themes/`: each part can be drawn, every variable has a value, the links that the law asks for are there, each text exists in every language of the theme, and the emails show everything they hold.
 - `store-testkit` buys a product, withdraws from the order, and measures accessibility and speed. It makes a temporary database with sample products on the PostgreSQL server of your `.env`, and deletes it at the end. See [Test the store](open-a-store.md#test-the-store).

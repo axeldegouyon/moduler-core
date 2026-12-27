@@ -17,10 +17,17 @@ interface FieldProps {
   label: string;
   value: unknown;
   currencies: readonly string[];
+  /** Names an option; Moduler's own word for its code by default. */
+  optionLabel?: (option: string) => string;
 }
 
 /** A box to tick, whose name is sent when it is ticked. */
-function CheckField(props: { name: string; label: string; value?: string; isChecked: boolean }) {
+export function CheckField(props: {
+  name: string;
+  label: string;
+  value?: string;
+  isChecked: boolean;
+}) {
   const id = useId();
   return (
     <div className="flex items-center gap-2">
@@ -79,6 +86,7 @@ export function SchemaFormField(props: FieldProps) {
   const { field, label, value, currencies } = props;
   const { key, type, options = [], isOptional } = field;
   const { t, words } = useText();
+  const { optionLabel = words } = props;
   switch (type) {
     case "boolean":
       return <CheckField name={key} label={label} isChecked={value === true} />;
@@ -95,7 +103,7 @@ export function SchemaFormField(props: FieldProps) {
               key={option}
               name={key}
               value={option}
-              label={words(option)}
+              label={optionLabel(option)}
               isChecked={(value as string[]).includes(option)}
             />
           ))}

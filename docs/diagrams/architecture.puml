@@ -27,11 +27,12 @@ rectangle "Outside the server (TB1: untrusted input)" #FFF3E0 {
 }
 
 rectangle "Store repo" #F3E5F5 {
-  component "Store views (Next.js)\nproduct page: server rendered, cached,\ndrawn again when the product changes\nstock and cart: never cached" as V
+  component "Store views (Next.js) and themes\nproduct page: server rendered, cached,\ndrawn again when the product changes\nstock and cart: never cached" as V
+  component "modules/\none folder per outside service,\nturned on in the admin" as MODS
 }
 
 rectangle "Presentation" #E3F2FD {
-  component "/api/store (storefront kit)\nthe only API of the browser:\ncart, checkout, account, events\ncart id and session in HttpOnly cookies" as K
+  component "/api/store (storefront package)\nthe only API of the browser:\ncart, checkout, account, events\ncart id and session in HttpOnly cookies" as K
   component "Medusa store API\nproducts, carts, payment sessions\npublishable key + cart id in,\nprovider secret key server only" as API
   component "Moduler API routes\nPOST /store/moduler/events" as EVT
   component "Payment webhooks\nsignature verified" as WH
@@ -41,7 +42,7 @@ rectangle "Application and domain" #E8F5E9 {
   component "Medusa modules\nproducts, prices, stock, carts" as MED
   component "Event outbox\nproduct.viewed, order.placed\nand other events" as OUT
   component "Medusa cart completion\n+ Moduler's step: order.placed\nin the outbox, exactly one order" as WF
-  component "Moduler services\ncapture the payment,\nsend the order to the supplier" as ROUTE
+  component "Moduler services\ncapture the payment, send the order\nto the supplier, or to the page To ship" as ROUTE
 }
 
 rectangle "Payment providers (TB4)\nStripe: payment intents\nPayPal: orders" as PSP #FFF3E0
@@ -68,14 +69,15 @@ WF --> OUT
 WF --> ROUTE
 ROUTE --> PSP
 ROUTE --> SUP
-OUT --> SINKS
+OUT --> MODS
+MODS --> SINKS
 SINKS --> SHOP
 
 legend right
   <b>Color</b>
   <back:#FFF3E0><color:#FFF3E0>MMMM</color></back> Outside the server, or data crossing a trust boundary
-  <back:#F3E5F5><color:#F3E5F5>MMMM</color></back> Store repo: brand views only
-  <back:#E3F2FD><color:#E3F2FD>MMMM</color></back> Presentation: storefront kit, API routes and webhooks
+  <back:#F3E5F5><color:#F3E5F5>MMMM</color></back> Store repo: views, themes and modules
+  <back:#E3F2FD><color:#E3F2FD>MMMM</color></back> Presentation: storefront package, API routes and webhooks
   <back:#E8F5E9><color:#E8F5E9>MMMM</color></back> Application and domain: Medusa modules and Moduler services
 endlegend
 

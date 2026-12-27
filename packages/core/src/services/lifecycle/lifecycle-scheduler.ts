@@ -376,7 +376,10 @@ export class LifecycleScheduler {
       { relations: ["supplier_order"] },
     );
     if (delivered.length === 0) return;
-    const ids = delivered.map(({ supplier_order }) => supplier_order.order_id);
+    // An operator may have moved an order back since.
+    const ids = delivered.flatMap(({ supplier_order: { stage, order_id } }) =>
+      stage === "DELIVERED" ? [order_id] : [],
+    );
     for (const order of await orders.list({ id: ids, status: ["pending", "completed"] })) {
       await emit(order);
     }

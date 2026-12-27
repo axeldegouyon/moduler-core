@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { paypalLocale } from "./locale.js";
+import { paypalLocale } from "./locale.ts";
 
 it("gives each language its own country, unless the store names one", () => {
   expect(["en", "fr", "es", "de", "fr-BE"].map(paypalLocale)).toEqual([

@@ -84,14 +84,12 @@ export class EnvironmentPrompter implements Prompter {
 const expected = ({ name, label, options }: ChoiceQuestion) =>
   `Set ${name} (${label}) to: ${Object.keys(options).join(", ")}`;
 
-/** @param text Names separated by commas. @returns The names; "none" is an empty list. */
+/** @param text Names separated by commas. @returns The names. */
 export const listOf = (text = ""): string[] =>
-  text === "none"
-    ? []
-    : text
-        .split(",")
-        .map((name) => name.trim())
-        .filter(Boolean);
+  text
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
 
 /** Asks the questions in the terminal. */
 export class TerminalPrompter implements Prompter {

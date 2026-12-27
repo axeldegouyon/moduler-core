@@ -5,7 +5,7 @@ import {
   type TrackingEvent,
   worthOf,
 } from "@modulerjs/config/browser";
-import type { UmamiBrowserSettings } from "./index.js";
+import type { UmamiBrowserSettings } from "./index.ts";
 
 type Data = Record<string, string | number>;
 
@@ -26,8 +26,12 @@ class UmamiTracker implements Tracker {
   /** Events that happened before the script was ready. */
   readonly #waiting: [string, Data][] = [];
 
+  private readonly settings: UmamiBrowserSettings;
+
   /** @param settings The script and the site's id. */
-  constructor(private readonly settings: UmamiBrowserSettings) {}
+  constructor(settings: UmamiBrowserSettings) {
+    this.settings = settings;
+  }
 
   /** @inheritdoc */
   start(): void {
@@ -58,8 +62,12 @@ class UmamiTracker implements Tracker {
 class UmamiReplay implements Tracker {
   readonly purposes = ["analytics"] as const;
 
+  private readonly settings: UmamiBrowserSettings;
+
   /** @param settings The script and the site's id. */
-  constructor(private readonly settings: UmamiBrowserSettings) {}
+  constructor(settings: UmamiBrowserSettings) {
+    this.settings = settings;
+  }
 
   /** @inheritdoc */
   start(): void {
@@ -78,3 +86,5 @@ export const umamiTrackers: TrackerFactory<UmamiBrowserSettings> = (settings) =>
   new UmamiTracker(settings),
   ...(settings.sessionReplay ? [new UmamiReplay(settings)] : []),
 ];
+
+export default umamiTrackers;

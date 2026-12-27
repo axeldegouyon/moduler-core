@@ -1,8 +1,15 @@
 const { defineConfig } = require("@medusajs/framework/utils");
-const { SandboxSupplierAdapter } = require("@modulerjs/module-supplier-sandbox");
-const { SandboxMailer } = require("@modulerjs/module-email-sandbox/server");
-const { paypalPayments } = require("@modulerjs/module-payment-paypal/server");
+const { defineModule, defineServer, z } = require("@modulerjs/config");
+const { default: emailSandbox } = require("@modulerjs/module-email-sandbox");
+const { default: createMailer } = require("@modulerjs/module-email-sandbox/server");
+const { default: paypal } = require("@modulerjs/module-payment-paypal");
+const { default: createPayPal } = require("@modulerjs/module-payment-paypal/server");
+const { default: stripe } = require("@modulerjs/module-payment-stripe");
+const { default: createStripe } = require("@modulerjs/module-payment-stripe/server");
+const { default: supplierSandbox } = require("@modulerjs/module-supplier-sandbox");
+const { SandboxSupplierAdapter } = require("@modulerjs/module-supplier-sandbox/server");
 const { modulerMedusaConfig } = require("@modulerjs/core/config/medusa");
+const { FakeStripeProvider } = require("./fake-stripe");
 
 const { DB_HOST, DB_PORT = "5432", DB_USERNAME, DB_PASSWORD, DB_TEMP_NAME } = process.env;
 process.env.DATABASE_URL = `postgres://${DB_USERNAME}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_TEMP_NAME}`;
@@ -27,20 +34,32 @@ globalThis.secondSandbox ??= new SandboxSupplierAdapter({
   now: () => globalThis.sandboxClock.now,
 });
 
+/** A supplier with a key, to change the supplier of a store. */
+const second = defineModule({
+  family: "supplier",
+  name: "second",
+  title: "Second",
+  settings: z.strictObject({}),
+  secrets: ["apiKey"],
+});
+
 module.exports = defineConfig(
   modulerMedusaConfig({
-    config: require("./store.config"),
-    supplierConnectors: {
-      sandbox: { create: () => globalThis.sandbox },
-      second: { secrets: ["SECOND_SUPPLIER_KEY"], create: () => globalThis.secondSandbox },
-    },
-    integrations: {
-      email: { sandbox: (context) => new SandboxMailer(context) },
-      payments: {
-        stripe: () => ({ resolve: require.resolve("./fake-stripe") }),
-        paypal: paypalPayments,
+    themes: require("./themes"),
+    modules: [
+      { definition: supplierSandbox, create: () => globalThis.sandbox },
+      { definition: second, create: defineServer(second, () => globalThis.secondSandbox) },
+      { definition: emailSandbox, create: createMailer },
+      { definition: paypal, create: createPayPal },
+      {
+        definition: stripe,
+        // Its payments stay on this computer; the disputes and the payouts are the real ones.
+        create: (context) => ({
+          ...createStripe(context),
+          createProvider: (cradle) => new FakeStripeProvider(cradle),
+        }),
       },
-    },
+    ],
     env: {
       ...process.env,
       LOG_LEVEL: process.env.TEST_LOG_LEVEL ?? "error",

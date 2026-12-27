@@ -1,16 +1,15 @@
 import { createHash } from "node:crypto";
 import {
-  type AdapterContext,
-  type ContactResolver,
+  type ContextOf,
+  defineServer,
   type DeliveryResult,
   type EventName,
   type EventSink,
   type OutboundEvent,
-  settingsOf,
   storeUrl,
 } from "@modulerjs/config";
-import { contentsOf } from "./contents.js";
-import { meta, META_EVENTS } from "./index.js";
+import { contentsOf } from "./contents.ts";
+import meta, { META_EVENTS } from "./index.ts";
 
 const TIMEOUT_MS = 10_000;
 
@@ -21,20 +20,26 @@ export class MetaSink implements EventSink {
   readonly purpose = "MARKETING";
   readonly events = Object.keys(META_EVENTS) as EventName[];
 
+  private readonly context: ContextOf<typeof meta>;
+  private readonly http: typeof fetch;
+
   /**
-   * @param context The store config, its secrets, and who an event is about.
+   * @param context The store, the account, and who an event is about.
    * @param http The HTTP client.
    */
   constructor(
-    private readonly context: AdapterContext & { contacts: ContactResolver },
-    private readonly http: typeof fetch = (input, init) => fetch(input, init),
-  ) {}
+    context: ContextOf<typeof meta>,
+    http: typeof fetch = (input, init) => fetch(input, init),
+  ) {
+    this.context = context;
+    this.http = http;
+  }
 
   /** @inheritdoc */
   async send(event: OutboundEvent): Promise<DeliveryResult> {
-    const { config, env, contacts } = this.context;
+    const { config, settings, secrets, contacts } = this.context;
     if (!isMetaEvent(event.name)) return { status: "SENT" };
-    const { pixelId, apiVersion, testEventCode } = settingsOf(config, meta);
+    const { pixelId, apiVersion, testEventCode } = settings;
     const contact = await contacts.resolve(event);
     // Meta wants digits only, without the zeros before the country code.
     const phone = contact?.phone?.replace(/\D/g, "").replace(/^0+/, "");
@@ -45,7 +50,7 @@ export class MetaSink implements EventSink {
       items?: { product_id: string; quantity: number }[];
     };
     const body = {
-      access_token: env.META_CAPI_ACCESS_TOKEN,
+      access_token: secrets.accessToken,
       ...(testEventCode && { test_event_code: testEventCode }),
       data: [
         {
@@ -95,3 +100,5 @@ export class MetaSink implements EventSink {
 function isMetaEvent(name: EventName): name is EventName & keyof typeof META_EVENTS {
   return Object.hasOwn(META_EVENTS, name);
 }
+
+export default defineServer(meta, (context) => new MetaSink(context));

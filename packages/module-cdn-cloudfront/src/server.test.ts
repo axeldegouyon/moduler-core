@@ -1,36 +1,10 @@
-import { defineStoreConfig } from "@modulerjs/config";
+import { sampleConfig, sampleContext } from "@modulerjs/config/testing";
 import { cdnContract } from "@modulerjs/cdn-testkit";
 import { describe, expect, it } from "vitest";
-import { cloudfront } from "./index.js";
-import { CloudFrontCdn } from "./server.js";
+import cloudfront from "./index.ts";
+import { CloudFrontCdn } from "./server.ts";
 
 const SECRET = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
-const config = defineStoreConfig(
-  {
-    id: "sample",
-    theme: "linen",
-    defaultRegion: "fr",
-    defaultLocale: "fr",
-    locales: ["fr"],
-    regions: [
-      {
-        id: "fr",
-        name: "France",
-        currency: "eur",
-        countries: ["fr"],
-        defaultLocale: "fr",
-        vatRates: { fr: 20 },
-      },
-    ],
-  },
-  [cloudfront],
-  {
-    STORE_DOMAIN: "shop.test",
-    STORE_CDN_ADAPTER_KEY: "cloudfront",
-    STORE_CDN_CLOUDFRONT_DISTRIBUTION_ID: "EDFDVBD6EXAMPLE",
-  },
-);
-
 /** A CloudFront that keeps the requests it accepts. */
 class FakeCloudFront {
   readonly requests: { request: Request; body: string }[] = [];
@@ -43,10 +17,14 @@ class FakeCloudFront {
   };
 
   readonly cdn = new CloudFrontCdn(
-    {
-      config,
-      env: { CLOUDFRONT_ACCESS_KEY_ID: "AKIDEXAMPLE", CLOUDFRONT_SECRET_ACCESS_KEY: SECRET },
-    },
+    sampleContext(
+      cloudfront,
+      {
+        settings: { distributionId: "EDFDVBD6EXAMPLE" },
+        secrets: { accessKeyId: "AKIDEXAMPLE", secretAccessKey: SECRET },
+      },
+      sampleConfig({ domain: "shop.test" }),
+    ),
     this.http as unknown as typeof fetch,
   );
 }

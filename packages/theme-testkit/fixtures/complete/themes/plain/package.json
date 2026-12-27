@@ -1,0 +1,9 @@
+{
+  "name": "@modulerjs/theme-plain",
+  "title": "Plain",
+  "version": "1.0.0",
+  "private": true,
+  "peerDependencies": {
+    "@modulerjs/storefront": "^1.0.0"
+  }
+}

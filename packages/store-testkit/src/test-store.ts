@@ -8,7 +8,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { Client } from "pg";
 import { commandOf, run } from "./run.js";
 import { SAMPLES_SCRIPT } from "./samples.js";
-import { missingVariables, readEnvFile, readIntegrations } from "./store-files.js";
+import { readEnvFile } from "./store-files.js";
 
 const BACKEND_PORT = 9100;
 const STOREFRONT_PORT = 3100;
@@ -22,6 +22,20 @@ const SECRETS = [
   "STOREFRONT_REVALIDATE_SECRET",
 ];
 
+/**
+ * What the operator of this store answered: four languages, and none of the outside services. The
+ * sandboxes of `modules/` stand for some of them.
+ */
+const ANSWERS = {
+  setup: { locales: ["en", "fr", "es", "de"] },
+  modules: [
+    { family: "payment", name: "system" },
+    { family: "payment", name: "sandbox" },
+    { family: "analytics", name: "sandbox" },
+    { family: "supplier", name: "sandbox" },
+  ],
+};
+
 export interface TestStoreOptions {
   /** The root of the store, with its packages installed. */
   root: string;
@@ -33,7 +47,7 @@ export interface TestStoreOptions {
 
 /**
  * A store with sample products, on a database and ports of its own, next to the one of the
- * developer. It uses none of the outside services that `.env` names.
+ * developer. It uses no outside service.
  */
 export class TestStore {
   /** The address of the shop. */
@@ -79,6 +93,7 @@ export class TestStore {
       STOREFRONT_URL: this.url,
       STORE_DOMAIN: `localhost:${STOREFRONT_PORT}`,
       LOG_LEVEL: "info",
+      SETUP_ANSWERS: JSON.stringify(ANSWERS),
     };
   }
 
@@ -88,8 +103,6 @@ export class TestStore {
    * @throws If a step fails; the message ends with what the step wrote.
    */
   async open(): Promise<void> {
-    const missing = missingVariables(this.#root, await readIntegrations(this.#root));
-    if (missing.length > 0) throw new Error(missing.join("\n"));
     for (const port of [BACKEND_PORT, STOREFRONT_PORT]) {
       if (await isTaken(port)) throw new Error(`Port ${port} is in use: stop what runs on it`);
     }

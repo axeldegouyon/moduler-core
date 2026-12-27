@@ -1,25 +1,20 @@
-import { type PaymentContext, type PaymentProviderModule, settingsOf } from "@modulerjs/config";
-import { paypal } from "./index.js";
-import type { PayPalOptions } from "./provider.js";
+import { defineServer } from "@modulerjs/config";
+import { PayPalClient } from "./client.ts";
+import { PayPalDisputes } from "./disputes.ts";
+import paypal from "./index.ts";
+import { PayPalPayoutsGateway } from "./payouts.ts";
+import { PayPalProviderService } from "./service.ts";
 
-export * from "./client.js";
+export { PayPalClient, PayPalError } from "./client.ts";
+export { PayPalProviderService } from "./service.ts";
 
-/**
- * Declare PayPal's provider to Medusa.
- *
- * @param context The store config, and the environment that holds the secrets.
- * @returns The provider, with the store's account.
- * @throws {Error} If the store does not use PayPal.
- */
-export function paypalPayments({ config, env }: PaymentContext): PaymentProviderModule {
-  const { clientId, environment } = settingsOf(config, paypal);
+export default defineServer(paypal, ({ settings, secrets }) => {
+  const { clientId, environment, webhookId, payoutsWebhookId } = settings;
+  const credentials = { clientId, environment, clientSecret: secrets.clientSecret! };
+  const client = new PayPalClient(credentials);
   return {
-    resolve: "@modulerjs/module-payment-paypal/provider",
-    options: {
-      clientId,
-      environment,
-      clientSecret: env.PAYPAL_CLIENT_SECRET!,
-      webhookId: env.PAYPAL_WEBHOOK_ID!,
-    } satisfies PayPalOptions,
+    createProvider: (cradle) => new PayPalProviderService(cradle, { ...credentials, webhookId }),
+    disputes: new PayPalDisputes(client, { webhookId, environment }),
+    ...(payoutsWebhookId && { payouts: new PayPalPayoutsGateway(client, payoutsWebhookId) }),
   };
-}
+});

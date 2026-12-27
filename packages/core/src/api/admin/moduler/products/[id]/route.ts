@@ -1,5 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { countryCodeSchema, localeSchema } from "@modulerjs/config";
+import { editedLocales, countryCodeSchema, localeSchema } from "@modulerjs/config";
 import { z } from "zod";
 import { actorId, longText, parseInput, shortText } from "../../../../../lib/http";
 import { getRuntime } from "../../../../../runtime";
@@ -22,7 +22,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
     productInfo.listProductSafetyInfos({ product_id }),
     productInfo.listApprovedClaims({ product_id }, { order: { created_at: "ASC" } }),
   ]);
-  res.json({ safety: safety ?? null, claims, locales: config.locales });
+  res.json({ safety: safety ?? null, claims, locales: editedLocales(config) });
 }
 
 /** Save the safety information of a product. */
@@ -32,7 +32,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     req.params.id,
     parseInput(schema, req.body) as never,
     actorId(req),
-    config.locales,
+    editedLocales(config),
   );
   res.sendStatus(204);
 }

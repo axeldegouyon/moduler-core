@@ -1,15 +1,75 @@
-# Connect a supplier
+# Ship the orders
 
-A supplier is one class that implements `SupplierGateway` from `@modulerjs/config`. Checkout, the order pages and the admin stay as they are.
+**Configuration**, **Shipping and suppliers** says who ships the orders. The switch **External supplier** changes it at any time, for the next orders:
 
-`@modulerjs/module-supplier-sandbox` is a supplier that is not real. A new store uses it, and its code is an example.
+| | On | Off |
+|---|---|---|
+| Who ships | A supplier | You |
+| Where orders go | To the supplier, by themselves | To **Orders**, **To ship** |
+| Shipping prices | The rates of the supplier | The ones you write on this page |
+| Stock | The supplier's, read by the store | The stock of the product pages |
+| Products | Each one is mapped to the supplier's | Nothing to map |
 
-## 1. Write the adapter
+The orders in progress stay with the one that has them. A customer who is paying during the change chooses the shipping again when their method no longer exists.
 
-Create a package, or a file in `apps/backend/src/`, that depends on `@modulerjs/config` only.
+## Ship them yourself
+
+1. Turn **External supplier** off.
+2. Write the shipping methods, with one price per line: the countries, the heaviest parcel in grams, the price. For example `fr be 2000 4.90`, then `* 2000 9.90` for all the others. A heavier parcel, or a country without a line, is not delivered.
+3. Fill in the stock of the products. Their weights are in the product pages.
+4. If you follow your margins, give the cost of the products at the bottom of the page.
+
+For each order of **To ship**, print the **packing slip**, change the status as you go, and add the parcel with its tracking number. The customer gets the usual email at each step.
+
+## Change a status
+
+The page of an order lets you set any status at any time, even an earlier one, with a supplier or without.
+
+- The customer gets the email of this status.
+- The changes that the supplier sends later still apply.
+- An order whose status you change before it leaves is not sent to the supplier any more: you take care of it.
+- **Cancelled** does not refund the customer. To cancel, refund and tell the supplier at once, cancel the order at the top of its page.
+
+The page keeps who changed what, and when.
+
+## Place orders by hand
+
+For a supplier without a module: add a supplier with the module **By hand**, and write its shipping prices on the same page. Every order then waits in **To ship**. Place it on the supplier's website, then choose **Placed by hand** and give the reference. Change the status as it moves on.
+
+## Connect a supplier
+
+A supplier is a [module](modules.md#write-a-module) of the family `supplier`. Its code is one class that implements `SupplierGateway`. `modules/supplier-sandbox` is one that is not real, and its code is an example.
+
+### 1. Write the module
 
 ```ts
-import { StatusMap, SupplierError, type SupplierGateway } from "@modulerjs/config";
+// modules/supplier-sample/src/index.ts
+import { defineModule, z } from "@modulerjs/config";
+
+export default defineModule({
+  family: "supplier",
+  name: "sample",
+  title: "Sample",
+  settings: z.strictObject({ account: z.string().min(1) }),
+  secrets: ["apiKey"],
+});
+```
+
+```ts
+// modules/supplier-sample/src/server.ts
+import { defineServer } from "@modulerjs/config";
+import { SampleSupplier } from "./adapter.ts";
+import sample from "./index.ts";
+
+export default defineServer(sample, ({ settings, secrets }) =>
+  new SampleSupplier({ account: settings.account, apiKey: secrets.apiKey! }),
+);
+```
+
+The adapter translates the statuses of the supplier:
+
+```ts
+import { StatusMap } from "@modulerjs/config";
 
 const statuses = new StatusMap({
   NEW: { stage: "RECEIVED" },
@@ -30,9 +90,9 @@ const statuses = new StatusMap({
 | Throw `new SupplierError(message, false)` when the same request can never succeed | The order goes to the operator without two useless retries |
 | No customer data in an error message | It is logged and sent in alerts |
 
-Give every request a timeout. After three failures, an order goes to the manual queue and the operator is alerted.
+Give every request a timeout. After three failures, an order waits in **To ship** and the operator is alerted.
 
-## 2. Prove it
+### 2. Prove it
 
 `@modulerjs/supplier-testkit` has the tests that every adapter must pass. Run them on recorded answers of the supplier, without any personal data.
 
@@ -46,62 +106,17 @@ describe("supplier contract", () => {
 
 `createHarness` returns the adapter, an order it accepts, and functions that change a status, count the orders and sign a callback. `SupplierHarness` describes them.
 
-## 3. Install its connector
+### 3. Give it the orders
 
-A connector says how to create the adapter, and what it needs. In `apps/backend/src/suppliers.ts`:
+1. In **Configuration**, **Modules**, turn the module on.
+2. In **Shipping and suppliers**, turn **External supplier** on and add the supplier: its module, its name, the country it ships from, its account and its keys. It gets no order yet.
+3. Map the products on the same page: each variant needs the supplier's SKU and cost, by hand or from a CSV. A catalog file maps them to the active supplier.
+4. **Activate** it. The store reads its shipping rates and its stock first. Nothing changes when a key, a rate or a product of the current supplier is missing.
 
-```ts
-import { defineSupplierConnector, z } from "@modulerjs/config";
-
-export const supplierConnectors = {
-  sample: defineSupplierConnector({
-    secrets: ["SAMPLE_API_KEY"],
-    settings: z.strictObject({ account: z.string() }),
-    create: ({ env, settings }) =>
-      new SampleSupplier({ account: settings.account, apiKey: env.SAMPLE_API_KEY! }),
-  }),
-};
-```
-
-| Key | Use |
-|---|---|
-| `secrets` | The variables of `.env` that hold its keys. The admin says which ones are missing, never their values |
-| `settings` | What the admin asks about the account. It is saved in the database: put no secret there |
-| `create` | Builds the adapter of one supplier |
-
-Add the keys to `.env`, to `.env.example` without their value, and to `x-backend` in `compose.yaml`, then deploy.
-
-Callbacks of the supplier go to `https://<admin address>/hooks/moduler/supplier`. Without callbacks, orders are read every two hours.
-
-## 4. Add the supplier
-
-In the admin, under **Store operations**:
-
-1. In **Suppliers**, add the supplier: its connector, its name, the country it ships from and its account. It gets no order yet.
-2. In **Store operations**, choose it in the list, then map the products: each variant needs the supplier's SKU and cost, by hand or from a CSV. A catalog file maps them to the active supplier.
-3. Back in **Suppliers**, activate it. The store reads its shipping rates and its stock first. Nothing changes when a key, a rate or a product of the current supplier is missing.
-
-A delivery method without a rate for a country and a weight is not offered.
+A delivery method without a rate for a country and a weight is not offered. The callbacks of the supplier go to the address that the page of the modules shows. Without callbacks, orders are read every two hours.
 
 ### Change supplier
 
-One supplier is active at a time, and it gets every new order. Orders already sent stay with the supplier that has them, and are followed until they are delivered: keep its connector and its keys until then.
+One supplier is active at a time, and it gets every new order. Orders already sent stay with the supplier that has them, and are followed until they are delivered: leave its module on until then.
 
-Activate the new one at a quiet moment. A customer who is paying may have chosen a shipping method that the new supplier does not have: that order then waits for an operator, who gets an alert.
-
-The connector of a supplier never changes. To use another one, add another supplier.
-
-### Place orders by hand
-
-With the connector `manual`, every order waits in the admin for an operator. Give it the shipping rates you agreed with the supplier, or it cannot be activated:
-
-```ts
-import { ManualSupplierAdapter } from "@modulerjs/core/adapters/manual-supplier";
-
-// in supplierConnectors
-manual: defineSupplierConnector({
-  create: () => new ManualSupplierAdapter({ methods: [/* … */], rates: [/* … */] }),
-}),
-```
-
-The methods and the rates have the format of `listShippingMethods` and `fetchShippingRates`.
+Activate the new one at a quiet moment. The module of a supplier never changes. To use another one, add another supplier.

@@ -1,4 +1,4 @@
-import { SandboxPaymentProvider } from "@modulerjs/module-payment-sandbox/provider";
+import { SandboxPaymentProvider } from "@modulerjs/module-payment-sandbox/server";
 import { describe, expect, it } from "vitest";
 import { paymentContract, type PaymentHarness } from "./contract.js";
 

@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { listThemes } from "@modulerjs/config/theme";
@@ -9,13 +8,11 @@ declare module "vitest" {
   export interface ProvidedContext {
     /** The themes to check: the name of each one, and its folder. */
     themes: { name: string; folder: string }[];
-    /** The file with the texts of the store, if there is one. */
-    messages: string | null;
   }
 }
 
 /** What the themes and the checks must share with the store: two copies of React break each other. */
-const SHARED = ["react", "react-dom", "next", "@modulerjs/storefront-kit", "@modulerjs/languages"];
+const SHARED = ["react", "react-dom", "next", "@modulerjs/storefront", "@modulerjs/languages"];
 
 /**
  * Run the checks on every theme of a store, and show their result in the terminal.
@@ -28,7 +25,6 @@ export async function checkThemes(folder: string): Promise<boolean> {
   const root = resolve(folder);
   const themes = listThemes(root).map((name) => ({ name, folder: join(root, "themes", name) }));
   if (themes.length === 0) throw new Error(`No theme in ${join(root, "themes")}`);
-  const messages = join(root, "store", "messages", "index.ts");
   const checks = join(import.meta.dirname, "checks");
   const config: ViteUserConfig = {
     root,
@@ -46,7 +42,7 @@ export async function checkThemes(folder: string): Promise<boolean> {
       setupFiles: [join(checks, "setup.js")],
       environment: "jsdom",
       environmentOptions: { jsdom: { url: "http://localhost:3000/en" } },
-      provide: { themes, messages: existsSync(messages) ? messages : null },
+      provide: { themes },
       // Next's own files use imports that only a bundler resolves.
       server: { deps: { inline: [/next/, /@modulerjs/, /theme-testkit/] } },
     },

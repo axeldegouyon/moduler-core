@@ -19,6 +19,7 @@ describe("hand-off status", () => {
     "IN_MANUAL_QUEUE>SUBMITTED",
     "IN_MANUAL_QUEUE>CANCELLED",
     "SUBMITTED>CANCELLED",
+    "BY_HAND>CANCELLED",
   ];
 
   it("allows only the documented transitions", () => {
@@ -52,11 +53,19 @@ describe("fulfilment stage", () => {
     expect(canMoveTo("DELIVERED", "CANCELLED")).toBe(false);
   });
 
+  const preparing = { stage: "PREPARING" as const, supplierStage: null };
+
   it("keeps the last stage during a hold and reports its start once", () => {
-    const started = applySnapshot({ stage: "PREPARING", onHold: false }, { onHold: true });
+    const started = applySnapshot({ ...preparing, onHold: false }, { onHold: true });
     expect(started).toEqual({ stage: null, onHold: true, holdStarted: true });
-    const repeated = applySnapshot({ stage: "PREPARING", onHold: true }, { onHold: true });
+    const repeated = applySnapshot({ ...preparing, onHold: true }, { onHold: true });
     expect(repeated.holdStarted).toBe(false);
+  });
+
+  it("does not repeat over an operator what the supplier had already told", () => {
+    const back = { stage: "RECEIVED" as const, onHold: false, supplierStage: "SHIPPED" as const };
+    expect(applySnapshot(back, { stage: "SHIPPED", onHold: false }).stage).toBeNull();
+    expect(applySnapshot(back, { stage: "DELIVERED", onHold: false }).stage).toBe("DELIVERED");
   });
 });
 

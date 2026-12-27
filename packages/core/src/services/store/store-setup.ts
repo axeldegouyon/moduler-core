@@ -6,19 +6,22 @@ import {
   createShippingProfilesWorkflow,
   createStockLocationsWorkflow,
   createTaxRegionsWorkflow,
+  deleteRegionsWorkflow,
   linkSalesChannelsToApiKeyWorkflow,
   linkSalesChannelsToStockLocationWorkflow,
   updateRegionsWorkflow,
   updateStoresWorkflow,
 } from "@medusajs/medusa/core-flows";
-import type { MedusaContainer, SalesChannelDTO } from "@medusajs/framework/types";
+import type { MedusaContainer, RegionDTO, SalesChannelDTO } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
-import { paymentProviderId, type StoreConfig } from "@modulerjs/config";
+import { editedLocales, paymentProviderId, type StoreConfig } from "@modulerjs/config";
 import { SUPPLY_MODULE } from "../../modules/supply";
 import type SupplyModuleService from "../../modules/supply/service";
 
 const FULFILLMENT_PROVIDER = "supplier_supplier";
 const LOCATION_NAME = "Supplier";
+/** Keeps next to a VAT rate the one of the config it comes from. */
+const CONFIG_RATE = "moduler_rate";
 /** Marks the sales channel of the storefront, which keeps it when the store is renamed. */
 const CHANNEL_MARK = { moduler: "storefront" };
 
@@ -91,9 +94,9 @@ export class StoreSetup {
     return result[0];
   }
 
-  /** Create or update one region per region of the config. */
+  /** Create, update or remove the regions, until they are those of the config. */
   private async ensureRegions(): Promise<void> {
-    const existing = await this.container.resolve(Modules.REGION).listRegions({}, { take: 1000 });
+    const existing = await this.releaseCountries();
     for (const region of this.config.regions) {
       const values = {
         name: region.name,
@@ -115,21 +118,69 @@ export class StoreSetup {
     }
   }
 
-  /** Create the VAT of each country; a rate edited in the admin is kept. */
+  /**
+   * Remove the regions that the config no longer has, and take away from the others the countries
+   * that they lost: Medusa refuses a country that another region still has. The regions that an
+   * operator made in Medusa's own screens are left alone.
+   *
+   * @returns The regions that are left.
+   */
+  private async releaseCountries(): Promise<RegionDTO[]> {
+    const existing = await this.container
+      .resolve(Modules.REGION)
+      .listRegions({}, { relations: ["countries"], take: 1000 });
+    const wanted = new Map(this.config.regions.map((region) => [region.id, region.countries]));
+    const isGone = ({ metadata }: RegionDTO) =>
+      typeof metadata?.moduler_id === "string" && !wanted.has(metadata.moduler_id);
+    const gone = existing.filter(isGone).map(({ id }) => id);
+    if (gone.length > 0) {
+      await deleteRegionsWorkflow(this.container).run({ input: { ids: gone } });
+    }
+    const left = existing.filter((region) => !isGone(region));
+    for (const { id, metadata, countries } of left) {
+      const own = wanted.get(String(metadata?.moduler_id));
+      if (!own) continue;
+      const codes = countries.map(({ iso_2 }) => iso_2);
+      const kept = codes.filter((code) => own.includes(code));
+      if (kept.length === codes.length) continue;
+      await updateRegionsWorkflow(this.container).run({
+        input: { selector: { id }, update: { countries: kept } },
+      });
+    }
+    return left;
+  }
+
+  /**
+   * Give each country the VAT of the config. A rate that an operator changed in Medusa's own
+   * screens stays, until the one of the config changes.
+   */
   private async ensureTaxes(): Promise<void> {
-    const existing = await this.container.resolve(Modules.TAX).listTaxRegions({}, { take: 1000 });
-    const known = new Set(existing.map((region) => region.country_code));
-    const missing = this.config.regions
-      .flatMap((region) =>
-        region.countries.map((country) => ({ country, rate: region.vatRates[country] })),
-      )
-      .filter(({ country }) => !known.has(country));
+    const tax = this.container.resolve(Modules.TAX);
+    const [known, rates] = await Promise.all([
+      tax.listTaxRegions({}, { take: 1000 }),
+      tax.listTaxRates({}, { take: 1000 }),
+    ]);
+    const codes = new Set(known.map((region) => region.country_code));
+    const wanted = this.config.regions.flatMap((region) =>
+      region.countries.map((country) => ({ country, rate: region.vatRates[country] })),
+    );
+    for (const { country, rate } of wanted.filter(({ country }) => codes.has(country))) {
+      const current = rates.find(({ code }) => code === `vat-${country}`);
+      if (!current || current.metadata?.[CONFIG_RATE] === rate) continue;
+      await tax.updateTaxRates(current.id, { rate, metadata: { [CONFIG_RATE]: rate } });
+    }
+    const missing = wanted.filter(({ country }) => !codes.has(country));
     if (missing.length === 0) return;
     await createTaxRegionsWorkflow(this.container).run({
       input: missing.map(({ country, rate }) => ({
         country_code: country,
         provider_id: "tp_system",
-        default_tax_rate: { name: "VAT", code: `vat-${country}`, rate },
+        default_tax_rate: {
+          name: "VAT",
+          code: `vat-${country}`,
+          rate,
+          metadata: { [CONFIG_RATE]: rate },
+        },
       })),
     });
   }
@@ -177,7 +228,7 @@ export class StoreSetup {
   /** Declare the languages of the store, so that its products can be translated to them. */
   private async ensureLocales(): Promise<void> {
     const service = this.container.resolve(Modules.TRANSLATION);
-    const { locales } = this.config;
+    const locales = editedLocales(this.config);
     const known = new Set((await service.listLocales({ code: locales })).map(({ code }) => code));
     const names = new Intl.DisplayNames(["en"], { type: "language" });
     const missing = locales.filter((code) => !known.has(code));
@@ -193,7 +244,8 @@ export class StoreSetup {
    */
   private async updateStore(salesChannelId: string, locationId: string): Promise<void> {
     const [store] = await this.container.resolve(Modules.STORE).listStores();
-    const { regions, defaultRegion, identity, locales } = this.config;
+    const { regions, defaultRegion, identity } = this.config;
+    const locales = editedLocales(this.config);
     const main = regions.find((region) => region.id === defaultRegion)!;
     const currencies = [...new Set(regions.map((region) => region.currency))];
     await updateStoresWorkflow(this.container).run({
@@ -251,7 +303,13 @@ export class StoreSetup {
       } as never),
       fulfillment.listShippingOptions({ provider_id: FULFILLMENT_PROVIDER } as never),
     ]);
-    const offered = new Set(options.map((option) => option.data?.method_code));
+    const offered = new Map(options.map((option) => [option.data?.method_code, option]));
+    for (const { supplier_code, name } of methods) {
+      const option = offered.get(supplier_code);
+      if (option && option.name !== name) {
+        await fulfillment.updateShippingOptions(option.id, { name });
+      }
+    }
     const missing = methods.filter((method) => !offered.has(method.supplier_code));
     if (missing.length === 0) return;
     await createShippingOptionsWorkflow(this.container).run({

@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
-import type { AdapterContext, z } from "@modulerjs/config";
-import type { dittofeedMarketing } from "./index.js";
+import type { ContextOf } from "@modulerjs/config";
+import type dittofeedMarketing from "./index.ts";
 
 const TIMEOUT_MS = 10_000;
 
@@ -21,12 +21,12 @@ interface Resource {
 
 /** Raised when Dittofeed refuses a request; carries the status only. */
 export class DittofeedError extends Error {
+  readonly status: number;
+
   /** @param operation What was asked. @param status The HTTP status. */
-  constructor(
-    operation: string,
-    readonly status: number,
-  ) {
+  constructor(operation: string, status: number) {
     super(`Dittofeed ${operation} failed with status ${status}`);
+    this.status = status;
     this.name = "DittofeedError";
   }
 }
@@ -34,30 +34,33 @@ export class DittofeedError extends Error {
 /**
  * Build the client of the store's Dittofeed.
  *
- * @param settings Where it is.
- * @param env Where its keys are read.
+ * @param context The account of the store.
  * @returns The client.
  */
-export function createDittofeedClient(
-  settings: z.output<typeof dittofeedMarketing.settings>,
-  env: AdapterContext["env"],
-): DittofeedClient {
+export function createDittofeedClient({
+  settings,
+  secrets,
+  signingSecret,
+}: ContextOf<typeof dittofeedMarketing>): DittofeedClient {
   return new DittofeedClient({
     url: settings.url,
     workspaceId: settings.workspaceId,
-    writeKey: env.DITTOFEED_WRITE_KEY!,
-    adminKey: env.DITTOFEED_ADMIN_KEY!,
-    signingSecret: env.MODULER_SIGNING_SECRET!,
+    writeKey: secrets.writeKey!,
+    adminKey: secrets.adminKey!,
+    signingSecret,
   });
 }
 
 /** HTTP client of the store's Dittofeed. */
 export class DittofeedClient {
+  private readonly options: DittofeedOptions;
+  private readonly http: typeof fetch;
+
   /** @param options Address, workspace and keys. @param http The HTTP client. */
-  constructor(
-    private readonly options: DittofeedOptions,
-    private readonly http: typeof fetch = (input, init) => fetch(input, init),
-  ) {}
+  constructor(options: DittofeedOptions, http: typeof fetch = (input, init) => fetch(input, init)) {
+    this.options = options;
+    this.http = http;
+  }
 
   /**
    * Record an event on a profile.

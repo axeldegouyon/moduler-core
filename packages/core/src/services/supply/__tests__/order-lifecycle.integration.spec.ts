@@ -1,14 +1,21 @@
 import { moduleIntegrationTestRunner } from "@medusajs/test-utils";
-import type { SupplierConnector } from "@modulerjs/config";
-import { SandboxSupplierAdapter } from "@modulerjs/module-supplier-sandbox";
-import { z } from "zod";
+import {
+  defaultSettings,
+  defineModule,
+  type InstalledModule,
+  newSetup,
+  z,
+} from "@modulerjs/config";
+import { SandboxSupplierAdapter } from "@modulerjs/module-supplier-sandbox/server";
 import { SUPPLY_MODULE } from "../../../modules/supply";
 import * as models from "../../../modules/supply/models";
 import type SupplyModuleService from "../../../modules/supply/service";
+import { ModuleRegistry } from "../../modules/module-registry";
 import { SupplierGatewayRegistry } from "../gateway-registry";
 import { OrderRouting } from "../order-routing";
 import { OrderStatusSync } from "../order-status-sync";
 import type { PaidOrder } from "../paid-order";
+import { OwnDelivery } from "../own-delivery";
 import { ShippingQuoteService } from "../shipping-quotes";
 import { SupplierDesk } from "../supplier-desk";
 import { SupplierSync } from "../supplier-sync";
@@ -47,6 +54,7 @@ const paidOrder: PaidOrder = {
   ],
 };
 
+const regions = newSetup("sample-store").regions;
 const ORDERS = new Set(["order_1", "order_2"]);
 
 moduleIntegrationTestRunner<SupplyModuleService>({
@@ -60,12 +68,30 @@ moduleIntegrationTestRunner<SupplyModuleService>({
     const alerts: { name: string; values?: Record<string, unknown> }[] = [];
     const onStage = jest.fn(async (..._args: unknown[]) => undefined);
 
-    const build = (
-      others: Record<string, SupplierConnector> = {},
-      env: Record<string, string> = {},
-    ) => {
-      const connectors = { sandbox: { create: () => sandbox }, ...others };
-      const gateways = new SupplierGatewayRegistry(connectors, {} as never, env);
+    const build = (others: InstalledModule[] = []) => {
+      const settings = z.strictObject({});
+      const definition = defineModule({
+        family: "supplier",
+        name: "sandbox",
+        title: "Sandbox",
+        settings,
+      });
+      const modules = [{ definition, create: () => sandbox }, ...others];
+      const keys = { encryption: "a key", signing: "another" };
+      const registry = new ModuleRegistry(modules, "example.com", keys);
+      const state = {
+        settings: defaultSettings(),
+        setup: newSetup("sample-store"),
+        modules: modules.map(({ definition: { family, name } }) => ({
+          family,
+          name,
+          is_active: true,
+          settings: {},
+          secrets: null,
+        })),
+      };
+      const gateways = new SupplierGatewayRegistry(registry);
+      gateways.use({ state, config: registry.config(state).config });
       const suppliers = new Suppliers(service, gateways);
       const quotes = new ShippingQuoteService(service, shipping);
       const shared = {
@@ -85,13 +111,19 @@ moduleIntegrationTestRunner<SupplyModuleService>({
             void alerts.push({ name, values }),
         },
       };
+      const container = {
+        resolve: () => ({ graph: async () => ({ data: [{ id: "variant_1", sku: "MUG" }] }) }),
+      };
+      const own = new OwnDelivery(container as never, service, suppliers);
+      const routing = new OrderRouting({ ...shared, quotes, own } as never);
       return {
         quotes,
         gateways,
         suppliers,
         sync: new SupplierSync(service, suppliers, shared.alerts, shipping),
-        routing: new OrderRouting({ ...shared, quotes } as never),
-        status: new OrderStatusSync({ ...shared, onStage } as never),
+        own,
+        routing,
+        status: new OrderStatusSync({ ...shared, routing, onStage } as never),
       };
     };
     const after = (minutes: number) => (now = new Date(now.getTime() + minutes * 60_000));
@@ -297,25 +329,23 @@ moduleIntegrationTestRunner<SupplyModuleService>({
       const offerShipping = jest.fn();
       let second: SandboxSupplierAdapter;
 
-      /** The services of a store with a second connector, which needs a key and an account. */
-      const buildTwo = (env: Record<string, string> = { SECOND_KEY: "key" }) => {
-        const built = build(
-          {
-            second: {
-              secrets: ["SECOND_KEY"],
-              settings: z.strictObject({ account: z.string() }),
-              create: () => second,
-            },
-          },
-          env,
-        );
-        const { gateways, sync } = built;
+      /** The services of a store with a second module, which needs a key and an account. */
+      const buildTwo = () => {
+        const definition = defineModule({
+          family: "supplier",
+          name: "second",
+          title: "Second",
+          settings: z.strictObject({ account: z.string() }),
+          secrets: ["apiKey"],
+        }) as unknown as InstalledModule["definition"];
+        const built = build([{ definition, create: () => second }]);
         return {
           ...built,
-          desk: new SupplierDesk({ supply: service, gateways, sync, catalog, offerShipping }),
+          desk: new SupplierDesk({ ...built, supply: service, catalog, offerShipping, regions }),
         };
       };
       const input = { name: "Second", ship_from_country: "de", settings: { account: "42" } };
+      const secrets = { apiKey: "key" };
       const map = (supplierId: string) =>
         service.createSupplierProducts({
           supplier_id: supplierId,
@@ -339,7 +369,7 @@ moduleIntegrationTestRunner<SupplyModuleService>({
       it("gets the next orders, while the sent ones stay where they are", async () => {
         const { desk, routing, status, suppliers } = buildTwo();
         const first = await routing.route("order_1");
-        const { id } = await desk.create({ ...input, adapter_key: "second" });
+        const { id } = await desk.create({ ...input, secrets, adapter_key: "second" });
         expect((await suppliers.active()).adapter_key).toBe("sandbox");
         await map(id);
         await desk.activate(id);
@@ -358,44 +388,195 @@ moduleIntegrationTestRunner<SupplyModuleService>({
       });
 
       it("is refused while a key or a product is missing", async () => {
-        const { desk, suppliers } = buildTwo({});
-        const { id } = await desk.create({ ...input, adapter_key: "second" });
-        await expect(desk.activate(id)).rejects.toThrow("SECOND_KEY");
-        await expect(buildTwo().desk.activate(id)).rejects.toThrow("SKU-1");
+        const { desk, suppliers } = buildTwo();
+        const created = await desk.create({ ...input, secrets: {}, adapter_key: "second" });
+        const { id } = created;
+        await expect(desk.activate(id)).rejects.toThrow("apiKey");
+        expect(created).toMatchObject({ known_secrets: [], missing_secrets: ["apiKey"] });
+        expect(await desk.update(id, { ...input, secrets })).not.toHaveProperty("secrets");
+        await expect(desk.activate(id)).rejects.toThrow("SKU-1");
         expect((await suppliers.active()).adapter_key).toBe("sandbox");
         const { suppliers: views, connectors } = await desk.list();
-        expect(views.map(({ missing_secrets }) => missing_secrets)).toEqual([[], ["SECOND_KEY"]]);
+        expect(views.map(({ missing_secrets }) => missing_secrets)).toEqual([[], []]);
         expect(connectors.find(({ key }) => key === "second")).toEqual({
           key: "second",
+          title: "Second",
           fields: [{ key: "account", type: "text", isOptional: false }],
-          secrets: [{ name: "SECOND_KEY", is_set: false }],
+          secrets: [{ name: "apiKey", isRequired: true }],
         });
       });
 
       it("has the account its connector asks for", async () => {
         const { desk } = buildTwo();
         const adapter_key = "second";
-        await expect(desk.create({ ...input, settings: {}, adapter_key })).rejects.toThrow(
+        await expect(desk.create({ ...input, settings: {}, secrets, adapter_key })).rejects.toThrow(
           "account",
         );
-        await expect(desk.create({ ...input, adapter_key: "unknown" })).rejects.toThrow(
-          'No connector "unknown" is installed',
+        await expect(desk.create({ ...input, secrets, adapter_key: "unknown" })).rejects.toThrow(
+          'No supplier module "unknown" is installed',
         );
-        const { id } = await desk.create({ ...input, adapter_key });
-        const changed = await desk.update(id, { ...input, name: "Renamed" });
+        const { id } = await desk.create({ ...input, secrets, adapter_key });
+        const changed = await desk.update(id, { ...input, secrets: {}, name: "Renamed" });
         expect(changed).toMatchObject({ name: "Renamed", adapter_key, is_active: false });
       });
 
       it("without a key leaves its orders to an operator", async () => {
         const { desk, routing } = buildTwo();
-        const { id } = await desk.create({ ...input, adapter_key: "second" });
+        const { id } = await desk.create({ ...input, secrets, adapter_key: "second" });
         await map(id);
         await desk.activate(id);
-        const order = await buildTwo({}).routing.route("order_1");
+        await desk.update(id, { ...input, secrets: { apiKey: "" } });
+        const order = await routing.route("order_1");
         expect(order).toMatchObject({ handoff_status: "PENDING", attempts: 1 });
-        expect(order.last_error).toContain("SECOND_KEY is not set");
+        expect(order.last_error).toContain("has no key: apiKey");
+        await desk.update(id, { ...input, secrets });
         await routing.retryPending();
         expect(second.orderCount).toBe(1);
+      });
+    });
+
+    describe("a store that ships itself", () => {
+      const catalog = { restoreStock: jest.fn(), checkMargins: jest.fn() };
+      const deskOf = (built: ReturnType<typeof build>) =>
+        new SupplierDesk({
+          ...built,
+          supply: service,
+          catalog,
+          offerShipping: async () => undefined,
+          regions,
+        });
+      const orderOf = async (id: string) =>
+        (
+          await service.listSupplierOrders(
+            { order_id: id },
+            { relations: ["lines", "stage_events", "shipments"] },
+          )
+        )[0]!;
+
+      it("keeps its orders, with its own prices and the costs it knew", async () => {
+        const built = build();
+        const { routing, quotes, suppliers, status } = built;
+        const desk = deskOf(built);
+        const sent = await routing.route("order_1");
+        await desk.setExternal(false);
+        expect((await desk.list()).is_external).toBe(false);
+        expect((await desk.list()).suppliers.map(({ adapter_key }) => adapter_key)).toEqual([
+          "sandbox",
+        ]);
+        const { supplier_id, methods } = (await desk.rates())!;
+        const [method] = methods;
+        const prices = [{ countries: [], upToG: 5000, amount: 7 }];
+        await desk.saveRates(supplier_id, { methods: [{ ...method!, name: "By bike", prices }] });
+        const parcel = { countryCode: "fr", currencyCode: "eur", weightG: 300, total: 40 };
+        // Without the margin that the store adds to the price of a supplier.
+        expect(await quotes.availableMethods(parcel)).toEqual([
+          expect.objectContaining({ name: "By bike", price: 7, cost: 7 }),
+        ]);
+        expect(alerts).toEqual([]);
+
+        // The method that the customer had chosen is no longer offered.
+        await routing.route("order_2");
+        const own = await orderOf("order_2");
+        expect(own).toMatchObject({ handoff_status: "BY_HAND", stage: "RECEIVED" });
+        expect(own.stage_events[0]).toMatchObject({ source: "store", recorded_by: null });
+        expect(own.lines.map(({ unit_cost }) => Number(unit_cost))).toEqual([4, 4]);
+        expect(sandbox.orderCount).toBe(1);
+        expect((await suppliers.ofOrder(sent.id)).adapter_key).toBe("sandbox");
+        after(3);
+        expect(await status.pollOpenOrders()).toEqual({ polled: 1, failed: 0 });
+
+        await desk.setExternal(true);
+        expect((await suppliers.active()).adapter_key).toBe("sandbox");
+        expect(catalog.restoreStock).toHaveBeenCalledTimes(1);
+      });
+
+      it("finishes an order that was interrupted before it was kept", async () => {
+        const built = build();
+        await deskOf(built).setExternal(false);
+        const { id } = await built.routing.ensure("order_1");
+        expect(await service.retrieveSupplierOrder(id)).toMatchObject({
+          handoff_status: "PENDING",
+        });
+        await built.routing.retryPending();
+        expect(await orderOf("order_1")).toMatchObject({ handoff_status: "BY_HAND" });
+      });
+
+      it("refuses prices that contradict each other, or that a supplier gives", async () => {
+        const desk = deskOf(build());
+        expect(await desk.rates()).toBeNull();
+        const { id } = await build().suppliers.lastExternal();
+        await deskOf(build()).setExternal(false);
+        const { supplier_id, methods } = (await desk.rates())!;
+        await expect(desk.saveRates(id, { methods })).rejects.toThrow("its own shipping prices");
+        const twice = { methods: [methods[0]!, methods[0]!] };
+        await expect(desk.saveRates(supplier_id, twice)).rejects.toThrow("same code");
+      });
+    });
+
+    describe("a status set by hand", () => {
+      const stages = () =>
+        published
+          .filter(({ name }) => name === "order.stage_changed")
+          .map(({ properties }) => properties.stage);
+      const read = async () =>
+        (
+          await service.listSupplierOrders({ order_id: "order_1" }, { relations: ["shipments"] })
+        )[0]!;
+
+      it("moves an order to any stage, and tells the customer each time", async () => {
+        const { routing, status } = build();
+        await routing.route("order_1");
+        const parcel = { carrier: "Post", trackingNumber: "T-1" };
+        for (const stage of ["DELIVERED", "PREPARING", "DELIVERED", "DELIVERED"] as const) {
+          await status.setByHand("order_1", { stage, parcel }, "user_1");
+        }
+        expect(stages()).toEqual(["RECEIVED", "DELIVERED", "PREPARING", "DELIVERED"]);
+        const ids = published.map((event) => (event as unknown as { eventId: string }).eventId);
+        const again = ids.filter((id, index) => ids.indexOf(id) !== index);
+        // Only what is announced once, such as the delivery that starts the reviews.
+        expect(new Set(again).size).toBe(1);
+        const order = await read();
+        expect(order).toMatchObject({ handoff_status: "SUBMITTED", stage: "DELIVERED" });
+        expect(order.shipments).toHaveLength(1);
+      });
+
+      it("takes an order that is not sent yet away from the supplier", async () => {
+        const { routing, status } = build();
+        jest.spyOn(sandbox, "placeOrder").mockRejectedValueOnce(new Error("down"));
+        await routing.route("order_1");
+        await status.setByHand("order_1", { stage: "SHIPPED" }, "user_1");
+        await routing.retryPending();
+        await routing.route("order_1");
+        expect(await read()).toMatchObject({ handoff_status: "BY_HAND", stage: "SHIPPED" });
+        expect(sandbox.orderCount).toBe(0);
+      });
+
+      it("works on an order that nobody had, and can be cancelled then taken back", async () => {
+        const { routing, status } = build();
+        await status.setByHand("order_1", { stage: "CANCELLED" }, "user_1");
+        expect(await read()).toMatchObject({ handoff_status: "CANCELLED" });
+        await status.setByHand("order_1", { stage: "PREPARING" }, "user_1");
+        await routing.route("order_1");
+        expect(await read()).toMatchObject({ handoff_status: "BY_HAND", stage: "PREPARING" });
+        expect(sandbox.orderCount).toBe(0);
+        await expect(
+          status.setByHand("order_unknown", { stage: "SHIPPED" }, "user_1"),
+        ).rejects.toThrow("not found");
+      });
+
+      it("stays until the supplier has something new to say", async () => {
+        const { routing, status } = build();
+        await routing.route("order_1");
+        after(3);
+        await status.pollOpenOrders();
+        const told = (await read()).stage;
+        await status.setByHand("order_1", { stage: "RECEIVED" }, "user_1");
+        await status.pollOpenOrders();
+        expect(told).not.toBe("RECEIVED");
+        expect((await read()).stage).toBe("RECEIVED");
+        after(10_000);
+        await status.pollOpenOrders();
+        expect((await read()).stage).toBe("DELIVERED");
       });
     });
 

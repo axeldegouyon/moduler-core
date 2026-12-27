@@ -46,13 +46,11 @@ export function PageSettingsFields(props: {
             label={t("common.status")}
             value={values.status}
             options={["DRAFT", "PUBLISHED"]}
-            onChange={(status) =>
-              onChange({ status, ...(status === "DRAFT" && { role: NO_ROLE }) })
-            }
+            onChange={(status) => onChange({ status })}
           />
         )}
       </Labelled>
-      {values.type !== "BLOG" && values.status === "PUBLISHED" && (
+      {values.type !== "BLOG" && (
         <Labelled label={t("pages.role")} hint={t("pages.roleHint")}>
           {() => (
             <Choice

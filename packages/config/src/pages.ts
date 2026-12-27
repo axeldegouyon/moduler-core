@@ -107,25 +107,49 @@ export const PAGE_SETTINGS: ReadonlySet<string> = new Set([
   ...SESSIONS,
 ]);
 
-/** A setting in the text of a page: `{{returns.windowDays}}`. */
-const SETTING_MARK = /\{\{\s*([\w.]+)\s*\}\}/g;
+/** Anything between double braces, so that a mistake in a name is found too. */
+const BRACES = /\{\{([^{}]*)\}\}/g;
+/** Products in the text of a page, alone on their line: `{{products:lamps}}`. */
+const PRODUCTS = /^[ \t]*\{\{\s*products:\s*([\w-]+)\s*\}\}[ \t]*$/gm;
 /** A picture of the media library in the text of a page: `media:media_01…`. */
 const MEDIA_MARK = /\(media:([A-Za-z0-9_-]{1,64})/g;
 
 /**
- * Write the settings that a text names.
+ * Write the settings that a text names, such as `{{returns.windowDays}}`.
  *
  * @param text The text of a page.
  * @param valueOf Writes a setting, from its path.
  * @returns The text with the values.
  */
 export function fillPageSettings(text: string, valueOf: (key: string) => string): string {
-  return text.replace(SETTING_MARK, (_mark, key: string) => valueOf(key));
+  return text.replace(BRACES, (_mark, key: string) => valueOf(key.trim()));
 }
 
-/** @param text The text of a page. @returns The settings it names that a page may not show. */
+/** A part of a page: a text, or the products of a category. */
+export type PagePart = { text: string } | { category: string };
+
+/**
+ * Split a text where it shows products.
+ *
+ * @param text The text of a page.
+ * @returns Its parts, in order. The category is a handle.
+ */
+export function partsOfPage(text: string): PagePart[] {
+  // The pattern has one group, so the texts and the handles alternate.
+  return text
+    .split(PRODUCTS)
+    .map((part, index) => (index % 2 === 0 ? { text: part } : { category: part }))
+    .filter((part) => "category" in part || part.text.trim() !== "");
+}
+
+/**
+ * Find what a text names between braces and that a page cannot show.
+ *
+ * @param text The text of a page.
+ * @returns Each name once.
+ */
 export function unknownPageSettings(text: string): string[] {
-  const keys = [...text.matchAll(SETTING_MARK)].map((match) => match[1]!);
+  const keys = [...text.replace(PRODUCTS, "").matchAll(BRACES)].map((match) => match[1]!.trim());
   return [...new Set(keys)].filter((key) => !PAGE_SETTINGS.has(key));
 }
 

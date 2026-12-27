@@ -8,6 +8,12 @@ export interface OrderLine {
   productId: string;
   variantId: string;
   title: string;
+  /** The article number, when the variant still has one. */
+  sku: string | null;
+  /** The size, the colour or the like, when the product has some. */
+  option: string | null;
+  /** What a bundle is made of, for one of it; empty for anything else. */
+  components: { sku: string; quantity: number }[];
   quantity: number;
   unitPrice: number;
   /** Paid for the line, after discounts and without VAT. */
@@ -78,6 +84,7 @@ interface RawItem {
   id: string;
   title: string;
   product_title?: string;
+  variant_title?: string | null;
   product_id: string;
   variant_id: string;
   quantity: number;
@@ -272,6 +279,14 @@ function toStoreOrder(raw: Record<string, unknown>, components: Map<string, stri
       productId: item.product_id,
       variantId: item.variant_id,
       title: item.product_title ?? item.title,
+      sku: item.variant?.sku ?? null,
+      option: item.variant_title ?? null,
+      components: (item.variant?.inventory_items ?? []).flatMap(
+        ({ inventory, required_quantity }) =>
+          inventory?.sku && inventory.sku !== item.variant?.sku
+            ? [{ sku: inventory.sku, quantity: Number(required_quantity) }]
+            : [],
+      ),
       quantity: Number(item.quantity),
       unitPrice: Number(item.unit_price),
       netTotal: Number(item.subtotal ?? 0) - Number(item.discount_subtotal ?? 0),

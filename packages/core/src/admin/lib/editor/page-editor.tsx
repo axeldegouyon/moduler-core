@@ -116,7 +116,7 @@ export function PageEditor({ data, onSaved }: { data: EditorData; onSaved: () =>
       });
       setChanged(false);
       if (page) onSaved();
-      else navigate(`/supplier/pages/${saved.page.id}`, { replace: true });
+      else navigate(`/content/pages/${saved.page.id}`, { replace: true });
     }, t("pages.saved"));
   };
 
@@ -128,7 +128,7 @@ export function PageEditor({ data, onSaved }: { data: EditorData; onSaved: () =>
         actions={
           <>
             <Button size="small" variant="transparent" asChild>
-              <Link to="/supplier/pages">{t("pages.back")}</Link>
+              <Link to="/content/pages">{t("pages.back")}</Link>
             </Button>
             {page?.status === "PUBLISHED" && saved && (
               <Button size="small" variant="secondary" asChild>
@@ -145,7 +145,7 @@ export function PageEditor({ data, onSaved }: { data: EditorData; onSaved: () =>
                 onConfirm={() =>
                   run(async () => {
                     await api(`pages/${page.id}`, { method: "DELETE" });
-                    navigate("/supplier/pages", { replace: true });
+                    navigate("/content/pages", { replace: true });
                   }, t("pages.deleted"))
                 }
               />

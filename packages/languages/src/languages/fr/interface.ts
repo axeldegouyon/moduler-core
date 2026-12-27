@@ -330,4 +330,21 @@ export const fr: Messages = {
   "affiliate.useStripe": "Recevoir mes versements sur mon compte bancaire, avec Stripe",
   "affiliate.signInAgain":
     "Pour votre sécurité, reconnectez-vous pour changer votre mode de versement.",
+
+  "nav.main": "Principale",
+  "nav.skip": "Aller au contenu",
+  "nav.menu": "Menu",
+  "nav.account": "Compte",
+  "nav.blog": "Blog",
+  "footer.pages": "Informations",
+  "footer.help": "Aide",
+  "footer.order": "Où est ma commande ?",
+  "footer.privacy": "Mes données personnelles",
+  "footer.affiliates": "Affiliés",
+  "blog.more": "À lire aussi",
+  "notFound.title": "Cette page n’existe pas",
+  "notFound.text": "Elle a peut-être changé d’adresse. Repartez de la page d’accueil.",
+  "error.title": "Un problème est survenu",
+  "error.text": "Réessayez. Si cela dure, écrivez-nous.",
+  "error.retry": "Réessayer",
 };

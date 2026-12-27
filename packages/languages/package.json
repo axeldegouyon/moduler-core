@@ -31,6 +31,10 @@
       "types": "./dist/documents.d.ts",
       "default": "./dist/documents.js"
     },
+    "./pages": {
+      "types": "./dist/pages.d.ts",
+      "default": "./dist/pages.js"
+    },
     "./admin": {
       "types": "./dist/admin.d.ts",
       "default": "./dist/admin.js"
@@ -54,6 +58,7 @@
       "src/interface.ts",
       "src/emails.ts",
       "src/documents.ts",
+      "src/pages.ts",
       "src/admin.ts"
     ]
   }

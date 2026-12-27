@@ -42,6 +42,13 @@ describe("the cache of the catalog", () => {
     expect(kept).toEqual([]);
   });
 
+  it("keeps the sign-ins that wait for a second factor, which are nowhere else", async () => {
+    for (const key of ["auth:mfa:challenge:1", "auth:mfa:failed_attempts:1", "other:1"]) {
+      await new Cache().set({ key, data: { count: 1 }, tags: [] });
+    }
+    expect(kept).toEqual(["auth:mfa:challenge:1", "auth:mfa:failed_attempts:1"]);
+  });
+
   it("does not keep what it cannot recognise", () => {
     expect(isCatalog([])).toBe(false);
     expect(isCatalog(undefined)).toBe(false);

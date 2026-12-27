@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import {
-  type CdnContext,
   CdnError,
   type ContentDeliveryNetwork,
-  settingsOf,
+  type ContextOf,
+  defineServer,
 } from "@modulerjs/config";
 import { AwsClient } from "aws4fetch";
-import { cloudfront } from "./index.js";
+import cloudfront from "./index.ts";
 
 const API = "https://cloudfront.amazonaws.com/2020-05-31/distribution";
 const TIMEOUT_MS = 10_000;
@@ -20,16 +20,18 @@ const BUSY = /TooManyInvalidationsInProgress|Throttling|TooManyRequests/;
 export class CloudFrontCdn implements ContentDeliveryNetwork {
   readonly #address: string;
   readonly #aws: AwsClient;
+  readonly #http: typeof fetch;
 
-  /** @param context The store config and its secrets. @param http The HTTP client. */
+  /** @param context The store and the account. @param http The HTTP client. */
   constructor(
-    { config, env }: CdnContext,
-    private readonly http: typeof fetch = (input, init) => fetch(input, init),
+    { settings, secrets }: ContextOf<typeof cloudfront>,
+    http: typeof fetch = (input, init) => fetch(input, init),
   ) {
-    this.#address = `${API}/${settingsOf(config, cloudfront).distributionId}/invalidation`;
+    this.#address = `${API}/${settings.distributionId}/invalidation`;
+    this.#http = http;
     this.#aws = new AwsClient({
-      accessKeyId: env.CLOUDFRONT_ACCESS_KEY_ID!,
-      secretAccessKey: env.CLOUDFRONT_SECRET_ACCESS_KEY!,
+      accessKeyId: secrets.accessKeyId!,
+      secretAccessKey: secrets.secretAccessKey!,
       service: "cloudfront",
       // CloudFront is one service for the world, and signs its requests there.
       region: "us-east-1",
@@ -46,7 +48,7 @@ export class CloudFrontCdn implements ContentDeliveryNetwork {
     let status: number;
     let answer: string;
     try {
-      const response = await this.http(request, {
+      const response = await this.#http(request, {
         cache: "no-store",
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
@@ -70,3 +72,5 @@ function invalidationOf(path: string): string {
     "</InvalidationBatch>",
   ].join("");
 }
+
+export default defineServer(cloudfront, (context) => new CloudFrontCdn(context));

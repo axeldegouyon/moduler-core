@@ -21,6 +21,8 @@ export default defineConfig(
     rules: {
       eqeqeq: "error",
       "no-console": "error",
+      // French has narrow spaces, also in the sample pages.
+      "no-irregular-whitespace": ["error", { skipTemplates: true }],
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
     },
   },
@@ -36,7 +38,7 @@ export default defineConfig(
   },
   {
     // The storefront has no logger: its errors go to the console of the server or the browser.
-    files: ["packages/storefront-kit/**"],
+    files: ["packages/storefront/**"],
     rules: { "no-console": ["error", { allow: ["error"] }] },
   },
   {

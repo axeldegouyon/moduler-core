@@ -1,5 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { PAGE_ROLES } from "@modulerjs/config";
+import { editedLocales, PAGE_ROLES } from "@modulerjs/config";
 import { z } from "zod";
 import { actorId, idText, parseInput } from "../../../../../lib/http";
 import { getRuntime } from "../../../../../runtime";
@@ -19,7 +19,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
   res.json({
     page,
     media: await mediaLibrary.pictures(page.media.map(({ media_id }) => media_id)),
-    locales: config.locales,
+    locales: editedLocales(config),
     roles: PAGE_ROLES,
     store_url: links.storeUrl,
   });

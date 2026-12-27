@@ -1,24 +1,22 @@
 import type { InputConfigWithArrayModules } from "@medusajs/framework/types";
-import {
-  assertSecrets,
-  type IntegrationAdapters,
-  type PaymentContext,
-  type PaymentProviderModule,
-  type StoreConfig,
-  storeUrl,
-} from "@modulerjs/config";
-import { createMailer } from "../integrations";
-import { chooseAdapter } from "../lib/adapters";
+import { assertEnvironment, storeDomain, storeUrl } from "@modulerjs/config";
 import { EMAILS_MODULE } from "../modules/emails";
 import { SETTINGS_MODULE } from "../modules/settings";
 import { SUPPLY_MODULE } from "../modules/supply";
 import { JsonLogger, type LoggedError } from "../lib/logger";
-import { type ModulerPluginOptions, PLUGIN_NAME } from "../runtime";
+import { paymentProviderClass } from "../providers/module-payment/provider";
+import { createRegistry, type ModulerPluginOptions, PLUGIN_NAME } from "../runtime";
+import type { ModuleRegistry } from "../services/modules/module-registry";
 
 type Env = Readonly<Record<string, string | undefined>>;
-type Provider = { resolve: string; id: string; options?: Record<string, unknown> };
+type Provider = {
+  /** The path of a package, or the provider itself. */
+  resolve: string | { services: unknown[] };
+  id: string;
+  options?: Record<string, unknown>;
+};
 
-export interface ModulerMedusaOptions extends ModulerPluginOptions {
+export interface ModulerMedusaOptions extends Omit<ModulerPluginOptions, "domain"> {
   env?: Env;
   /** Sends an error to the store's error tracker; it holds no personal data. */
   onError?: (error: LoggedError) => void;
@@ -27,28 +25,23 @@ export interface ModulerMedusaOptions extends ModulerPluginOptions {
 /**
  * Build the Medusa config of a store. Pass the result to Medusa's `defineConfig`.
  *
- * @param options The store config, the adapters it installs and its error tracker.
+ * @param options The modules and the themes of the store, and its error tracker.
  * @returns The input of `defineConfig`.
- * @throws {StoreConfigError} If a secret the config needs is not set; the message names it.
+ * @throws {EnvironmentError} If the environment lacks what a store cannot start without.
  */
 export function modulerMedusaConfig(options: ModulerMedusaOptions): InputConfigWithArrayModules {
-  const { config, supplierConnectors, integrations, emails, env = process.env } = options;
-  const { onError } = options;
+  const { modules = [], themes, env = process.env, onError } = options;
   // An image is built without any secret; the app that starts from it needs them all.
   const isBuild = process.argv.slice(2).includes("build");
-  if (!isBuild) assertSecrets(config, env);
-  const storefront = storeUrl(config);
+  if (!isBuild) assertEnvironment(env);
+  const domain = storeDomain(env);
+  const storefront = storeUrl({ identity: { domain } });
+  const registry = createRegistry(modules, domain, env);
   const adminUrl = env.ADMIN_URL ?? "http://localhost:9000";
   const redisUrl = env.REDIS_URL;
   const logger = new JsonLogger(env.LOG_LEVEL, undefined, onError);
-  if (!isBuild && env.NODE_ENV === "production" && config.email.adapterKey === "none") {
-    logger.warn("No email is sent: STORE_EMAIL_ADAPTER_KEY names no service");
-  }
-  const sandboxes = config.integrations.filter(({ name }) => name === "sandbox");
-  if (!isBuild && env.NODE_ENV === "production" && sandboxes.length > 0) {
-    const names = sandboxes.map(({ family }) => family).join(", ");
-    logger.warn(`Nothing real happens with a sandbox, which is for development: ${names}`);
-  }
+  const cacheSeconds = env.CATALOG_CACHE_SECONDS ? Number(env.CATALOG_CACHE_SECONDS) : 0;
+  const hasCache = Boolean(redisUrl) && cacheSeconds > 0;
 
   return {
     logger: logger as never,
@@ -68,9 +61,7 @@ export function modulerMedusaConfig(options: ModulerMedusaOptions): InputConfigW
     },
     // The admin is served by the backend itself, whatever its address.
     admin: { disable: env.DISABLE_ADMIN === "true", backendUrl: "/" },
-    plugins: [
-      { resolve: PLUGIN_NAME, options: { config, supplierConnectors, integrations, emails } },
-    ],
+    plugins: [{ resolve: PLUGIN_NAME, options: { domain, modules, themes } }],
     modules: [
       {
         resolve: "@medusajs/medusa/auth",
@@ -98,57 +89,37 @@ export function modulerMedusaConfig(options: ModulerMedusaOptions): InputConfigW
       },
       {
         resolve: "@medusajs/medusa/payment",
-        options: {
-          providers: paymentProviders({ config, env }, integrations),
-        },
+        dependencies: [SETTINGS_MODULE],
+        options: { providers: paymentProviders(registry) },
       },
       {
         resolve: "@medusajs/medusa/notification",
         dependencies: [SETTINGS_MODULE, EMAILS_MODULE],
-        options: { providers: notificationProviders(options, env) },
+        options: { providers: notificationProviders(registry, themes) },
       },
       { resolve: "@medusajs/medusa/translation" },
-      ...(redisUrl ? redisModules(redisUrl, config.cache.catalogSeconds) : []),
+      ...(redisUrl ? redisModules(redisUrl, cacheSeconds) : []),
     ],
     // Medusa's switch is for all its queries; the provider of this cache keeps the catalog only.
-    featureFlags: { caching: Boolean(redisUrl) && config.cache.catalog },
+    featureFlags: { caching: hasCache },
   } as InputConfigWithArrayModules;
 }
 
 /**
- * List how the store is paid: Stripe, and the payment integrations it uses.
+ * List how a store can be paid. Every payment module is registered, turned on or not: Medusa does
+ * it only when it starts, and an operator can turn a module on at any time.
  *
- * @param context The store config and its secrets.
- * @param adapters What the store installs. One named "stripe" replaces Medusa's.
- * @returns The providers. The id of each one is its name in the config.
- * @throws {Error} If the config uses an integration that is not installed.
+ * @param registry The modules of the store.
+ * @returns The providers, besides the one of Medusa for orders without payment.
  */
-function paymentProviders(context: PaymentContext, adapters: IntegrationAdapters = {}): Provider[] {
-  const installed = { stripe: stripeProvider, ...adapters.payments };
-  const { payments, integrations } = context.config;
-  const names = [
-    ...(payments.stripe ? ["stripe"] : []),
-    ...integrations.filter(({ family }) => family === "payments").map(({ name }) => name),
-  ];
-  return names.map((name) => ({
-    ...chooseAdapter("payments.providers", name, installed)(context),
-    id: name,
-  }));
-}
-
-/** @param context The store config and its secrets. @returns Medusa's provider for Stripe. */
-function stripeProvider({ config, env }: PaymentContext): PaymentProviderModule {
-  const stripe = config.payments.stripe!;
-  return {
-    resolve: "@medusajs/medusa/payment-stripe",
-    options: {
-      apiKey: env.STRIPE_API_KEY,
-      webhookSecret: env.STRIPE_WEBHOOK_SECRET,
-      automaticPaymentMethods: true,
-      capture: true,
-      paymentMethodConfiguration: stripe.paymentMethodConfiguration,
-    },
-  };
+function paymentProviders(registry: ModuleRegistry): Provider[] {
+  return registry
+    .list("payment")
+    .filter(({ create }) => create)
+    .map(({ definition: { name } }) => ({
+      resolve: { services: [paymentProviderClass(registry, name)] },
+      id: name,
+    }));
 }
 
 /**
@@ -182,35 +153,26 @@ function fileProvider(storeUrl: string, env: Env): Provider {
 }
 
 /**
- * Choose how notifications leave Medusa.
+ * List how notifications leave Medusa.
  *
- * @param options The store config and the adapters it installs.
- * @param env The secrets.
- * @returns The feed of the admin, and the store's mailer.
+ * @param modules The modules of the store.
+ * @param themes Its themes, which draw the emails.
+ * @returns The feed of the admin, and the emails.
  */
 function notificationProviders(
-  { config, integrations, emails }: ModulerPluginOptions,
-  env: Env,
+  modules: ModuleRegistry,
+  themes: ModulerPluginOptions["themes"],
 ): Provider[] {
-  const local = (channels: string[]) => ({
-    resolve: "@medusajs/medusa/notification-local",
-    id: "local",
-    options: { name: "local", channels },
-  });
-  // Without a mailer, as in development, emails are recorded in the admin and not sent.
-  if (config.email.adapterKey === "none") return [local(["feed", "email"])];
   return [
-    local(["feed"]),
+    {
+      resolve: "@medusajs/medusa/notification-local",
+      id: "local",
+      options: { name: "local", channels: ["feed"] },
+    },
     {
       resolve: `${PLUGIN_NAME}/providers/mailer-notification`,
       id: "mailer",
-      options: {
-        channels: ["email"],
-        config,
-        emails,
-        createMailer: (current: StoreConfig) =>
-          createMailer({ config: current, env }, integrations)!,
-      },
+      options: { channels: ["email"], modules, themes },
     },
   ];
 }

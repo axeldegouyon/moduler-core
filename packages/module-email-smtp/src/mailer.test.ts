@@ -1,8 +1,8 @@
-import type { StoreConfig } from "@modulerjs/config";
+import { sampleContext } from "@modulerjs/config/testing";
 import { emailContract } from "@modulerjs/email-testkit";
-import { describe, expect, it } from "vitest";
-import { smtp } from "./index.js";
-import { type MailTransport, SmtpMailer } from "./server.js";
+import { describe, it } from "vitest";
+import smtp from "./index.ts";
+import { type MailTransport, SmtpMailer } from "./server.ts";
 
 type Mail = Parameters<MailTransport["sendMail"]>[0];
 
@@ -22,7 +22,10 @@ describe("SmtpMailer", () => {
   const contract = emailContract(() => {
     const server = new FakeServer();
     return {
-      mailer: new SmtpMailer({ config: {} as StoreConfig, env: {} }, server),
+      mailer: new SmtpMailer(
+        sampleContext(smtp, { settings: { host: "smtp.example.com" } }),
+        server,
+      ),
       received: () =>
         server.mails.map(({ messageId, attachments = [], ...mail }) => ({
           ...mail,
@@ -38,13 +41,4 @@ describe("SmtpMailer", () => {
     };
   });
   for (const { name, run } of contract) it(name, run);
-});
-
-describe("smtp", () => {
-  it("needs a password only when the server has a user", () => {
-    const secretsFor = (settings: object) =>
-      smtp.secrets!(smtp.settings.parse({ host: "smtp.example.com", ...settings }));
-    expect(secretsFor({})).toEqual([]);
-    expect(secretsFor({ user: "store" })).toEqual(["SMTP_PASSWORD"]);
-  });
 });

@@ -1,12 +1,12 @@
 import {
-  type CdnContext,
+  type ContextOf,
+  defineServer,
   CdnError,
   type ContentDeliveryNetwork,
   type OutdatedPages,
-  settingsOf,
 } from "@modulerjs/config";
 import { SandboxLog } from "@modulerjs/config/sandbox";
-import { cdnSandbox } from "./index.js";
+import cdnSandbox from "./index.ts";
 
 /** Writes each purge in `cdn.jsonl`. */
 export class SandboxCdn implements ContentDeliveryNetwork {
@@ -15,9 +15,9 @@ export class SandboxCdn implements ContentDeliveryNetwork {
   failure: CdnError | null = null;
   readonly #log: SandboxLog;
 
-  /** @param context The store config. */
-  constructor({ config }: Pick<CdnContext, "config">) {
-    this.#log = new SandboxLog(settingsOf(config, cdnSandbox).folder, "cdn");
+  /** @param context Where the files go. */
+  constructor({ settings }: Pick<ContextOf<typeof cdnSandbox>, "settings">) {
+    this.#log = new SandboxLog(settings.folder, "cdn");
   }
 
   /** @inheritdoc */
@@ -27,3 +27,5 @@ export class SandboxCdn implements ContentDeliveryNetwork {
     this.purges.push(pages);
   }
 }
+
+export default defineServer(cdnSandbox, (context) => new SandboxCdn(context));

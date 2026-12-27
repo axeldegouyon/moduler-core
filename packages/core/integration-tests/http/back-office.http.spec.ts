@@ -9,6 +9,7 @@ import {
   seedStore,
   Shopper,
   signIn,
+  SECRETS,
   TEST_ENV,
 } from "./helpers";
 
@@ -41,6 +42,7 @@ medusaIntegrationTestRunner({
         "supplier-orders?queue=true",
         "supplier",
         "suppliers",
+        "suppliers/rates",
         "settings",
         `products/${product}`,
         `products/${product}/subscription`,
@@ -113,7 +115,7 @@ medusaIntegrationTestRunner({
 
     it("places a queued order by hand, then enters its tracking", async () => {
       const { sandbox } = globalThis as unknown as {
-        sandbox: import("@modulerjs/module-supplier-sandbox").SandboxSupplierAdapter;
+        sandbox: import("@modulerjs/module-supplier-sandbox/server").SandboxSupplierAdapter;
       };
       jest.spyOn(sandbox, "placeOrder").mockRejectedValue(new Error("down"));
       const order = await shopper.buy([{ sku: "SET", quantity: 1 }]);
@@ -140,10 +142,9 @@ medusaIntegrationTestRunner({
         supplier_ref: "PORTAL-1",
       });
       expect(placed.status).toBe(204);
-      const progress = await post(`supplier-orders/${pending.id}/progress`, {
+      const progress = await post(`orders/${order.id}/stage`, {
         stage: "SHIPPED",
-        carrier: "Sample Post",
-        tracking_number: "TRACK-1",
+        parcel: { carrier: "Sample Post", tracking_number: "TRACK-1" },
       });
       expect(progress.status).toBe(204);
       const [shipped] = await runtime.supply.listSupplierOrders(
@@ -320,7 +321,7 @@ medusaIntegrationTestRunner({
         (await runtime.affiliates.retrieveAffiliate(id)).payout_ready_at !== null;
       expect((await send("wrong")).status).toBe(401);
       expect(await ready()).toBe(false);
-      expect((await send(TEST_ENV.STRIPE_CONNECT_WEBHOOK_SECRET)).status).toBe(200);
+      expect((await send(SECRETS.stripe.connectWebhookSecret)).status).toBe(200);
       expect(await ready()).toBe(true);
     });
 

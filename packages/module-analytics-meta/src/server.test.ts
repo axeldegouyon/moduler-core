@@ -1,9 +1,10 @@
 // @vitest-environment node
-import type { OutboundEvent, StoreConfig } from "@modulerjs/config";
+import type { OutboundEvent } from "@modulerjs/config";
+import { sampleConfig, sampleContext } from "@modulerjs/config/testing";
 import { sampleContact, sinkContract } from "@modulerjs/analytics-testkit";
 import { describe, expect, it, vi } from "vitest";
-import { meta } from "./index.js";
-import { MetaSink } from "./server.js";
+import meta from "./index.ts";
+import { MetaSink } from "./server.ts";
 
 const event: OutboundEvent = {
   eventId: "7f3c1a52-6f0b-4f43-9f57-1a2b3c4d5e6f",
@@ -21,17 +22,9 @@ const contacts = {
 /** Send an event to a Meta that accepts it, and return the address and the body it receives. */
 async function send(over: Partial<OutboundEvent> = {}, settings: object = {}, status = 200) {
   const http = vi.fn<typeof fetch>(async () => new Response("{}", { status }));
-  const config = {
-    identity: { domain: "store.example.com" },
-    integrations: [
-      {
-        family: "analytics",
-        name: "meta",
-        settings: meta.settings.parse({ pixelId: "1", ...settings }),
-      },
-    ],
-  } as unknown as StoreConfig;
-  const context = { config, env: { META_CAPI_ACCESS_TOKEN: "token" }, contacts };
+  const account = { settings: { pixelId: "1", ...settings }, secrets: { accessToken: "token" } };
+  const config = sampleConfig({ domain: "store.example.com" });
+  const context = { ...sampleContext(meta, account, config), contacts };
   const result = await new MetaSink(context, http).send({ ...event, ...over });
   const [url, init] = http.mock.calls[0] ?? [];
   return { result, url: String(url), body: init && JSON.parse(String(init.body)), http };
@@ -93,16 +86,11 @@ describe("the contract of a sink", () => {
       bodies.push(String(init!.body));
       return new Response("{}", { status });
     };
-    const config = {
-      identity: { domain: "store.example.com" },
-      integrations: [
-        { family: "analytics", name: "meta", settings: meta.settings.parse({ pixelId: "1" }) },
-      ],
-    } as unknown as StoreConfig;
-    const env = { META_CAPI_ACCESS_TOKEN: "token" };
+    const account = { settings: { pixelId: "1" }, secrets: { accessToken: "token" } };
+    const context = sampleContext(meta, account);
     const people = { resolve: async () => sampleContact };
     return {
-      sink: new MetaSink({ config, env, contacts: people }, http as typeof fetch),
+      sink: new MetaSink({ ...context, contacts: people }, http as typeof fetch),
       received: () => bodies,
       refuse: () => {
         status = 503;

@@ -8,7 +8,7 @@ export const Page = model
     id: model.id({ prefix: "page" }).primaryKey(),
     type: model.enum(["PAGE", "LEGAL", "BLOG"]),
     status: model.enum(["DRAFT", "PUBLISHED"]).default("DRAFT"),
-    /** What the store uses it for, such as `terms`. One page at most answers to each role. */
+    /** What the store uses it for, such as `terms`. One page at most has each role. */
     role: model.text().nullable(),
     tags: model.array(),
     hero_media_id: model.text().nullable(),

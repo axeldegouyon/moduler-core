@@ -204,7 +204,7 @@ export function EmailEditor({ form }: { form: EmailForm }) {
         actions={
           <>
             <Button size="small" variant="transparent" asChild>
-              <Link to="/supplier/emails">{t("emails.back")}</Link>
+              <Link to="/content/emails">{t("emails.back")}</Link>
             </Button>
             {saved[locale]!.updated_at && (
               <ConfirmButton

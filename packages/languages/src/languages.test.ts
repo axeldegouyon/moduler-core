@@ -2,7 +2,9 @@ import {
   CAMPAIGN_NAMES,
   EMAIL_MODELS,
   EMAIL_TEMPLATES,
+  PAGE_ROLES,
   SETTINGS,
+  unknownPageSettings,
   valuesOf,
 } from "@modulerjs/config";
 import { describe, expect, it } from "vitest";
@@ -10,7 +12,8 @@ import { ADMIN_TEXTS, adminTextsFor } from "./admin.js";
 import { DOCUMENTS, documentTextsFor } from "./documents.js";
 import { copiesFor, type EmailCopies, type EmailCopy, EMAILS, PLACEHOLDER } from "./emails.js";
 import { directionOf, languageOf, type Text, translator } from "./index.js";
-import { createMessages, INTERFACES } from "./interface.js";
+import { INTERFACES, messagesFor } from "./interface.js";
+import { SAMPLE_PAGES, samplePage } from "./pages.js";
 
 /** @param text A text. @returns Its forms. */
 function formsOf(text: Text): string[] {
@@ -81,6 +84,19 @@ describe.each(Object.keys(INTERFACES))("the language %s", (language) => {
     }
   });
 
+  it("has every sample page, with the same settings as English", () => {
+    const pages = Object.entries(SAMPLE_PAGES[language]!);
+    expect(pages.map(([name]) => name).sort()).toEqual([...PAGE_ROLES, "about"].sort());
+    const settingsIn = (text: string) =>
+      [...text.matchAll(/\{\{.*?\}\}/g)].map(([all]) => all).sort();
+    for (const [name, { title, description, content }] of pages) {
+      expect(Boolean(title && description && content), name).toBe(true);
+      expect(unknownPageSettings(content), name).toEqual([]);
+      const english = samplePage(name as "about", "en")!;
+      expect(settingsIn(content), name).toEqual(settingsIn(english.content));
+    }
+  });
+
   it("has every email, with the same values as English", () => {
     const lines = linesOf(EMAILS[language]!);
     const english = linesOf(EMAILS.en!);
@@ -140,23 +156,14 @@ describe("texts", () => {
     expect(translator({ hello: "Hello {name}" }, "en")("hello")).toBe("Hello {name}");
   });
 
-  it("puts the store's texts over those of the language", () => {
-    const messages = createMessages("fr-BE", { "cart.title": "Mon sac" });
-    expect(messages["cart.title"]).toBe("Mon sac");
-    expect(messages["common.close"]).toBe("Fermer");
-    expect(createMessages("xx")["common.close"]).toBe("Close");
+  it("uses the language of a country, and English for a language Moduler does not have", () => {
+    expect(messagesFor("fr-BE")["common.close"]).toBe("Fermer");
+    expect(messagesFor("xx")["common.close"]).toBe("Close");
   });
 
   it("uses English for a language without emails or admin texts", () => {
     expect(copiesFor("xx").order_placed).toBe(EMAILS.en!.order_placed);
     expect(adminTextsFor("xx")).toBe(ADMIN_TEXTS.en);
-  });
-
-  it("puts a store's own email over the default one", () => {
-    const own = { subject: "Merci", text: ["Merci"] };
-    const copies = copiesFor("fr-BE", { fr: { order_placed: own } });
-    expect(copies.order_placed).toBe(own);
-    expect(copies.order_shipped).toBe(EMAILS.fr!.order_shipped);
   });
 
   it("knows the language and the direction of a locale", () => {

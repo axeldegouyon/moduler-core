@@ -9,23 +9,9 @@ import {
 } from "@modulerjs/config";
 import type { EmailContent, EmailLayout } from "@modulerjs/config/email";
 import { directionOf } from "@modulerjs/languages";
-import {
-  copiesFor,
-  type CustomEmailCopies,
-  type EmailCopy,
-  PLACEHOLDER,
-} from "@modulerjs/languages/emails";
+import { copiesFor, type EmailCopy, PLACEHOLDER } from "@modulerjs/languages/emails";
 import type { EmailWords } from "../../modules/emails/service";
 import { mapText, parseText, plainText } from "./email-text";
-import { plainLayout } from "./plain-layout";
-
-/** How the store's emails look and what they say, before anyone changes them in the admin. */
-export interface EmailOptions {
-  /** The design, usually from the theme of the store. */
-  layout?: EmailLayout;
-  /** Default words of the store's own, by language. */
-  copies?: CustomEmailCopies;
-}
 
 /** An email to write. */
 export interface EmailRequest {
@@ -63,15 +49,11 @@ const LINE_BREAKS = /\s+/g;
 
 /** Writes the transactional emails, in the design of the store. */
 export class EmailComposer {
-  readonly #layout: EmailLayout;
-
-  /** @param config The store config. @param options The design and the default words. */
+  /** @param config The store config. @param layout The design, which the theme gives. */
   constructor(
     private readonly config: Pick<StoreConfig, "identity">,
-    private readonly options: EmailOptions = {},
-  ) {
-    this.#layout = options.layout ?? plainLayout;
-  }
+    private readonly layout: EmailLayout,
+  ) {}
 
   /**
    * Get the words of an email before an operator changes them.
@@ -81,11 +63,9 @@ export class EmailComposer {
    * @returns The words, as the editor shows them.
    */
   defaultWords(template: EmailTemplate, locale: string): EmailWords {
-    const { subject, text, action } = copiesFor(locale, this.options.copies)[template] as EmailCopy;
+    const { subject, text, action } = copiesFor(locale)[template] as EmailCopy;
     const { link } = EMAIL_MODELS[template];
-    const usual = copiesFor(locale)[template] as EmailCopy;
-    // The button carries what the reader must do, so an email never loses it.
-    return { subject, body: text.join("\n\n"), action: link ? (action ?? usual.action!) : null };
+    return { subject, body: text.join("\n\n"), action: link ? action! : null };
   }
 
   /**
@@ -117,7 +97,7 @@ export class EmailComposer {
       legalLinks: withdrawalUrl
         ? [
             {
-              label: copiesFor(locale, this.options.copies).labels.withdraw,
+              label: copiesFor(locale).labels.withdraw,
               url: withdrawalUrl,
             },
           ]
@@ -132,7 +112,7 @@ export class EmailComposer {
     const answerTo = replyTo && data[replyTo];
     return {
       subject: content.subject,
-      html: this.#layout(content).toString(),
+      html: this.layout(content).toString(),
       text: plainVersion(content),
       replyTo: typeof answerTo === "string" && answerTo ? answerTo : identity.supportEmail,
     };

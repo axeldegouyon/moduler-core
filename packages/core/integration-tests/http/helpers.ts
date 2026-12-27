@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { MedusaContainer } from "@medusajs/framework/types";
+import type { FirstModule, StoreAnswers } from "../../src/services/store/setup";
 
 export const APP = path.resolve(__dirname, "../app");
 
@@ -10,15 +11,54 @@ export const TEST_ENV = {
   COOKIE_SECRET: "test-cookie-secret",
   MODULER_SIGNING_SECRET: "test-signing-secret",
   MODULER_ENCRYPTION_KEY: "test-encryption-key",
-  STRIPE_API_KEY: "sk_test_sample",
-  STRIPE_WEBHOOK_SECRET: "whsec_sample",
-  STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_connect_sample",
-  PAYPAL_CLIENT_SECRET: "paypal-secret",
-  PAYPAL_WEBHOOK_ID: "WH-1",
-  PAYPAL_PAYOUTS_WEBHOOK_ID: "WH-2",
   ADMIN_URL: "http://localhost:9000",
-  /** High, because every request of a test comes from one address. */
-  TEST_RATE_LIMIT: "1000",
+  STORE_DOMAIN: "localhost:8000",
+};
+
+/** The accounts of the test application at its payment services. */
+export const SECRETS = {
+  stripe: {
+    secretKey: "sk_test_sample",
+    webhookSecret: "whsec_sample",
+    connectWebhookSecret: "whsec_connect_sample",
+  },
+  paypal: { clientSecret: "paypal-secret" },
+};
+
+/** The modules that the sample store turns on. */
+export const MODULES: FirstModule[] = [
+  { family: "supplier", name: "sandbox" },
+  { family: "payment", name: "system" },
+  {
+    family: "payment",
+    name: "stripe",
+    settings: { publishableKey: "pk_test_sample" },
+    secrets: SECRETS.stripe,
+  },
+  {
+    family: "payment",
+    name: "paypal",
+    settings: {
+      clientId: "sample-client",
+      environment: "sandbox",
+      webhookId: "WH-1",
+      payoutsWebhookId: "WH-2",
+    },
+    secrets: SECRETS.paypal,
+  },
+];
+
+const region = { currency: "eur", defaultLocale: "fr" };
+/** A store in two countries, each with its region. */
+export const SETUP = {
+  theme: "linen",
+  defaultRegion: "fr",
+  defaultLocale: "en",
+  locales: ["en", "fr"],
+  regions: [
+    { ...region, id: "fr", name: "France", countries: ["fr"], vatRates: { fr: 20 } },
+    { ...region, id: "be", name: "Belgium", countries: ["be"], vatRates: { be: 21 } },
+  ],
 };
 
 /** Everything loads from the built plugin, as in a store. */
@@ -32,8 +72,12 @@ const imports = () =>
   built<typeof import("../../src/services/store/import")>("services/store/import");
 
 /** Prepare a store and fill it with a catalog. */
-export async function seedStore(container: MedusaContainer, catalog: unknown) {
-  const { publishableKey } = await setupStore(container);
+export async function seedStore(
+  container: MedusaContainer,
+  catalog: unknown,
+  answers: StoreAnswers = {},
+) {
+  const { publishableKey } = await setupStore(container, answers);
   return { publishableKey, ...(await imports().importCatalog(container, catalog)) };
 }
 
@@ -44,6 +88,9 @@ export const SETTINGS = {
   "shipping.freeOver": { eur: 100 },
   "shipping.packagingAllowanceG": 100,
   "affiliates.payouts.minimumAmount": 1,
+  "affiliates.payouts.providers": ["PAYPAL", "STRIPE"],
+  /** High, because every request of a test comes from one address. */
+  "security.requestsPerMinute": 1000,
   "subscriptions.discountPercent": 10,
   "lifecycle.couponTemplates.cartAbandoned": "COMEBACK",
   "retention.orders.automatic": true,
@@ -51,10 +98,10 @@ export const SETTINGS = {
   "flags.subscriptions": true,
   "flags.oneClickBuy": true,
 };
-export const setupStore = (container: MedusaContainer, answers: object = SETTINGS) =>
+export const setupStore = (container: MedusaContainer, answers: StoreAnswers = {}) =>
   built<typeof import("../../src/services/store/setup")>("services/store/setup").setupStore(
     container,
-    answers as Record<string, unknown>,
+    { settings: SETTINGS, setup: SETUP, modules: MODULES, ...answers },
   );
 export const importCatalogFile: typeof import("../../src/services/store/import").importCatalogFile =
   (...args) => imports().importCatalogFile(...args);
@@ -217,9 +264,13 @@ export class Shopper {
     return this.post(`/store/carts/${cartId}/complete`);
   }
 
-  async buy(items: { sku: string; quantity: number }[], options?: Parameters<Shopper["cart"]>[1]) {
-    const cart = await this.cart(items, options);
-    await this.ship(cart.id);
+  async buy(
+    items: { sku: string; quantity: number }[],
+    options: Parameters<Shopper["cart"]>[1] & { method?: string } = {},
+  ) {
+    const { method, ...about } = options;
+    const cart = await this.cart(items, about);
+    await this.ship(cart.id, method);
     const { data } = await this.pay(cart.id);
     return data.order as { id: string; display_id: number; total: number };
   }

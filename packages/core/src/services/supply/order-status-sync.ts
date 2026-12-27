@@ -1,10 +1,17 @@
-import { type FulfilmentStage, SupplierError, type SupplierOrderSnapshot } from "@modulerjs/config";
+import {
+  type FulfilmentStage,
+  SupplierError,
+  type SupplierOrderSnapshot,
+  type Tracking,
+} from "@modulerjs/config";
 import type SupplyModuleService from "../../modules/supply/service";
-import type { StageSource } from "../../modules/supply/types";
+import type { SnapshotOutcome, StageSource } from "../../modules/supply/types";
 import type { OperatorAlerts } from "../alerts/operator-alerts";
 import { stableUuid } from "../../lib/subject";
 import { stageEventId } from "../events/event-ids";
 import type { EventPublisher } from "../events/event-publisher";
+import type { OrderLock } from "../orders/order-lock";
+import type { OrderRouting } from "./order-routing";
 import type { PaidOrderReader } from "./paid-order";
 import type { Suppliers } from "./suppliers";
 
@@ -14,13 +21,15 @@ interface Dependencies {
   orders: PaidOrderReader;
   events: Pick<EventPublisher, "publish">;
   alerts: Pick<OperatorAlerts, "raise">;
+  routing: Pick<OrderRouting, "ensure">;
+  lock: Pick<OrderLock, "run">;
   /** Runs before a stage is saved, and again if saving fails, so it must be safe to repeat. */
   onStage?: (orderId: string, stage: FulfilmentStage, occurredAt: Date) => Promise<void>;
   /** Runs after a stage is saved. A failure raises an alert and changes nothing else. */
   afterStage?: (orderId: string, stage: FulfilmentStage) => Promise<void>;
 }
 
-/** Keeps order stages in step with the supplier. */
+/** Keeps order stages in step with the supplier, and with what the operators say. */
 export class OrderStatusSync {
   /** @param deps The services the sync relies on. */
   constructor(private readonly deps: Dependencies) {}
@@ -70,18 +79,29 @@ export class OrderStatusSync {
   }
 
   /**
-   * Apply what an operator read in the supplier's portal.
+   * Set the stage of an order, whatever it is now and whoever has the order. Its customer gets
+   * the usual email. Nobody is refunded, and a supplier who has the order is not told.
    *
-   * @param supplierOrderId The supplier order.
-   * @param snapshot The state entered.
-   * @param operatorId Who entered it.
+   * @param orderId The order.
+   * @param change The stage, and a parcel to add.
+   * @param operatorId Who sets it.
+   * @throws {MedusaError} If the order does not exist.
    */
-  async onOperatorUpdate(
-    supplierOrderId: string,
-    snapshot: SupplierOrderSnapshot,
+  async setByHand(
+    orderId: string,
+    change: { stage: FulfilmentStage; parcel?: Tracking },
     operatorId: string,
   ): Promise<void> {
-    await this.apply(supplierOrderId, snapshot, "operator", operatorId);
+    const { supply, routing, lock } = this.deps;
+    // The same lock as routing: an order is never sent while somebody takes it over.
+    const outcome = await lock.run(orderId, async () => {
+      const { id } = await routing.ensure(orderId);
+      return supply.setStage(
+        { supplierOrderId: id, ...change, source: "operator", operatorId },
+        (saved) => this.announce(saved),
+      );
+    });
+    await this.follow(outcome);
   }
 
   /**
@@ -111,19 +131,27 @@ export class OrderStatusSync {
    * @param supplierOrderId The supplier order.
    * @param snapshot The new state.
    * @param source Where it comes from.
-   * @param operatorId Who entered it, when by hand.
    */
   private async apply(
     supplierOrderId: string,
     snapshot: SupplierOrderSnapshot,
     source: StageSource,
-    operatorId?: string,
   ): Promise<void> {
-    const { supply, orders, alerts, afterStage } = this.deps;
-    const outcome = await supply.applyOrderSnapshot(
-      { supplierOrderId, snapshot, source, operatorId },
-      ({ orderId, stage }) => this.announce(orderId, stage, snapshot.occurredAt ?? new Date()),
+    const outcome = await this.deps.supply.applyOrderSnapshot(
+      { supplierOrderId, snapshot, source },
+      (saved) => this.announce(saved),
     );
+    await this.follow(outcome, snapshot.holdReason);
+  }
+
+  /**
+   * Do what follows a change that is saved.
+   *
+   * @param outcome What changed.
+   * @param holdReason Why the supplier stopped, if it did.
+   */
+  private async follow(outcome: SnapshotOutcome, holdReason?: string): Promise<void> {
+    const { orders, alerts, afterStage } = this.deps;
     if (!outcome.stage && !outcome.holdStarted) return;
     const order = await orders.read(outcome.orderId);
     if (!order) return;
@@ -131,7 +159,7 @@ export class OrderStatusSync {
     if (outcome.holdStarted) {
       await alerts.raise("orderOnHold", {
         number: order.number,
-        reason: snapshot.holdReason ?? "–",
+        reason: holdReason ?? "–",
       });
     }
     if (!outcome.stage) return;
@@ -149,15 +177,10 @@ export class OrderStatusSync {
   /**
    * Publish a stage. Its events have fixed ids, so repeating it publishes them once.
    *
-   * @param orderId The order.
-   * @param stage The stage reached, if any.
-   * @param occurredAt When.
+   * @param outcome What changed: the order, the stage it reaches, if any, and when.
    */
-  private async announce(
-    orderId: string,
-    stage: FulfilmentStage | null,
-    occurredAt: Date,
-  ): Promise<void> {
+  private async announce(outcome: SnapshotOutcome): Promise<void> {
+    const { orderId, stage, timesBefore, occurredAt } = outcome;
     const { orders, events, onStage } = this.deps;
     const order = stage && (await orders.read(orderId));
     if (!order) return;
@@ -166,7 +189,7 @@ export class OrderStatusSync {
     await events.publish({
       ...about,
       name: "order.stage_changed",
-      eventId: stageEventId(order.id, stage),
+      eventId: stageEventId(order.id, stage, timesBefore),
       properties: { ...reference, stage },
     });
     if (stage === "SHIPPED") {

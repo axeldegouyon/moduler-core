@@ -2,13 +2,13 @@
   "name": "moduler",
   "version": "0.0.0",
   "private": true,
-  "description": "Moduler packages: a Medusa plugin and a storefront kit to open EU stores from config and content.",
+  "description": "Moduler packages: a Medusa plugin and a storefront package to open EU stores from config and content.",
   "type": "module",
   "workspaces": [
     "packages/config",
     "packages/languages",
     "packages/module-*",
-    "packages/storefront-kit",
+    "packages/storefront",
     "packages/core",
     "packages/*-testkit",
     "packages/*"

@@ -1,5 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { PAGE_ROLES } from "@modulerjs/config";
+import { editedLocales, PAGE_ROLES } from "@modulerjs/config";
 import { z } from "zod";
 import { actorId, parseInput } from "../../../../lib/http";
 import { getRuntime } from "../../../../runtime";
@@ -15,7 +15,7 @@ const listSchema = z.object({
 /** List the pages, the last changed first. */
 export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   const { text, outcome, limit, offset } = parseInput(listSchema, req.query);
-  const { pageStore, config } = await getRuntime(req.scope);
+  const { pageStore, pages: library, config } = await getRuntime(req.scope);
   const [pages, count] = await pageStore.listAndCountPages(
     { ...(outcome && { type: outcome }), ...(text && { q: text }) } as never,
     { relations: ["texts"], order: { updated_at: "DESC" }, take: limit, skip: offset },
@@ -31,8 +31,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
       locales: texts.map(({ locale }) => locale).sort(),
     })),
     count,
-    locales: config.locales,
+    locales: editedLocales(config),
     roles: PAGE_ROLES,
+    missing: await library.missing(),
   });
 }
 

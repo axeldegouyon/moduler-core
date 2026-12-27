@@ -1,9 +1,9 @@
 @startuml class-diagram
 ' Moduler: class diagram
-' Architecture: services of a Medusa plugin around module services and ports, plus a Next.js storefront kit.
+' Architecture: services of a Medusa plugin around module services and ports, plus a Next.js storefront package.
 ' Reading order, left to right: clients -> store repo -> presentation -> application -> domain <- infrastructure.
 ' Arrows to EventPublisher, OrderReader, OperatorAlerts, SignedLinks and Medusa's modules are omitted: most services use them.
-' Methods marked <<job>> are called by a thin scheduled job. runtime.ts builds every service once, from the store config.
+' Methods marked <<job>> are called by a thin scheduled job. runtime.ts builds every service once, from the environment and the database.
 
 left to right direction
 skinparam linetype polyline
@@ -36,27 +36,38 @@ package "Clients  (outside the server)" as CL #FFF3E0 {
   class PaymentSystem <<Stripe, PayPal, webhooks>>
 }
 
-package "Store repo  (per brand: the only place a brand appears)" as S #F3E5F5 {
-  class StoreConfig <<store/store.config.ts>> {
-    +id / regions / locales
-    +security / cache
+package "Store repo  (per brand)" as S #F3E5F5 {
+  class StoreViews <<Next.js pages>>
+  class StoreThemes <<themes/<name>: design, words, emails>>
+  class StoreModules <<modules/<family>-<name>>> {
+    +index.ts: ModuleDefinition
+    +server.ts: ModuleServer
+    +browser.ts: trackers or payment component
   }
-  class StoreViews <<Next.js pages, theme>>
-  class MdxPages <<store/content>>
-  class CatalogFile <<store/catalog.json>>
-  class Environment <<.env: secrets, services, addresses>>
-  class SupplierConnectors <<apps/backend/src/suppliers.ts>>
-  class IntegrationAdapters <<apps/backend/src/integrations.ts>>
-  class StoreTrackers <<apps/storefront/src/lib/trackers.ts>>
+  class PackageList <<moduler.json: versions, fingerprints>>
+  class CatalogFile <<catalog in JSON>>
+  class Environment <<.env: database, Redis, addresses, security keys>>
+}
+
+package "Server of the store  (@modulerjs/cli, outside of the containers)" as SV #ECEFF1 {
+  class Store <<deploy, update, backup, restore>> {
+    +install(action, name)
+  }
+  class Packages <<versions of themes and modules>> {
+    +add(name) / update(name) / list() / catalog()
+  }
+  class InstallerProgram <<moduler installer>> {
+    +beat() / work()
+  }
 }
 
 package "Presentation   TB1: untrusted input" as P #E3F2FD {
-  package "Storefront kit, in the browser  (@modulerjs/storefront-kit)" as K #F5FAFF {
+  package "Storefront package, in the browser  (@modulerjs/storefront)" as K #F5FAFF {
     class StoreProvider <<React context: useStore, useCart>> {
       +t(key) / money(amount) / href(path)
       +add(variant) / change(item) / applyCode(code)
     }
-    class Checkout <<payment renderers: Stripe, PayPal, store's own>>
+    class Checkout <<shows the component of each payment module>>
     class Components <<unstyled>> {
       +VariantPicker, VolumeTiers, AddToCart, StickyBuyBar
       +TrustBar, DeliveryEstimate, BundleUpsell, PhotoStrip
@@ -76,7 +87,7 @@ package "Presentation   TB1: untrusted input" as P #E3F2FD {
     class Tracking <<track(), TrackingScripts>> {
       +track(name, properties)
     }
-    interface Tracker <<Strategy, @modulerjs/config/browser, chosen by analytics.adapterKeys>> {
+    interface Tracker <<Strategy, @modulerjs/config/browser, of the modules in use>> {
       +purposes: ConsentPurpose [0..*]
       +start(choice) / track(event)
     }
@@ -84,9 +95,8 @@ package "Presentation   TB1: untrusted input" as P #E3F2FD {
     class MetaPixel <<@modulerjs/module-analytics-meta>>
     class GoogleTag <<@modulerjs/module-analytics-google-tag>>
     class BackendTracker <<Adapter, events to the outbox>>
-    class StoreTracker <<Adapter of the store>>
   }
-  package "Storefront kit, on the server  (@modulerjs/storefront-kit/server)" as KS #F5FAFF {
+  package "Storefront package, on the server  (@modulerjs/storefront/server)" as KS #F5FAFF {
     class StoreApi <<handler of /api/store>> {
       +handle(request): Response
     }
@@ -105,26 +115,18 @@ package "Presentation   TB1: untrusted input" as P #E3F2FD {
     class EdgeCache <<queue, one request at a time>> {
       +purge(handles)
     }
-    interface ContentDeliveryNetwork <<Port, Strategy, chosen by cdn.adapterKey>> {
-      +purge(pages)
+    class ThemeFiles <<themes of the build>> {
+      +choose(name) / stylesheet(name)
     }
-    class CloudflareCdn <<@modulerjs/module-cdn-cloudflare>>
-    class FastlyCdn <<@modulerjs/module-cdn-fastly>>
-    class CloudFrontCdn <<@modulerjs/module-cdn-cloudfront>>
-    class SandboxCdn <<@modulerjs/module-cdn-sandbox>>
-    class StoreCdn <<Adapter of the store>>
-    class LiveConfig <<config and settings of now>> {
+    class LiveConfig <<settings, setup and modules of now>> {
       +read(): StorefrontConfig
     }
     class Backend <<HTTP client, publishable key, last answers>> {
       +call(path, request)
     }
-    class PageLibrary <<pages of the admin, then the files>> {
+    class PageLibrary <<pages of the admin>> {
       +list(locale) / find(locale, path)
       +withRole(locale, role) / policyVersion(locale)
-    }
-    class PageList <<MDX files>> {
-      +list(locale) / check()
     }
     class Redirects <<used by the proxy>> {
       +find(pathname): Address [0..1]
@@ -136,10 +138,11 @@ package "Presentation   TB1: untrusted input" as P #E3F2FD {
     class Views <<homeView, productView, contentView, ...>>
   }
   package "Admin extensions  (operators)" as AD #F5FAFF {
-    class OperatorPages <<accounts, sign-ins, activity log>>
-    class ContentPages <<pages and editor, media library>>
-    class SupplierPages <<queue, claims, rates, catalog, suppliers>>
-    class BusinessPages <<affiliates, coupons, subscriptions, reviews, economics, invoices, disputes, webhooks, settings>>
+    class OrderPagesOfAdmin <<to ship, disputes, invoices, subscriptions>>
+    class ContentPages <<pages, shop texts, emails, media library>>
+    class MarketingPages <<reviews, affiliates, single-use codes>>
+    class ResultPages <<margins and profit>>
+    class ConfigurationPages <<store settings, shipping and suppliers, regions and theme, modules, accounts, webhooks, activity log>>
     class Widgets <<order: supplier, withdrawals; dispute; product and category: safety, claims, subscription, search engines>>
   }
   class MedusaApi <<Medusa routes>>
@@ -163,6 +166,25 @@ package "Application  (@modulerjs/core: services, called by routes, jobs, subscr
       +recordChange(entry) / recordSignIn(entry)
       +findChanges(search) / findSignIns(search)
       +purge(before)
+    }
+  }
+  package "Modules, themes and setup" as AM #F4FBF4 {
+    class ModuleRegistry <<Factory>> {
+      +list(family) / find(family, name)
+      +config(state): StoreConfig
+    }
+    class ModulesDesk {
+      +list() / save(family, name, input, operatorId)
+      +prepare(family, name)
+    }
+    class SetupDesk <<regions, languages, theme>> {
+      +read() / save(setup, operatorId)
+    }
+    class ShopDesk <<texts and pictures of the theme>> {
+      +read() / save(changes, operatorId)
+    }
+    class InstallerRequests <<files in a shared folder>> {
+      +view() / ask(request)
     }
   }
   package "Invoices and disputes" as AI #F4FBF4 {
@@ -201,6 +223,7 @@ package "Application  (@modulerjs/core: services, called by routes, jobs, subscr
       +route(orderId)
       +retryPending() / alertStuck() <<job>>
       +markPlacedByHand(id, ref, operatorId)
+      +ensure(orderId)
     }
     class OrderStatusSync {
       +onSupplierUpdate(ref)
@@ -235,11 +258,15 @@ package "Application  (@modulerjs/core: services, called by routes, jobs, subscr
     }
     class Suppliers {
       +active() / ofOrder(supplierOrderId)
+      +own() / isExternal()
       +gateway(supplier): SupplierGateway
     }
     class SupplierDesk {
       +list() / create(input) / update(id, input)
       +activate(id)
+    }
+    class OwnDelivery <<orders without an external supplier>> {
+      +partsOf(order) / copyCosts(supplierId)
     }
     class CatalogSync {
       +run() / checkMargins() <<job>>
@@ -393,6 +420,7 @@ package "Domain" as D #FFF8E1 {
       PENDING
       SUBMITTED
       IN_MANUAL_QUEUE
+      BY_HAND
       CANCELLED
     }
     enum FulfilmentStage {
@@ -457,8 +485,13 @@ package "Domain" as D #FFF8E1 {
       +processWebhookOnce(source, eventId, process)
     }
     class SettingsModuleService {
-      +current() / latest(): StoreSettings
-      +fill(base, answers) / change(base, changes, operatorId)
+      +current() / latest(): StoreState
+      +open(first) / fill(base, answers)
+      +change(base, changes, operatorId)
+      +saveSetup(setup, operatorId) / saveModule(row)
+    }
+    class ShopModuleService {
+      +change(input)
     }
     class ProductInfoModuleService {
       +saveSafetyInfo(productId, info, operatorId)
@@ -493,6 +526,9 @@ package "Domain" as D #FFF8E1 {
       +createReturn(ref, items)
       +fetchCatalog() / listShippingMethods() / fetchShippingRates()
       +verifyCallback(rawBody, headers): Callback [0..1]
+    }
+    interface ContentDeliveryNetwork <<Strategy, @modulerjs/config>> {
+      +purge(pages)
     }
     class StatusMap <<@modulerjs/config>> {
       +translate(supplierStatus): stage or HOLD
@@ -535,36 +571,36 @@ package "Infrastructure  (adapters; secrets from env)" as I #ECEFF1 {
       +forKey(adapterKey): SupplierGateway
     }
     class SupplierFulfillmentProvider <<Medusa fulfillment provider>>
-    class ApiSupplierAdapter <<one package per supplier>>
-    class ManualSupplierAdapter <<fallback queue>>
+    class ApiSupplierAdapter <<one module per supplier>>
+    class ManualSupplierAdapter <<By hand, and the store itself>>
     class SandboxSupplierAdapter <<@modulerjs/module-supplier-sandbox>>
   }
   package "Events and marketing   TB3: consent-gated" as EV #FFF3E0 {
     class ConsentGuardSink <<Decorator, wraps Meta and MARKETING endpoints>>
-    class Integrations <<Factory, integrations.ts>> {
-      +createMailer(context, adapters) / createMarketing(context, adapters)
-      +createEventSinks(context, adapters)
-    }
     class MarketingSink <<Adapter, events to the marketing tool>>
     class OrderEmailSink <<Adapter, emails about orders>>
     class MetaSink <<@modulerjs/module-analytics-meta>>
     class OutgoingWebhookSink <<Adapter, HMAC-signed, one per endpoint>>
-    class StoreSink <<Adapter of the store>>
     class MailerNotificationProvider <<Medusa notification provider>>
     class SmtpMailer <<@modulerjs/module-email-smtp>>
     class SandboxMailer <<@modulerjs/module-email-sandbox>>
-    class StoreMailer <<Adapter of the store>>
     class DittofeedMarketing <<@modulerjs/module-marketing-dittofeed>>
-    class StoreMarketing <<Adapter of the store>>
     class SandboxMarketing <<@modulerjs/module-marketing-sandbox>>
     class SandboxSink <<@modulerjs/module-analytics-sandbox>>
     class DittofeedClient <<HTTP client>>
   }
+  package "Page delivery" as CDN #FFF3E0 {
+    class CloudflareCdn <<@modulerjs/module-cdn-cloudflare>>
+    class FastlyCdn <<@modulerjs/module-cdn-fastly>>
+    class CloudFrontCdn <<@modulerjs/module-cdn-cloudfront>>
+    class SandboxCdn <<@modulerjs/module-cdn-sandbox>>
+  }
   package "Payments   TB4: Stripe, PayPal" as PAY #FFF3E0 {
-    class MedusaStripeProvider <<Medusa payment provider>>
+    class ModulePaymentProvider <<Proxy, reads the account at each use>>
+    class StripeProvider <<Medusa's, in @modulerjs/module-payment-stripe>>
     class PayPalProviderService <<Medusa payment provider, @modulerjs/module-payment-paypal>>
     class SandboxPaymentProvider <<@modulerjs/module-payment-sandbox>>
-    class OtherPaymentProvider <<one package per provider, per store>>
+    class OtherPaymentProvider <<one module per provider>>
     class PayPalPayoutsGateway <<Adapter>>
     class StripeDisputes <<Adapter>>
     class PayPalDisputes <<Adapter>>
@@ -594,19 +630,26 @@ StoreViews ..> AccountPages
 StoreViews ..> Checkout
 StoreViews ..> Catalog
 StoreViews ..> Views : load the data
-StoreViews ..> Theme : draw it
+StoreViews ..> ThemeFiles : draw it
+ThemeFiles --> Theme
+ThemeFiles --> LiveConfig
 Theme ..> Components
 Views --> Catalog
 Views --> PageLibrary
-PageLibrary --> PageList
 PageLibrary --> Backend
-MdxPages <.. PageList
 CatalogFile <.. CatalogImport
-StoreConfig <.. StoreSetup
-Environment <.. StoreConfig
-SupplierConnectors <.. SupplierGatewayRegistry
-IntegrationAdapters <.. Integrations
-StoreTrackers <.. Tracking
+StoreModules <.. ModuleRegistry
+StoreModules <.. Tracking
+StoreModules <.. Checkout
+StoreThemes <.. ThemeFiles
+StoreThemes <.. EmailLayout
+Packages --> PackageList
+Packages --> StoreModules : copies
+Packages --> StoreThemes : copies
+Store --> Packages
+Store --> Environment
+InstallerProgram --> Store
+InstallerProgram ..> InstallerRequests : reads
 
 ' Presentation
 Components ..> StoreProvider
@@ -622,7 +665,6 @@ Tracker <|.. UmamiTracker
 Tracker <|.. MetaPixel
 Tracker <|.. GoogleTag
 Tracker <|.. BackendTracker
-Tracker <|.. StoreTracker
 AccountPages ..> ConsentManager : referral
 StoreApi --> CookieJar
 StoreApi --> Backend
@@ -632,12 +674,7 @@ StoreApi --> LiveConfig
 StoreApi --> Catalog : stock of now
 StoreApi --> PageWarmer
 StoreApi --> EdgeCache
-EdgeCache --> ContentDeliveryNetwork
-ContentDeliveryNetwork <|.. CloudflareCdn
-ContentDeliveryNetwork <|.. FastlyCdn
-ContentDeliveryNetwork <|.. CloudFrontCdn
-ContentDeliveryNetwork <|.. SandboxCdn
-ContentDeliveryNetwork <|.. StoreCdn
+EdgeCache ..> StoreRoutes : pages to forget
 PageWarmer --> Catalog
 LiveConfig --> Backend : settings
 Backend ..> MedusaApi
@@ -663,6 +700,8 @@ AdminRoutes --> UnitEconomics
 AdminRoutes --> AA
 AdminRoutes --> AI
 AdminRoutes --> AG
+AdminRoutes --> AM
+StoreRoutes --> ContentDeliveryNetwork
 StoreRoutes --> AG
 HookRoutes --> Disputes
 AdminRoutes --> WebhookEndpoints
@@ -690,6 +729,15 @@ OrderStatusSync --> Suppliers
 SettingsDesk --> SettingsModuleService
 SettingsDesk --> StorefrontCache
 Pages --> StorefrontCache
+ModulesDesk --> ModuleRegistry
+ModulesDesk --> StorefrontCache
+SetupDesk --> StoreSetup
+SetupDesk --> StorefrontCache
+ShopDesk --> MediaLibrary
+ShopDesk --> StorefrontCache
+SupplierGatewayRegistry --> ModuleRegistry
+SinkRegistry --> ModuleRegistry
+OrderRouting --> OwnDelivery
 StorefrontCache ..> StoreApi : what changed
 CatalogSync --> UnitEconomics
 SupplierProducts --> CatalogSync
@@ -722,6 +770,9 @@ Disputes --> DisputesModuleService
 Disputes --> DisputeProvider
 Disputes --> AffiliatesModuleService
 Pages --> PagesModuleService
+ModulesDesk --> SettingsModuleService
+SetupDesk --> SettingsModuleService
+ShopDesk --> ShopModuleService
 EmailDesk --> EmailsModuleService
 EmailDesk --> EmailComposer
 EmailDesk --> Emails
@@ -769,7 +820,6 @@ SupplierGateway <........ SupplierGatewayRegistry : builds
 ShippingQuoteService <........ SupplierFulfillmentProvider : prices
 EventSink <|........ ConsentGuardSink
 EventSink <|........ MarketingSink
-EventSink <|........ StoreSink
 EventSink <|........ SandboxSink
 EventSink <|........ OrderEmailSink
 EventSink <|........ MetaSink
@@ -778,18 +828,18 @@ ConsentChecker <|.. EventsModuleService
 ContactResolver <|.. ContactDirectory
 MarketingGateway <|........ DittofeedMarketing
 MarketingGateway <|........ SandboxMarketing
-MarketingGateway <|........ StoreMarketing
 TransactionalMailer <|........ SmtpMailer
 TransactionalMailer <|........ SandboxMailer
-TransactionalMailer <|........ StoreMailer
 MarketingSink ..> MarketingGateway
 OrderEmailSink ..> TransactionalMailer
 MailerNotificationProvider ..> TransactionalMailer
 MailerNotificationProvider ..> EmailComposer
 MailerNotificationProvider ..> EmailsModuleService
 DittofeedMarketing ..> DittofeedClient
-Integrations ..> SmtpMailer : builds
-Integrations ..> DittofeedMarketing : builds
+ContentDeliveryNetwork <|........ CloudflareCdn
+ContentDeliveryNetwork <|........ FastlyCdn
+ContentDeliveryNetwork <|........ CloudFrontCdn
+ContentDeliveryNetwork <|........ SandboxCdn
 Emails ........> MailerNotificationProvider : through Medusa
 DisputeProvider <|........ StripeDisputes
 DisputeProvider <|........ PayPalDisputes
@@ -797,17 +847,19 @@ AffiliatePayoutGateway <|........ PayPalPayoutsGateway
 AffiliatePayoutGateway <|........ StripeConnectGateway
 PayPalPayoutsGateway ..> PayPalClient
 PayPalProviderService ..> PayPalClient
-MedusaModules ..> MedusaStripeProvider
-MedusaModules ..> PayPalProviderService
-MedusaModules ..> SandboxPaymentProvider
-MedusaModules ..> OtherPaymentProvider
+MedusaModules ..> ModulePaymentProvider
+ModulePaymentProvider ..> ModuleRegistry : account of now
+ModulePaymentProvider ..> StripeProvider
+ModulePaymentProvider ..> PayPalProviderService
+ModulePaymentProvider ..> SandboxPaymentProvider
+ModulePaymentProvider ..> OtherPaymentProvider
 DM ........> Tables
 
 legend right
   <b>Color</b>
   <back:#FFF3E0><color:#FFF3E0>MMMM</color></back> Outside the server, or data crossing a trust boundary
-  <back:#F3E5F5><color:#F3E5F5>MMMM</color></back> Store repo: config, catalog, pages, views; the only place a brand and adapter choices appear
-  <back:#E3F2FD><color:#E3F2FD>MMMM</color></back> Presentation: storefront kit, admin extensions, API routes
+  <back:#F3E5F5><color:#F3E5F5>MMMM</color></back> Store repo: views, themes, modules; the only place a brand appears
+  <back:#E3F2FD><color:#E3F2FD>MMMM</color></back> Presentation: storefront package, admin extensions, API routes
   <back:#E8F5E9><color:#E8F5E9>MMMM</color></back> Application: services called by routes, jobs and subscribers; depend on ports and module services through their constructor
   <back:#FFF8E1><color:#FFF8E1>MMMM</color></back> Domain: tables, rules and ports; depends on no third party
   <back:#ECEFF1><color:#ECEFF1>MMMM</color></back> Infrastructure: adapters implementing the ports, Medusa modules

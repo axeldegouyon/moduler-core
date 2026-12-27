@@ -13,14 +13,14 @@ npm ci
 npm run setup      # writes .env, with random secrets
 npm run services   # starts PostgreSQL in Docker
 npm run migrate
-npm run configure  # settings, supplier, regions, languages, public key
+npm run configure  # settings, regions, languages, drafts of the pages, public key
 npx @modulerjs/store-testkit samples   # optional: sample products, only in an empty store
 npm run dev
 ```
 
-The storefront is on <http://localhost:3000> and the admin on <http://localhost:9000/app>. Orders are placed without money and sent to a simulated supplier.
+The storefront is on <http://localhost:3000> and the admin on <http://localhost:9000/app>. Orders are placed without money.
 
-Each service has a [sandbox](integrations.md#sandboxes) for development. With `STORE_EMAIL_ADAPTER_KEY=sandbox`, the emails of the store are pages in `apps/backend/.sandbox/emails`.
+Each service has a [sandbox](modules.md#sandboxes) for development, which you turn on in the admin, under **Configuration**, **Modules**. With the one of the emails, those of the store are pages in `apps/backend/.sandbox/emails`.
 
 Create your account, then set up a second factor in your profile: the admin stays closed without one.
 
@@ -32,24 +32,24 @@ It makes you an owner. Do not use `medusa user`: its accounts have no role, and 
 
 ## 2. Make it yours
 
+Everything is in the admin, and shows in the store at once:
+
 | What | Where |
 |---|---|
-| Name, company, shipping prices, returns, delays, features | The admin, **Store settings** |
-| Regions with their currency and VAT, languages | `store/store.config.ts` |
-| Domain, payments, emails and the other services | `.env`, explained in `.env.example` |
-| Products, categories, bundles, prices, safety information | The admin, or a [catalog file](#import-a-catalog) |
-| Pages, articles, pictures, texts for search engines | The admin. See [Pages, blog and pictures](pages.md) |
-| First version of the legal pages, in every language | `store/content/<language>/*.mdx` |
-| Texts of the home, menus and product page | `store/messages/<language>.ts`. See [Languages](languages.md) |
-| Colours, type, spacing, radius | `themes/linen/styles/tokens.css` |
-| Header, footer, page layouts, design of the emails | `themes/linen/`. See [Themes](themes.md) |
-| Pictures | `apps/storefront/public/images/` |
+| Name, company, returns, delays, features | **Configuration**, **Store settings** |
+| Who ships the orders, and the shipping prices | **Configuration**, **Shipping and suppliers**. See [Ship the orders](supplier-adapter.md) |
+| Regions with their currency and VAT, languages, theme | **Configuration**, **Regions and theme** |
+| Payments, emails, analytics and the other services | **Configuration**, **Modules**. See [Modules](modules.md) |
+| Legal pages, articles, texts of the home page and of the product page, pictures | **Content**. See [Pages, blog and pictures](pages.md) |
+| Products, categories, bundles, prices, safety information | **Products**, or a [catalog file](#import-a-catalog) |
+
+Only the design is code: colours, fonts, header, layouts. See [Themes](themes.md).
 
 [Change the settings](settings.md) says where each setting is, and why.
 
-The backend and the storefront refuse to start when the config file is wrong or a secret is missing, and name it. The storefront's build fails when a legal page is missing in a language or a page is wrong.
+The backend and the storefront refuse to start when a secret of `.env` is missing, and name it.
 
-Have the legal texts checked by counsel: those of the starter are samples.
+**Before you open**, publish the legal pages. A new store has drafts of them with a sample text: complete them, and have them checked by counsel. **Pages and blog** says which ones are missing.
 
 ### Import a catalog
 
@@ -113,9 +113,8 @@ The terms of sale of the starter have a sample section about subscriptions: have
 
 ## 3. Take real payments
 
-1. In `.env`, set `STORE_PAYMENTS_PROVIDERS` to `stripe`, `paypal` or both, in place of `system`, and fill in their accounts: `STORE_PAYMENTS_STRIPE_…`, `STORE_PAYMENTS_PAYPAL_…`. A region can have its own list, with `STORE_PAYMENTS_REGION_PROVIDERS`.
-2. Set their secrets next to them. The names are in `.env.example`.
-3. Create the webhooks at the providers. They reach the admin's address:
+1. In the admin, under **Configuration**, **Modules**, set up **Stripe**, **PayPal** or both, with the keys of your account.
+2. Create the webhooks at the providers. The page of the modules shows their addresses:
 
 | Provider | Address | Events |
 |---|---|---|
@@ -124,13 +123,17 @@ The terms of sale of the starter have a sample section about subscriptions: have
 | Stripe Connect, for affiliate payouts | `/hooks/moduler/payouts/stripe` | `account.updated`, `transfer.reversed` |
 | PayPal Payouts, for affiliate payouts | `/hooks/moduler/payouts/paypal` | `PAYMENT.PAYOUTS-ITEM.*`, `PAYMENT.PAYOUTSBATCH.DENIED` |
 
+3. Turn **Orders without payment** off.
 4. Fill in **Store settings**, **Invoices**: see [Invoices, VAT and disputes](invoices-and-disputes.md).
 5. Place an order with the provider's test account before you use live keys.
 
-## 4. Connect the supplier
+## 4. Ship the orders
 
-The sandbox supplier is for development only. Write a connector with the [supplier guide](supplier-adapter.md), or [place the orders by hand](supplier-adapter.md#place-orders-by-hand): every order then waits in the admin for an operator.
+- **You ship them yourself**: turn **External supplier** off in **Configuration**, **Shipping and suppliers**, and write your shipping prices.
+- **A supplier ships them**: write its module, or place the orders on its website by hand.
+
+[Ship the orders](supplier-adapter.md) explains both.
 
 ## 5. Go live
 
-Use `npm run deploy` and the [operations guide](operations.md) to put the store on a server, then the [emails](emails.md) and [analytics](analytics.md) guides. To use other services than theirs, see [Connect another service](integrations.md). A store sends no email until `STORE_EMAIL_ADAPTER_KEY` is set: customers get no confirmation and cannot sign in.
+Use `npm run deploy` and the [operations guide](operations.md) to put the store on a server, then the [emails](emails.md) and [analytics](analytics.md) guides. A store sends no email until a module of the emails is turned on: customers get no confirmation and cannot sign in.

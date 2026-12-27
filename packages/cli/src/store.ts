@@ -1,8 +1,10 @@
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { CommandError, EnvFile } from "./env-file.js";
+import { installerFolders } from "./installer.js";
 import type { Prompter } from "./prompter.js";
-import { Questions } from "./questions.js";
+import { Packages } from "./packages.js";
+import { type FirstAnswers, Questions } from "./questions.js";
 import type { Runner } from "./runner.js";
 import { newEnv, readEnv, setup } from "./setup.js";
 import { Stack } from "./stack.js";
@@ -19,6 +21,8 @@ const SERVER_SETTINGS = [
 ];
 /** How many of the backups made before an update stay on the server. */
 const KEPT_UPDATES = 3;
+/** The folder of a backup that holds the themes and the modules. */
+const CODE = "code";
 const PASSWORD_LENGTH = 12;
 const COMMIT = /^[0-9a-f]{40}$/;
 
@@ -58,9 +62,9 @@ export class Store {
     const isEmpty = products === 0 && operators === 0;
     if (isEmpty && (await this.#restoreInstead(env))) return;
     if (isEmpty) {
-      const settings = await new Questions(env, this.prompter).identity();
+      const answers = await new Questions(env, this.prompter).identity();
       const { email, password } = await this.#askOperator();
-      await this.#start(stack, settings);
+      await this.#start(stack, answers);
       await stack.createOperator(email, password);
     } else await this.#start(stack);
     await this.#openPages(stack);
@@ -68,7 +72,7 @@ export class Store {
   }
 
   /**
-   * Change what `.env` says and keep the data. The settings of the store itself are in its admin.
+   * Change what `.env` says and keep the data. The store itself and its modules are in its admin.
    *
    * @throws {CommandError} If there is no `.env`, or the store refuses a setting.
    */
@@ -80,10 +84,6 @@ export class Store {
       apply: ["Nothing more: apply the changes", async () => undefined],
       addresses: ["Domains", () => questions.addresses()],
       tools: ["Tools next to the store, backups", () => questions.tools()],
-      email: ["Emails", () => questions.email()],
-      marketing: ["Campaigns", () => questions.marketing()],
-      analytics: ["Analytics and advertising", () => questions.analytics()],
-      payments: ["Payments", () => questions.payments()],
       cdn: ["CDN, in front of the store", () => questions.cdn()],
       other: ["Another variable", () => questions.other()],
     };
@@ -129,14 +129,10 @@ export class Store {
     }
 
     const questions = new Questions(env, this.prompter);
-    const settings = await questions.identity();
+    const answers = await questions.identity();
     await questions.addresses();
     await questions.database();
     await questions.tools();
-    await questions.email();
-    await questions.marketing();
-    await questions.analytics();
-    await questions.payments();
     const database = env.get("EXTERNAL_DATABASE_URL");
     if (hasData && database && database === old?.get("EXTERNAL_DATABASE_URL")) {
       throw new CommandError("This database holds the store to replace: give an empty one.");
@@ -155,7 +151,7 @@ export class Store {
     if (products + operators > 0) {
       throw new CommandError("The database at this address holds a store: give an empty one.");
     }
-    await this.#start(stack, settings);
+    await this.#start(stack, answers);
     await stack.createOperator(operator.email, operator.password);
     await this.#openPages(stack);
     this.#tellAddresses(env);
@@ -172,9 +168,7 @@ export class Store {
     if (commit !== undefined && !COMMIT.test(commit)) {
       throw new CommandError("Give the full id of a commit.");
     }
-    setup(this.root);
-    const env = this.#env();
-    const before = { commit: await this.#head(), release: env.get("RELEASE") ?? "latest" };
+    const before = await this.#head();
     await this.runner.run(["git", "fetch", "--quiet", "origin"]);
     const target =
       commit ?? (await this.runner.run(["git", "rev-parse", "origin/HEAD"], { capture: true }));
@@ -182,31 +176,89 @@ export class Store {
     await this.runner
       .run(["git", "merge-base", "--is-ancestor", target, "origin/HEAD"])
       .catch(() => Promise.reject(new CommandError("This commit is not in the main branch.")));
-    await this.#saveCopy("update", this.#stack(env), false);
+    // What was installed on this server is not in the repository: the copy brings it back.
+    const isAhead = await this.#packages.areAhead();
+    await this.#replace("update", {
+      change: async (copy) => {
+        await this.#checkout(target);
+        if (isAhead) await this.#packages.bringBack(copy);
+      },
+      undo: async (copy) => {
+        await this.#checkout(before);
+        if (isAhead) this.#packages.restore(copy);
+      },
+    });
+    // The next command runs with the tools of the new version.
+    await this.runner.run(["npm", "run", "--silent", "tools"]);
+    this.log(`The store runs on ${target.slice(0, 7)}`);
+  }
 
+  /**
+   * Install or update a theme or a module, and put it in service. When the store does not answer
+   * with it, the store comes back as it was.
+   *
+   * @param action What to do.
+   * @param name The package.
+   * @param packages What installs it.
+   * @throws {CommandError} If the store gets its images from a registry, or the change failed.
+   */
+  async install(
+    action: "install" | "update",
+    name: string,
+    packages: Pick<Packages, "add" | "update"> = this.#packages,
+  ): Promise<void> {
+    if (this.#stack(this.#env()).isFromRegistry) {
+      throw new CommandError(
+        "The images of this store are built elsewhere: install the package in its repository.",
+      );
+    }
+    await this.#replace("install", {
+      change: () => (action === "install" ? packages.add(name) : packages.update(name)),
+      undo: async (copy) => this.#packages.restore(copy),
+    });
+    this.log(`${name} is in the store`);
+  }
+
+  /**
+   * Change the code of the store, build it while the store runs, then put it in service. When the
+   * new version does not answer, the one before it comes back.
+   *
+   * @param reason Why, which ends the name of the backup made first.
+   * @param steps How to change the code, and how to undo it, from a copy of the packages.
+   * @throws {CommandError} If the new version is not in service.
+   */
+  async #replace(
+    reason: "update" | "install",
+    steps: { change: (copy: string) => Promise<void>; undo: (copy: string) => Promise<void> },
+  ): Promise<void> {
+    setup(this.root);
+    const env = this.#env();
+    const release = env.get("RELEASE") ?? "latest";
+    const copy = join(await this.#saveCopy(reason, this.#stack(env), false), CODE);
+    let isStarted = false;
     try {
-      await this.runner.run(["git", "checkout", "--quiet", "--detach", target]);
+      await steps.change(copy);
       setup(this.root);
       const next = this.#env();
       await this.#prepare(next);
+      isStarted = true;
       await this.#start(this.#stack(next));
     } catch (error) {
-      this.log(`The update failed: ${error instanceof Error ? error.message : String(error)}`);
-      this.log("Going back to the version before it");
-      await this.runner.run(["git", "checkout", "--quiet", "--detach", before.commit]);
+      this.log(`The ${reason} failed: ${error instanceof Error ? error.message : String(error)}`);
+      await steps.undo(copy);
       const previous = this.#env();
-      previous.set("RELEASE", before.release);
+      previous.set("RELEASE", release);
       previous.save(join(this.root, ".env"));
+      if (!isStarted) throw new CommandError("Nothing changed in the store that runs.");
+      this.log("Going back to the version before it");
       await this.#start(this.#stack(previous));
       await this.#openPages(this.#stack(previous));
       throw new CommandError("The store runs on its previous version again.");
     }
-    const stack = this.#stack(this.#env());
+    const now = this.#env();
+    const stack = this.#stack(now);
     await this.#openPages(stack);
-    await stack.forgetImages([target, before.release]);
-    // The next command runs with the tools of the new version.
-    await this.runner.run(["npm", "run", "--silent", "tools"]);
-    this.log(`The store runs on ${target.slice(0, 7)}`);
+    await stack.forgetImages([now.get("RELEASE")!, release]);
   }
 
   /** Save `.env`, the databases and the uploaded files on this server. */
@@ -252,24 +304,48 @@ export class Store {
     }
   }
 
+  /** @param commit Where the code of the store goes, whatever this server changed in it. */
+  async #checkout(commit: string): Promise<void> {
+    await this.runner.run(["git", "checkout", "--quiet", "--force", "--detach", commit]);
+  }
+
+  get #packages(): Packages {
+    return new Packages(this.root, this.runner, this.log);
+  }
+
   /** @returns The commit of the folder. */
   #head(): Promise<string> {
     return this.runner.run(["git", "rev-parse", "HEAD"], { capture: true });
   }
 
+  /**
+   * Name what is about to run. Themes and modules that are only on this server give another name,
+   * so that the images of the version before stay there to come back to.
+   *
+   * @param isFromRegistry Whether the images come from the repository, whatever this server has.
+   * @returns The tag of the images.
+   */
+  async #release(isFromRegistry = false): Promise<string> {
+    // Without Git, the packages are all there is to tell two releases apart.
+    const head = await this.#head().catch(() => null);
+    if (head && (isFromRegistry || !(await this.#packages.areAhead()))) return head;
+    return `${head ?? "store"}-${this.#packages.fingerprint()}`;
+  }
+
   /** Save the settings, with the release they are for, and get its images. */
   async #prepare(env: EnvFile): Promise<void> {
-    // Without Git, there is one release only.
-    env.set("RELEASE", await this.#head().catch(() => "latest"));
+    env.set("RELEASE", await this.#release(this.#stack(env).isFromRegistry));
     env.save(join(this.root, ".env"));
+    // Docker would make the folders that it cannot find, for its own user.
+    installerFolders(this.root);
     this.log("Preparing the images");
     await this.#stack(env).prepare();
   }
 
-  /** @param stack The store. @param settings The first settings of a new one, by their name. */
-  async #start(stack: Stack, settings?: Readonly<Record<string, string>>): Promise<void> {
+  /** @param stack The store. @param answers What a new one starts with. */
+  async #start(stack: Stack, answers?: FirstAnswers): Promise<void> {
     this.log("Updating the database and starting the store");
-    await stack.start(settings);
+    await stack.start(answers);
   }
 
   /** Get the pages ready. The store works without it, so a failure stops nothing. */
@@ -342,28 +418,31 @@ export class Store {
   }
 
   /**
-   * Save `.env`, and the data if there is a stack.
+   * Save `.env`, the themes and the modules, and the data if there is a stack.
    *
    * @param reason Why, which ends the name of the folder.
    * @param stack Where the data is.
    * @param withUploads Whether the uploaded files are saved too.
+   * @returns The folder of the copy.
    */
-  async #saveCopy(reason: string, stack?: Stack, withUploads = true): Promise<void> {
+  async #saveCopy(reason: string, stack?: Stack, withUploads = true): Promise<string> {
     const name = `${new Date().toISOString().slice(0, 19).replaceAll(":", "-")}-${reason}`;
     const folder = join(this.#folder, name);
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     this.#env().save(join(folder, "env"));
+    this.#packages.save(join(folder, CODE));
     if (stack) {
       this.log(`Saving the data in .store/backups/${name}`);
       await stack.export(join(folder, "data.tar"), withUploads);
     }
     // Only the copies made by themselves go: nobody asked for them.
-    for (const kind of ["-update", "-configure"]) {
+    for (const kind of ["-update", "-install", "-configure"]) {
       const old = this.#localBackups().filter((other) => other.endsWith(kind));
       for (const other of old.slice(KEPT_UPDATES)) {
         rmSync(join(this.#folder, other), { recursive: true });
       }
     }
+    return folder;
   }
 
   /** @throws {CommandError} If the address typed is not the store's. */
@@ -400,7 +479,7 @@ export class Store {
     this.log("Set up a second factor in your profile: the admin stays closed without one.");
     const profiles = env.get("COMPOSE_PROFILES") ?? "";
     if (profiles.includes("analytics") || profiles.includes("marketing")) {
-      this.log("To connect Umami or Dittofeed, open it, then run this command again.");
+      this.log("To connect Umami or Dittofeed, open it, then turn its module on in the admin.");
     }
   }
 }

@@ -25,19 +25,14 @@ export type EmailCopies = Readonly<Record<DefaultEmailName, EmailCopy | readonly
 /** The languages of the emails. */
 export const EMAILS: Readonly<Record<string, EmailCopies>> = { en, fr, es, de };
 
-/** The words of a store's emails, by language; they replace the default ones. */
-export type CustomEmailCopies = Readonly<Record<string, Partial<EmailCopies>>>;
-
 /**
- * Get the words of the emails in a language. English is used for a language that has none.
+ * Get the words of the emails in a language.
  *
  * @param locale The language.
- * @param custom The store's own words.
- * @returns The words.
+ * @returns The words; in English for a language that has none.
  */
-export function copiesFor(locale: string, custom: CustomEmailCopies = {}): EmailCopies {
-  const language = languageOf(locale);
-  return { ...(EMAILS[language] ?? en), ...(custom[locale] ?? custom[language]) } as EmailCopies;
+export function copiesFor(locale: string): EmailCopies {
+  return (EMAILS[languageOf(locale)] ?? en) as EmailCopies;
 }
 
 /** A `{name}` placeholder. */
