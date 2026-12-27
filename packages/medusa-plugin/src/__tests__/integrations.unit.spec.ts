@@ -1,10 +1,5 @@
-import type { StoreConfig, TransactionalMailer } from "@modulerjs/config";
-import {
-  createEventSinks,
-  createMailer,
-  createMarketing,
-  setupIntegrations,
-} from "../integrations";
+import type { MarketingGateway, StoreConfig, TransactionalMailer } from "@modulerjs/config";
+import { createEventSinks, createMailer, createMarketing, setupMarketing } from "../integrations";
 
 const context = (over: object) => ({
   config: {
@@ -22,17 +17,22 @@ describe("integrations", () => {
     expect(createMailer(context({}))).toBeNull();
     expect(createMarketing(context({}))).toBeNull();
     expect(createEventSinks({ ...context({}), contacts })).toEqual({});
-    expect(await setupIntegrations(context({}).config)).toEqual({ created: [], toStart: [] });
+    expect(await setupMarketing(context({}).config)).toEqual({ created: [], toStart: [] });
   });
 
   it("come from the store when its config names one it installs", async () => {
-    const setup = async () => ({ created: ["order_placed"], toStart: [] });
-    const own = jest.fn((): TransactionalMailer => ({ send: async () => undefined, setup }));
+    const own = jest.fn((): TransactionalMailer => ({ send: async () => undefined }));
     const chosen = context({ email: { adapterKey: "own" } });
     expect(createMailer(chosen, { email: { own } })).not.toBeNull();
     expect(own).toHaveBeenCalledWith(chosen);
-    const report = await setupIntegrations(chosen.config, { email: { own } }, chosen.env);
-    expect(report.created).toEqual(["order_placed"]);
+    const marketing = {
+      own: () =>
+        ({
+          setup: async () => ({ created: ["cart_abandoned"], toStart: [] }),
+        }) as unknown as MarketingGateway,
+    };
+    const { config, env } = context({ marketing: { adapterKey: "own" } });
+    expect((await setupMarketing(config, { marketing }, env)).created).toEqual(["cart_abandoned"]);
   });
 
   it("receive events only when the config names them and they have a server part", () => {

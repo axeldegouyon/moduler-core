@@ -69,6 +69,6 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
       ]),
     ),
   );
-  await storefrontCache.expireCatalog();
+  await storefrontCache.expireCatalog(kind === "PRODUCT" ? { productIds: [id] } : undefined);
   res.sendStatus(204);
 }

@@ -2,6 +2,8 @@
 
 A supplier is one class that implements `SupplierGateway` from `@modulerjs/config`. Checkout, the order pages and the admin stay as they are.
 
+`@modulerjs/module-supplier-sandbox` is a supplier that is not real. A new store uses it, and its code is an example.
+
 ## 1. Write the adapter
 
 Create a package, or a file in `apps/backend/src/`, that depends on `@modulerjs/config` only.

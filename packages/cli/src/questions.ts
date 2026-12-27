@@ -11,6 +11,8 @@ const isCountry = (text: string) =>
 const isPort = (text: string) => (/^\d{2,5}$/.test(text) ? undefined : "Write a port number.");
 const startsWith = (prefix: string) => (text: string) =>
   text.startsWith(prefix) ? undefined : `It starts with ${prefix}.`;
+const isCode = (shape: RegExp, words: string) => (text: string) =>
+  shape.test(text) ? undefined : `Write ${words}.`;
 
 type Field = Omit<TextQuestion, "name" | "current"> & { fallback?: string };
 
@@ -78,12 +80,10 @@ export class Questions {
       {
         none: "None yet: customers get no confirmation and cannot sign in",
         smtp: "SMTP: any email provider",
-        dittofeed: "Dittofeed: written in its editor, once it runs",
       },
     );
     if (service === "none") return;
     await this.#text("STORE_EMAIL_FROM_ADDRESS", { label: "Address that sends", check: isEmail });
-    if (service === "dittofeed") return this.#dittofeed("EMAIL");
     await this.#text("STORE_EMAIL_SMTP_HOST", { label: "SMTP server", check: isHost });
     await this.#text("STORE_EMAIL_SMTP_PORT", { label: "Port", check: isPort, fallback: "587" });
     const user = await this.#text("STORE_EMAIL_SMTP_USER", { label: "User", isOptional: true });
@@ -97,7 +97,20 @@ export class Questions {
       dittofeed: "Dittofeed, once it runs",
     });
     if (service !== "dittofeed") return;
-    await this.#dittofeed("MARKETING");
+    await this.#text("STORE_MARKETING_DITTOFEED_URL", {
+      label: "Address of Dittofeed",
+      fallback: "http://dittofeed:3000",
+      check: startsWith("http"),
+    });
+    await this.#text("STORE_MARKETING_DITTOFEED_WORKSPACE_ID", {
+      label: "Dittofeed, workspace id",
+    });
+    await this.#text("DITTOFEED_WRITE_KEY", {
+      label: 'Dittofeed, write key, with its "Basic "',
+      isSecret: true,
+      check: startsWith("Basic "),
+    });
+    await this.#text("DITTOFEED_ADMIN_KEY", { label: "Dittofeed, admin key", isSecret: true });
     await this.#text("STORE_MARKETING_DITTOFEED_MARKETING_GROUP_ID", {
       label: "Identifier of the marketing group",
       fallback: randomUUID(),
@@ -208,6 +221,51 @@ export class Questions {
     }
   }
 
+  /** Who keeps the pages near the visitors, for the stores whose domain goes through a CDN. */
+  async cdn(): Promise<void> {
+    const service = await this.#choice("STORE_CDN_ADAPTER_KEY", "CDN, in front of the store", {
+      none: "None: visitors reach this server",
+      cloudflare: "Cloudflare",
+      fastly: "Fastly",
+      cloudfront: "Amazon CloudFront",
+    });
+    if (service === "cloudflare") {
+      await this.#text("STORE_CDN_CLOUDFLARE_ZONE_ID", {
+        label: "Cloudflare, zone id of the domain",
+        check: isCode(/^[0-9a-f]{32}$/, "the 32 characters of the zone id"),
+      });
+      await this.#text("CLOUDFLARE_API_TOKEN", {
+        label: "Cloudflare, API token that can only purge the cache of this zone",
+        isSecret: true,
+      });
+    }
+    if (service === "fastly") {
+      await this.#text("STORE_CDN_FASTLY_SERVICE_ID", {
+        label: "Fastly, id of the service",
+        check: isCode(/^[0-9A-Za-z]{10,40}$/, "the letters and digits of the service id"),
+      });
+      await this.#text("FASTLY_API_TOKEN", {
+        label: "Fastly, API token of this service with the scope purge_select only",
+        isSecret: true,
+      });
+    }
+    if (service === "cloudfront") {
+      await this.#text("STORE_CDN_CLOUDFRONT_DISTRIBUTION_ID", {
+        label: "CloudFront, id of the distribution",
+        check: isCode(/^E[0-9A-Z]{5,30}$/, "the distribution id, which starts with E"),
+      });
+      const user = "CloudFront, user that may only create invalidations";
+      await this.#text("CLOUDFRONT_ACCESS_KEY_ID", {
+        label: `${user}: access key`,
+        isSecret: true,
+      });
+      await this.#text("CLOUDFRONT_SECRET_ACCESS_KEY", {
+        label: `${user}: secret key`,
+        isSecret: true,
+      });
+    }
+  }
+
   /** Any other variable, such as the setting of an integration the store added. */
   async other(): Promise<void> {
     const name = await this.prompter.text({
@@ -218,24 +276,6 @@ export class Questions {
     });
     // It may be a secret, so its value is not shown.
     await this.#text(name, { label: "Value", isSecret: true, isOptional: true });
-  }
-
-  /** What Dittofeed shows once it runs. */
-  async #dittofeed(family: "EMAIL" | "MARKETING"): Promise<void> {
-    await this.#text(`STORE_${family}_DITTOFEED_URL`, {
-      label: "Address of Dittofeed",
-      fallback: "http://dittofeed:3000",
-      check: startsWith("http"),
-    });
-    await this.#text(`STORE_${family}_DITTOFEED_WORKSPACE_ID`, {
-      label: "Dittofeed, workspace id",
-    });
-    await this.#text("DITTOFEED_WRITE_KEY", {
-      label: 'Dittofeed, write key, with its "Basic "',
-      isSecret: true,
-      check: startsWith("Basic "),
-    });
-    await this.#text("DITTOFEED_ADMIN_KEY", { label: "Dittofeed, admin key", isSecret: true });
   }
 
   /** Ask for a host name; the samples of `.env.example` are not a choice of the operator. */

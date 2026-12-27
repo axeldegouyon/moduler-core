@@ -1,7 +1,7 @@
 {
   "name": "@modulerjs/supplier-testkit",
   "version": "1.0.0",
-  "description": "Contract tests for supplier adapters and a sandbox supplier.",
+  "description": "Contract tests for supplier adapters.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
@@ -31,6 +31,9 @@
   },
   "dependencies": {
     "@modulerjs/config": "1.0.0"
+  },
+  "devDependencies": {
+    "@modulerjs/module-supplier-sandbox": "1.0.0"
   },
   "typedocOptions": {
     "entryPoints": [

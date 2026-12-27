@@ -49,6 +49,8 @@ class FakeServer implements Runner {
   volumes = "";
   state = "0 0";
   head = OLD;
+  /** What the storefront says of the pages it opened. */
+  pages = JSON.stringify({ opened: 12, failed: 0, skipped: 0 });
   /** The start of the commands that fail once, and what happens then. */
   failing: string[] = [];
 
@@ -65,6 +67,7 @@ class FakeServer implements Runner {
     if (line.startsWith("git checkout")) this.head = command.at(-1)!;
     if (line === "git rev-parse HEAD") return Promise.resolve(this.head);
     if (line === "git rev-parse origin/HEAD") return Promise.resolve(NEW);
+    if (line.includes(" exec -T ")) return Promise.resolve(this.pages);
     if (line.includes(" ps ")) return Promise.resolve(HEALTHY);
     if (line.endsWith("backup state")) return Promise.resolve(`a notice\n${this.state}`);
     if (line.startsWith("docker volume ls")) return Promise.resolve(this.volumes);
@@ -313,6 +316,62 @@ describe("an update", () => {
     await storeWith().update(NEW);
     expect(backups().filter((name) => name.endsWith("-update"))).toHaveLength(3);
     expect(backups()).toContain("0-manual");
+  });
+});
+
+describe("the pages", () => {
+  const messages: string[] = [];
+  const store = (variables: Record<string, string> = {}) =>
+    new Store(root, server, new EnvironmentPrompter(variables), variables, (line) =>
+      messages.push(line),
+    );
+  const steps = () =>
+    server
+      .that(" up ", "demo.js", " exec -T ")
+      .map((line) => / up |demo\.js| exec -T /.exec(line)![0].trim());
+  beforeEach(() => {
+    messages.length = 0;
+    setup(root);
+    server.state = "12 1";
+  });
+
+  it("are prepared once the store answers, without showing the secret", async () => {
+    await store().deploy();
+    expect(steps()).toEqual(["up", "exec -T"]);
+    const [line] = server.that(" exec -T ");
+    expect(line).toContain("docker compose exec -T storefront node -e");
+    expect(line).not.toContain(/^JWT_SECRET=(.*)$/m.exec(env())![1]);
+    expect(messages).toContain("12 pages are ready");
+  });
+
+  it("are prepared after the samples of a new store, an update, and a return", async () => {
+    server.state = "0 0";
+    rmSync(join(root, ".env"));
+    await store({ ...ANSWERS, MODULER_SAMPLE_PRODUCTS: "yes" }).create();
+    expect(steps()).toEqual(["up", "demo.js", "exec -T"]);
+    server.commands.length = 0;
+    await store().update(NEW);
+    expect(steps()).toEqual(["up", "exec -T"]);
+    server.commands.length = 0;
+    server.failing = ["docker compose up"];
+    await expect(store().update(NEW)).rejects.toThrow("previous version again");
+    expect(steps()).toEqual(["up", "up", "exec -T"]);
+  });
+
+  it.each([
+    ["does not answer", { failing: ["docker compose exec"] }],
+    ["answers something else", { pages: "" }],
+  ])("never stop a deployment, when the storefront %s", async (_name, state) => {
+    Object.assign(server, state);
+    await store().update(NEW);
+    expect(env()).toContain(`RELEASE=${NEW}`);
+    expect(messages.join()).toContain("The pages were not prepared");
+  });
+
+  it("say how many are missing", async () => {
+    server.pages = JSON.stringify({ opened: 9, failed: 1, skipped: 2 });
+    await store().deploy();
+    expect(messages).toContain("9 pages are ready, 1 failed, 2 left for later");
   });
 });
 

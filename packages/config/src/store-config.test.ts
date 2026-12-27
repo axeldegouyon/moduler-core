@@ -204,6 +204,19 @@ describe("integrations", () => {
     expect(problemsOf(unchanged, env, all)[0]).toContain(problem);
   });
 
+  it("leave the secret of the CDN to the storefront", () => {
+    const network = defineIntegration({
+      family: "cdn",
+      name: "network",
+      settings: z.strictObject({ zone: z.string() }),
+      secrets: () => ["NETWORK_TOKEN"],
+    });
+    const env = { STORE_CDN_ADAPTER_KEY: "network", STORE_CDN_NETWORK_ZONE: "1" };
+    const config = defineStoreConfig(minimal(), [network], env);
+    expect(config.integrations[0]!.secrets).toEqual(["NETWORK_TOKEN"]);
+    expect(requiredSecrets(config)).not.toContain("NETWORK_TOKEN");
+  });
+
   it("pay in the regions under the id of their provider", () => {
     expect(define({ STORE_PAYMENTS_WALLET_CLIENT_ID: "1" }).integrations).toHaveLength(1);
     expect(["wallet", "stripe", "system", "pp_own_id"].map(paymentProviderId)).toEqual([

@@ -7,6 +7,7 @@ export { describeFields, type FieldType, type SchemaField } from "./schema.js";
 export * from "./emails.js";
 export * from "./definitions.js";
 export * from "./integrations.js";
+export * from "./page-labels.js";
 export * from "./supplier.js";
 export * from "./catalog.js";
 export * from "./subscriptions.js";

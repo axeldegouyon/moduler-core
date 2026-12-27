@@ -224,7 +224,7 @@ export default function WebhooksPage() {
                             const { accepted, responseCode } = await api<{
                               accepted: boolean;
                               responseCode: number | null;
-                            }>(`webhooks/${row.id}/test`, { method: "POST" });
+                            }>(`webhooks/${row.id}/try`, { method: "POST" });
                             if (!accepted) {
                               throw new Error(
                                 t("webhooks.testRefused", {

@@ -1,6 +1,6 @@
 import { settingsOf, type BaseConfig } from "@modulerjs/config";
-import { paypal } from "@modulerjs/integration-payment-paypal";
-import { PayPalClient } from "@modulerjs/integration-payment-paypal/server";
+import { paypal } from "@modulerjs/module-payment-paypal";
+import { PayPalClient } from "@modulerjs/module-payment-paypal/server";
 import { PayPalPayoutsGateway } from "../../adapters/paypal-payouts";
 import { StripeConnectGateway } from "../../adapters/stripe-connect";
 import type { AffiliatePayoutGateway, PayoutProvider } from "./ports";

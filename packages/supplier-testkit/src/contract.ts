@@ -6,6 +6,7 @@ import {
   type SupplierGateway,
   type SupplierOrderRequest,
 } from "@modulerjs/config";
+import { type ContractCase, contractOf } from "@modulerjs/config/contract";
 
 export interface SignedCallback {
   rawBody: string;
@@ -25,11 +26,6 @@ export interface SupplierHarness {
   signCallback?(ref: string): SignedCallback;
 }
 
-export interface ContractCase {
-  name: string;
-  run(): Promise<void>;
-}
-
 /**
  * List the checks every supplier adapter must pass. Each case builds its own harness, so
  * the cases can be registered in any test runner:
@@ -42,10 +38,7 @@ export interface ContractCase {
 export function supplierContract(
   createHarness: () => Promise<SupplierHarness> | SupplierHarness,
 ): ContractCase[] {
-  const contract = (name: string, check: (harness: SupplierHarness) => Promise<void>) => ({
-    name,
-    run: async () => check(await createHarness()),
-  });
+  const contract = contractOf(createHarness);
 
   return [
     contract("declares every capability", async ({ gateway }) => {

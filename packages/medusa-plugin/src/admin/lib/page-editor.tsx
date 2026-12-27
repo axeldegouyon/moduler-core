@@ -1,11 +1,11 @@
-import { Button, Input, Label, Tabs, Text, Textarea } from "@medusajs/ui";
-import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react";
+import { Button, Input, Tabs, Text, Textarea } from "@medusajs/ui";
+import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, useAction } from "./api";
 import { MarkdownField } from "./markdown-field";
 import { type MediaItem, MediaPicker } from "./media";
 import { useText } from "./text";
-import { Choice, ConfirmButton, Panel } from "./ui";
+import { Choice, ConfirmButton, Labelled, Panel, useLeaveWarning } from "./ui";
 
 const NO_ROLE = "NO_ROLE";
 
@@ -65,34 +65,6 @@ function textsOf(page: SavedPage | undefined): Record<string, PageText> {
       },
     ]),
   );
-}
-
-/** A labelled part of the form. */
-function Labelled(props: { label: string; hint?: string; children: (id: string) => ReactNode }) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor={id} size="small">
-        {props.label}
-      </Label>
-      {props.children(id)}
-      {props.hint && (
-        <Text size="xsmall" className="text-ui-fg-subtle">
-          {props.hint}
-        </Text>
-      )}
-    </div>
-  );
-}
-
-/** Asks before the tab is closed while something is not saved. */
-function useLeaveWarning(hasChanges: boolean) {
-  useEffect(() => {
-    if (!hasChanges) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [hasChanges]);
 }
 
 /** The fields of a page in one language. */

@@ -14,6 +14,8 @@ describe("describeChange", () => {
       "sup_01ABCDEFGHIJ",
     ],
     ["POST", "/admin/moduler/accounts", "accounts.create", null],
+    ["POST", "/admin/moduler/emails/order_placed", "emails.update", "order_placed"],
+    ["POST", "/admin/moduler/emails/order_placed/try", "emails.try", "order_placed"],
     ["POST", "/admin/users/me", "users.me.update", null],
   ])("names %s %s", (method, path, action, resourceId) => {
     expect(describeChange(method, path)).toEqual({ action, resourceId });
@@ -22,6 +24,7 @@ describe("describeChange", () => {
   it("ignores what changes nothing", () => {
     expect(describeChange("GET", "/admin/orders")).toBeNull();
     expect(describeChange("POST", "/admin/search")).toBeNull();
+    expect(describeChange("POST", "/admin/moduler/emails/order_placed/preview")).toBeNull();
     expect(describeChange("POST", "/admin/views/orders/configurations")).toBeNull();
   });
 });

@@ -1,4 +1,10 @@
-import { EMAIL_MODELS, SETTINGS } from "@modulerjs/config";
+import {
+  CAMPAIGN_NAMES,
+  EMAIL_MODELS,
+  EMAIL_TEMPLATES,
+  SETTINGS,
+  valuesOf,
+} from "@modulerjs/config";
 import { describe, expect, it } from "vitest";
 import { ADMIN_TEXTS, adminTextsFor } from "./admin.js";
 import { DOCUMENTS, documentTextsFor } from "./documents.js";
@@ -16,8 +22,8 @@ const placeholdersOf = (text: string) => [...text.matchAll(PLACEHOLDER)].map(([a
 
 /** @param copies The emails of a language. @returns Every text of them, with where it is. */
 function linesOf(copies: EmailCopies): [string, string][] {
-  return Object.keys(EMAIL_MODELS).flatMap((name) => {
-    const steps = [copies[name as keyof typeof EMAIL_MODELS]].flat() as EmailCopy[];
+  return [...EMAIL_TEMPLATES, ...CAMPAIGN_NAMES].flatMap((name) => {
+    const steps = [copies[name]].flat() as EmailCopy[];
     return steps.flatMap(({ subject, text, action }, step) =>
       [subject, ...text, action ?? ""].map((line, index): [string, string] => [
         `${name}.${step}.${index}`,
@@ -53,6 +59,17 @@ describe.each(Object.keys(INTERFACES))("the language %s", (language) => {
     expect(named.filter((key) => key.startsWith("settingGroup."))).toEqual([...new Set(groups)]);
   });
 
+  it("names every email of the admin, its group and its values", () => {
+    const texts = ADMIN_TEXTS[language]!;
+    for (const template of EMAIL_TEMPLATES) {
+      const values = Object.keys(valuesOf(template)).map((name) => `emailValue.${name}`);
+      const { group } = EMAIL_MODELS[template];
+      for (const key of [`email.${template}`, `emailGroup.${group}`, ...values]) {
+        expect(texts, key).toHaveProperty([key]);
+      }
+    }
+  });
+
   it("has a form for every small number of its plurals", () => {
     const rules = new Intl.PluralRules(language);
     const categories = new Set(Array.from({ length: 200 }, (_, count) => rules.select(count)));
@@ -72,6 +89,24 @@ describe.each(Object.keys(INTERFACES))("the language %s", (language) => {
       expect(placeholdersOf(line), where).toEqual(placeholdersOf(english[index]![1]));
       expect(Boolean(line), where).toBe(Boolean(english[index]![1]));
     });
+  });
+});
+
+describe.each(EMAIL_TEMPLATES)("the default words of %s", (template) => {
+  const { subject, text, action } = EMAILS.en![template] as EmailCopy;
+  const values = valuesOf(template);
+  const named = (words: string) => [...words.matchAll(PLACEHOLDER)].map(([, name]) => name!);
+
+  it("show only what the email knows, and everything it must", () => {
+    const shown = named(text.join(" "));
+    expect(Object.keys(values)).toEqual(expect.arrayContaining([...shown, ...named(subject)]));
+    const essential = Object.keys(values).filter((name) => values[name]!.isEssential);
+    expect(shown).toEqual(expect.arrayContaining(essential));
+  });
+
+  it("keep out of the subject what can be missing, and name the button there is", () => {
+    expect(named(subject).filter((name) => values[name]!.isOptional)).toEqual([]);
+    expect(Boolean(action)).toBe(Boolean(EMAIL_MODELS[template].link));
   });
 });
 

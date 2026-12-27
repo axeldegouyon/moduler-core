@@ -18,6 +18,8 @@ import { AFFILIATES_MODULE } from "./modules/affiliates";
 import type AffiliatesModuleService from "./modules/affiliates/service";
 import { DISPUTES_MODULE } from "./modules/disputes";
 import type DisputesModuleService from "./modules/disputes/service";
+import { EMAILS_MODULE } from "./modules/emails";
+import type EmailsModuleService from "./modules/emails/service";
 import { EVENTS_MODULE } from "./modules/events";
 import type EventsModuleService from "./modules/events/service";
 import { INVOICES_MODULE } from "./modules/invoices";
@@ -54,7 +56,10 @@ import { AffiliatePortal } from "./services/affiliates/affiliate-portal";
 import { type OperatorAlert, OperatorAlerts } from "./services/alerts/operator-alerts";
 import { Disputes } from "./services/disputes/disputes";
 import { createDisputeProviders } from "./services/disputes/providers";
+import { EmailComposer, type EmailOptions } from "./services/emails/email-composer";
+import { EmailDesk } from "./services/emails/email-desk";
 import { EventDispatcher } from "./services/events/event-dispatcher";
+import { findChangedProducts } from "./services/store/changed-products";
 import { StorefrontCache } from "./services/store/storefront-cache";
 import { EventPublisher } from "./services/events/event-publisher";
 import type { ConsentChecker } from "./services/events/ports";
@@ -119,6 +124,8 @@ export interface ModulerPluginOptions {
   supplierConnectors?: Readonly<Record<string, SupplierConnector>>;
   /** Email, marketing, analytics and payment adapters installed by the store. */
   integrations?: IntegrationAdapters;
+  /** The design of the emails and the store's own default words. */
+  emails?: EmailOptions;
 }
 
 /** Every service of the application, built from the store config and its settings. */
@@ -128,6 +135,7 @@ export type Runtime = ReturnType<typeof buildRuntime>;
 interface Installation {
   config: BaseConfig;
   integrations?: IntegrationAdapters;
+  emails?: EmailOptions;
   gateways: SupplierGatewayRegistry;
   settings?: StoreSettings;
   runtime?: Runtime;
@@ -150,11 +158,11 @@ function installationOf(container: MedusaContainer): Installation {
     (entry) => typeof entry !== "string" && entry.resolve === PLUGIN_NAME,
   );
   const options = typeof plugin === "object" ? (plugin.options as unknown) : undefined;
-  const { config, supplierConnectors, integrations } = (options ??
+  const { config, supplierConnectors, integrations, emails } = (options ??
     {}) as Partial<ModulerPluginOptions>;
   if (!config) throw new Error(`${PLUGIN_NAME}: the plugin options need the store config`);
   const gateways = new SupplierGatewayRegistry(supplierConnectors ?? {}, config, process.env);
-  const installation = { config, integrations, gateways };
+  const installation = { config, integrations, emails, gateways };
   installations.set(configModule, installation);
   return installation;
 }
@@ -199,7 +207,7 @@ export async function getRuntime(container: MedusaContainer): Promise<Runtime> {
  */
 function buildRuntime(
   container: MedusaContainer,
-  { config: base, integrations, gateways }: Installation,
+  { config: base, integrations, emails: emailOptions, gateways }: Installation,
   current: StoreSettings,
   env: Env,
 ) {
@@ -421,11 +429,12 @@ function buildRuntime(
     accounts: accountStore,
   });
 
-  const storefrontCache = new StorefrontCache(
-    env.STOREFRONT_URL ?? links.storeUrl,
-    env.STOREFRONT_REVALIDATE_SECRET,
+  const storefrontCache = new StorefrontCache({
+    storefrontUrl: env.STOREFRONT_URL ?? links.storeUrl,
+    secret: env.STOREFRONT_REVALIDATE_SECRET,
     logger,
-  );
+    findProducts: (change) => findChangedProducts(container, change),
+  });
   const mediaLibrary = new MediaLibrary(container, mediaStore, pageStore);
   return {
     config,
@@ -458,6 +467,13 @@ function buildRuntime(
       config,
     }),
     pageStore,
+    emailDesk: new EmailDesk({
+      container,
+      store: container.resolve<EmailsModuleService>(EMAILS_MODULE),
+      composer: new EmailComposer(config, emailOptions),
+      emails,
+      config,
+    }),
     settings: new SettingsDesk({ container, store: settings, base, storefrontCache, logger }),
     productInfo,
     reviews,

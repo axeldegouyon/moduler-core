@@ -45,7 +45,7 @@
   },
   "dependencies": {
     "@modulerjs/config": "1.0.0",
-    "@modulerjs/integration-payment-paypal": "1.0.0",
+    "@modulerjs/module-payment-paypal": "1.0.0",
     "@modulerjs/languages": "1.0.0",
     "dejavu-fonts-ttf": "2.37.3",
     "pdfkit": "0.21.0",
@@ -72,7 +72,8 @@
     "@medusajs/medusa": "2.25.4",
     "@medusajs/test-utils": "2.25.4",
     "@medusajs/ui": "4.3.11",
-    "@modulerjs/supplier-testkit": "1.0.0",
+    "@modulerjs/module-email-sandbox": "1.0.0",
+    "@modulerjs/module-supplier-sandbox": "1.0.0",
     "@swc/core": "1.16.32",
     "@swc/jest": "0.2.39",
     "@types/jest": "30.0.0",

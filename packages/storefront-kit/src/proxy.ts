@@ -1,4 +1,4 @@
-import type { BaseConfig } from "@modulerjs/config";
+import { type BaseConfig, labelsOf } from "@modulerjs/config";
 import { type NextRequest, NextResponse } from "next/server";
 import { LOCALE_COOKIE } from "./data/cookies.js";
 import { type RedirectSource, Redirects } from "./redirects.js";
@@ -13,8 +13,8 @@ export interface StoreProxyOptions extends SecurityPolicyOptions {
 /**
  * Build what runs before each page: it sends an address without a language to the one the
  * visitor chose, or else their browser's, for example `/r/anna` to `/fr/r/anna`. It sends the old
- * address of a product, a category or a page to the new one, for good, and adds the security
- * policy of the store. The app calls it from its `proxy.ts`.
+ * address of a product, a category or a page to the new one, for good. It adds the security policy
+ * of the store, and the labels by which its CDN forgets a page, when it needs them. The app calls it from its `proxy.ts`.
  *
  * @param config The store config.
  * @param options Where the old addresses are, and what the security policy allows besides the
@@ -25,11 +25,16 @@ export function storeProxy(config: BaseConfig, options: StoreProxyOptions = {}) 
   const { redirects: source, ...policyOptions } = options;
   const policy = securityPolicy(config, policyOptions);
   const redirects = source && new Redirects(source, config);
+  const labels = config.integrations.find(({ pageLabels }) => pageLabels)?.pageLabels;
   const isLocal = config.identity.domain.startsWith("localhost");
   return async (request: NextRequest): Promise<NextResponse> => {
     const moved = await redirects?.find(request.nextUrl.pathname);
     const response = moved ? movedResponse(request, moved) : localeResponse(config, request);
     response.headers.set("Content-Security-Policy", policy);
+    if (labels) {
+      const { header, separator } = labels;
+      response.headers.set(header, labelsOf(request.nextUrl.pathname).join(separator));
+    }
     if (!isLocal) {
       response.headers.set("Strict-Transport-Security", "max-age=31536000");
     }
@@ -57,7 +62,10 @@ function localeResponse(config: BaseConfig, request: NextRequest): NextResponse 
     ? chosen
     : pickLocale(config, request.headers.get("accept-language"));
   url.pathname = `/${locale}${pathname === "/" ? "" : pathname}`;
-  return NextResponse.redirect(url);
+  const response = NextResponse.redirect(url);
+  // A cache in front of the store would send every visitor to the language of the first one.
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
 }
 
 /**

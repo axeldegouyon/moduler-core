@@ -52,6 +52,11 @@ const analyticsFields = {
   adapterKeys: z.array(text).default([]),
 };
 
+const cdnFields = {
+  /** Who keeps the pages near the visitors: "none" or the name of an integration. */
+  adapterKey: text.default("none"),
+};
+
 const securitySchema = z
   .strictObject({
     /** Requests a minute accepted from one address, on each sensitive endpoint. */
@@ -119,6 +124,7 @@ function servicesSchema(integrations: readonly AnyIntegration[]) {
     email: z.strictObject({ ...emailFields, ...settings("email") }).prefault({}),
     marketing: z.strictObject({ ...marketingFields, ...settings("marketing") }).prefault({}),
     analytics: z.strictObject({ ...analyticsFields, ...settings("analytics") }).prefault({}),
+    cdn: z.strictObject({ ...cdnFields, ...settings("cdn") }).prefault({}),
   });
 }
 
@@ -195,12 +201,13 @@ function activate(
 ): ActiveIntegration[] {
   const settingsAt = ({ family, name }: AnyIntegration) =>
     (services[family] as Readonly<Record<string, unknown>>)[name];
-  const { payments, email, marketing, analytics } = services;
+  const { payments, email, marketing, analytics, cdn } = services;
   const countries = file.regions.flatMap((region) => region.countries);
   const wanted: Record<IntegrationFamily, { key: string; names: readonly string[] }> = {
     email: { key: "adapterKey", names: [email.adapterKey] },
     marketing: { key: "adapterKey", names: [marketing.adapterKey] },
     analytics: { key: "adapterKeys", names: analytics.adapterKeys },
+    cdn: { key: "adapterKey", names: [cdn.adapterKey] },
     payments: {
       key: "providers",
       names: [
@@ -240,6 +247,8 @@ function activate(
           purposes: definition.purposes?.(settings) ?? [],
           receivesEvents: definition.receivesEvents ?? false,
           origins: definition.origins?.(settings, { countries }) ?? {},
+          ...(definition.pageLabels && { pageLabels: definition.pageLabels }),
+          ...(definition.pageLabels && { pageLabels: definition.pageLabels }),
           browserSettings: definition.forBrowser?.(settings) ?? null,
         },
       ];
@@ -370,7 +379,8 @@ export function paymentProviderId(name: string): string {
 
 /**
  * List the secrets the backend needs, by the name of their variable. Those of the supplier are
- * not here, because the admin chooses the supplier.
+ * not here, because the admin chooses the supplier, nor those of the CDN, which only the
+ * storefront calls.
  *
  * @param config The store config.
  * @returns The variable names, without duplicates.
@@ -383,7 +393,7 @@ export function requiredSecrets(config: BaseConfig): string[] {
     "COOKIE_SECRET",
     "MODULER_SIGNING_SECRET",
     "MODULER_ENCRYPTION_KEY",
-    ...integrations.flatMap(({ secrets }) => secrets),
+    ...integrations.flatMap(({ family, secrets }) => (family === "cdn" ? [] : secrets)),
   ];
   if (payments.stripe) names.push("STRIPE_API_KEY", "STRIPE_WEBHOOK_SECRET");
   if (payments.payoutProviders.includes("PAYPAL")) names.push("PAYPAL_PAYOUTS_WEBHOOK_ID");

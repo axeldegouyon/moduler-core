@@ -2,7 +2,7 @@ import type { z } from "zod";
 import type { ConsentPurpose } from "./events.js";
 
 /** What an integration does for a store. Suppliers have their own adapters. */
-export type IntegrationFamily = "email" | "marketing" | "analytics" | "payments";
+export type IntegrationFamily = "email" | "marketing" | "analytics" | "payments" | "cdn";
 
 /** The addresses a page may reach for a tool. The browser blocks every other one. */
 export interface Origins {
@@ -11,6 +11,12 @@ export interface Origins {
   connect?: readonly string[];
   image?: readonly string[];
   frame?: readonly string[];
+}
+
+/** The header in which a CDN reads the labels of a page. It takes it off before the visitor. */
+export interface PageLabels {
+  header: string;
+  separator: string;
 }
 
 /**
@@ -35,6 +41,8 @@ export interface IntegrationDefinition<
   receivesEvents?: boolean;
   /** The addresses its script needs, in a store that sells to these countries. */
   origins?(settings: z.output<Settings>, store: { countries: readonly string[] }): Origins;
+  /** For a CDN that forgets pages by label: how the store writes the labels of each page. */
+  pageLabels?: PageLabels;
   /** The settings its script receives. Everyone can read them. */
   forBrowser?(settings: z.output<Settings>): Record<string, unknown>;
 }
@@ -48,6 +56,7 @@ export interface ActiveIntegration {
   purposes: readonly ConsentPurpose[];
   receivesEvents: boolean;
   origins: Origins;
+  pageLabels?: PageLabels;
   /** What its script receives, or null when it has none. */
   browserSettings: Readonly<Record<string, unknown>> | null;
 }

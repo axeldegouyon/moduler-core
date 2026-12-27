@@ -1,12 +1,8 @@
 import Medusa from "@medusajs/js-sdk";
 
 const TIMEOUT_MS = 15_000;
-/** Cache tag of everything that comes from the catalog. */
-export const CATALOG_TAG = "catalog";
-/** Cache tag of the settings that the operators change in the admin. */
-export const SETTINGS_TAG = "settings";
-/** Cache tag of the pages that the operators write in the admin. */
-export const PAGES_TAG = "pages";
+/** Says that a request comes from the pages themselves, which all share one address. */
+const STOREFRONT_HEADER = "x-moduler-storefront";
 /** How long a page may be out of date when the backend cannot say that something changed. */
 const MAX_AGE_S = 300;
 /** How many answers are remembered: those that every page needs, and the most visited products. */
@@ -36,10 +32,10 @@ export interface BackendRequest {
   /** The visitor's address, so that limits count visitors and not the storefront. */
   ip?: string;
   /**
-   * Keep the answer in Next's cache until this tag expires, and the last one in memory, so that
-   * the pages still open while the backend restarts.
+   * Keep the answer in Next's cache until one of these tags expires, and the last one in memory,
+   * so that the pages still open while the backend restarts.
    */
-  cacheTag?: typeof CATALOG_TAG | typeof SETTINGS_TAG | typeof PAGES_TAG;
+  cacheTags?: readonly string[];
 }
 
 export interface BackendOptions {
@@ -47,6 +43,8 @@ export interface BackendOptions {
   url: string;
   /** The storefront's key, or how to read it once the store has been seeded. */
   publishableKey: string | (() => string);
+  /** The secret shared with the backend, whose limits per visitor do not apply to the pages. */
+  secret?: string;
 }
 
 /** The only way the storefront reaches the backend, always from the server. */
@@ -81,7 +79,7 @@ export class Backend {
    * @throws {BackendError} If the backend refuses, or does not answer and nothing is known.
    */
   async call<T>(path: string, request: BackendRequest = {}): Promise<T> {
-    if (!request.cacheTag) return this.send<T>(path, request);
+    if (!request.cacheTags) return this.send<T>(path, request);
     const key = JSON.stringify([path, request.query]);
     try {
       return this.remember(key, await this.send<T>(path, request));
@@ -105,7 +103,8 @@ export class Backend {
   /** Send one request. @throws {BackendError} If the backend refuses or does not answer. */
   private async send<T>(path: string, request: BackendRequest): Promise<T> {
     const { client } = this.client();
-    const { method = "GET", body, query, token, ip, cacheTag } = request;
+    const { method = "GET", body, query, token, ip, cacheTags } = request;
+    const { secret } = this.#options;
     try {
       const answer = await client.fetch<Response>(path, {
         method,
@@ -116,10 +115,12 @@ export class Backend {
           accept: "*/*",
           ...(token && { authorization: `Bearer ${token}` }),
           ...(ip && { "x-forwarded-for": ip }),
+          // Only what is cached: a visitor's own request must stay under the limits.
+          ...(cacheTags && secret && { [STOREFRONT_HEADER]: secret }),
         },
         signal: AbortSignal.timeout(TIMEOUT_MS),
-        ...(cacheTag
-          ? { next: { tags: [cacheTag], revalidate: MAX_AGE_S } }
+        ...(cacheTags
+          ? { next: { tags: cacheTags, revalidate: MAX_AGE_S } }
           : { cache: "no-store" }),
       } as never);
       const isJson = answer.headers.get("content-type")?.includes("json");

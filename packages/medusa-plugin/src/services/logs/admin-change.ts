@@ -1,8 +1,8 @@
-/** An id of Medusa or Moduler, a UUID, or anything else that names one record. */
-const ID = /^([a-z]+_[0-9A-Za-z]{10,}|[0-9a-f]{8}-[0-9a-f-]{27}|\d+)$/;
+/** An id of Medusa or Moduler, a name such as `order_placed`, a UUID or a number. */
+const ID = /^([a-z]+_[0-9A-Za-z]{10,}|[a-z]+(_[a-z]+)+|[0-9a-f]{8}-[0-9a-f-]{27}|\d+)$/;
 const WORD = /^[a-z][a-z-]*$/;
 /** Requests that send a body to read something, or that only move the columns of a list. */
-const NOT_CHANGES = /^\/admin\/(search|views|layouts|index)(\/|$)/;
+const NOT_CHANGES = /^\/admin\/((search|views|layouts|index)(\/|$)|moduler\/emails\/\w+\/preview$)/;
 /** Pages with one record, which a POST changes. */
 const SINGLE = new Set(["settings", "me"]);
 const MAX_FIELDS = 40;

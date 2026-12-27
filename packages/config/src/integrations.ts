@@ -99,15 +99,20 @@ export interface MarketingGateway extends Preparable {
   erase(email: string): Promise<void>;
 }
 
+/** An email ready to leave: Moduler wrote it, with the words and the design of the store. */
 export interface TransactionalMessage {
-  /** The same for a repeated message, so that the tool can drop it. */
+  /** The same for a repeated message, so that the service can drop it. */
   messageId: string;
+  /** Which email it is, for the services that count them. */
   template: EmailTemplate;
+  from: { name: string; address: string };
   to: string;
+  replyTo: string;
   locale: string;
-  /** What the email shows; the emails guide lists the properties of each template. */
-  data: Record<string, unknown>;
-  /** Files such as an invoice. A tool that cannot send them leaves them out. */
+  subject: string;
+  html: string;
+  text: string;
+  /** Files such as an invoice. */
   attachments?: readonly EmailAttachment[];
 }
 
@@ -120,7 +125,7 @@ export interface EmailAttachment {
 }
 
 /** Port to the service that sends the emails customers wait for. */
-export interface TransactionalMailer extends Preparable {
+export interface TransactionalMailer {
   /** @param message The email. @throws If it was not accepted; the caller may try again. */
   send(message: TransactionalMessage): Promise<void>;
 }
@@ -131,6 +136,49 @@ export interface PaymentProviderModule {
   resolve: string;
   options?: Record<string, unknown>;
 }
+
+/** The pages that a CDN has to forget. Every path starts with a slash and the language. */
+export interface OutdatedPages {
+  /** Pages, whatever the parameters in their address when the CDN allows it. */
+  paths: readonly string[];
+  /** Beginnings of addresses: everything under them is out of date. */
+  prefixes: readonly string[];
+}
+
+/** Port to a CDN, which keeps the pages of the store near the visitors. */
+export interface ContentDeliveryNetwork {
+  /**
+   * Forget pages. It must leave alone the other sites of the same account.
+   *
+   * @param pages The pages, or all those of the store. Forgetting more than asked is allowed.
+   * @throws {CdnError} If the CDN refused, or did not answer.
+   */
+  purge(pages: OutdatedPages | "all"): Promise<void>;
+}
+
+/** A CDN did not forget the pages. */
+export class CdnError extends Error {
+  /**
+   * @param message What happened, without any secret: it is logged.
+   * @param isTemporary Whether the same request may work a little later.
+   */
+  constructor(
+    message: string,
+    readonly isTemporary: boolean,
+  ) {
+    super(message);
+    this.name = "CdnError";
+  }
+}
+
+/** What the adapter of a CDN is built from. */
+export interface CdnContext {
+  config: BaseConfig;
+  env: Env;
+}
+
+/** The CDNs a storefront installs, by name. `STORE_CDN_ADAPTER_KEY` chooses one. */
+export type CdnAdapters = Readonly<Record<string, (context: CdnContext) => ContentDeliveryNetwork>>;
 
 /** The adapters a store installs on its server, by family and by name. */
 export interface IntegrationAdapters {

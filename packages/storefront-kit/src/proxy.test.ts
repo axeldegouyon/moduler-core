@@ -29,6 +29,20 @@ describe("storeProxy", () => {
     expect((await visit("/en/r/anna")).headers.get("location")).toBeNull();
   });
 
+  it("lets no cache send every visitor to the language of the first one", async () => {
+    expect((await visit("/")).headers.get("cache-control")).toBe("private, no-store");
+    expect((await visit("/en")).headers.get("cache-control")).toBeNull();
+  });
+
+  it("labels the pages for a CDN that forgets by label, and for no other", async () => {
+    const env = { STORE_CDN_ADAPTER_KEY: "labels" };
+    const page = await visit("/en/products/lamp?color=red", { env });
+    expect(page.headers.get("x-labels")).toBe(
+      "/,=/en/products/lamp,/en,/en/products,/en/products/lamp",
+    );
+    expect((await visit("/en")).headers.get("x-labels")).toBeNull();
+  });
+
   it("prefers the language the visitor chose, when the store still has it", async () => {
     const home = async (cookie: string) =>
       (await visit("/", {}, undefined, cookie)).headers.get("location")!.split("/").at(-1);

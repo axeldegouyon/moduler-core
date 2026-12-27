@@ -12,7 +12,7 @@ Each store has one supplier in v1, connected exclusively through an API (officia
 
 ## Status of v1
 
-US-01 to US-48 are built, except for what this table says. Automated tests cover the acceptance criteria that do not need an account at a third party.
+US-01 to US-64 are built, except for what this table says. Automated tests cover the acceptance criteria that do not need an account at a third party.
 
 | Story | What remains |
 |---|---|
@@ -25,6 +25,8 @@ US-01 to US-48 are built, except for what this table says. Automated tests cover
 | US-45 | Have a native speaker review French, Spanish and German; add the other languages |
 | US-47 | Try the automatic update from GitHub on a real server |
 | US-43 | Activate PayPal Payouts and Stripe Connect, then try a payout in test mode |
+| US-62 | Try it with real accounts at Cloudflare, Fastly and Amazon CloudFront: they are tested against simulated answers |
+| US-63 | Look at the emails in real mailboxes, such as Gmail, Outlook and Apple Mail |
 
 To confirm with counsel: how long a consent proof is kept (US-10), the withdrawal wording of each country (US-32), and the subscription rules of each market (US-44).
 
@@ -48,7 +50,7 @@ As a store developer, I want Moduler as two versioned packages plus a starter st
 
 | | |
 |---|---|
-| Technical | Monorepo with `packages/medusa-plugin`, `packages/storefront-kit`, `packages/config` (config and event schemas, ports to suppliers, emails, marketing and events), `packages/integration-*` (US-46), `packages/supplier-testkit` (US-16); the starter is its own repository, `moduler-web-template`; Changesets for versions; Medusa plugin build (`.medusa/server`). Deployment: one Docker Compose stack per store (Medusa, storefront, Postgres, Redis, and the tools the store chooses: Dittofeed lite, Umami, uptime checks, backups) behind Caddy with TLS; nightly off-server backup of the Postgres databases and uploaded files with a monthly restore test; uptime alerts. ClickHouse, which only holds Dittofeed's event history, is not backed up. |
+| Technical | Monorepo with `packages/medusa-plugin`, `packages/storefront-kit`, `packages/config` (config and event schemas, ports to suppliers, emails, marketing and events), `packages/module-*` (US-46), `packages/*-testkit` (US-64); the starter is its own repository, `moduler-store`; Changesets for versions; Medusa plugin build (`.medusa/server`). Deployment: one Docker Compose stack per store (Medusa, storefront, Postgres, Redis, and the tools the store chooses: Dittofeed lite, Umami, uptime checks, backups) behind Caddy with TLS; nightly off-server backup of the Postgres databases and uploaded files with a monthly restore test; uptime alerts. ClickHouse, which only holds Dittofeed's event history, is not backed up. |
 | Security | No secrets in any repo; only `.env.example` committed; npm trusts one workflow and one approved environment, so there is no registry token to leak. |
 | Priority | Must |
 | Depends on | – |
@@ -246,7 +248,7 @@ Stripe (Medusa's official provider) and PayPal (Moduler's own provider package) 
 
 | | |
 |---|---|
-| Technical | Official Medusa Stripe provider with automatic payment methods and `paymentMethodConfiguration`; `@modulerjs/integration-payment-paypal`, a Medusa payment module provider on PayPal's REST Orders API (create, authorize, capture, refund, webhooks), with PayPal's JS SDK buttons in the same package; providers enabled per region from `paymentProviders`; money is held at checkout and captured once the order exists; one webhook route per provider; 3-D Secure by Stripe. |
+| Technical | Official Medusa Stripe provider with automatic payment methods and `paymentMethodConfiguration`; `@modulerjs/module-payment-paypal`, a Medusa payment module provider on PayPal's REST Orders API (create, authorize, capture, refund, webhooks), with PayPal's JS SDK buttons in the same package; providers enabled per region from `paymentProviders`; money is held at checkout and captured once the order exists; one webhook route per provider; 3-D Secure by Stripe. |
 | Security | Card data never touches our servers (Stripe Elements, PayPal window); webhook signatures verified (Stripe signature, PayPal webhook verification); provider secrets only in the backend environment. |
 | Priority | Must |
 | Depends on | US-11 |
@@ -327,7 +329,7 @@ As a store developer, I want a contract test suite for the supplier port and a s
 
 | | |
 |---|---|
-| Technical | Package `@modulerjs/supplier-testkit` (contract suite + sandbox adapter); the starter store uses the sandbox adapter by default. Real supplier adapters are separate packages built in each store's project. |
+| Technical | Packages `@modulerjs/supplier-testkit` (contract suite) and `@modulerjs/module-supplier-sandbox` (sandbox adapter); the starter store uses the sandbox adapter by default. Real supplier adapters are separate packages built in each store's project. |
 | Security | Sandbox uses generated data only; fixtures must be stripped of personal data. |
 | Priority | Must |
 | Depends on | US-14 |
@@ -488,12 +490,12 @@ As a customer, I want order confirmation, shipping, delivery and refund emails, 
 **Acceptance criteria**
 
 - Given an order placed, entering PREPARING, shipped, delivered or refunded, then the matching email (with the status page link) is sent within 5 minutes in the customer's locale, whether or not they opted in to marketing.
-- Given templates, then Moduler ships neutral defaults that each store can reword, in its repo with SMTP or in its Dittofeed workspace.
-- Given a store without Dittofeed, then the emails still go out through any SMTP server.
+- Given templates, then Moduler ships neutral defaults that each store can reword in its admin (US-63).
+- Given any email provider, then the emails go out through its SMTP server.
 
 | | |
 |---|---|
-| Technical | Emails about orders are a sink of the event pipeline (US-13); the others go through a Medusa notification provider; both call the `TransactionalMailer` port, chosen by `email.adapterKey`. First integrations: `SmtpMailer` and `DittofeedMailer` (US-46). Neutral defaults in English and French; `setupIntegrations` creates them in Dittofeed and never replaces the store's own. Email provider (e.g. Amazon SES or Resend, EU region) behind SMTP or configured in Dittofeed. |
+| Technical | Emails about orders are a sink of the event pipeline (US-13); the others go straight to a Medusa notification provider, which makes the email and gives it, ready to leave, to the `TransactionalMailer` port, chosen by `email.adapterKey`. `SmtpMailer` is the integration (US-46). Email provider (e.g. Amazon SES or Resend, EU region) behind SMTP. |
 | Security | SPF, DKIM and DMARC on the store domain; no marketing content in transactional emails. |
 | Priority | Must |
 | Depends on | US-19, US-24 |
@@ -516,7 +518,7 @@ Lifecycle delays (abandoned cart, review request, repurchase, inactivity) are st
 
 | | |
 |---|---|
-| Technical | Scheduled jobs in the plugin; resume link restores the cart; `setupIntegrations` creates the journeys in Dittofeed, stopped until the operator reviews them. |
+| Technical | Scheduled jobs in the plugin; resume link restores the cart; `setupMarketing` creates the journeys in Dittofeed, stopped until the operator reviews them. |
 | Security | Marketing journeys only for opted-in profiles; one-click unsubscribe. |
 | Priority | Must |
 | Depends on | US-21, US-24 |
@@ -588,7 +590,7 @@ As an operator, I want Meta to receive purchases from the server as well as the 
 
 | | |
 |---|---|
-| Technical | `MetaSink` and `MetaPixel` in `@modulerjs/integration-analytics-meta`, behind `ConsentGuardSink`; hashed email and phone per Meta spec. |
+| Technical | `MetaSink` and `MetaPixel` in `@modulerjs/module-analytics-meta`, behind `ConsentGuardSink`; hashed email and phone per Meta spec. |
 | Security | Access token in env; category-sensitive data (e.g. health or skin answers a store collects) never sent. |
 | Priority | Must |
 | Depends on | US-10, US-13 |
@@ -852,7 +854,7 @@ One `AffiliatePayoutGateway` interface has two implementations, PayPal Payouts a
 
 | | |
 |---|---|
-| Technical | `AffiliatePayoutGateway` port (onboard, send, getStatus, verifyWebhook) with `PayPalPayoutsGateway` (batch payouts, through the client of `@modulerjs/integration-payment-paypal`) and `StripeConnectGateway` (connected accounts and transfers); `affiliate_payout` table; `AffiliatePayouts` service and scheduled jobs; provider webhooks through the `inbound_webhook` inbox (US-19); providers enabled in store config. PayPal Payouts and Stripe Connect must each be activated on the store's own account. |
+| Technical | `AffiliatePayoutGateway` port (onboard, send, getStatus, verifyWebhook) with `PayPalPayoutsGateway` (batch payouts, through the client of `@modulerjs/module-payment-paypal`) and `StripeConnectGateway` (connected accounts and transfers); `affiliate_payout` table; `AffiliatePayouts` service and scheduled jobs; provider webhooks through the `inbound_webhook` inbox (US-19); providers enabled in store config. PayPal Payouts and Stripe Connect must each be activated on the store's own account. |
 | Security | No bank or identity data in Moduler: only the PayPal email or Stripe account id is stored, and Stripe runs its own identity checks; portal sign-in by magic link, and an affiliate sees only their own data; changing the payout method needs a new sign-in and is notified by email; webhook signatures verified; who approved each run is recorded. |
 | Priority | Could |
 | Depends on | US-34 |
@@ -917,8 +919,8 @@ As a store developer, I want each outside service in its own package, so that my
 
 | | |
 |---|---|
-| Technical | `defineIntegration` in `@modulerjs/config`; one package per service with the entries `.`, `./server` and `./browser`. First ones: SMTP and Dittofeed (email), Dittofeed (marketing), Umami, Meta and Google Ads (analytics), PayPal (payment). |
-| Security | Secrets are named by the integration and read by the backend only; `forBrowser` lists what the browser sees; the security policy allows only the addresses of the integrations in use; consent is enforced by Moduler. |
+| Technical | `defineIntegration` in `@modulerjs/config`; one package per service with the entries `.`, `./server` and `./browser`. They are SMTP (email), Dittofeed (marketing), Umami, Meta and Google Ads (analytics), PayPal (payment), Cloudflare, Fastly and Amazon CloudFront (CDN). |
+| Security | Secrets are named by the integration and read on the server only; `forBrowser` lists what the browser sees; the security policy allows only the addresses of the integrations in use; consent is enforced by Moduler. |
 | Priority | Must |
 | Depends on | US-01, US-10, US-12, US-13, US-25 |
 
@@ -1152,3 +1154,113 @@ As an operator, I want to write the pages and the blog of my store in its admin,
 | Security | Plain Markdown only: no HTML, no code, no picture from outside, safe links only. |
 | Priority | Should |
 | Depends on | US-55, US-56, US-57 |
+
+### US-59 – Stock of now on product pages
+
+As a shopper, I want to see whether a product is available now, so that I do not choose one that is sold out.
+
+**Acceptance criteria**
+
+- Given a page kept for some minutes, when the product sold out meanwhile, then its button says so as soon as the page is open; the reverse too.
+- Given a stock that cannot be read, then the page keeps the one it was drawn with, and still works.
+- Given an answer about the stock, then no cache keeps it.
+
+| | |
+|---|---|
+| Technical | `GET /api/store/products/:id/stock`, `Catalog.readStock`, `ProductProvider`. |
+| Security | The answer says yes or no for each variant, never how many are left; a product that is not published has none. |
+| Priority | Must |
+| Depends on | US-08 |
+
+### US-60 – Refresh of what changed only
+
+As an operator, I want a change of one product to refresh its own pages, so that the store stays fast while I work on the catalog.
+
+**Acceptance criteria**
+
+- Given a product that changes, is published or is deleted, then its page, the bundles that hold it and every list are refreshed, and the other products keep their pages, except those that suggest products of the same category.
+- Given a category, a sale, a translation or an import, then the whole catalog is refreshed, once.
+- Given a change whose products cannot be found, or more than 50 of them, then the whole catalog is refreshed.
+
+| | |
+|---|---|
+| Technical | One tag per product, by id and by handle, one per category for the suggestions, one for all the lists; `StorefrontCache` gathers the changes of a second, `findChangedProducts` names them. |
+| Security | The shared secret, compared in constant time; what the backend sends is checked, and refreshes everything when it is not complete. |
+| Priority | Should |
+| Depends on | US-08, US-48 |
+
+### US-61 – Pages ready after a deployment
+
+As an operator, I want the main pages ready when a new version starts, so that the first visitors do not wait.
+
+**Acceptance criteria**
+
+- Given a store that answers after a deployment, an update or a restoration, then its home page, categories and 50 best-selling products are opened in every language, 4 at a time.
+- Given a page that fails, or a storefront that does not answer, then the deployment goes on, and says it.
+- Given a large catalog, then it stops after two minutes, with the most important pages done.
+
+| | |
+|---|---|
+| Technical | `Stack.openPages` in the command line, `POST /api/store/prepare` and `PageWarmer` in the storefront kit; `listBestSellers` counts the units of the last 90 days, over 2,000 orders at most, then adds the recent products. |
+| Security | The secret stays in the container; only pages of the store itself are opened; the limits per visitor do not count the pages of the storefront, which proves who it is. |
+| Priority | Should |
+| Depends on | US-47 |
+
+### US-62 – CDN in front of the store
+
+As an operator whose store uses a CDN, I want its cache emptied by itself, so that customers never see an old price for long.
+
+**Acceptance criteria**
+
+- Given no CDN in `.env`, then nothing changes; given one without its secret, then the storefront is not healthy, the deployment fails, and the log names it.
+- Given a product that changes, then its pages, the categories and the home pages are forgotten in every language, once the storefront can only give the new ones.
+- Given a deployment, an import or a setting, then all the pages of the store are forgotten, not those of the other sites of the same account.
+- Given a limit of the CDN, then the store waits, joins the changes and tries again; a failure only shows in the log.
+- Given a page that expired, then no CDN shows it any longer while a new one is drawn.
+- Given a request that does not come from the CDN's networks, then the address it claims is ignored.
+
+| | |
+|---|---|
+| Technical | Port `ContentDeliveryNetwork` in `@modulerjs/config`; `EdgeCache` in the storefront kit finds the pages, joins the changes and tries again; `module-cdn-cloudflare` purges by prefix, by address and by host, `module-cdn-fastly` by the label of each page, and `module-cdn-cloudfront` every page at once, because Amazon bills each path; one file for each CDN in `infra/caddy/visitors`; cache rule in the operations guide. |
+| Security | A token that can only empty one cache, in `.env` and in the storefront's server only; the redirection to a language is marked private. |
+| Priority | Could |
+| Depends on | US-60, US-61 |
+
+### US-63 – Emails written in the admin
+
+As an operator, I want to change the words of each email, so that customers read the voice of my brand.
+
+**Acceptance criteria**
+
+- Given an email about orders, accounts, subscriptions or affiliates, then its subject, text and button can be changed in each language of the store, with a preview.
+- Given an email that nobody changed, then it keeps the text of Moduler, and gets its corrections with the updates.
+- Given a text without a value that it must show, with a value that does not exist, or a subject with a value that can be missing, then it is refused with the reason.
+- Given a value that is missing in an email, then the paragraph or the line that uses it is left out.
+- Given two operators on the same email, then the second one to save is told, and nothing is lost.
+- Given a test email, then only the operator who asks for it receives it, with sample values.
+- Given a theme, then it gives the emails their logo, colours and layout; the withdrawal link is in every email about an order.
+
+| | |
+|---|---|
+| Technical | `EMAIL_MODELS` in `@modulerjs/config` lists the values of each email; module `emails` with one row per email and language; `EmailComposer` makes the email from the words, the values and the `EmailLayout` of the theme; light Markdown, read by the code of Moduler. The campaigns are written in the marketing tool. |
+| Security | Every value is escaped, and what a visitor typed is never read as Markdown or as a link; no line break in a subject; links to the web or to an address only; the preview runs no script; owners and managers only, and each change is in the activity log. |
+| Priority | Must |
+| Depends on | US-25, US-51, US-57 |
+
+### US-64 – Sandboxes and testkits
+
+As a store developer, I want each kind of service simulated and its rules written as tests, so that I can develop without any account and prove my own integration.
+
+**Acceptance criteria**
+
+- Given a family (email, marketing, analytics, payment, CDN, supplier), then it has a sandbox that `.env` chooses, and that calls nobody.
+- Given a store in production that uses a sandbox, then the backend says it in its log.
+- Given an integration, then the tests of its family run on it with one call, in any test runner.
+- Given an adapter that breaks a rule, such as one that hides a refusal or takes a payment twice, then a test fails and says which rule.
+
+| | |
+|---|---|
+| Technical | `@modulerjs/module-<family>-sandbox` and `@modulerjs/<family>-testkit`; `contractOf` in `@modulerjs/config/contract`; every integration of Moduler passes the tests of its family. |
+| Security | The sandboxes write personal data in `.sandbox/`, which Git and Docker ignore: use sample data. |
+| Priority | Should |
+| Depends on | US-46 |

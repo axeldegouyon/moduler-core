@@ -593,6 +593,16 @@ package "Pages and search engines" as PG #F1F8E9 {
     *page_id : identifier <<FK>>
     *media_id : identifier <<FK, unique per page>>
   }
+  entity "email_text" as emailtext {
+    *id : identifier <<PK>>
+    --
+    *template : text  ' e.g. order_shipped
+    *locale : text <<unique per template>>
+    *subject : text
+    *body : text  ' Markdown, with {values}
+    action : text  ' the button
+    *updated_by : identifier
+  }
   entity "media_file" as mediafile {
     *id : identifier <<PK>>
     --

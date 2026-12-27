@@ -137,7 +137,7 @@ medusaIntegrationTestRunner({
     it("checks the signature of a supplier callback, then processes it once", async () => {
       const { supply, eventStore } = await getRuntime(getContainer());
       const { sandbox } = globalThis as unknown as {
-        sandbox: import("@modulerjs/supplier-testkit").SandboxSupplierAdapter;
+        sandbox: import("@modulerjs/module-supplier-sandbox").SandboxSupplierAdapter;
       };
       const order = await shopper.buy([{ sku: "MUG", quantity: 1 }]);
       await (await getRuntime(getContainer())).lifecycle.captureAndRoute(order.id);

@@ -83,7 +83,11 @@ describe("before a choice", () => {
     expect(ads.start).not.toHaveBeenCalled();
     expect(createAds).toHaveBeenCalledWith({ account: "42" });
     expect(document.cookie).toBe("");
-    expect(calls.map((call) => call.route)).toEqual(["GET cart"]);
+    // The store itself is asked for the stock and the cart, and told nothing.
+    expect(calls.map((call) => call.route).sort()).toEqual([
+      "GET cart",
+      "GET products/prod_1/stock",
+    ]);
   });
 
   it("offers to refuse as visibly as to accept", async () => {

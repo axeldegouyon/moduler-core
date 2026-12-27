@@ -1,6 +1,6 @@
 import { moduleIntegrationTestRunner } from "@medusajs/test-utils";
 import type { SupplierConnector } from "@modulerjs/config";
-import { SandboxSupplierAdapter } from "@modulerjs/supplier-testkit";
+import { SandboxSupplierAdapter } from "@modulerjs/module-supplier-sandbox";
 import { z } from "zod";
 import { SUPPLY_MODULE } from "../../../modules/supply";
 import * as models from "../../../modules/supply/models";

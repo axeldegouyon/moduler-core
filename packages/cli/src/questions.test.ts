@@ -54,6 +54,27 @@ describe("Questions", () => {
     await expect(ask(live).questions.payments()).rejects.toThrow("It starts with pk_");
   });
 
+  it("asks for the account at the CDN only for a store that uses one", async () => {
+    const { env, questions } = ask({});
+    await questions.cdn();
+    expect(env.get("STORE_CDN_ADAPTER_KEY")).toBe("none");
+    const zone = {
+      STORE_CDN_ADAPTER_KEY: "cloudflare",
+      STORE_CDN_CLOUDFLARE_ZONE_ID: "0123456789abcdef0123456789abcdef",
+    };
+    await expect(ask(zone).questions.cdn()).rejects.toThrow("CLOUDFLARE_API_TOKEN");
+    const wrong = { ...zone, STORE_CDN_CLOUDFLARE_ZONE_ID: "../x" };
+    await expect(ask(wrong).questions.cdn()).rejects.toThrow("zone id");
+
+    const fastly = { STORE_CDN_ADAPTER_KEY: "fastly", STORE_CDN_FASTLY_SERVICE_ID: "SU1Z0isxPaoz" };
+    await expect(ask(fastly).questions.cdn()).rejects.toThrow("FASTLY_API_TOKEN");
+    const cloudfront = {
+      STORE_CDN_ADAPTER_KEY: "cloudfront",
+      STORE_CDN_CLOUDFRONT_DISTRIBUTION_ID: "EDFDVBD6EXAMPLE",
+    };
+    await expect(ask(cloudfront).questions.cdn()).rejects.toThrow("CLOUDFRONT_ACCESS_KEY_ID");
+  });
+
   it("refuses an option that does not exist", async () => {
     const { questions } = ask({ STORE_MARKETING_ADAPTER_KEY: "own" });
     await expect(questions.marketing()).rejects.toThrow("to: none, dittofeed");

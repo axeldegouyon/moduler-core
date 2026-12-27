@@ -1,6 +1,7 @@
 const { defineConfig } = require("@medusajs/framework/utils");
-const { SandboxSupplierAdapter } = require("@modulerjs/supplier-testkit");
-const { paypalPayments } = require("@modulerjs/integration-payment-paypal/server");
+const { SandboxSupplierAdapter } = require("@modulerjs/module-supplier-sandbox");
+const { SandboxMailer } = require("@modulerjs/module-email-sandbox/server");
+const { paypalPayments } = require("@modulerjs/module-payment-paypal/server");
 const { modulerMedusaConfig } = require("@modulerjs/medusa-plugin/config/medusa");
 
 const { DB_HOST, DB_PORT = "5432", DB_USERNAME, DB_PASSWORD, DB_TEMP_NAME } = process.env;
@@ -34,6 +35,7 @@ module.exports = defineConfig(
       second: { secrets: ["SECOND_SUPPLIER_KEY"], create: () => globalThis.secondSandbox },
     },
     integrations: {
+      email: { sandbox: (context) => new SandboxMailer(context) },
       payments: {
         stripe: () => ({ resolve: require.resolve("./fake-stripe") }),
         paypal: paypalPayments,

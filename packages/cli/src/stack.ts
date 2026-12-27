@@ -10,6 +10,28 @@ const DATA = ["postgres", "redis", "uploads", "store-key", "clickhouse"] as cons
 /** Folder of the uploaded files in the backend's image. */
 const UPLOADS = "/app/apps/backend/.medusa/server/static";
 
+/**
+ * Runs in the container of the storefront, which holds the secret: it never leaves it. The
+ * storefront stops by itself before this limit.
+ */
+const OPEN_PAGES = `
+  fetch("http://127.0.0.1:" + (process.env.PORT || 3000) + "/api/store/prepare", {
+    method: "POST",
+    headers: { "x-moduler-revalidate": process.env.STOREFRONT_REVALIDATE_SECRET },
+    signal: AbortSignal.timeout(180000),
+  })
+    .then((answer) => (answer.ok ? answer.text() : Promise.reject()))
+    .then((text) => console.log(text))
+    .catch(() => process.exit(1));
+`;
+
+export interface PageReport {
+  opened: number;
+  failed: number;
+  /** Pages left aside, because it took too long. */
+  skipped: number;
+}
+
 export interface StoreState {
   products: number;
   operators: number;
@@ -49,6 +71,23 @@ export class Stack {
     while (!(await this.#isHealthy())) {
       if (Date.now() > deadline) throw new CommandError("The store does not answer.");
       await sleep(Math.min(2000, this.patience));
+    }
+  }
+
+  /**
+   * Open the most visited pages, which a new container has not kept yet, and empty the cache in
+   * front of the store.
+   *
+   * @returns How many pages were opened.
+   * @throws {CommandError} If the storefront refuses, or does not answer in time.
+   */
+  async openPages(): Promise<PageReport> {
+    const command = ["exec", "-T", "storefront", "node", "-e", OPEN_PAGES];
+    const text = await this.#compose(command, { capture: true });
+    try {
+      return JSON.parse(text) as PageReport;
+    } catch {
+      throw new CommandError("The storefront gave no report.");
     }
   }
 

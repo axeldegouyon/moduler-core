@@ -1,17 +1,50 @@
 # Emails and campaigns
 
-Two variables of `.env` choose who sends the emails. They are independent.
-
-| Setting | Sends | Services |
+| Emails | Written in | Sent by |
 |---|---|---|
-| `STORE_EMAIL_ADAPTER_KEY` | What customers wait for: orders, sign-in, privacy, subscriptions, and the alerts of operators | `none`, `smtp`, `dittofeed` |
-| `STORE_MARKETING_ADAPTER_KEY` | Campaigns: abandoned carts, review requests, offers | `none`, `dittofeed` |
+| What customers wait for: orders, sign-in, privacy, subscriptions; and the alerts of operators | The admin, **Emails** | `STORE_EMAIL_ADAPTER_KEY`: `smtp`, or `none` |
+| Campaigns: abandoned carts, review requests, offers | The marketing tool | `STORE_MARKETING_ADAPTER_KEY`: `dittofeed`, or `none` |
 
-With `smtp` and `none`, the store sends every order email and no campaign. Another service needs an [integration](integrations.md).
+The two variables are in `.env` and are independent. Another service needs an [integration](integrations.md).
+
+## Change the words
+
+In the admin, open **Store operations**, **Emails**. Owners and managers can change the subject, the text and the button of each email, in each language of the store.
+
+- An email you did not change keeps the text of Moduler, and gets its corrections with the updates.
+- The buttons under the text insert a value, such as the order number. Those with `*` must stay in the text.
+- A value can be missing, such as the first name of a guest. The paragraph or the line that uses it is then left out. A subject cannot use such a value.
+- The preview shows sample values. **Send me a test** sends the same to your own address, without saving.
+- **Back to the default text** forgets your version of this language.
+- The parcels, the products, the withdrawal link and the address of the company are added by themselves.
+
+A developer can also change the default texts in the code, for example for a language that Moduler does not have. In `apps/backend/src/emails.ts`, what you leave out keeps its default:
+
+```ts
+export const emails: EmailOptions = {
+  layout: emailLayout(),
+  copies: { it: { order_placed: orderPlaced } },
+};
+```
+
+`orderPlaced` has the shape of the texts in `packages/languages/src/languages/en/emails.ts`. The values of each email are in `packages/config/src/emails.ts`.
+
+## Change the design
+
+The design comes from the theme, in `apps/backend/src/emails.ts`:
+
+```ts
+layout: emailLayout({
+  logo: { src: "/images/logo.png", width: 160, height: 40 },
+  colors: { accent: "#1d5a49" },
+}),
+```
+
+Use a PNG or a JPEG for the logo: many mailboxes do not show SVG or WebP. [Themes](themes.md#emails) explains how to write another design.
 
 ## SMTP
 
-Any email provider works, such as Amazon SES, Brevo or Resend. Moduler holds the texts, in the languages of [`@modulerjs/languages`](languages.md).
+Every email provider gives an SMTP account: Amazon SES, Brevo, Mailgun, Postmark, Resend and the others.
 
 ```sh
 STORE_EMAIL_ADAPTER_KEY=smtp
@@ -27,15 +60,13 @@ STORE_EMAIL_FROM_ADDRESS=orders@example.com
 - The invoice is attached to the order confirmation, and the credit note to the refund email.
 - An order email that is refused is tried again for a day. The others are not: the person asks again.
 
-To change the texts or add a language, give your own words to `SmtpMailer` in `apps/backend/src/integrations.ts`. What you leave out keeps its default:
+## See the emails during development
 
-```ts
-smtp: (context) => new SmtpMailer(context, { de: { order_placed: orderPlaced } }),
-```
+With `STORE_EMAIL_ADAPTER_KEY=sandbox`, no email leaves. Each one is a page in `apps/backend/.sandbox/emails`, with its attachments: open it in a browser.
 
 ## Dittofeed
 
-Dittofeed can send the campaigns, or every email. You then write them in its editor.
+Dittofeed sends the campaigns. You write them in its editor.
 
 1. Start it: add `marketing` to `COMPOSE_PROFILES` in `.env`, then `docker compose up -d`.
 2. Open `https://<MARKETING_ADDRESS>` and sign in with `DITTOFEED_PASSWORD`.
@@ -48,39 +79,28 @@ STORE_MARKETING_ADAPTER_KEY=dittofeed
 STORE_MARKETING_DITTOFEED_URL=http://dittofeed:3000
 STORE_MARKETING_DITTOFEED_WORKSPACE_ID=…
 STORE_MARKETING_DITTOFEED_MARKETING_GROUP_ID=…
-# Only if Dittofeed also sends the emails about orders and accounts:
-STORE_EMAIL_ADAPTER_KEY=dittofeed
-STORE_EMAIL_DITTOFEED_URL=http://dittofeed:3000
-STORE_EMAIL_DITTOFEED_WORKSPACE_ID=…
 ```
 
-6. Start the store again, then create the emails:
+6. Start the store again, then create the campaigns:
 
 ```sh
 docker compose up -d
-docker compose exec backend medusa exec ./src/scripts/emails.js
+docker compose exec backend medusa exec ./src/scripts/campaigns.js
 ```
 
-In development, the command is `npm run emails`.
+In development, the command is `npm run campaigns`.
 
-Each email is a template and a journey named `moduler.<name>`. The command never changes one that exists, so run it again after an upgrade to add the new ones.
-
-| Kind | Emails | State |
-|---|---|---|
-| About an order | `order_placed`, `order_preparing`, `order_shipped`, `order_delivered`, `order_cancelled`, `order_refunded`, `withdrawal_acknowledged` | Started |
-| Account and privacy | `customer_sign_in`, `privacy_confirm`, `contact_message`, `operator_invite`, and those about subscriptions, affiliates and operators | Started |
-| Campaigns | `cart_abandoned`, `browse_abandoned`, `how_to_use`, `review_request`, `cross_sell`, `customer_inactive` | To review and start |
+Each campaign is a template and a journey named `moduler.<name>`: `cart_abandoned`, `browse_abandoned`, `how_to_use`, `review_request`, `cross_sell` and `customer_inactive`. The command never changes one that exists, so run it again after an upgrade to add the new ones.
 
 - In a template, put a value that may be missing inside `{% if %}`. Dittofeed does not send an email that uses a missing value.
 - Text that a visitor typed must go through the `escape` filter.
-- Dittofeed cannot attach a file. The customer downloads the invoice from the page of the order, which the email links to.
 - A profile uses the store's default language until Dittofeed has computed it, about a minute after the first event.
 
 Review the campaigns, then start each journey in Dittofeed. They go only to people in the marketing group, that is, who agreed. Each email carries an unsubscribe link and the one-click header, and the store reads the refusals every hour.
 
-## Rules for every service
+## Rules
 
-- Keep the withdrawal link in every email about an order: EU law requires it.
+- The withdrawal link is in every email about an order: EU law requires it. A design of your own must show `legalLinks`.
 - Keep marketing content out of the emails about orders and accounts: they are sent whether or not the person agreed to it.
 - The delays of the campaigns are in the admin, under **Store settings**, **Reminders and follow-up emails**. For a code in the third cart email and in the last inactivity email, create a promotion and give its code there: each person gets their own single-use copy.
 

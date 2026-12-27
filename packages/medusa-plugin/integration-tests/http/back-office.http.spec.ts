@@ -113,7 +113,7 @@ medusaIntegrationTestRunner({
 
     it("places a queued order by hand, then enters its tracking", async () => {
       const { sandbox } = globalThis as unknown as {
-        sandbox: import("@modulerjs/supplier-testkit").SandboxSupplierAdapter;
+        sandbox: import("@modulerjs/module-supplier-sandbox").SandboxSupplierAdapter;
       };
       jest.spyOn(sandbox, "placeOrder").mockRejectedValue(new Error("down"));
       const order = await shopper.buy([{ sku: "SET", quantity: 1 }]);
@@ -341,6 +341,9 @@ medusaIntegrationTestRunner({
         return data.count > 0 && data.deliveries;
       });
       expect(delivery).toMatchObject({ event_name: "order.placed", status: "PENDING" });
+      // Nobody listens at this address, and the operator is told so.
+      const tested = await post(`webhooks/${created.id}/try`);
+      expect(tested.data).toEqual({ accepted: false, responseCode: null });
       const rotated = (await post(`webhooks/${created.id}/secret`)).data.secret;
       expect(rotated).not.toBe(created.secret);
       expect((await api.delete(`/admin/moduler/webhooks/${created.id}`, config)).status).toBe(204);

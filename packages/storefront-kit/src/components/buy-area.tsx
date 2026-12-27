@@ -41,9 +41,14 @@ export function useSelection(): Selection {
   return value;
 }
 
-/** Shares the chosen variant and quantity between the parts of a product page. */
-export function ProductProvider({ product, children }: { product: Product; children: ReactNode }) {
+/**
+ * Shares the chosen variant and quantity between the parts of a product page. The page can be a
+ * few minutes old, so the stock is asked again when it opens.
+ */
+export function ProductProvider(props: { product: Product; children: ReactNode }) {
+  const { children } = props;
   const { config } = useStore();
+  const product = useLiveStock(props.product);
   const first = product.variants.find((variant) => variant.inStock) ?? product.variants[0];
   const [options, setOptions] = useState<Record<string, string>>(first?.options ?? {});
   const [quantity, setQuantity] = useState(1);
@@ -75,6 +80,33 @@ export function ProductProvider({ product, children }: { product: Product; child
     };
   }, [product, options, quantity, interval, config.subscriptions]);
   return <SelectionContext.Provider value={value}>{children}</SelectionContext.Provider>;
+}
+
+/** @param product The product of the page. @returns It, with its stock of now once it is known. */
+function useLiveStock(product: Product): Product {
+  const [stock, setStock] = useState<Readonly<Record<string, boolean>>>({});
+  const { id } = product;
+  useEffect(() => {
+    let isCurrent = true;
+    storeApi<{ in_stock: Record<string, boolean> }>(`products/${id}/stock`)
+      .then((answer) => isCurrent && setStock(answer.in_stock))
+      // The stock of the page is good enough: the cart checks it again.
+      .catch(() => undefined);
+    return () => {
+      isCurrent = false;
+    };
+  }, [id]);
+  return useMemo(() => {
+    const isSame = product.variants.every(
+      (variant) => (stock[variant.id] ?? variant.inStock) === variant.inStock,
+    );
+    if (isSame) return product;
+    const variants = product.variants.map((variant) => ({
+      ...variant,
+      inStock: stock[variant.id] ?? variant.inStock,
+    }));
+    return { ...product, variants, inStock: variants.some((variant) => variant.inStock) };
+  }, [product, stock]);
 }
 
 /**

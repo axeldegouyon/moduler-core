@@ -12,7 +12,7 @@ import {
   Textarea,
   usePrompt,
 } from "@medusajs/ui";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react";
 import type { Loaded } from "./api";
 import { useText } from "./text";
 
@@ -234,6 +234,38 @@ export function FormField({ field }: { field: Field }) {
       )}
     </div>
   );
+}
+
+/** A labelled part of the form. */
+export function Labelled(props: {
+  label: string;
+  hint?: string;
+  children: (id: string) => ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={id} size="small">
+        {props.label}
+      </Label>
+      {props.children(id)}
+      {props.hint && (
+        <Text size="xsmall" className="text-ui-fg-subtle">
+          {props.hint}
+        </Text>
+      )}
+    </div>
+  );
+}
+
+/** Asks before the tab is closed while something is not saved. */
+export function useLeaveWarning(hasChanges: boolean) {
+  useEffect(() => {
+    if (!hasChanges) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasChanges]);
 }
 
 /** Reads the text fields of a form; an empty optional field is left out. */

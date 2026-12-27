@@ -35,15 +35,17 @@
 | Actor | Kind | Direction | Communication |
 |---|---|---|---|
 | Browser: cart, checkout, account, forms, events, consent | Internal | Calls the storefront | `/api/store/*`, the only API a browser uses: listed routes, same-origin requests, session and cart in `HttpOnly` cookies |
-| Storefront: catalog and pages | Internal | Calls us | Medusa store API and Moduler API routes from Next.js server components, cached until the catalog or a setting changes; publishable key |
+| Storefront: catalog and pages | Internal | Calls us | Medusa store API and Moduler API routes from Next.js server components, cached until what they show changes; publishable key + shared secret, so that the limits per visitor do not count the pages |
 | Storefront: `/api/store/*` | Internal | Calls us | The same APIs from its route handler; publishable key + cart id, customer or affiliate session where an account is needed, signed tokens for email links |
-| Backend: catalog or setting changed | Internal | Calls the storefront | `POST /api/store/revalidate?what=catalog`, `settings` or `pages`; shared secret |
+| Backend: catalog or setting changed | Internal | Calls the storefront | `POST /api/store/revalidate?what=catalog`, `settings` or `pages`, with the products that changed when they are known; shared secret |
+| Command line: end of a deployment | Internal | Calls the storefront | `POST /api/store/prepare`, from the container of the storefront, which holds the shared secret |
+| CDN: Cloudflare, Fastly or Amazon CloudFront | Third party, optional | Both | Passes the visitors on to Caddy, and keeps the pages. The storefront asks its API to forget them; a token that can only do this |
 | Admin | Internal | Calls us | Medusa and Moduler admin API routes from the operator's browser; admin session with strong password and second factor (TOTP) |
 | Storefront: old addresses | Internal | Calls us | `GET /store/moduler/redirects` from the proxy of the storefront, every 30 seconds while it has visitors; publishable key |
 | Stripe | Third party | Both | Payment Element in the browser (publishable key); Stripe API from the backend (secret key), including Connect for affiliate payouts; signed webhooks, disputes included |
 | PayPal | Third party | Both | JS SDK buttons in the browser (client id); REST Orders API and Payouts from the backend (secret); verified webhooks |
 | Supplier | Third party | Both | Supplier API through the store's adapter (API key); callbacks with a signature or token |
-| Email service | Third party | Called by us | Emails from the backend, by SMTP (user and password), through Dittofeed, or through an adapter of the store |
+| Email service | Third party | Called by us | Emails from the backend, by SMTP (user and password) or through an adapter of the store |
 | Marketing tool | Third party, or self-hosted for Dittofeed | Called by us | Profiles, events from the outbox and hourly reading of opt-outs, through `MarketingGateway`; with Dittofeed, write key and admin key |
 | Analytics tool | Third party, or self-hosted for Umami | Called by the browser, or by us for a server-side sink | Script loaded by a `Tracker`; with Umami, website id |
 | Meta | Third party | Called by us and the browser | Browser Pixel and server Conversions API, with marketing consent; access token in the backend |
@@ -54,7 +56,7 @@
 
 | Boundary | Between | Main controls |
 |---|---|---|
-| TB1 | Public internet and storefront / store API | Same-origin check and allow-list of routes in the storefront, server-side validation, rate limits per visitor address. Order status needs a signed expiring link (HMAC) or order number + email. No answer reveals whether an order, email or code exists. Security headers and a content security policy on every page |
+| TB1 | Public internet and storefront / store API | Same-origin check and allow-list of routes in the storefront, server-side validation, rate limits per visitor address. Order status needs a signed expiring link (HMAC) or order number + email. The address of a visitor is the one of the connection; behind a CDN, the one it gives, believed only from its networks. No answer reveals whether an order, email or code exists. Security headers and a content security policy on every page |
 | TB2 | Supplier and order data | Adapter receives only fulfilment fields. Callbacks checked by the adapter by signature or token (constant-time compare), then processed exactly once through an inbox |
 | TB3 | Events and marketing tools and store backend | Meta and marketing webhooks receive events only with marketing consent (`ConsentGuardSink`); the marketing tool only for people whose email the store has. An installed tracker or sink states the consent it needs, and Moduler enforces it. Webhooks are HTTPS only, signed per endpoint, never sent to private or local addresses |
 | TB4 | Payment providers and store backend | Card data never reaches the server. Webhook signatures verified; the cart completes once, whatever the number of webhooks. Payout and dispute webhooks go through the inbox |
@@ -71,6 +73,7 @@
 | The storefront receives the settings of a list, without costs, margins or promotion names | A new setting stays private until someone adds it to the list |
 | Every change made in the admin, Medusa's screens included, is a row of `audit_log`, with the names of the fields and no personal value; the database refuses to change a log or an invoice | We can tell who changed what, and nobody can hide it |
 | The delays of failed sign-ins are in the database, under a keyed hash; the rate limiter counts in the memory of one process | A store runs one web process; a store with several puts the limit in its proxy |
+| The browser learns whether a variant is in stock, never how many are left | A competitor could follow the sales |
 | Logs hold no email, phone, address or payment data; the logger removes them | Logs are read and kept more widely than the database |
 
 ### Modules
@@ -92,6 +95,7 @@
 | Invoices | Invoices, credit notes, VAT per country | `InvoicesModuleService`, `Invoices` |
 | Disputes | Payments contested at Stripe or PayPal | `DisputesModuleService`, `Disputes`, `DisputeProvider` |
 | Pages | Pages and articles written in the admin | `PagesModuleService`, `Pages` |
+| Emails | Words of the emails written in the admin, and the making of each email | `EmailsModuleService`, `EmailDesk`, `EmailComposer`, `EmailLayout` |
 | Media | Pictures of the pages | `MediaModuleService`, `MediaLibrary` |
 | Search engines | Titles and descriptions of products and categories; old addresses | `SeoModuleService`, `RedirectsModuleService`, `AddressBook` |
 | Reporting | Unit economics and daily P&L | `ReportingModuleService`, `UnitEconomics` |
@@ -139,7 +143,7 @@ What serves several features keeps its own folder: `services/payouts/` sends mon
 | react-markdown, remark-gfm | Preview of a page in the admin |
 | PDFKit, DejaVu fonts | Invoices in PDF |
 | Zod | Validates the store config at boot and incoming requests; its schemas also give the names of the `STORE_…` variables and the forms of the settings page |
-| Nodemailer | Sends the emails by SMTP, in `integration-email-smtp` |
+| Nodemailer | Sends the emails by SMTP, in `module-email-smtp` |
 | sharp | Re-encodes the pictures of reviews and of the media library, which removes their metadata |
 | PostgreSQL | Store data |
 | Redis | Queues and locks, and the cache of the catalog when the store turns it on |
@@ -169,6 +173,7 @@ What serves several features keeps its own folder: `services/payouts/` sends mon
 | Composition root | `runtime.ts`, `StoreConfig` | Single entry point for the config, the settings and the adapters. What is known at start is checked at start, and a changed setting is checked before it is saved |
 | Contract | `Theme` and `defineTheme` in the storefront kit | The kit prepares what a page needs, the theme draws it: each one changes without the other |
 | Append-only table | `audit_log`, `auth_log`, `invoice` | A trigger of the database refuses an update, whatever the code does |
+| Tagged cache | `cache-tags.ts` and `Catalog` in the storefront kit, `StorefrontCache` and `findChangedProducts` in the plugin | A changed product refreshes what shows it. A list has the tag of all lists, because Next asks for the tags before the answer: it cannot name the products in it |
 | Last known good copy | `Backend` of the storefront kit | It keeps the last 200 answers about the settings and the catalog, so that pages still open while the backend restarts |
 
 ## Structure
@@ -198,7 +203,7 @@ moduler/
       integration-tests/   the plugin in a Medusa application, over HTTP
     storefront-kit/        @modulerjs/storefront-kit
       src/
-        data/              backend client, live settings, catalog, and StoreApi, the handler of /api/store
+        data/              backend client, live settings, catalog, StoreApi (the handler of /api/store), tags of the cache, preparation of the pages, what a CDN has to forget
         client/            store and cart context, forms
         checkout/          checkout, payment renderers
         components/        unstyled components
@@ -214,14 +219,14 @@ moduler/
         redirects.ts       old addresses, in the proxy of the storefront
         seo/               sitemap, robots, canonical URLs, structured data
     theme/                 @modulerjs/theme: example themes, one folder each
-      default/             the theme of a new store
-    integration-*/         @modulerjs/integration-<family>-<name>, one per outside service
+      default/             the theme of a new store, and the design of its emails
+    module-*/              @modulerjs/module-<family>-<name>, one per outside service, and a sandbox per family
       src/
         index.ts           definition: settings, secrets, consent, addresses
-        server.ts          adapters for the backend
+        server.ts          adapters for the backend, or for the storefront for a CDN
         browser.ts         trackers or payment component for the storefront
     cli/                   @modulerjs/cli, the command `moduler`: setup, deploy, update, backup, restore
-    supplier-testkit/      @modulerjs/supplier-testkit, contract tests and sandbox supplier adapter
+    *-testkit/             @modulerjs/<family>-testkit, the tests that every integration of a family must pass
   scripts/                 brand check, local registry
   docs/
     README.md
@@ -230,13 +235,13 @@ moduler/
     diagrams/              PlantUML sources
     images/                rendered diagrams
 
-moduler-web-template/      the starter, in its own repository, copied to open a store
+moduler-store/             the starter, in its own repository, copied to open a store
   store/                   what makes the store: config, integrations, MDX pages, texts
   demo/                    sample catalog and its pictures
   local/                   private catalogs and scripts, ignored by Git
   apps/
     backend/               Medusa app: plugin, suppliers, integrations, scripts to configure and import
-    storefront/            Next.js app: choice of the theme, pages that load the data, trackers, payment components
+    storefront/            Next.js app: choice of the theme, pages that load the data, trackers, payment components, CDNs
   e2e/                     test purchase, accessibility and performance budgets
   infra/                   services passed to the apps, Caddy, Postgres, backup and uptime checks
   compose.yaml             one stack per store
@@ -249,13 +254,13 @@ An arrow reads "depends on".
 
 ```
 store apps -> storefront-kit -> config, languages
-           -> theme          -> storefront-kit
-           -> medusa-plugin  -> config, languages, integration-payment-paypal
-           -> integration-*  -> config
-integration-email-smtp, integration-marketing-dittofeed -> languages
-integration-email-dittofeed -> integration-marketing-dittofeed
+           -> theme          -> storefront-kit, config
+           -> medusa-plugin  -> config, languages, module-payment-paypal
+           -> module-*       -> config
+module-marketing-dittofeed -> languages
 languages        -> config
-supplier-testkit -> config
+*-testkit        -> config; the sandbox of the family in its tests
+module-*         -> the testkit of the family, in its tests
 cli              -> nothing: a server installs it alone
 ```
 

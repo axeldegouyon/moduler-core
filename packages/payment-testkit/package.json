@@ -1,0 +1,47 @@
+{
+  "name": "@modulerjs/payment-testkit",
+  "version": "1.0.0",
+  "description": "Contract tests for payment providers.",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "directory": "packages/payment-testkit"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@modulerjs/config": "1.0.0"
+  },
+  "peerDependencies": {
+    "@medusajs/framework": "2.25.4"
+  },
+  "devDependencies": {
+    "@modulerjs/module-payment-sandbox": "1.0.0",
+    "@medusajs/framework": "2.25.4"
+  },
+  "typedocOptions": {
+    "entryPoints": [
+      "src/index.ts"
+    ]
+  }
+}

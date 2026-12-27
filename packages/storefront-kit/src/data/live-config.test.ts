@@ -14,7 +14,7 @@ describe("LiveConfig", () => {
       payments: { providers: ["system"] },
       flags: { subscriptions: true },
     });
-    expect(call).toHaveBeenCalledWith("/store/moduler/settings", { cacheTag: "settings" });
+    expect(call).toHaveBeenCalledWith("/store/moduler/settings", { cacheTags: ["settings"] });
   });
 
   it("keeps a feature off when the server lacks what it needs", async () => {

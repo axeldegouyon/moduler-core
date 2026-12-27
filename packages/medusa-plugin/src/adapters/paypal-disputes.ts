@@ -1,4 +1,4 @@
-import type { PayPalClient } from "@modulerjs/integration-payment-paypal/server";
+import type { PayPalClient } from "@modulerjs/module-payment-paypal/server";
 import type { DisputeStatus } from "../modules/disputes/service";
 import type { DisputeProvider, DisputeWebhook } from "../services/disputes/ports";
 

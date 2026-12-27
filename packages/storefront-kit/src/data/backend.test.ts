@@ -38,7 +38,7 @@ describe("Backend", () => {
 
   it("gives the last answer with a tag while the backend does not answer", async () => {
     const client = backend();
-    const settings = () => client.call("/store/settings", { cacheTag: "settings" });
+    const settings = () => client.call("/store/settings", { cacheTags: ["settings"] });
     answerWith(Response.json({ message: "Down" }, { status: 502 }));
     await expect(settings()).rejects.toMatchObject({ status: 503 });
     answerWith(Response.json({ name: "Sample" }));
@@ -46,16 +46,29 @@ describe("Backend", () => {
     answerWith(Response.json({ message: "Down" }, { status: 502 }));
     expect(await settings()).toEqual({ name: "Sample" });
     // Neither another request, nor one that must be up to date, nor a refusal.
-    const other = client.call("/store/settings", { cacheTag: "settings", query: { page: 2 } });
+    const other = client.call("/store/settings", { cacheTags: ["settings"], query: { page: 2 } });
     await expect(other).rejects.toMatchObject({ status: 503 });
     await expect(client.call("/store/settings")).rejects.toMatchObject({ status: 503 });
     answerWith(Response.json({ message: "Gone" }, { status: 404 }));
     await expect(settings()).rejects.toMatchObject({ status: 404 });
   });
 
+  it("proves that a request comes from the pages, never for the one of a visitor", async () => {
+    const fetch = answerWith(Response.json({}));
+    const secret = "shared";
+    const client = new Backend({ url: "http://backend.test", publishableKey: "pk_1", secret });
+    const sent = () => new Headers(fetch.mock.lastCall![1].headers).get("x-moduler-storefront");
+    await client.call("/store/products", { cacheTags: ["catalog"] });
+    expect(sent()).toBe(secret);
+    fetch.mockResolvedValue(Response.json({}));
+    await client.call("/store/products", { ip: "1.2.3.4" });
+    expect(sent()).toBeNull();
+  });
+
   it("forgets the answers nobody asked for lately", async () => {
     const client = backend();
-    const product = (id: number) => client.call(`/store/products/${id}`, { cacheTag: "catalog" });
+    const product = (id: number) =>
+      client.call(`/store/products/${id}`, { cacheTags: ["catalog"] });
     vi.stubGlobal("fetch", () => Promise.resolve(Response.json({})));
     for (let id = 0; id < 200; id++) await product(id);
     await product(0);

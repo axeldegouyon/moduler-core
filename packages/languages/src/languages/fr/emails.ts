@@ -6,7 +6,7 @@ export const fr: EmailCopies = {
   order_placed: {
     subject: "Votre commande {order_number} est confirmée",
     text: [
-      "Bonjour {first_name?},",
+      "Bonjour {first_name},",
       "Merci pour votre commande {order_number}. Son montant est de {total_text}.",
       "Nous vous écrirons à nouveau lors de son expédition.",
     ],
@@ -14,18 +14,18 @@ export const fr: EmailCopies = {
   },
   order_preparing: {
     subject: "Votre commande {order_number} est en préparation",
-    text: ["Bonjour {first_name?},", "Votre commande {order_number} est en cours de préparation."],
+    text: ["Bonjour {first_name},", "Votre commande {order_number} est en cours de préparation."],
     action: "Suivre ma commande",
   },
   order_shipped: {
     subject: "Votre commande {order_number} est en route",
-    text: ["Bonjour {first_name?},", "Votre commande {order_number} a quitté notre entrepôt."],
+    text: ["Bonjour {first_name},", "Votre commande {order_number} a quitté notre entrepôt."],
     action: "Suivre ma commande",
   },
   order_delivered: {
     subject: "Votre commande {order_number} a été livrée",
     text: [
-      "Bonjour {first_name?},",
+      "Bonjour {first_name},",
       "Votre commande {order_number} a été livrée. En cas de problème, répondez à cet e-mail.",
     ],
     action: "Voir ma commande",
@@ -33,7 +33,7 @@ export const fr: EmailCopies = {
   order_cancelled: {
     subject: "Votre commande {order_number} a été annulée",
     text: [
-      "Bonjour {first_name?},",
+      "Bonjour {first_name},",
       "Votre commande {order_number} a été annulée. Si vous l’avez payée, vous êtes remboursé sur le moyen de paiement utilisé.",
     ],
     action: "Voir ma commande",
@@ -41,7 +41,7 @@ export const fr: EmailCopies = {
   order_refunded: {
     subject: "Remboursement de votre commande {order_number}",
     text: [
-      "Bonjour {first_name?},",
+      "Bonjour {first_name},",
       "Nous avons remboursé {refunded_text} sur le moyen de paiement utilisé. Votre banque peut mettre quelques jours à l’afficher.",
     ],
     action: "Voir ma commande",
@@ -50,8 +50,8 @@ export const fr: EmailCopies = {
     subject: "Nous avons reçu votre rétractation pour la commande {order_number}",
     text: [
       "Bonjour {withdrawn_by},",
-      "Le {withdrawn_at|datetime} (UTC), vous nous avez informés de votre rétractation pour la commande {order_number}, pour les articles ci-dessous.",
-      "{return_instructions?}",
+      "Le {withdrawn_at} (UTC), vous nous avez informés de votre rétractation pour la commande {order_number}, pour les articles ci-dessous.",
+      "{return_instructions}",
       "Nous vous rembourserons sous 14 jours. Le remboursement peut attendre la réception des articles ou la preuve de leur envoi.",
     ],
     action: "Voir ma commande",
@@ -83,7 +83,7 @@ export const fr: EmailCopies = {
   affiliate_payout_method_missing: {
     subject: "Dites-nous comment vous verser vos commissions",
     text: [
-      "Bonjour {first_name?},",
+      "Bonjour {first_name},",
       "Des commissions vous attendent, mais nous ne savons pas où les envoyer. Choisissez votre mode de versement ; votre solde est conservé d’ici là.",
     ],
     action: "Choisir mon mode de versement",
@@ -91,24 +91,24 @@ export const fr: EmailCopies = {
   affiliate_payout_method_changed: {
     subject: "Votre mode de versement a changé",
     text: [
-      "Bonjour {first_name?},",
+      "Bonjour {first_name},",
       "Vos commissions sont désormais versées par {provider}. Si vous n’êtes pas à l’origine de ce changement, écrivez tout de suite à {support_email}.",
     ],
   },
   subscription_renewal_notice: {
-    subject: "Votre prochaine livraison le {renewal_on|date}",
+    subject: "Votre prochaine livraison le {renewal_on}",
     text: [
-      "Bonjour {first_name?},",
-      "Le {renewal_on|date}, nous débiterons {amount_text} de votre carte enregistrée et enverrons les articles ci-dessous.",
+      "Bonjour {first_name},",
+      "Le {renewal_on}, nous débiterons {amount_text} de votre carte enregistrée et enverrons les articles ci-dessous.",
       "D’ici là, vous pouvez sauter cette livraison, modifier votre abonnement ou le résilier.",
     ],
     action: "Gérer mon abonnement",
   },
   subscription_last_delivery: {
-    subject: "Votre dernière livraison le {renewal_on|date}",
+    subject: "Votre dernière livraison le {renewal_on}",
     text: [
-      "Bonjour {first_name?},",
-      "Le {renewal_on|date}, nous débiterons {amount_text} de votre carte enregistrée et enverrons les articles ci-dessous.",
+      "Bonjour {first_name},",
+      "Le {renewal_on}, nous débiterons {amount_text} de votre carte enregistrée et enverrons les articles ci-dessous.",
       "C’est la dernière livraison de votre abonnement, car nous ne le proposons plus à cette fréquence. Il prendra ensuite fin automatiquement, et plus rien ne sera débité.",
       "D’ici là, vous pouvez le résilier, ou le garder en choisissant une autre fréquence si le produit en propose encore une.",
     ],
@@ -117,7 +117,7 @@ export const fr: EmailCopies = {
   subscription_payment_failed: {
     subject: "Votre paiement n’a pas abouti",
     text: [
-      "Bonjour {first_name?},",
+      "Bonjour {first_name},",
       "Nous n’avons pas pu débiter {amount_text} pour votre abonnement. Confirmez le paiement ou changez de carte ; nous réessaierons dans quelques jours.",
     ],
     action: "Payer ou changer de carte",
@@ -125,7 +125,7 @@ export const fr: EmailCopies = {
   subscription_paused: {
     subject: "Votre abonnement est en pause",
     text: [
-      "Bonjour {first_name?},",
+      "Bonjour {first_name},",
       "Nous n’avons pas pu débiter votre carte après plusieurs essais, votre abonnement est donc en pause. Rien n’est prélevé ni envoyé tant que vous ne le reprenez pas.",
     ],
     action: "Reprendre mon abonnement",
@@ -133,15 +133,15 @@ export const fr: EmailCopies = {
   subscription_postponed: {
     subject: "Votre prochaine livraison est reportée",
     text: [
-      "Bonjour {first_name?},",
-      "Nous ne pouvons pas envoyer votre prochaine livraison pour le moment, rien n’a donc été prélevé. Nous réessaierons le {renewal_on|date}.",
+      "Bonjour {first_name},",
+      "Nous ne pouvons pas envoyer votre prochaine livraison pour le moment, rien n’a donc été prélevé. Nous réessaierons le {renewal_on}.",
     ],
     action: "Gérer mon abonnement",
   },
   subscription_cancelled: {
     subject: "Votre abonnement est résilié",
     text: [
-      "Bonjour {first_name?},",
+      "Bonjour {first_name},",
       "Votre abonnement est résilié. Aucun autre paiement ne sera prélevé.",
     ],
     action: "Voir mon abonnement",

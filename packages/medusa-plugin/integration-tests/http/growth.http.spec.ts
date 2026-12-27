@@ -25,7 +25,7 @@ medusaIntegrationTestRunner({
     const sandbox = () =>
       (
         globalThis as unknown as {
-          sandbox: import("@modulerjs/supplier-testkit").SandboxSupplierAdapter;
+          sandbox: import("@modulerjs/module-supplier-sandbox").SandboxSupplierAdapter;
         }
       ).sandbox;
 

@@ -9,6 +9,7 @@ import {
 } from "@modulerjs/config";
 import { createMailer } from "../integrations";
 import { chooseAdapter } from "../lib/adapters";
+import { EMAILS_MODULE } from "../modules/emails";
 import { SETTINGS_MODULE } from "../modules/settings";
 import { SUPPLY_MODULE } from "../modules/supply";
 import { JsonLogger, type LoggedError } from "../lib/logger";
@@ -31,7 +32,7 @@ export interface ModulerMedusaOptions extends ModulerPluginOptions {
  * @throws {StoreConfigError} If a secret the config needs is not set; the message names it.
  */
 export function modulerMedusaConfig(options: ModulerMedusaOptions): InputConfigWithArrayModules {
-  const { config, supplierConnectors, integrations, env = process.env } = options;
+  const { config, supplierConnectors, integrations, emails, env = process.env } = options;
   const { onError } = options;
   // An image is built without any secret; the app that starts from it needs them all.
   const isBuild = process.argv.slice(2).includes("build");
@@ -42,6 +43,11 @@ export function modulerMedusaConfig(options: ModulerMedusaOptions): InputConfigW
   const logger = new JsonLogger(env.LOG_LEVEL, undefined, onError);
   if (!isBuild && env.NODE_ENV === "production" && config.email.adapterKey === "none") {
     logger.warn("No email is sent: STORE_EMAIL_ADAPTER_KEY names no service");
+  }
+  const sandboxes = config.integrations.filter(({ name }) => name === "sandbox");
+  if (!isBuild && env.NODE_ENV === "production" && sandboxes.length > 0) {
+    const names = sandboxes.map(({ family }) => family).join(", ");
+    logger.warn(`Nothing real happens with a sandbox, which is for development: ${names}`);
   }
 
   return {
@@ -62,7 +68,9 @@ export function modulerMedusaConfig(options: ModulerMedusaOptions): InputConfigW
     },
     // The admin is served by the backend itself, whatever its address.
     admin: { disable: env.DISABLE_ADMIN === "true", backendUrl: "/" },
-    plugins: [{ resolve: PLUGIN_NAME, options: { config, supplierConnectors, integrations } }],
+    plugins: [
+      { resolve: PLUGIN_NAME, options: { config, supplierConnectors, integrations, emails } },
+    ],
     modules: [
       {
         resolve: "@medusajs/medusa/auth",
@@ -96,7 +104,7 @@ export function modulerMedusaConfig(options: ModulerMedusaOptions): InputConfigW
       },
       {
         resolve: "@medusajs/medusa/notification",
-        dependencies: [SETTINGS_MODULE],
+        dependencies: [SETTINGS_MODULE, EMAILS_MODULE],
         options: { providers: notificationProviders(options, env) },
       },
       { resolve: "@medusajs/medusa/translation" },
@@ -181,7 +189,7 @@ function fileProvider(storeUrl: string, env: Env): Provider {
  * @returns The feed of the admin, and the store's mailer.
  */
 function notificationProviders(
-  { config, integrations }: ModulerPluginOptions,
+  { config, integrations, emails }: ModulerPluginOptions,
   env: Env,
 ): Provider[] {
   const local = (channels: string[]) => ({
@@ -199,6 +207,7 @@ function notificationProviders(
       options: {
         channels: ["email"],
         config,
+        emails,
         createMailer: (current: StoreConfig) =>
           createMailer({ config: current, env }, integrations)!,
       },

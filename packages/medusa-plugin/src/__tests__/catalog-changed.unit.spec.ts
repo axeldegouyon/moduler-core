@@ -1,15 +1,16 @@
 import onCatalogChanged, { config } from "../subscribers/catalog-changed";
 
 const steps: string[] = [];
-let refresh: () => Promise<void>;
+let refresh: (change?: object) => Promise<void>;
 jest.mock("../runtime", () => ({
   getRuntime: () => ({
-    storefrontCache: { expireCatalog: () => refresh() },
+    storefrontCache: { expireCatalog: (change?: object) => refresh(change) },
   }),
 }));
 
 /** @param cache Medusa's cache, or undefined without Redis. @returns What a subscriber receives. */
-const event = (cache?: object) => ({ container: { resolve: () => cache } }) as never;
+const event = (cache?: object, name = "product.updated") =>
+  ({ container: { resolve: () => cache }, event: { name, data: { id: "x" } } }) as never;
 
 describe("a change of the catalog", () => {
   beforeEach(() => {
@@ -32,6 +33,19 @@ describe("a change of the catalog", () => {
   it("works without a cache in the backend", async () => {
     await onCatalogChanged(event());
     expect(steps).toEqual(["pages"]);
+  });
+
+  it.each([
+    ["product.deleted", { productIds: ["x"] }],
+    ["product-variant.updated", { variantIds: ["x"] }],
+    ["product-category.updated", undefined],
+    ["price-list.prices_changed", undefined],
+    ["translation.updated", undefined],
+  ])("tells what %s is about", async (name, change) => {
+    const changes: unknown[] = [];
+    refresh = async (given) => void changes.push(given);
+    await onCatalogChanged(event(undefined, name));
+    expect(changes).toEqual([change]);
   });
 
   it("covers sales, which change prices without changing a product", () => {

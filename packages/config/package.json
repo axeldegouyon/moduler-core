@@ -23,6 +23,18 @@
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
     },
+    "./contract": {
+      "types": "./dist/contract.d.ts",
+      "default": "./dist/contract.js"
+    },
+    "./email": {
+      "types": "./dist/email.d.ts",
+      "default": "./dist/email.js"
+    },
+    "./sandbox": {
+      "types": "./dist/sandbox.d.ts",
+      "default": "./dist/sandbox.js"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -39,7 +51,10 @@
   "typedocOptions": {
     "entryPoints": [
       "src/index.ts",
-      "src/browser.ts"
+      "src/browser.ts",
+      "src/contract.ts",
+      "src/email.ts",
+      "src/sandbox.ts"
     ]
   }
 }

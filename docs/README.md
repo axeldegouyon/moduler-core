@@ -11,7 +11,7 @@
 | [Languages](guides/languages.md) | Choose, change and add languages |
 | [Connect a supplier](guides/supplier-adapter.md) | Write, test and install a supplier adapter |
 | [Invoices, VAT and disputes](guides/invoices-and-disputes.md) | Numbering, credit notes, export per country, contested payments |
-| [Emails and campaigns](guides/emails.md) | SMTP, Dittofeed; texts and campaigns |
+| [Emails and campaigns](guides/emails.md) | Words and design of the emails, SMTP, campaigns with Dittofeed |
 | [Analytics and advertising](guides/analytics.md) | Umami, replays, Meta, Google Ads, outgoing webhooks |
 | [Connect another service](guides/integrations.md) | An integration of your own: email, marketing, analytics or payment |
 | [Run a store](guides/operations.md) | Server, updates, backups, monitoring, accounts and roles, logs, how long data is kept |
