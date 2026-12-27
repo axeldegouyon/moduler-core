@@ -1,5 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "rootDir": "src", "outDir": "dist" },
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    // The tests import the sandbox module, which is source code with `.ts` in its imports.
+    "rewriteRelativeImportExtensions": true
+  },
   "include": ["src"]
 }

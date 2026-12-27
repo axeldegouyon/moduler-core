@@ -13,13 +13,15 @@ export type Messages = Readonly<Record<MessageKey, Text>>;
 /** The languages of the storefront. */
 export const INTERFACES: Readonly<Record<string, Messages>> = { en, fr, es, de };
 
+/** The languages that a store can speak. */
+export const LANGUAGES: readonly string[] = Object.keys(INTERFACES);
+
 /**
- * Build the texts of a locale: Moduler's neutral ones, then the store's.
+ * Get the texts of a locale.
  *
  * @param locale The locale, for example `fr-BE`.
- * @param overrides The store's texts; a language Moduler does not have needs them all.
- * @returns Every text; English where a language has none.
+ * @returns Every text; in English for a language that Moduler does not have.
  */
-export function createMessages(locale: string, overrides: Partial<Messages> = {}): Messages {
-  return { ...(INTERFACES[languageOf(locale)] ?? en), ...overrides };
+export function messagesFor(locale: string): Messages {
+  return INTERFACES[languageOf(locale)] ?? en;
 }

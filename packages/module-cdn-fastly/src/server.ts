@@ -1,13 +1,13 @@
 import {
-  type CdnContext,
   CdnError,
   type ContentDeliveryNetwork,
+  type ContextOf,
+  defineServer,
   EVERY_PAGE,
   labelsToForget,
   type OutdatedPages,
-  settingsOf,
 } from "@modulerjs/config";
-import { fastly } from "./index.js";
+import fastly from "./index.ts";
 
 const API = "https://api.fastly.com/service";
 const TIMEOUT_MS = 10_000;
@@ -18,14 +18,16 @@ const MAX_PER_REQUEST = 256;
 export class FastlyCdn implements ContentDeliveryNetwork {
   readonly #address: string;
   readonly #token: string;
+  readonly #http: typeof fetch;
 
-  /** @param context The store config and its secrets. @param http The HTTP client. */
+  /** @param context The store and the account. @param http The HTTP client. */
   constructor(
-    { config, env }: CdnContext,
-    private readonly http: typeof fetch = (input, init) => fetch(input, init),
+    { settings, secrets }: ContextOf<typeof fastly>,
+    http: typeof fetch = (input, init) => fetch(input, init),
   ) {
-    this.#address = `${API}/${settingsOf(config, fastly).serviceId}/purge`;
-    this.#token = env.FASTLY_API_TOKEN!;
+    this.#address = `${API}/${settings.serviceId}/purge`;
+    this.#http = http;
+    this.#token = secrets.apiToken!;
   }
 
   /** @inheritdoc */
@@ -35,7 +37,7 @@ export class FastlyCdn implements ContentDeliveryNetwork {
     const sent = labels.length > MAX_PER_REQUEST ? [EVERY_PAGE] : labels;
     let response: Response;
     try {
-      response = await this.http(this.#address, {
+      response = await this.#http(this.#address, {
         method: "POST",
         headers: { "fastly-key": this.#token, "content-type": "application/json" },
         body: JSON.stringify({ surrogate_keys: sent }),
@@ -49,3 +51,5 @@ export class FastlyCdn implements ContentDeliveryNetwork {
     if (!ok) throw new CdnError(`status ${status}`, status === 429 || status >= 500);
   }
 }
+
+export default defineServer(fastly, (context) => new FastlyCdn(context));

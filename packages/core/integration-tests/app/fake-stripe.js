@@ -1,7 +1,5 @@
 const {
   AbstractPaymentProvider,
-  ModuleProvider,
-  Modules,
   PaymentActions,
   PaymentSessionStatus,
 } = require("@medusajs/framework/utils");
@@ -25,8 +23,6 @@ const STATUS = {
 
 /** Behaves like Medusa's Stripe provider, without the network. */
 class FakeStripeProvider extends AbstractPaymentProvider {
-  static identifier = "stripe";
-
   answer(intent) {
     const failed = intent.last_payment_error;
     return {
@@ -128,4 +124,4 @@ class FakeStripeProvider extends AbstractPaymentProvider {
   }
 }
 
-module.exports = ModuleProvider(Modules.PAYMENT, { services: [FakeStripeProvider] });
+module.exports = { FakeStripeProvider };

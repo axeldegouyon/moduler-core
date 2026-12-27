@@ -22,7 +22,7 @@ medusaIntegrationTestRunner({
     };
     const reach = async (ref: string, supplierStatus: string) => {
       const { sandbox } = globalThis as unknown as {
-        sandbox: import("@modulerjs/module-supplier-sandbox").SandboxSupplierAdapter;
+        sandbox: import("@modulerjs/module-supplier-sandbox/server").SandboxSupplierAdapter;
       };
       sandbox.setStatus(ref, supplierStatus);
       const { status, suppliers } = await getRuntime(getContainer());

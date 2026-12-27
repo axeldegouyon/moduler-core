@@ -1,6 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { Modules } from "@medusajs/framework/utils";
-import type { StoreConfig } from "@modulerjs/config";
+import type { DisputeProvider, StoreConfig } from "@modulerjs/config";
 import { moneyText } from "../../lib/money";
 import type AffiliatesModuleService from "../../modules/affiliates/service";
 import type DisputesModuleService from "../../modules/disputes/service";
@@ -9,7 +9,6 @@ import type EventsModuleService from "../../modules/events/service";
 import type { OperatorAlerts } from "../alerts/operator-alerts";
 import type { OrderChanges } from "../orders/order-changes";
 import type { OrderReader } from "../store/order-reader";
-import type { DisputeProvider } from "./ports";
 
 interface Dependencies {
   container: MedusaContainer;

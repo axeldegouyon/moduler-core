@@ -2,7 +2,15 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
 import { Modules } from "@medusajs/framework/utils";
 import sharp from "sharp";
 import catalog from "../app/catalog.json";
-import { adminHeaders, APP, eventually, getRuntime, seedStore, TEST_ENV } from "./helpers";
+import {
+  adminHeaders,
+  APP,
+  eventually,
+  getRuntime,
+  seedStore,
+  setupStore,
+  TEST_ENV,
+} from "./helpers";
 
 medusaIntegrationTestRunner({
   cwd: APP,
@@ -180,6 +188,101 @@ medusaIntegrationTestRunner({
       });
     });
 
+    describe("the pages of a new store", () => {
+      const list = async () => (await admin("moduler/pages?limit=100")).data;
+
+      it("are drafts to complete, which are missing until they are published", async () => {
+        const { pages, missing } = await list();
+        expect(pages).toHaveLength(8);
+        expect(pages.every(({ status }: any) => status === "DRAFT")).toBe(true);
+        expect((await store("pages")).data.pages).toEqual([]);
+        expect(missing).toHaveLength(7);
+        const terms = missing.find(({ role }: any) => role === "terms");
+        expect(terms.locales).toEqual(["en", "fr"]);
+
+        const { page: draft } = (await admin(`moduler/pages/${terms.page_id}`)).data;
+        expect(draft.texts.map(({ locale }: any) => locale).sort()).toEqual(["en", "fr"]);
+        const english = draft.texts.find(({ locale }: any) => locale === "en");
+        const { title, path, content } = english;
+        const saved = await admin(`moduler/pages/${draft.id}`, {
+          type: "LEGAL",
+          status: "PUBLISHED",
+          role: "terms",
+          texts: { en: { title, path, content } },
+          updated_at: draft.updated_at,
+        });
+        expect(saved.status).toBe(200);
+        const left = (await list()).missing.find(({ role }: any) => role === "terms");
+        expect(left).toEqual({ role: "terms", locales: ["fr"], page_id: draft.id });
+      });
+
+      it("are written once, and only for the uses that no page has", async () => {
+        const { missing } = await list();
+        const { page_id: id } = missing.find(({ role }: any) => role === "shipping");
+        expect((await api.delete(`/admin/moduler/pages/${id}`, manager.config)).status).toBe(204);
+        // An address that is taken is left to the page that has it.
+        const { page_id: returns } = missing.find(({ role }: any) => role === "returns");
+        await api.delete(`/admin/moduler/pages/${returns}`, manager.config);
+        await admin(
+          "moduler/pages",
+          page({ type: "PAGE", texts: { en: text("Back", { path: "returns" }) } }),
+        );
+        await setupStore(getContainer());
+        const { pages } = await list();
+        expect(pages).toHaveLength(8);
+        const roles = pages.map(({ role }: any) => role);
+        expect(roles).toContain("shipping");
+        expect(roles).not.toContain("returns");
+      });
+    });
+
+    describe("the texts of the shop", () => {
+      const shop = async (locale: string) => (await store(`shop?locale=${locale}`)).data;
+
+      it("replace those of the theme, in one language, until they are emptied", async () => {
+        const { data } = await admin("moduler/shop");
+        expect(data.shop.texts.find(({ name }: any) => name === "home.lead")).toEqual({
+          name: "home.lead",
+          values: ["days"],
+          defaults: { en: "Back in {days} days", fr: "Retour en {days} jours" },
+          own: {},
+        });
+        const texts = { fr: { "home.lead": "{days} jours", "home.title": "" } };
+        const saved = await admin("moduler/shop", { texts });
+        expect(saved.status).toBe(200);
+        expect(await shop("fr-BE")).toEqual({
+          texts: { "home.lead": "{days} jours" },
+          pictures: {},
+        });
+        expect(await shop("en")).toEqual({ texts: {}, pictures: {} });
+        await admin("moduler/shop", { texts: { fr: { "home.lead": null } } });
+        expect((await shop("fr")).texts).toEqual({});
+      });
+
+      it("come with pictures of the library, which are kept while they are shown", async () => {
+        const { id } = (await addPicture()).data.media;
+        await admin("moduler/shop", { pictures: { "home.hero": id } });
+        expect((await shop("en")).pictures["home.hero"]).toMatchObject({ width: 2560 });
+        expect((await admin("moduler/shop")).data.shop.media[id]).toBeDefined();
+        const refused = await api.delete(`/admin/moduler/media/${id}`, manager.config);
+        expect(refused.data.message).toContain("home.hero");
+        await admin("moduler/shop", { pictures: { "home.hero": null } });
+        expect((await shop("en")).pictures).toEqual({});
+      });
+
+      it.each([
+        ["an unknown text", { texts: { en: { "home.none": "A" } } }, "home.none"],
+        ["an unknown value", { texts: { en: { "home.title": "In {days}" } } }, "{days}"],
+        ["an unknown language", { texts: { xx: {} } }, "xx"],
+        ["an unknown place", { pictures: { "home.none": null } }, "home.none"],
+        ["an unknown picture", { pictures: { "home.hero": "media_none" } }, "media_none"],
+      ])("refuse %s", async (_name, body, message) => {
+        const answer = await admin("moduler/shop", body);
+        expect(answer.status).toBe(400);
+        expect(answer.data.message).toContain(message);
+      });
+    });
+
     describe("the page editor", () => {
       it("shows an article by its type, with an address made from its title", async () => {
         const { data } = await admin(
@@ -227,7 +330,7 @@ medusaIntegrationTestRunner({
       it("gives each role to one published page, and counts its versions", async () => {
         const terms = (title: string, over = {}) =>
           page({ type: "LEGAL", role: "terms", texts: { en: text(title) }, ...over });
-        const first = (await admin("moduler/pages", terms("Terms"))).data.page;
+        const first = (await admin("moduler/pages", terms("Our terms"))).data.page;
         const moved = await admin("moduler/pages", terms("New terms"));
         expect(moved.data).toMatchObject({ page: { role: "terms" } });
         const second = moved.data.page;
@@ -239,6 +342,14 @@ medusaIntegrationTestRunner({
         expect((await admin("moduler/pages", terms("Draft", { status: "DRAFT" }))).status).toBe(
           400,
         );
+        // The store always keeps a page for each use: it is replaced, never removed.
+        for (const over of [{ role: null }, { status: "DRAFT" }]) {
+          const body = terms("New terms", { ...over, updated_at: second.updated_at });
+          const answer = await admin(`moduler/pages/${second.id}`, body);
+          expect(answer.data.message).toContain("The store needs this page");
+        }
+        const removed = await api.delete(`/admin/moduler/pages/${second.id}`, manager.config);
+        expect(removed.status).toBe(400);
         expect(await roles()).toEqual({ [first.id]: null, [second.id]: "terms" });
 
         const version = async () =>
@@ -284,7 +395,7 @@ medusaIntegrationTestRunner({
 
       it("is closed to support", async () => {
         const { config } = await adminHeaders(getContainer(), true, "SUPPORT");
-        for (const area of ["pages", "media", `seo/products/${productId}`]) {
+        for (const area of ["pages", "media", "shop", `seo/products/${productId}`]) {
           expect((await api.get(`/admin/moduler/${area}`, config)).status).toBe(403);
         }
       });

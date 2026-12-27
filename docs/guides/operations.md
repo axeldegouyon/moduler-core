@@ -17,14 +17,15 @@ npm run deploy
 | Choice | What happens |
 |---|---|
 | Deploy with the existing `.env` | The database is kept, or created. When it is empty, a backup can be restored; without one, it asks for the store, its company and the first operator |
-| Change the configuration | Changes `.env` one section at a time, then applies it. The data stays. The [settings of the store](settings.md) are in its admin |
-| Create a new store | Asks for the company, domains, database, tools, emails, campaigns, analytics, payments and first operator. On a server that already has a store, it saves `.env` and all the data in `.store/backups`, asks for the address of that store, then replaces both |
+| Change the configuration | Changes `.env` one section at a time, then applies it. The data stays. The [settings and the modules of the store](settings.md) are in its admin |
+| Create a new store | Asks for the domains, the database, the tools, the CDN, the main language, the company and the first operator. On a server that already has a store, it saves `.env` and all the data in `.store/backups`, asks for the address of that store, then replaces both |
 
 3. Sign in on the admin's address and set up a second factor in your profile. Keep the recovery codes.
+4. Go on in the admin: [payments, emails and who ships the orders](open-a-store.md#2-make-it-yours).
 
 Caddy gets the TLS certificates by itself. `.env` holds every secret of the store: keep a copy in a password manager. The password of the operator is not in it.
 
-**Do not lose `MODULER_ENCRYPTION_KEY` or `RESTIC_PASSWORD`.** Without the first, operators lose their second factor and webhooks their secret. Without the second, no nightly backup can be read.
+**Do not lose `MODULER_ENCRYPTION_KEY` or `RESTIC_PASSWORD`.** Without the first, the store loses the keys of its modules, the second factor of the operators and the secret of the webhooks. Without the second, no nightly backup can be read.
 
 ### Without questions
 
@@ -35,6 +36,7 @@ Caddy gets the TLS certificates by itself. `.env` holds every secret of the stor
 | `MODULER_ACTION` | `deploy` (default), `configure` or `create` |
 | `MODULER_STORE_NAME`, `MODULER_SUPPORT_EMAIL` | The name of a new store, and the email customers write to |
 | `MODULER_COMPANY_NAME`, `MODULER_COMPANY_ADDRESS`, `MODULER_COMPANY_COUNTRY` | Its company, which the legal pages show. The country has two letters, such as `fr` |
+| `MODULER_LANGUAGE` | Its main language, such as `fr` or `fr-BE` |
 | `MODULER_OPERATOR_EMAIL`, `MODULER_OPERATOR_PASSWORD` | The first operator |
 | `MODULER_RESTORE` | For an empty database: `latest`, or a folder of `.store/backups` |
 | `MODULER_REPLACE_STORE` | The address of the store whose data is deleted (`STORE_ADDRESS`) |
@@ -50,6 +52,29 @@ npm run update
 ```
 
 It saves the databases, moves to the last commit of the main branch, gets the images, updates the database, and starts the store. When the new version does not answer, the previous one comes back, with its images and its settings. The database keeps the changes: every version of Moduler works with the database of the next one. The last three of these backups stay on the server.
+
+The themes and the modules that were [installed on this server](#install-from-the-admin) stay, with their versions.
+
+### Install from the admin
+
+An owner can install and update the themes and the modules of Moduler from the admin, at the bottom of **Configuration**, **Modules**. A small program does the work on the server, because the admin never controls it. To start it with the server:
+
+```sh
+mkdir -p ~/.config/systemd/user
+cp infra/installer/store-installer@.service ~/.config/systemd/user/
+systemctl --user enable --now "store-installer@$(systemd-escape --path "$PWD").service"
+loginctl enable-linger
+```
+
+Run them from the folder of the store, as the user who deploys it. `npm run installer` starts it by hand.
+
+- It installs only the packages of `@modulerjs` whose signature npm confirms. The admin sends a name, nothing else.
+- The owner gives a new code of their second factor each time.
+- It saves the data, then builds the new version while the store runs. If the build fails, nothing changes. The store then does not answer for the time it takes to start, less than a minute. If the new version does not start, the previous one comes back.
+- What it installs is only on this server, and in its backups. Commit `themes/`, `modules/` and `moduler.json` from there to have it in the repository too. After an update of the store, the newer of the two versions stays.
+- A store that gets its images from GitHub (`IMAGE_PREFIX`) cannot install from the admin: add the package in the repository.
+
+Without this program, use `npm run add` or `npm run update`, then `npm run deploy`: see [Modules](modules.md#add-update-or-remove-a-module).
 
 ### Automatic updates
 
@@ -94,7 +119,7 @@ At the end of `npm run deploy`, `update` and `restore`, the store opens its home
 
 You do not need one. It helps when your visitors are far from the server. The store then empties its cache by itself: the pages of a product that changed, or all the pages of the store after a deployment, an import or a setting. The other sites of the same account keep theirs.
 
-`STORE_CDN_ADAPTER_KEY` names the CDN. Moduler has integrations for Cloudflare, Fastly and Amazon CloudFront; [another CDN](integrations.md#5-cdn) needs its own. When a purge fails for good, the log of the storefront says so, and the page is at most 10 minutes old. The suggestions on other products and the lists inside articles are not purged after the change of one product: they follow within 10 minutes.
+Moduler has modules for Cloudflare, Fastly and Amazon CloudFront; [another CDN](modules.md#cdn) needs its own. When a purge fails for good, the log of the storefront says so, and the page is at most 10 minutes old. The suggestions on other products and the lists inside articles are not purged after the change of one product: they follow within 10 minutes.
 
 | | Cloudflare | Fastly | CloudFront |
 |---|---|---|---|
@@ -103,12 +128,15 @@ You do not need one. It helps when your visitors are far from the server. The st
 
 Each CDN is tested against simulated answers. Before you open the store, change a product and check its page through the CDN.
 
-Choose the CDN with `npm run deploy`, **Change the configuration**, **CDN**. The command asks for its account.
+The CDN is set in two places:
+
+1. On the server, `npm run deploy`, **Change the configuration**, **CDN**. Caddy then reads the address of each visitor from this CDN, and only from its networks. It is `CDN` in `.env`.
+2. In the admin, **Configuration**, **Modules**, with its account. The store then empties its cache.
 
 #### Cloudflare
 
 1. While the domain of the store is **DNS only** at Cloudflare, deploy the store, so that Caddy gets its certificate.
-2. Create an API token with the permission **Cache Purge**, on this zone only. With `npm run deploy`, **Change the configuration**, **CDN**, choose Cloudflare, then give the zone id and the token. They are `STORE_CDN_CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_API_TOKEN` in `.env`.
+2. Create an API token with the permission **Cache Purge**, on this zone only. The module **Cloudflare** asks for it, with the id of the zone.
 3. In **SSL/TLS**, choose **Full (strict)**. Leave **Always Use HTTPS** off: Caddy does it, and renews its certificate through port 80.
 4. Cloudflare does not keep pages by default. In **Caching**, **Cache Rules**, create a rule with this expression, with your domain:
 
@@ -143,7 +171,7 @@ Choose the CDN with `npm run deploy`, **Change the configuration**, **CDN**. The
 
 1. Deploy the store while its domain points to the server, so that Caddy gets its certificate.
 2. Create a service for the domain, with the address of the server as its host, on port 443. Write the domain of the store as the **certificate hostname** and the **SNI hostname**. Let Fastly get a certificate for the domain.
-3. Create an API token for this service only, with the scope `purge_select`. The service id and the token are `STORE_CDN_FASTLY_SERVICE_ID` and `FASTLY_API_TOKEN` in `.env`.
+3. Create an API token for this service only, with the scope `purge_select`. The module **Fastly** asks for it, with the id of the service.
 4. Point the domain of the store to Fastly.
 
 - Add no rule that sets the time a page is kept: Fastly reads it from the pages, and passes those of one visitor.
@@ -176,7 +204,7 @@ Choose the CDN with `npm run deploy`, **Change the configuration**, **CDN**. The
 | Cache policy | The one of step 4 |
 | Origin request policy | `AllViewer` |
 
-6. Create an IAM user that may only do `cloudfront:CreateInvalidation` on `arn:aws:cloudfront::<account>:distribution/<id>`. The id of the distribution and the keys of the user are `STORE_CDN_CLOUDFRONT_DISTRIBUTION_ID`, `CLOUDFRONT_ACCESS_KEY_ID` and `CLOUDFRONT_SECRET_ACCESS_KEY` in `.env`.
+6. Create an IAM user that may only do `cloudfront:CreateInvalidation` on `arn:aws:cloudfront::<account>:distribution/<id>`. The module **Amazon CloudFront** asks for the id of the distribution and the keys of this user.
 7. Point the domain of the store to the distribution.
 
 - **Never raise the minimum TTL above 0**: CloudFront could then give the page of one visitor to another.
@@ -208,19 +236,19 @@ The history of emails and events in ClickHouse is not backed up. Dittofeed's tem
 
 ## Watch
 
-- **Uptime.** The `monitoring` profile checks the storefront, the backend, the callbacks and the nightly backup, and emails `ALERT_TO` through the SMTP server of `STORE_EMAIL_SMTP_HOST`, which needs its variables even when Dittofeed sends the store's emails. Its page is not public: `ssh -L 8080:localhost:8080 <server>`, then <http://localhost:8080>.
+- **Uptime.** The `monitoring` profile checks the storefront, the backend, the callbacks and the nightly backup, and emails `ALERT_TO`. It has an SMTP account of its own, `ALERT_SMTP_…`, because it must work when the store does not. Its page is not public: `ssh -L 8080:localhost:8080 <server>`, then <http://localhost:8080>.
 - **Errors.** Set `SENTRY_DSN` to send the errors to Sentry or a compatible tool. Personal data is removed first.
 - **Alerts of the store.** An order that cannot reach the supplier, a rate that jumps or a margin that falls appears in the admin's notifications, and by email once the store sends emails.
 - **Logs.** `docker compose logs backend worker`. They hold no personal data. To keep them 30 days, set `LOG_DRIVER=journald` in `.env` and `MaxRetentionSec=30day` in `/etc/systemd/journald.conf`.
 
 ## Operators
 
-Owners invite the others in **Store operations**, **Accounts**. The person gets an email, chooses a password, then sets up a second factor.
+Owners invite the others in **Configuration**, **Accounts**. The person gets an email, chooses a password, then sets up a second factor.
 
 | Role | Can do |
 |---|---|
 | Owner | Everything |
-| Manager | Everything, except accounts, settings and suppliers |
+| Manager | Everything, except the configuration |
 | Support | Orders and customers. Products, stock and promotions can be read, because the screens of an order need them |
 
 - The server checks the role at each request, so a change works at once. Medusa's menu shows the same entries to everybody: a page that a role cannot open says so.
@@ -265,7 +293,7 @@ Without a bucket, uploaded pictures stay on the server and the storefront serves
 | The menu of the admin does not hide what a role cannot open | The pages say it, and the server refuses |
 | The rate limiter counts in one process | Run one `backend`, or limit the requests in Caddy |
 | The storefront keeps its pages in one process | Run one `storefront`: another one would not hear of the changes |
-| Visitors behind one address share a limit | Raise `security.requestsPerMinute` in `store/store.config.ts`. Two runs of `store-testkit` on the same store within a minute also reach it |
+| Visitors behind one address share a limit | Raise **Requests a minute from one address** in **Store settings**, **Security**. Two runs of `store-testkit` on the same store within a minute also reach it |
 | `store-testkit`, on a store of yours, cannot find an order any more after a few runs | Each run gives a wrong email on purpose, and an address that fails too often must wait. Wait an hour, or empty the table `sign_in_throttle` of the test database |
 | The sandbox supplier lives in the memory of one process | Use it in development only |
 | Several stores never share a stack | Run one server or one Compose project per store |

@@ -1,3 +1,4 @@
+import { editedLocales } from "@modulerjs/config";
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import type { MedusaContainer } from "@medusajs/framework/types";
@@ -28,7 +29,7 @@ export async function importCatalog(
     container,
     {
       ...targets,
-      locales: config.locales,
+      locales: editedLocales(config),
       defaultLocale: config.defaultLocale,
       noticeDays: config.subscriptions.noticeDays,
     },

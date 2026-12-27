@@ -1,5 +1,4 @@
 import { MedusaError } from "@medusajs/framework/utils";
-import type { StoreConfig } from "@modulerjs/config";
 import type AffiliatesModuleService from "../../modules/affiliates/service";
 import type { OperatorAlerts } from "../alerts/operator-alerts";
 import type { Emails } from "../notifications/emails";
@@ -10,7 +9,8 @@ import {
   PayoutRefusedError,
   type PayoutState,
   type PayoutWebhook,
-} from "./ports";
+  type StoreConfig,
+} from "@modulerjs/config";
 
 interface Dependencies {
   affiliates: AffiliatesModuleService;
@@ -19,7 +19,7 @@ interface Dependencies {
   alerts: Pick<OperatorAlerts, "raise">;
   links: Pick<SignedLinks, "storeUrl">;
   logger: { error(message: string, context?: object): void };
-  config: Pick<StoreConfig, "affiliates" | "payments" | "identity" | "defaultLocale">;
+  config: Pick<StoreConfig, "affiliates" | "identity" | "defaultLocale">;
 }
 
 /** Pays approved commissions. The commission ledger alone says what is owed. */
@@ -49,7 +49,7 @@ export class AffiliatePayouts {
     const { minimumAmount, automatic } = config.affiliates.payouts;
     const { payoutIds, affiliatesWithoutMethod } = await affiliates.preparePayoutRun({
       minimumAmount,
-      providers: config.payments.payoutProviders,
+      providers: config.affiliates.payouts.providers,
     });
     for (const id of affiliatesWithoutMethod) await this.askForMethod(id);
     if (payoutIds.length === 0) return [];

@@ -7,7 +7,7 @@ import {
 } from "@medusajs/framework/http";
 import { safeEqual } from "../lib/crypto";
 import { RateLimiter } from "../lib/rate-limit";
-import { getBaseConfig } from "../runtime";
+import { getRuntime } from "../runtime";
 import { checkInvite, recordChanges, requireRole, requireSecondFactor } from "./admin-guards";
 import { receiveDisputes } from "./dispute-webhooks";
 import {
@@ -32,25 +32,37 @@ const STOREFRONT_HEADER = "x-moduler-storefront";
  * @returns The middleware.
  */
 function rateLimit(group: string, factor = 1) {
-  return (req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) => {
-    const { requestsPerMinute } = getBaseConfig(req.scope).security;
+  return async (req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) => {
+    const { requestsPerMinute } = (await getRuntime(req.scope)).config.security;
     if (limiter.accept(`${group}:${req.ip}`, requestsPerMinute * factor)) return next();
     res.setHeader("retry-after", "60");
     res.status(429).json({ type: "too_many_requests", message: "Try again in a minute" });
   };
 }
 
-const limitReads = rateLimit("read", 20);
-
 /**
- * Limit how often one visitor reads the products. The pages of the storefront have no limit: they
- * are cached, and all come from the address of its server.
+ * Leave the pages of the storefront without a limit: they are cached, and all come from the address
+ * of its server.
+ *
+ * @param limit The limit of the visitors.
+ * @returns The middleware.
  */
-function limitReaders(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction): void {
+function exceptStorefront(limit: ReturnType<typeof rateLimit>) {
+  return async (req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) =>
+    isStorefront(req) ? next() : limit(req, res, next);
+}
+
+/** @param req A request. @returns Whether the server of the storefront sent it. */
+function isStorefront(req: MedusaRequest): boolean {
   const secret = process.env.STOREFRONT_REVALIDATE_SECRET;
   const given = req.headers[STOREFRONT_HEADER];
-  if (secret && typeof given === "string" && safeEqual(given, secret)) return next();
-  limitReads(req, res, next);
+  return Boolean(secret && typeof given === "string" && safeEqual(given, secret));
+}
+
+/** Only the server of the storefront knows which pages it has just built again. */
+function storefrontOnly(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction): void {
+  if (isStorefront(req)) return next();
+  res.status(401).json({ type: "unauthorized", message: "Unauthorized" });
 }
 
 const signedInCustomer = authenticate("customer", ["bearer"]);
@@ -87,6 +99,8 @@ export default defineMiddlewares({
       middlewares: [strongPassword, recordPasswordChange],
     },
     { matcher: "/admin/*", middlewares: [recordChanges, requireSecondFactor, requireRole] },
+    // It asks for the second factor again.
+    { matcher: "/admin/moduler/packages", method: ["POST"], middlewares: [slowSecondFactors] },
     { matcher: "/admin/invites/accept", method: ["POST"], middlewares: [checkInvite] },
     {
       matcher: "/admin/moduler/*",
@@ -111,13 +125,17 @@ export default defineMiddlewares({
     { matcher: "/store/carts/:id/promotions", middlewares: [rateLimit("coupon")] },
     { matcher: "/store/moduler/cart-code", middlewares: [rateLimit("coupon")] },
     { matcher: "/store/moduler/events", middlewares: [rateLimit("events", 10)] },
-    { matcher: "/store/moduler/products/*", middlewares: [limitReaders] },
+    {
+      matcher: "/store/moduler/products/*",
+      middlewares: [exceptStorefront(rateLimit("read", 20))],
+    },
     { matcher: "/store/moduler/carts/*", middlewares: [rateLimit("checkout", 4)] },
     { matcher: "/store/moduler/delivery-estimate", middlewares: [rateLimit("read", 20)] },
+    { matcher: "/store/moduler/cdn", method: ["POST"], middlewares: [storefrontOnly] },
     {
       matcher: "/store/moduler/*",
       method: ["POST", "DELETE"],
-      middlewares: [rateLimit("forms", 2)],
+      middlewares: [exceptStorefront(rateLimit("forms", 2))],
     },
     { matcher: "/store/moduler/affiliates/*", middlewares: [rateLimit("affiliate")] },
     {

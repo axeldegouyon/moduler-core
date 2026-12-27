@@ -1,8 +1,8 @@
 import type { TrackingEvent } from "@modulerjs/config/browser";
 import { trackerContract } from "@modulerjs/analytics-testkit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { umamiTrackers } from "./browser.js";
-import { umami } from "./index.js";
+import { umamiTrackers } from "./browser.ts";
+import { umami } from "./index.ts";
 
 const settings = {
   scriptUrl: "https://stats.example.com/script.js",

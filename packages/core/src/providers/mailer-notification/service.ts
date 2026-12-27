@@ -3,51 +3,49 @@ import type {
   ProviderSendNotificationResultsDTO,
 } from "@medusajs/framework/types";
 import { AbstractNotificationProviderService } from "@medusajs/framework/utils";
-import {
-  type BaseConfig,
-  defaultSettings,
-  type EmailTemplate,
-  type StoreConfig,
-  type StoreSettings,
-  type TransactionalMailer,
-  withSettings,
-} from "@modulerjs/config";
+import type { EmailTemplate, StoreConfig, TransactionalMailer } from "@modulerjs/config";
 import { languageOf } from "@modulerjs/languages";
 import { EMAILS_MODULE } from "../../modules/emails";
 import type EmailsModuleService from "../../modules/emails/service";
 import type { EmailWords } from "../../modules/emails/service";
 import { SETTINGS_MODULE } from "../../modules/settings";
 import type SettingsModuleService from "../../modules/settings/service";
-import { EmailComposer, type EmailOptions } from "../../services/emails/email-composer";
+import type { StoreState } from "../../modules/settings/service";
+import { EmailComposer } from "../../services/emails/email-composer";
+import type { ModuleRegistry } from "../../services/modules/module-registry";
+import { chooseTheme, type StoreTheme } from "../../services/themes/themes";
 import { stableUuid } from "../../lib/subject";
 
 export interface MailerNotificationOptions {
-  config: BaseConfig;
-  /** The design and the default words of the emails. */
-  emails?: EmailOptions;
-  /** Builds the mailer for the current name and addresses of the store. */
-  createMailer: (config: StoreConfig) => TransactionalMailer;
+  /** The modules of the store. One of the emails sends them. */
+  modules: ModuleRegistry;
+  /** The themes of the store, which draw its emails. */
+  themes?: Readonly<Record<string, StoreTheme>>;
 }
 
-/** What sends the emails with the current settings of the store. */
+/** What sends the emails, with what the operators decided. */
 interface Installed {
-  settings: StoreSettings;
+  state: StoreState;
   config: StoreConfig;
-  mailer: TransactionalMailer;
+  /** Null when no email module is turned on. */
+  mailer: TransactionalMailer | null;
   composer: EmailComposer;
 }
 
-/** Writes Medusa's email notifications, and sends them through the mailer the store chose. */
+/**
+ * Writes Medusa's email notifications, and sends them with the email module that is turned on.
+ * Without any, as in a new store, Medusa only records them.
+ */
 export default class MailerNotificationProvider extends AbstractNotificationProviderService {
   static override identifier = "mailer";
   readonly #settings: SettingsModuleService;
   readonly #texts: EmailsModuleService;
   readonly #options: MailerNotificationOptions;
-  #built: Installed;
+  #built: Installed | null = null;
 
   /**
    * @param cradle The notification module's container, with access to the store's settings and texts.
-   * @param options How to get the mailer, and how the emails look.
+   * @param options What sends the emails, and how they look.
    */
   constructor(
     cradle: { [SETTINGS_MODULE]: SettingsModuleService; [EMAILS_MODULE]: EmailsModuleService },
@@ -57,8 +55,6 @@ export default class MailerNotificationProvider extends AbstractNotificationProv
     this.#settings = cradle[SETTINGS_MODULE];
     this.#texts = cradle[EMAILS_MODULE];
     this.#options = options;
-    // A service that is not installed must stop the start, not the first email.
-    this.#built = this.#build(defaultSettings());
   }
 
   /** @inheritdoc */
@@ -67,11 +63,12 @@ export default class MailerNotificationProvider extends AbstractNotificationProv
   ): Promise<ProviderSendNotificationResultsDTO> {
     const { message_key, locale: language, draft, ...data } = (notification.data ?? {}) as Values;
     const messageId = stableUuid(`email:${message_key ?? crypto.randomUUID()}`);
+    const state = await this.#settings.current();
+    if (this.#built?.state !== state) this.#built = this.#build(state);
+    const { config, mailer, composer } = this.#built;
+    if (!mailer) return { id: messageId };
     const template = notification.template as EmailTemplate;
     const locale = language ?? "en";
-    const settings = await this.#settings.current();
-    if (settings !== this.#built.settings) this.#built = this.#build(settings);
-    const { config, mailer, composer } = this.#built;
     const words =
       draft ?? (await this.#texts.wordsFor(template, [...new Set([locale, languageOf(locale)])]));
     await mailer.send({
@@ -79,7 +76,7 @@ export default class MailerNotificationProvider extends AbstractNotificationProv
       template,
       from: {
         name: config.identity.name,
-        address: config.email.fromAddress ?? config.identity.supportEmail,
+        address: config.emails.fromAddress ?? config.identity.supportEmail,
       },
       to: notification.to,
       locale,
@@ -95,15 +92,15 @@ export default class MailerNotificationProvider extends AbstractNotificationProv
     return { id: messageId };
   }
 
-  /** @param settings The settings of the store. @returns What uses them. */
-  #build(settings: StoreSettings): Installed {
-    const { createMailer, emails } = this.#options;
-    const config = withSettings(this.#options.config, settings);
+  /** @param state What the operators decided. @returns What sends the emails with it. */
+  #build(state: StoreState): Installed {
+    const { modules, themes } = this.#options;
+    const { config } = modules.config(state);
     return {
-      settings,
+      state,
       config,
-      mailer: createMailer(config),
-      composer: new EmailComposer(config, emails),
+      mailer: modules.buildActive("email", { state, config }),
+      composer: new EmailComposer(config, chooseTheme(themes, config.theme).emailLayout),
     };
   }
 }

@@ -6,6 +6,8 @@ import type { OrderReader, StoreOrder } from "../store/order-reader";
 import type { SignedLinks } from "./order-links";
 
 const TIMELINE = ["RECEIVED", "PREPARING", "SHIPPED", "DELIVERED"] as const;
+/** The order of the stages. A cancelled order keeps what it had reached. */
+const STAGES: readonly FulfilmentStage[] = [...TIMELINE, "CANCELLED"];
 
 /** What a customer sees of an order: a first name and a city, never the address. */
 export interface OrderStatusView {
@@ -115,14 +117,20 @@ export class OrderStatusService {
       { order_id: orderId },
       { relations: ["stage_events", "shipments"] },
     );
+    const stage = supplierOrder?.stage ?? null;
+    // An operator may have moved the order back: what it had reached after that does not count.
+    const rank = (step: FulfilmentStage | null) => STAGES.indexOf(step!);
     const reached = new Map(
-      (supplierOrder?.stage_events ?? []).map((event) => [event.stage, event.occurred_at]),
+      [...(supplierOrder?.stage_events ?? [])]
+        .sort((a, b) => Number(new Date(a.created_at)) - Number(new Date(b.created_at)))
+        .filter((event) => rank(event.stage) <= rank(stage))
+        .map((event) => [event.stage, event.occurred_at]),
     );
     const delivered = reached.get("DELIVERED");
     return {
       supplierOrder,
       reached,
-      stage: supplierOrder?.stage ?? null,
+      stage,
       deliveredAt: delivered ? new Date(delivered) : null,
     };
   }

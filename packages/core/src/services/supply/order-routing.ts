@@ -7,14 +7,17 @@ import { runEach } from "../../lib/run-each";
 import { stageEventId } from "../events/event-ids";
 import type { EventPublisher } from "../events/event-publisher";
 import type { OrderLock } from "../orders/order-lock";
+import { OWN } from "./gateway-registry";
+import type { OwnDelivery, OwnOrderParts } from "./own-delivery";
 import type { PaidOrder, PaidOrderReader } from "./paid-order";
-import type { ShippingQuoteService } from "./shipping-quotes";
+import type { ShippingQuote, ShippingQuoteService } from "./shipping-quotes";
 import type { Suppliers } from "./suppliers";
 
 interface Dependencies {
   supply: SupplyModuleService;
   suppliers: Pick<Suppliers, "active" | "ofOrder" | "gateway">;
   quotes: Pick<ShippingQuoteService, "quote">;
+  own: Pick<OwnDelivery, "partsOf">;
   orders: PaidOrderReader;
   events: Pick<EventPublisher, "publish">;
   alerts: Pick<OperatorAlerts, "raise">;
@@ -22,7 +25,10 @@ interface Dependencies {
   settings: StoreConfig["handoff"];
 }
 
-/** Sends paid orders to the supplier, or to the operator's queue when that fails. */
+/**
+ * Sends paid orders to the supplier, or to the operator's queue when that fails. The orders of a
+ * store without an external supplier stay with it.
+ */
 export class OrderRouting {
   /** @param deps The services routing relies on. */
   constructor(private readonly deps: Dependencies) {}
@@ -35,12 +41,30 @@ export class OrderRouting {
    * @throws {MedusaError} If the order does not exist or cannot be mapped to the supplier.
    */
   async route(orderId: string): Promise<SupplierOrderRecord> {
+    const { supply, suppliers } = this.deps;
     const order = await this.readOrder(orderId);
-    const supplierOrder = await this.createSupplierOrder(order);
+    // An order goes on with who has it, even when the store has changed its supplier since.
+    let supplierOrder = await this.find(orderId);
+    if (!supplierOrder) {
+      const isOwn = (await suppliers.active()).adapter_key === OWN;
+      supplierOrder = await (isOwn ? this.createOwnOrder(order) : this.createSupplierOrder(order));
+    }
     if (supplierOrder.handoff_status === "PENDING" && supplierOrder.attempts === 0) {
       await this.handOff(supplierOrder, order);
     }
-    return (await this.deps.supply.retrieveSupplierOrder(supplierOrder.id)) as SupplierOrderRecord;
+    return (await supply.retrieveSupplierOrder(supplierOrder.id)) as SupplierOrderRecord;
+  }
+
+  /**
+   * Find the supplier order of an order. An order that has none yet, because it is not paid or
+   * could not be sent, becomes one of the store itself.
+   *
+   * @param orderId The order.
+   * @returns The supplier order.
+   * @throws {MedusaError} If the order does not exist.
+   */
+  async ensure(orderId: string): Promise<SupplierOrderRecord> {
+    return (await this.find(orderId)) ?? this.createOwnOrder(await this.readOrder(orderId));
   }
 
   /**
@@ -121,10 +145,18 @@ export class OrderRouting {
    */
   private async handOff(supplierOrder: SupplierOrderRecord, order: PaidOrder): Promise<void> {
     const { supply, suppliers, alerts, settings } = this.deps;
+    const supplier = await suppliers.ofOrder(supplierOrder.id);
+    if (supplier.adapter_key === OWN) {
+      // Nobody else to tell: the order waits for the operators, who prepare it.
+      await supply.setStage(
+        { supplierOrderId: supplierOrder.id, stage: "RECEIVED", source: "store" },
+        () => this.publishReceived(order),
+      );
+      return;
+    }
     let ref: string;
     try {
       const request = await this.toRequest(supplierOrder, order);
-      const supplier = await suppliers.ofOrder(supplierOrder.id);
       ({ ref } = await suppliers.gateway(supplier).placeOrder(request));
     } catch (error) {
       const known = error instanceof SupplierError;
@@ -146,6 +178,41 @@ export class OrderRouting {
     await this.publishReceived(order);
   }
 
+  /** @param orderId An order. @returns Its supplier order, if it has one. */
+  private async find(orderId: string): Promise<SupplierOrderRecord | undefined> {
+    const [known] = await this.deps.supply.listSupplierOrders({ order_id: orderId });
+    return known as SupplierOrderRecord | undefined;
+  }
+
+  /** @param order An order. @returns What its shipping costs today, or null. */
+  private quote(order: PaidOrder): Promise<ShippingQuote | null> {
+    return this.deps.quotes.quote(
+      {
+        countryCode: order.recipient.countryCode,
+        currencyCode: order.currencyCode,
+        weightG: order.weightG,
+        total: order.itemsTotal,
+      },
+      order.shippingMethodCode,
+    );
+  }
+
+  /**
+   * Create the order that the store prepares and ships itself.
+   *
+   * @param order The order.
+   * @returns The supplier order, new or existing.
+   */
+  private async createOwnOrder(order: PaidOrder): Promise<SupplierOrderRecord> {
+    const [quote, parts] = await Promise.all([this.quote(order), this.deps.own.partsOf(order)]);
+    return this.deps.supply.createPendingOrder({
+      ...describe(order, parts.products),
+      shippingMethodId: parts.methodId,
+      shippingCost: quote?.cost ?? 0,
+      estimate: quote?.estimate ?? parts.estimate,
+    });
+  }
+
   /**
    * Create the supplier order with the costs of the day.
    *
@@ -154,7 +221,7 @@ export class OrderRouting {
    * @throws {MedusaError} If the method or a variant is not mapped to the supplier.
    */
   private async createSupplierOrder(order: PaidOrder): Promise<SupplierOrderRecord> {
-    const { supply, quotes, suppliers } = this.deps;
+    const { supply, suppliers } = this.deps;
     const supplier = await suppliers.active();
     const products = await supply.listSupplierProducts({
       supplier_id: supplier.id,
@@ -168,15 +235,7 @@ export class OrderRouting {
         `Variants without a supplier SKU: ${unmapped.map((item) => item.variantId).join(", ")}`,
       );
     }
-    const quote = await quotes.quote(
-      {
-        countryCode: order.recipient.countryCode,
-        currencyCode: order.currencyCode,
-        weightG: order.weightG,
-        total: order.itemsTotal,
-      },
-      order.shippingMethodCode,
-    );
+    const quote = await this.quote(order);
     if (!quote) {
       throw new MedusaError(
         MedusaError.Types.INVALID_DATA,
@@ -184,22 +243,10 @@ export class OrderRouting {
       );
     }
     return supply.createPendingOrder({
-      orderId: order.id,
+      ...describe(order, byVariant),
       shippingMethodId: quote.methodId,
       shippingCost: quote.cost,
-      currencyCode: order.currencyCode,
       estimate: quote.estimate,
-      idempotencyKey: `order:${order.id}`,
-      lines: order.items.map((item) => {
-        const product = byVariant.get(item.variantId)!;
-        return {
-          orderLineItemId: item.lineItemId,
-          supplierProductId: product.id,
-          quantity: item.quantity,
-          unitCost: Number(product.unit_cost),
-          currencyCode: product.currency_code,
-        };
-      }),
     });
   }
 
@@ -259,4 +306,29 @@ export class OrderRouting {
     if (!order) throw new MedusaError(MedusaError.Types.NOT_FOUND, `Order ${orderId} not found`);
     return order;
   }
+}
+
+/**
+ * Describe what a supplier order holds.
+ *
+ * @param order The order.
+ * @param products The products of who delivers it, by variant; each item must have one.
+ * @returns The part that does not depend on its shipping.
+ */
+function describe(order: PaidOrder, products: OwnOrderParts["products"]) {
+  return {
+    orderId: order.id,
+    currencyCode: order.currencyCode,
+    idempotencyKey: `order:${order.id}`,
+    lines: order.items.map(({ lineItemId, variantId, quantity }) => {
+      const product = products.get(variantId)!;
+      return {
+        orderLineItemId: lineItemId,
+        supplierProductId: product.id,
+        quantity,
+        unitCost: Number(product.unit_cost),
+        currencyCode: product.currency_code,
+      };
+    }),
+  };
 }

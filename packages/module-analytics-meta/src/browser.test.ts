@@ -1,7 +1,7 @@
 import type { TrackingEvent } from "@modulerjs/config/browser";
 import { trackerContract } from "@modulerjs/analytics-testkit";
 import { beforeEach, describe, expect, it } from "vitest";
-import { metaTrackers } from "./browser.js";
+import { metaTrackers } from "./browser.ts";
 
 const choice = { subjectId: "s1", analytics: false, marketing: true, policyVersion: "1", at: 0 };
 const sale: TrackingEvent = {

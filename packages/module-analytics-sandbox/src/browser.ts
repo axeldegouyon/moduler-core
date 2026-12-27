@@ -15,3 +15,5 @@ export const sandboxTrackers: TrackerFactory = () => [
     track: (event) => void window.modulerSandbox?.push(event),
   },
 ];
+
+export default sandboxTrackers;

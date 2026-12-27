@@ -22,6 +22,9 @@ export function textsIn(language: string) {
   return {
     t,
 
+    /** @param key What could be the name of a text. @returns Whether there is one. */
+    has: (key: string): key is AdminTextKey => key in texts,
+
     /** @param code A code such as `IN_MANUAL_QUEUE`. @returns Its text; its own words without one. */
     words(code: string): string {
       const key = `code.${code}` as AdminTextKey;

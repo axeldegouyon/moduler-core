@@ -10,7 +10,8 @@ PostgreSQL, the database Medusa runs on.
 
 | Entity | Content |
 |---|---|
-| `store_setting` | The value of one setting of the store. There is a row for each one, even at its default |
+| `store_setting` | The value of one setting of the store. There is a row for each one, even at its default. The row `setup` has the regions, the languages and the theme |
+| `store_module` | What the operators said about a module: whether it is on, its settings, its encrypted keys |
 
 ### Product information
 
@@ -24,7 +25,7 @@ PostgreSQL, the database Medusa runs on.
 
 | Entity | Content |
 |---|---|
-| `supplier` | A supplier that fulfills orders, with its connector and its account; one is active |
+| `supplier` | A supplier that fulfills orders, with its module, its account and its encrypted keys; one is active. The store itself is one, when it ships its orders |
 | `supplier_product` | A variant as offered by one supplier |
 | `supplier_shipping_method` | A shipping method offered by a supplier |
 | `shipping_rate` | The price of a shipping method for one country and weight range, copied daily from the supplier |
@@ -105,6 +106,8 @@ The intervals a product offers are in the metadata of Medusa's product, `subscri
 |---|---|
 | `page` | A page written in the admin, with its type, status and use |
 | `page_text` | The page in one language |
+| `shop_text` | A text of the theme that an operator changed, in one language |
+| `shop_picture` | The picture that an operator chose for a place of the theme |
 | `page_media` | A picture that the page shows |
 | `email_text` | The words of an email in one language, when an operator changed them |
 | `media_file` | A picture of the library; the file is in the file storage |
@@ -144,14 +147,14 @@ The periods are the defaults of the `retention` settings; each store can change 
 | Tracking number and link | `shipment` | Tracking the parcel | With the supplier order | Operator |
 | Manufacturer's and responsible person's name and address, when they are individuals | `product_safety_info` | Showing the product's safety information | With the product | Operator |
 | Support email, and name and address of the company | `store_setting` | Showing the legal notice and contacting the store | When the operator replaces them | Operator |
-| Account at a supplier, without its keys | `supplier` | Sending the orders | When the operator replaces it | Operator |
+| Account at a supplier or at another service | `supplier`, `store_module` | Sending the orders, using the service | When the operator replaces it | Operator |
 | Role, email and phone of an operator | `operator_account` | Giving access to the admin | With the account | Owner |
 | Author of a change, with their email; names of the fields | `audit_log` | Knowing who changed what | After 1 year (`retention.auditLogDays`) | Nightly job |
 | Email typed, address and browser of a sign-in | `auth_log` | Finding an intrusion | After 6 months (`retention.authLogDays`) | Nightly job; erasure for a customer or an affiliate |
 | Keyed hash of an address or an email | `sign_in_throttle` | Slowing down those who guess | After 1 day | Nightly job |
 | Name, address and email of the buyer | `invoice` | Accounting record that the law requires | With the order, after its legal retention; an erasure keeps it | Nightly job when the store turns it on |
 | Dispute, linked to the customer through the order | `payment_dispute` | Answering the bank, holding the commission | With the order | Nightly job when the store turns it on |
-| Identity of the staff member | `page`, `media_file`, `invoice`, `payment_dispute`, `operator_account`, `store_setting`, `product_safety_info`, `approved_claim`, `order_stage_event`, `affiliate_payout`, `webhook_endpoint`, `review`, `pnl_day_note` | Knowing who made the change | - | - |
+| Identity of the staff member | `page`, `media_file`, `invoice`, `payment_dispute`, `operator_account`, `store_setting`, `store_module`, `shop_text`, `shop_picture`, `product_safety_info`, `approved_claim`, `order_stage_event`, `affiliate_payout`, `webhook_endpoint`, `review`, `pnl_day_note` | Knowing who made the change | - | - |
 | Cause of a day's result, free text that may name a person | `pnl_day_note` | Explaining a day's result | - | - |
 
 An erasure also anonymizes the customer in Medusa, deletes their open carts, detaches their saved cards at Stripe and deletes their profile in the marketing tool. Orders stay as invoices.
@@ -168,8 +171,8 @@ Medusa also keeps the content of a checkout for 3 days in `workflow_execution`, 
 
 | Who | Can do | Cannot do |
 |---|---|---|
-| Owner | Access every entity through the admin, including `affiliate`, `commission_entry`, `ad_spend_day` and the raw `supplier_status` | See a webhook secret after its creation, or the value of a key of the server |
-| Manager | The same, without `operator_account`, `auth_log`, `audit_log`, `store_setting` and `supplier` | Change an account, a setting or a supplier |
+| Owner | Access every entity through the admin, including `affiliate`, `commission_entry`, `ad_spend_day` and the raw `supplier_status` | See a webhook secret after its creation, or the value of a key |
+| Manager | The same, without `operator_account`, `auth_log`, `audit_log`, `store_setting`, `store_module` and `supplier` | Change an account, a setting, a module or a supplier |
 | Support | See and change orders and customers, see their documents and disputes | See anything else, except the products, stock and promotions that an order shows |
 | Customer | See their own `withdrawal_statement`, `subscription` and invoices | See `supplier_status` or operator-only data |
 | Affiliate | See their own codes, `commission_entry` and `affiliate_payout` | See another affiliate's data or a customer's data |
@@ -183,11 +186,11 @@ Medusa also keeps the content of a checkout for 3 days in `workflow_execution`, 
 | Each store has its own database | One store's data never mixes with another's |
 | Tables are in third normal form, except `review.product_id`, copied from the order line, which never changes | The same fact is never stored twice and left to diverge |
 | Costs, rates, amounts and payees are copied at the time of the order in `supplier_order`, `supplier_order_line`, `commission_entry` and `affiliate_payout` | A later change of cost or rate does not rewrite past margins and commissions |
-| Keys are surrogate identifiers, except `key` in `store_setting`, `day` in `pnl_day_note`, and the promotion, cart or order that keys `affiliate_promotion`, `issued_coupon`, `cart_attribution` and `order_attribution`; and `key` in `sign_in_throttle` | Keys stay stable when business data changes |
+| Keys are surrogate identifiers, except `key` in `store_setting` and `store_module`, `day` in `pnl_day_note`, and the promotion, cart or order that keys `affiliate_promotion`, `issued_coupon`, `cart_attribution` and `order_attribution`; and `key` in `sign_in_throttle` | Keys stay stable when business data changes |
 | Medusa adds `created_at`, `updated_at` and `deleted_at` to every table; the diagram shows them only where Moduler reads them | Every row says when it changed |
 | Days are stored as `YYYY-MM-DD` text | A day has no time zone, so it never shifts by one |
 | An email or phone is never a key | Personal data does not spread through references, and can change or be erased |
-| Webhook secrets are encrypted; review tokens and privacy requesters' emails are hashed | A database leak does not expose them in clear text |
+| Webhook secrets and the keys of the modules and suppliers are encrypted; review tokens and privacy requesters' emails are hashed | A database leak does not expose them in clear text |
 | Medusa entities are reached through module links | Medusa's data is not duplicated |
 | Many-to-many links use an association entity: `supplier_order_line`, `event_delivery`, `withdrawal_statement_line` | Each link is an explicit row that can carry its own data, such as a quantity |
 | `audit_log`, `auth_log`, `invoice` and `invoice_vat_line` refuse an update, by a trigger | A log or an issued invoice cannot be altered |
@@ -197,6 +200,7 @@ Medusa also keeps the content of a checkout for 3 days in `workflow_execution`, 
 | `commission_entry.is_held` is separate from `status` | A commission takes its course again when the dispute is won |
 | `page.role` is unique | One page at most is the terms of sale |
 | `page_text` is unique per language and path, and `path_record` per kind, language and path | An address leads to one thing |
+| `shop_text` is unique per name and language, and holds only what an operator changed | The corrections of the theme reach the texts nobody changed |
 | `page_media` follows the text of the page | A picture in use cannot be deleted |
 | Every monetary amount has a `currency_code`, except in `commission_entry` where one code covers all amounts of the row | An amount is never read in the wrong currency |
 | Weights end in `_g`; Medusa's own `product_variant.weight` is in grams | Grams are never confused with another unit |
@@ -221,7 +225,7 @@ Medusa also keeps the content of a checkout for 3 days in `workflow_execution`, 
 | `shipping_rate` is unique per method, country and lowest weight | A cart matches one price per method |
 | `ad_spend_day` is unique per day and channel | Importing the same spend again replaces it |
 | `handoff_status` and `stage` are separate | Handing off an order and fulfilling it are tracked independently |
-| `stage` only moves forward, and `order_stage_event` is unique per supplier order and stage | A late or repeated update cannot move an order back or add a duplicate step |
+| A supplier only moves `stage` forward, compared with `supplier_stage`, the last one it told; an operator moves it anywhere | A late or repeated update cannot move an order back, and the choice of an operator wins until the supplier says something new |
 | `supplier_status` is for operators only | Supplier-specific codes do not reach customers |
 | Checkout reads only `shipping_rate` | Checkout does not depend on a supplier being available |
 | Daily P&L is computed from orders, supplier orders and `ad_spend_day`, never stored | The result cannot drift from its sources |

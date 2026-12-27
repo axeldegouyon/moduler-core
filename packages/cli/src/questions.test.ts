@@ -10,73 +10,48 @@ function ask(answers: Record<string, string>, text = "") {
 }
 
 describe("Questions", () => {
-  it("asks for the password only when the SMTP server has a user", async () => {
-    const smtp = {
-      STORE_EMAIL_ADAPTER_KEY: "smtp",
-      STORE_EMAIL_FROM_ADDRESS: "orders@example.com",
-      STORE_EMAIL_SMTP_HOST: "smtp.example.com",
+  it("asks who sends the alerts, and for a password only when the server has a user", async () => {
+    const monitoring = {
+      COMPOSE_PROFILES: "monitoring",
+      ALERT_TO: "operator@example.com",
+      ALERT_FROM: "alerts@example.com",
+      ALERT_SMTP_HOST: "smtp.example.com",
     };
-    const { env, questions } = ask(smtp);
-    await questions.email();
-    expect(env.get("STORE_EMAIL_SMTP_PORT")).toBe("587");
-    await expect(
-      ask({ ...smtp, STORE_EMAIL_SMTP_USER: "store" }).questions.email(),
-    ).rejects.toThrow("SMTP_PASSWORD");
-  });
-
-  it("asks for what each analytics tool needs, and keeps those of the store", async () => {
-    const { env, questions } = ask(
-      {
-        STORE_ANALYTICS_UMAMI_WEBSITE_ID: "site",
-        STORE_ANALYTICS_META_PIXEL_ID: "42",
-        META_CAPI_ACCESS_TOKEN: "token",
-      },
-      "STATS_ADDRESS=stats.example.com\nSTORE_ANALYTICS_ADAPTER_KEYS=umami,own,meta\n",
-    );
-    await questions.analytics();
-    expect(env.get("STORE_ANALYTICS_ADAPTER_KEYS")).toBe("umami,meta,own");
-    expect(env.get("STORE_ANALYTICS_UMAMI_SCRIPT_URL")).toBe("https://stats.example.com/script.js");
-  });
-
-  it("empties a setting with a word, and the profiles of Compose without", async () => {
-    const { env, questions } = ask({}, "STORE_ADDRESS=shop.example.com\n");
-    await questions.analytics();
+    const text = "STORE_ADDRESS=shop.example.com\n";
+    const { env, questions } = ask(monitoring, text);
     await questions.tools();
-    expect(env.toString()).toContain("STORE_ANALYTICS_ADAPTER_KEYS=none\n");
-    expect(env.toString()).toContain("COMPOSE_PROFILES=\n");
+    expect(env.get("ALERT_SMTP_PORT")).toBe("587");
+    const withUser = ask({ ...monitoring, ALERT_SMTP_USER: "store" }, text);
+    await expect(withUser.questions.tools()).rejects.toThrow("ALERT_SMTP_PASSWORD");
   });
 
-  it("asks for the keys and webhooks of the payments, or takes test orders", async () => {
-    const { env, questions } = ask({});
-    await questions.payments();
-    expect(env.get("STORE_PAYMENTS_PROVIDERS")).toBe("system");
-    const live = { STORE_PAYMENTS_PROVIDERS: "stripe", STORE_PAYMENTS_STRIPE_PUBLISHABLE_KEY: "x" };
-    await expect(ask(live).questions.payments()).rejects.toThrow("It starts with pk_");
+  it("keeps the profiles that the store added, and empties the others", async () => {
+    const shop = "STORE_ADDRESS=shop.example.com\n";
+    const { env, questions } = ask({}, `${shop}COMPOSE_PROFILES=own\n`);
+    await questions.tools();
+    expect(env.get("COMPOSE_PROFILES")).toBe("own");
+    const none = ask({}, shop);
+    await none.questions.tools();
+    expect(none.env.toString()).toContain("COMPOSE_PROFILES=\n");
   });
 
-  it("asks for the account at the CDN only for a store that uses one", async () => {
+  it("asks which CDN Caddy trusts, and refuses one it does not know", async () => {
     const { env, questions } = ask({});
     await questions.cdn();
-    expect(env.get("STORE_CDN_ADAPTER_KEY")).toBe("none");
-    const zone = {
-      STORE_CDN_ADAPTER_KEY: "cloudflare",
-      STORE_CDN_CLOUDFLARE_ZONE_ID: "0123456789abcdef0123456789abcdef",
-    };
-    await expect(ask(zone).questions.cdn()).rejects.toThrow("CLOUDFLARE_API_TOKEN");
-    const wrong = { ...zone, STORE_CDN_CLOUDFLARE_ZONE_ID: "../x" };
-    await expect(ask(wrong).questions.cdn()).rejects.toThrow("zone id");
-
-    const fastly = { STORE_CDN_ADAPTER_KEY: "fastly", STORE_CDN_FASTLY_SERVICE_ID: "SU1Z0isxPaoz" };
-    await expect(ask(fastly).questions.cdn()).rejects.toThrow("FASTLY_API_TOKEN");
-    const cloudfront = {
-      STORE_CDN_ADAPTER_KEY: "cloudfront",
-      STORE_CDN_CLOUDFRONT_DISTRIBUTION_ID: "EDFDVBD6EXAMPLE",
-    };
-    await expect(ask(cloudfront).questions.cdn()).rejects.toThrow("CLOUDFRONT_ACCESS_KEY_ID");
+    expect(env.get("CDN")).toBe("none");
+    await expect(ask({ CDN: "own" }).questions.cdn()).rejects.toThrow("to: none, cloudflare");
   });
 
-  it("refuses an option that does not exist", async () => {
-    const { questions } = ask({ STORE_MARKETING_ADAPTER_KEY: "own" });
-    await expect(questions.marketing()).rejects.toThrow("to: none, dittofeed");
+  it("asks for the main language of the store, English by default", async () => {
+    const answers = {
+      MODULER_STORE_NAME: "Harbour",
+      MODULER_SUPPORT_EMAIL: "help@example.com",
+      MODULER_COMPANY_NAME: "Harbour SAS",
+      MODULER_COMPANY_ADDRESS: "1 Rue Haute",
+      MODULER_COMPANY_COUNTRY: "fr",
+    };
+    expect((await ask(answers).questions.identity()).setup).toEqual({ defaultLocale: "en" });
+    const french = ask({ ...answers, MODULER_LANGUAGE: "French" });
+    await expect(french.questions.identity()).rejects.toThrow("MODULER_LANGUAGE");
   });
 });

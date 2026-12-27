@@ -10,9 +10,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
   const { supplier_id } = parseInput(schema, req.query);
   const { supply, suppliers } = await getRuntime(req.scope);
   const { id } = await suppliers.find(supplier_id);
-  res.json({
-    supplier: await supply.retrieveSupplier(id, {
-      relations: ["products", "shipping_methods", "shipping_methods.rates"],
-    }),
+  const supplier = await supply.retrieveSupplier(id, {
+    relations: ["products", "shipping_methods", "shipping_methods.rates"],
   });
+  // The keys of the account never leave the server.
+  res.json({ supplier: { ...supplier, secrets: undefined } });
 }

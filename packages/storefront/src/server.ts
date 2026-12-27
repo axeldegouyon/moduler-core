@@ -1,0 +1,90 @@
+import type { StorefrontConfig, ThemeContent } from "@modulerjs/config";
+import { StoreApi } from "./data/api.js";
+import { Backend } from "./data/backend.js";
+import { Catalog } from "./data/catalog.js";
+import { EdgeCache } from "./data/edge-cache.js";
+import { fileHandler } from "./data/files.js";
+import { LiveConfig } from "./data/live-config.js";
+import { PageWarmer } from "./data/page-warmer.js";
+import { type PublicConfig, toPublicConfig } from "./data/public-config.js";
+import { readShopContent, type ShopContent } from "./data/shop-content.js";
+import { ThemeFiles } from "./data/theme-files.js";
+import { PageLibrary } from "./pages/page-library.js";
+
+export { StoreApi, type StoreApiOptions } from "./data/api.js";
+export { Backend, BackendError, type BackendOptions } from "./data/backend.js";
+export { Catalog, type ProductQuery } from "./data/catalog.js";
+export { PageContent } from "./pages/page-content.js";
+export { isArticle, type Page, PageLibrary, type PageSummary } from "./pages/page-library.js";
+export type { Picture } from "./pages/picture.js";
+export type { ShopContent } from "./data/shop-content.js";
+export { storeUrl } from "@modulerjs/config";
+export * from "./seo/seo.js";
+export { CheckoutLayout } from "./theme/checkout-layout.js";
+export * from "./theme/views.js";
+
+export interface Storefront {
+  /** Reads the config: the regions, the languages, the modules and the settings of now. */
+  readConfig: () => Promise<StorefrontConfig>;
+  /** Reads the part of the config that the browser may have. */
+  readPublicConfig: () => Promise<PublicConfig>;
+  catalog: Catalog;
+  /** The published pages. */
+  pages: PageLibrary;
+  /** Reads the texts and the pictures of the shop, for what its theme asks. */
+  readShop: <Key extends string>(
+    locale: string,
+    content: ThemeContent<Key>,
+  ) => Promise<ShopContent<Key>>;
+  /** Reads which theme draws the shop now, and the address of its styles. */
+  readTheme: () => Promise<{ name: string; stylesheet: string }>;
+  /** The handler of `/api/store/[...path]`, for GET, POST and DELETE. */
+  handleApi: (request: Request) => Promise<Response>;
+  /** The handler of `/static/[...path]`, for GET. */
+  handleFile: (request: Request) => Promise<Response>;
+  /** The handler of `/theme/[...path]`, for GET. */
+  handleThemeFile: (request: Request) => Promise<Response>;
+}
+
+/**
+ * Connect a storefront to its backend.
+ *
+ * @param options Where the backend is, the storefront's public key, the secret that both share, and
+ *   the root of the store, whose `themes/` it reads.
+ * @returns What the pages of the store read their data from.
+ */
+export function createStorefront(options: {
+  backendUrl: string;
+  publishableKey: string | (() => string);
+  revalidateSecret?: string;
+  root: string;
+}): Storefront {
+  const { backendUrl, publishableKey, revalidateSecret, root } = options;
+  const backend = new Backend({ url: backendUrl, publishableKey, secret: revalidateSecret });
+  const config = new LiveConfig(backend);
+  const catalog = new Catalog(backend, config);
+  const themes = new ThemeFiles(root);
+  const api = new StoreApi({
+    config,
+    backend,
+    catalog,
+    revalidateSecret,
+    // Next sets PORT for itself, whatever started it.
+    warmer: new PageWarmer(catalog, config, `http://127.0.0.1:${process.env.PORT ?? "3000"}`),
+    edge: new EdgeCache(backend, config),
+  });
+  return {
+    readConfig: config.read,
+    readPublicConfig: async () => toPublicConfig(await config.read()),
+    catalog,
+    pages: new PageLibrary(backend, config),
+    readShop: (locale, content) => readShopContent(backend, locale, content),
+    readTheme: async () => {
+      const name = themes.choose((await config.read()).theme);
+      return { name, stylesheet: themes.stylesheet(name) };
+    },
+    handleApi: api.handle,
+    handleFile: fileHandler(backendUrl),
+    handleThemeFile: themes.handle,
+  };
+}

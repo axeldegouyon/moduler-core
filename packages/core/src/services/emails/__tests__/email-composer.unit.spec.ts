@@ -1,6 +1,7 @@
 import { EMAIL_TEMPLATES, type EmailTemplate, type StoreConfig } from "@modulerjs/config";
 import { type EmailLayout, html } from "@modulerjs/config/email";
-import { EmailComposer, type EmailOptions } from "../email-composer";
+import { EmailComposer } from "../email-composer";
+import { plainLayout } from "../plain-layout";
 
 const config = {
   identity: {
@@ -23,8 +24,8 @@ const compose = (
   template: EmailTemplate,
   data: Record<string, unknown> = {},
   locale = "en",
-  options?: EmailOptions,
-) => new EmailComposer(config, options).compose({ template, locale, data });
+  layout: EmailLayout = plainLayout,
+) => new EmailComposer(config, layout).compose({ template, locale, data });
 
 describe("EmailComposer", () => {
   it.each(EMAIL_TEMPLATES)(
@@ -89,23 +90,15 @@ describe("EmailComposer", () => {
     expect(compose("withdrawal_acknowledged", data, "fr-BE").text).toContain("5 janvier 2026");
   });
 
-  it("uses the store's own default words, and keeps the button they forget", () => {
-    const copies = { en: { order_shipped: { subject: "Gone!", text: ["Order {order_number}"] } } };
-    const { subject, text } = compose("order_shipped", shipped, "en", { copies });
-    expect(subject).toBe("Gone!");
-    expect(text).toContain("Order 1001");
-    expect(text).toContain(`Follow my order: ${shipped.status_url}`);
-  });
-
   it("tells the design which email it is, so that it can choose", () => {
     const layout: EmailLayout = ({ template }) => html`<p>${template}</p>`;
-    expect(compose("order_shipped", shipped, "en", { layout }).html).toBe("<p>order_shipped</p>");
+    expect(compose("order_shipped", shipped, "en", layout).html).toBe("<p>order_shipped</p>");
   });
 
   it("prefers the words of an operator", () => {
     const words = { subject: "Off it goes", body: "Bye **{order_number}**", action: "Look" };
     const request = { template: "order_shipped", locale: "en", data: shipped } as const;
-    const { subject, html, text } = new EmailComposer(config).compose(request, words);
+    const { subject, html, text } = new EmailComposer(config, plainLayout).compose(request, words);
     expect(subject).toBe("Off it goes");
     expect(html).toContain("<strong>1001</strong>");
     expect(text).toContain(`Look: ${shipped.status_url}`);

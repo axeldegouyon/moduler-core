@@ -1,4 +1,4 @@
-import { defineIntegration, z } from "@modulerjs/config";
+import { defineModule, z } from "@modulerjs/config";
 
 /** What Google's script receives. */
 export interface GoogleTagBrowserSettings {
@@ -10,9 +10,10 @@ export interface GoogleTagBrowserSettings {
 const DOMAINS: Readonly<Record<string, string>> = { cy: "com.cy", gb: "co.uk", mt: "com.mt" };
 
 /** Google Ads: conversions and remarketing, with the Google tag. */
-export const googleTag = defineIntegration({
+export const googleTag = defineModule({
   family: "analytics",
   name: "googleTag",
+  title: "Google Ads",
   settings: z.strictObject({
     tagId: z.string().regex(/^AW-\d+$/, 'must be a Google Ads tag, such as "AW-123456789"'),
     /** The label of the purchase conversion. Without it, only remarketing works. */
@@ -44,3 +45,5 @@ export const googleTag = defineIntegration({
   },
   forBrowser: (settings) => ({ ...settings }) satisfies GoogleTagBrowserSettings,
 });
+
+export default googleTag;

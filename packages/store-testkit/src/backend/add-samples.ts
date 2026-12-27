@@ -17,7 +17,8 @@ const SETTINGS: SettingValues = {
 };
 
 /**
- * Fill an empty store with the products of `demo/`, an article and sample settings.
+ * Fill an empty store with the products of `demo/`, an article and sample settings, and publish
+ * the drafts of its pages.
  *
  * @param args Medusa's container.
  * @throws If the store sells something already.
@@ -32,8 +33,9 @@ export default async function addSamples({ container }: ExecArgs): Promise<void>
     onlyWhenEmpty: true,
   });
   if (!report) throw new Error("This store has products: the samples only go in an empty one");
-  const { settings, pages } = await getRuntime(container);
+  const { settings, pages, pageStore } = await getRuntime(container);
   await settings.change(SETTINGS, "samples");
+  await publishDrafts(pages, pageStore);
   await pages.save(
     {
       type: "BLOG",
@@ -55,4 +57,31 @@ export default async function addSamples({ container }: ExecArgs): Promise<void>
     "samples",
   );
   container.resolve("logger").info(`Sample products: ${report.created}`);
+}
+
+/**
+ * Publish the pages that a new store starts from, as an operator does once they are complete.
+ *
+ * @param pages What saves them.
+ * @param store Where they are.
+ */
+async function publishDrafts(
+  pages: Runtime.Runtime["pages"],
+  store: Runtime.Runtime["pageStore"],
+): Promise<void> {
+  const drafts = await store.listPages({ status: "DRAFT" }, { relations: ["texts"] });
+  for (const { id, updated_at, texts, type, role, tags, hero_media_id } of drafts) {
+    await pages.save(
+      {
+        type,
+        role,
+        tags,
+        hero_media_id,
+        status: "PUBLISHED",
+        texts: Object.fromEntries(texts.map(({ locale, ...text }) => [locale, text])),
+      },
+      "samples",
+      { id, updatedAt: updated_at.toISOString() },
+    );
+  }
 }

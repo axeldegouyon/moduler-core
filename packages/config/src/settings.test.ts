@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   changeSettings,
   consentPurposes,
@@ -11,36 +12,27 @@ import {
   settingValues,
   withSettings,
 } from "./settings.js";
-import { defineStoreConfig } from "./store-config.js";
+import { defineModule } from "./modules.js";
+import { sampleConfig, type SampleStore } from "./testing.js";
 
-const base = (env: Record<string, string> = {}) =>
-  defineStoreConfig(
-    {
-      id: "sample",
-      theme: "linen",
-      defaultRegion: "eu",
-      defaultLocale: "en",
-      locales: ["en"],
-      regions: [
-        {
-          id: "eu",
-          name: "Europe",
-          currency: "eur",
-          countries: ["fr"],
-          defaultLocale: "en",
-          vatRates: { fr: 20 },
-        },
-      ],
-    },
-    [],
-    env,
-  );
-const STRIPE = { STORE_PAYMENTS_STRIPE_PUBLISHABLE_KEY: "pk_test_sample" };
+const base = (modules: SampleStore["modules"] = []) => sampleConfig({ modules });
+const stripe = {
+  definition: defineModule({
+    family: "payment",
+    name: "stripe",
+    title: "Stripe",
+    settings: z.strictObject({}),
+  }),
+};
+const STRIPE = [{ module: stripe }];
 
 /** Return the problems reported for a change, or an empty list when it is accepted. */
-const problemsOf = (changes: SettingValues, env = {}): readonly string[] => {
+const problemsOf = (
+  changes: SettingValues,
+  modules?: SampleStore["modules"],
+): readonly string[] => {
   try {
-    changeSettings(base(env), defaultSettings(), changes);
+    changeSettings(base(modules), defaultSettings(), changes);
     return [];
   } catch (error) {
     if (error instanceof SettingsError) return error.problems;
@@ -118,7 +110,7 @@ describe("changeSettings", () => {
     ["lifecycle.abandonedCartHours", { "lifecycle.abandonedCartHours": [24, 1, 72] }],
     ["retention.eventDays", { "retention.eventDays": 10 }],
     ["retention.abandonedCartDays", { "retention.abandonedCartDays": 7 }],
-    ["security.requestsPerMinute", { "security.requestsPerMinute": 1 }],
+    ["security.adminPasswordLength", { "security.adminPasswordLength": 6 }],
     ["__proto__.name", { "__proto__.name": "x" }],
   ])("names the setting it refuses: %s", (key, changes) => {
     expect(problemsOf(changes)).toHaveLength(1);
@@ -130,6 +122,12 @@ describe("changeSettings", () => {
       "flags.subscriptions: needs Stripe",
     ]);
     expect(problemsOf({ "flags.oneClickBuy": true }, STRIPE)).toEqual([]);
+  });
+
+  it("only pays affiliates with a module that is turned on", () => {
+    const change = { "affiliates.payouts.providers": ["STRIPE"] };
+    expect(problemsOf(change)[0]).toContain("STRIPE is not turned on");
+    expect(problemsOf(change, STRIPE)).toEqual([]);
   });
 
   it("does not block the other changes once Stripe is removed", () => {
@@ -146,9 +144,9 @@ describe("withSettings", () => {
 
   it("completes the identity and the payments of the store", () => {
     const config = withSettings(base(STRIPE), settings);
-    expect(config.identity).toMatchObject({ id: "sample", domain: "localhost:3000" });
+    expect(config.identity).toMatchObject({ id: "sample-store", domain: "localhost:3000" });
     expect(config.identity.name).toBe("Sample Store");
-    expect(config.payments).toMatchObject({ providers: ["system"], payLaterMinimum: 50 });
+    expect(config.payments).toEqual({ payLaterMinimum: 50 });
     expect(config.flags.subscriptions).toBe(true);
   });
 

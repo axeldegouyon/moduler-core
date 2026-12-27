@@ -1,4 +1,4 @@
-import { defineIntegration, z } from "@modulerjs/config";
+import { defineModule, z } from "@modulerjs/config";
 
 /** What Umami's script receives. */
 export interface UmamiBrowserSettings {
@@ -9,9 +9,10 @@ export interface UmamiBrowserSettings {
 }
 
 /** Umami, from version 3.1 for the session replays. It counts visits without any cookie. */
-export const umami = defineIntegration({
+export const umami = defineModule({
   family: "analytics",
   name: "umami",
+  title: "Umami",
   settings: z.strictObject({
     scriptUrl: z.url(),
     websiteId: z.string().min(1),
@@ -27,3 +28,5 @@ export const umami = defineIntegration({
   },
   forBrowser: (settings) => ({ ...settings }) satisfies UmamiBrowserSettings,
 });
+
+export default umami;

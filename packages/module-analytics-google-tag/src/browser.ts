@@ -7,7 +7,7 @@ import {
   type TrackingEvent,
   worthOf,
 } from "@modulerjs/config/browser";
-import type { GoogleTagBrowserSettings } from "./index.js";
+import type { GoogleTagBrowserSettings } from "./index.ts";
 
 /** Google's names of the funnel steps. */
 const NAMES: Record<TrackingEvent["name"], string> = {
@@ -30,8 +30,12 @@ function gtag(..._command: unknown[]): void {
 class GoogleTag implements Tracker {
   readonly purposes = ["marketing"] as const;
 
+  private readonly settings: GoogleTagBrowserSettings;
+
   /** @param settings The store's tag. */
-  constructor(private readonly settings: GoogleTagBrowserSettings) {}
+  constructor(settings: GoogleTagBrowserSettings) {
+    this.settings = settings;
+  }
 
   /** @inheritdoc */
   start(choice: ConsentChoice | null): void {
@@ -78,3 +82,5 @@ class GoogleTag implements Tracker {
 export const googleTagTrackers: TrackerFactory<GoogleTagBrowserSettings> = (settings) => [
   new GoogleTag(settings),
 ];
+
+export default googleTagTrackers;

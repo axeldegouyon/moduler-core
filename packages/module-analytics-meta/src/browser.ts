@@ -7,8 +7,8 @@ import {
   type TrackingEvent,
   worthOf,
 } from "@modulerjs/config/browser";
-import { contentsOf } from "./contents.js";
-import { META_EVENTS, type MetaBrowserSettings } from "./index.js";
+import { contentsOf } from "./contents.ts";
+import { META_EVENTS, type MetaBrowserSettings } from "./index.ts";
 
 type Pixel = (...args: unknown[]) => void;
 
@@ -18,8 +18,12 @@ const page = () => window as unknown as { fbq?: Pixel; _fbq?: Pixel };
 class MetaPixel implements Tracker {
   readonly purposes = ["marketing"] as const;
 
+  private readonly settings: MetaBrowserSettings;
+
   /** @param settings The store's pixel. */
-  constructor(private readonly settings: MetaBrowserSettings) {}
+  constructor(settings: MetaBrowserSettings) {
+    this.settings = settings;
+  }
 
   /** @inheritdoc */
   start(choice: ConsentChoice | null): void {
@@ -60,3 +64,5 @@ function createQueue(): Pixel {
 export const metaTrackers: TrackerFactory<MetaBrowserSettings> = (settings) => [
   new MetaPixel(settings),
 ];
+
+export default metaTrackers;

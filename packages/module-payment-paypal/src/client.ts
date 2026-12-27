@@ -21,6 +21,11 @@ export interface Money {
 
 /** Raised when PayPal refuses a request. It never carries the request or personal data. */
 export class PayPalError extends Error {
+  readonly status: number;
+  readonly issue: string;
+  readonly debugId: string | null;
+  readonly links: readonly string[];
+
   /**
    * @param status The HTTP status; 0 when PayPal could not be reached.
    * @param issue PayPal's code for the problem.
@@ -28,12 +33,16 @@ export class PayPalError extends Error {
    * @param links What PayPal points to, such as the first request when this one repeats it.
    */
   constructor(
-    readonly status: number,
-    readonly issue: string,
-    readonly debugId: string | null = null,
-    readonly links: readonly string[] = [],
+    status: number,
+    issue: string,
+    debugId: string | null = null,
+    links: readonly string[] = [],
   ) {
     super(`PayPal refused the request: ${issue} (${status})`);
+    this.status = status;
+    this.issue = issue;
+    this.debugId = debugId;
+    this.links = links;
     this.name = "PayPalError";
   }
 
@@ -66,11 +75,17 @@ export function toMoney(amount: number, currency: string): Money {
 export class PayPalClient {
   #token: { value: string; expiresAt: number } | null = null;
 
+  private readonly credentials: PayPalCredentials;
+  private readonly http: typeof fetch;
+
   /** @param credentials The store's PayPal app. @param http The HTTP client. */
   constructor(
-    private readonly credentials: PayPalCredentials,
-    private readonly http: typeof fetch = (input, init) => fetch(input, init),
-  ) {}
+    credentials: PayPalCredentials,
+    http: typeof fetch = (input, init) => fetch(input, init),
+  ) {
+    this.credentials = credentials;
+    this.http = http;
+  }
 
   /**
    * Call PayPal.

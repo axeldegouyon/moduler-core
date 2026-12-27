@@ -1,6 +1,6 @@
 # Pages, blog and pictures
 
-What this page describes is in the admin, under **Store operations**, and shows in the store at once. Owners and managers can use it.
+What this page describes is in the admin, under **Content**, and shows in the store at once. Owners and managers can use it.
 
 ## Write a page
 
@@ -19,15 +19,28 @@ Open **Pages and blog**, then **Create a page**.
 - Articles with the same tags suggest each other first.
 - When two people edit the same page, the second one to save is told, and loses nothing of the first.
 
-The content is Markdown, with buttons for the usual marks. HTML is ignored. `{{returns.windowDays}}` writes the value of a setting, so a legal text never contradicts the store: see [the settings it can show](settings.md#in-a-page).
+The content is Markdown, with buttons for the usual marks. HTML is ignored. Two marks bring something from the store:
 
-## Choose the legal pages
+| Mark | What the page shows |
+|---|---|
+| `{{returns.windowDays}}` | The value of a setting, so a legal text never contradicts the store: see [the settings it can show](settings.md#in-a-page) |
+| `{{products:mugs}}`, alone on its line | The products of the category whose handle is `mugs` |
 
-The store links to some pages by what they are for: the checkout to the terms of sale, the cookie banner to the cookie policy, the withdrawal form to the contact page. Publish the page, then choose it in **Used as**. A page used for the contact shows the contact form.
+## The pages that the store needs
 
-As long as no page has a role in the editor, the store shows the file of its code, `store/content/<language>/terms.mdx` for example. The seven files stay required, so a store never opens without its legal pages.
+The store links to some pages by what they are for: the checkout to the terms of sale, the cookie banner to the cookie policy, the withdrawal form to the contact page. **Used as** says what a page is for. The page used for the contact shows the contact form.
+
+A new store has a draft of each one, in its languages, with a sample text. Complete it, have the legal ones checked by counsel, then publish. Until then, **Pages and blog** says which ones visitors cannot read.
 
 The version of a legal page is the day of its last change. The store keeps it with each consent and each mandate, but it does not keep the former texts: save a copy before you change them.
+
+## Shop texts
+
+**Shop texts** holds what the theme says outside the pages: the home page, the blog and the product page, in each language, and the picture of the home page.
+
+- An empty field shows the text of the theme, in grey. A new version of the theme can correct it.
+- Another theme can ask for other texts. Those you wrote for this one are kept.
+- Small texts such as "Add to cart" are in Moduler, and cannot be changed here.
 
 ## Pictures
 

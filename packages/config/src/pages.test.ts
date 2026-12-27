@@ -3,6 +3,7 @@ import {
   fillPageSettings,
   isPagePath,
   mediaInPage,
+  partsOfPage,
   pathFromTitle,
   unknownPageSettings,
 } from "./pages.js";
@@ -42,6 +43,17 @@ describe("what a page shows", () => {
       "You have <returns.windowDays> days, <economics.marginFloorPercent>.",
     );
     expect(unknownPageSettings(text)).toEqual(["economics.marginFloorPercent"]);
+  });
+
+  it("splits the text where it shows products", () => {
+    expect(partsOfPage("Before\n\n {{ products: oak-lamps }} \nAfter {{products:x}}")).toEqual([
+      { text: "Before\n\n" },
+      { category: "oak-lamps" },
+      { text: "\nAfter {{products:x}}" },
+    ]);
+    expect(unknownPageSettings("{{products:lamps}}\n{{products lamps}}")).toEqual([
+      "products lamps",
+    ]);
   });
 
   it("lists each picture once", () => {

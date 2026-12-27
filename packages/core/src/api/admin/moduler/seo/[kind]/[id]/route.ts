@@ -1,3 +1,4 @@
+import { editedLocales } from "@modulerjs/config";
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError, Modules } from "@medusajs/framework/utils";
 import { z } from "zod";
@@ -40,7 +41,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
   const { kind, id } = await subjectOf(req);
   const rows = await seoStore.listSeoTexts({ kind, entity_id: id });
   res.json({
-    locales: config.locales,
+    locales: editedLocales(config),
     texts: Object.fromEntries(
       rows.map(({ locale, title, description }) => [locale, { title, description }]),
     ),
@@ -51,7 +52,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
 export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   const { texts } = parseInput(seoSchema, req.body);
   const { seoStore, storefrontCache, config } = await getRuntime(req.scope);
-  const unknown = Object.keys(texts).filter((locale) => !config.locales.includes(locale));
+  const unknown = Object.keys(texts).filter((locale) => !editedLocales(config).includes(locale));
   if (unknown.length > 0) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,

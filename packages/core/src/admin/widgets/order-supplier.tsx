@@ -3,9 +3,9 @@ import type { AdminOrder, DetailWidgetProps } from "@medusajs/framework/types";
 import { useApi } from "../lib/ui/api";
 import { useText } from "../lib/ui/text";
 import {
+  OrderActions,
   Progress,
   StageHistory,
-  SupplierOrderActions,
   type SupplierOrderRow,
 } from "../lib/orders/supplier-order";
 import { DataTable, Panel, Ready } from "../lib/ui/components";
@@ -19,7 +19,7 @@ interface WithdrawalRow {
   lines: { id: string; order_line_item_id: string; quantity: number }[];
 }
 
-/** The supplier's progress and the customer's withdrawals, on the page of an order. */
+/** Where the order is, what an operator can do with it, and the customer's withdrawals, on the page of an order. */
 export default function OrderSupplierWidget({ data: order }: DetailWidgetProps<AdminOrder>) {
   const { t, dateTime } = useText();
   const supplierOrders = useApi<{ supplier_orders: SupplierOrderRow[] }>(
@@ -30,15 +30,23 @@ export default function OrderSupplierWidget({ data: order }: DetailWidgetProps<A
     order.items?.find((item) => item.id === lineId)?.title ?? t("orderPage.deletedItem");
   return (
     <>
-      <Panel title={t("orderPage.supplier")}>
-        <Ready of={supplierOrders}>
-          {(data) => (
+      <Ready of={supplierOrders}>
+        {({ supplier_orders: rows }) => (
+          <Panel
+            title={t("orderPage.delivery")}
+            actions={
+              <OrderActions orderId={order.id} order={rows[0]} onDone={supplierOrders.reload} />
+            }
+          >
             <DataTable
-              rows={data.supplier_orders}
+              rows={rows}
               empty={t("orderPage.notSent")}
               columns={[
+                {
+                  label: t("orderPage.progress"),
+                  cell: (row) => <Progress order={row} onDone={supplierOrders.reload} />,
+                },
                 { label: t("common.reference"), cell: (row) => row.supplier_ref ?? "–" },
-                { label: t("orderPage.progress"), cell: (row) => <Progress order={row} /> },
                 { label: t("orderPage.history"), cell: (row) => <StageHistory order={row} /> },
                 {
                   label: t("orderPage.expected"),
@@ -48,17 +56,11 @@ export default function OrderSupplierWidget({ data: order }: DetailWidgetProps<A
                       to: row.estimated_delivery_to,
                     }),
                 },
-                {
-                  label: t("common.actions"),
-                  cell: (row) => (
-                    <SupplierOrderActions order={row} onDone={supplierOrders.reload} />
-                  ),
-                },
               ]}
             />
-          )}
-        </Ready>
-      </Panel>
+          </Panel>
+        )}
+      </Ready>
       <Panel title={t("orderPage.withdrawals")}>
         <Ready of={withdrawals}>
           {(data) => (

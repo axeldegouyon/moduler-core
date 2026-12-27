@@ -1,16 +1,7 @@
-import {
-  publicSettings,
-  readSettings,
-  defineStoreConfig,
-  type StoreSettings,
-} from "@modulerjs/config";
-import {
-  StoreProvider,
-  createMessages,
-  type Translate,
-  translator,
-} from "@modulerjs/storefront-kit";
-import { type Theme, type ThemeContext, THEME_TOKENS } from "@modulerjs/storefront-kit/theme";
+import { newSetup, themeContentProblems } from "@modulerjs/config";
+import { sampleConfig } from "@modulerjs/config/testing";
+import { messagesFor, StoreProvider } from "@modulerjs/storefront";
+import { type Theme, type ThemeContent, THEME_TOKENS } from "@modulerjs/storefront/theme";
 import {
   blogView,
   categoryView,
@@ -20,37 +11,19 @@ import {
   landingView,
   productView,
   readContext,
-} from "@modulerjs/storefront-kit/server";
+} from "@modulerjs/storefront/server";
 import { screen, within } from "@testing-library/dom";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import type { ReactNode } from "react";
-import { afterAll, afterEach, beforeAll, describe, expect, inject, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { clear, render } from "./render.js";
 
-const config = defineStoreConfig(
-  {
-    id: "sample",
-    theme: "sample",
-    defaultLocale: "en",
-    locales: ["en", "fr"],
-    defaultRegion: "eu",
-    regions: [
-      {
-        id: "eu",
-        name: "Europe",
-        currency: "eur",
-        countries: ["fr"],
-        defaultLocale: "en",
-        vatRates: { fr: 20 },
-      },
-    ],
-  },
-  [],
-  {},
-);
-const { settings } = readSettings({ "identity.name": "Sample Store" });
+const [europe] = newSetup("sample").regions;
+const config = sampleConfig({
+  setup: { theme: "sample", locales: ["en", "fr"], regions: [{ ...europe!, countries: ["fr"] }] },
+  settings: { "identity.name": "Sample Store" },
+});
 const lamps = { id: "cat_1", handle: "lamps", name: "Lamps" };
 const product = (id: string, title: string) => ({
   id,
@@ -101,7 +74,8 @@ const written = (id: string, type: string, path: string, title: string, over: ob
 function answer(url: URL): object {
   const { pathname, searchParams } = url;
   const handle = searchParams.get("handle");
-  if (pathname === "/store/moduler/settings") return publicSettings(settings as StoreSettings);
+  if (pathname === "/store/moduler/config") return config;
+  if (pathname === "/store/moduler/shop") return { texts: {}, pictures: {} };
   if (pathname === "/store/regions") {
     return { regions: [{ id: "reg_1", countries: [{ iso_2: "fr" }] }] };
   }
@@ -125,6 +99,7 @@ function answer(url: URL): object {
         written("p2", "BLOG", "blog/care", "Care for a lamp", { hero: null }),
         written("p3", "LEGAL", "conditions", "Terms", { role: "terms" }),
         written("p4", "PAGE", "story", "Our story"),
+        written("p5", "LEGAL", "cookies", "Cookies", { role: "cookies" }),
       ],
     };
   }
@@ -141,25 +116,15 @@ function answer(url: URL): object {
   };
 }
 
-/** The texts of the store that the themes asked for. */
-const asked = new Set<string>();
-let directory: string;
-beforeAll(() => {
-  directory = mkdtempSync(join(tmpdir(), "theme-"));
-  mkdirSync(join(directory, "en"));
-  writeFileSync(
-    join(directory, "en/cookies.mdx"),
-    "---\ntitle: Cookies\ndescription: a\nversion: 1\nfooter: true\n---\n",
-  );
-});
-afterAll(() => rmSync(directory, { recursive: true }));
+/** The texts that a theme showed without having them. */
+const unknown = new Set<string>();
 afterEach(async () => {
   await clear();
   vi.unstubAllGlobals();
 });
 
-/** @returns The storefront, what a theme receives, and how to show a part of it. */
-async function open() {
+/** @param content What the theme asks for. @returns What it receives, and how to show a part of it. */
+async function open(content: ThemeContent) {
   vi.stubGlobal("fetch", async (input: URL | string) =>
     // What the browser asks for: a cart that stays empty, and a stock that did not change.
     Response.json(
@@ -167,24 +132,19 @@ async function open() {
     ),
   );
   const store = createStorefront({
-    config,
     backendUrl: "http://backend.test",
     publishableKey: "pk_1",
-    contentDirectory: directory,
+    root: ".",
   });
-  const messages = createMessages("en");
-  // A text of the store is shown by its key.
-  const write = translator(messages, "en") as Translate<string>;
-  const t: Translate<string> = (key, values) => {
-    if (key in messages) return write(key, values);
-    asked.add(key);
+  const messages = messagesFor("en");
+  const known = { ...messages, ...content.texts.en };
+  const context = await readContext(store, { locale: "en", content });
+  const write = context.t;
+  context.t = (key, values) => {
+    if (Object.hasOwn(known, key)) return write(key, values);
+    unknown.add(key);
     return key;
   };
-  const context = (await readContext(store, {
-    locale: "en",
-    t,
-    paymentMethods: ["Visa"],
-  })) as ThemeContext<string>;
   const publicConfig = await store.readPublicConfig();
   const show = (children: ReactNode) =>
     render(
@@ -193,6 +153,14 @@ async function open() {
       </StoreProvider>,
     );
   return { store, context, show };
+}
+
+/** What the store reads of a theme before it uses it. */
+interface ThemePackage {
+  name?: string;
+  title?: string;
+  version?: string;
+  peerDependencies?: Record<string, string>;
 }
 
 /** @param file A stylesheet. @returns Its text, with the files that it imports. */
@@ -205,20 +173,28 @@ function stylesOf(file: string): string {
 describe.each(inject("themes"))("the theme $name", ({ folder }) => {
   let theme: Theme<string>;
   beforeAll(async () => {
-    asked.clear();
+    unknown.clear();
     theme = (
       (await import(/* @vite-ignore */ join(folder, "index.ts"))) as { default: typeof theme }
     ).default;
   });
 
-  it("gives a value to every variable that the kit draws with", () => {
+  it("says its name, its version and the Moduler that it works with", () => {
+    const about = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as ThemePackage;
+    expect(about.name).toBe(`@modulerjs/theme-${basename(folder)}`);
+    expect(about.title).toBeTruthy();
+    expect(about.version).toMatch(/^\d+\.\d+\.\d+/);
+    expect(about.peerDependencies?.["@modulerjs/storefront"]).toBeTruthy();
+  });
+
+  it("gives a value to every variable that the storefront package draws with", () => {
     const styles = stylesOf(join(folder, "theme.css"));
     const missing = THEME_TOKENS.filter((token) => !styles.includes(`${token}:`));
     expect(missing).toEqual([]);
   });
 
   it("leads to the categories, the pages of the footer, the blog and what the law asks", async () => {
-    const { context, show } = await open();
+    const { context, show } = await open(theme.content);
     const container = await show(<theme.Layout context={context}>The page</theme.Layout>);
     expect(screen.getByRole("main").textContent).toBe("The page");
     expect(screen.getByRole("main").id).toBe("content");
@@ -234,8 +210,8 @@ describe.each(inject("themes"))("the theme $name", ({ folder }) => {
   });
 
   it("shows the products and the articles on the home page", async () => {
-    const { store, context, show } = await open();
-    const view = await homeView(store, context, { title: "Home", description: "" });
+    const { store, context, show } = await open(theme.content);
+    const view = await homeView(store, context);
     await show(<theme.Home {...view.props} />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Oak lamp" })).toBeDefined();
@@ -243,7 +219,7 @@ describe.each(inject("themes"))("the theme $name", ({ folder }) => {
   });
 
   it("lets the visitor buy a product and a bundle", async () => {
-    const { store, context, show } = await open();
+    const { store, context, show } = await open(theme.content);
     const view = (await productView(store, context, "lamp"))!;
     const Product = theme.productLayout(view.props.product);
     await show(<Product {...view.props} />);
@@ -255,7 +231,7 @@ describe.each(inject("themes"))("the theme $name", ({ folder }) => {
   });
 
   it("lists the products of a category", async () => {
-    const { store, context, show } = await open();
+    const { store, context, show } = await open(theme.content);
     const view = (await categoryView(store, context, "lamps"))!;
     const Category = theme.categoryLayout(view.props.category);
     await show(<Category {...view.props} />);
@@ -264,8 +240,8 @@ describe.each(inject("themes"))("the theme $name", ({ folder }) => {
   });
 
   it("lists the articles, and suggests the others below one", async () => {
-    const { store, context, show } = await open();
-    const blog = (await blogView(store, context, { title: "Blog" }))!;
+    const { store, context, show } = await open(theme.content);
+    const blog = (await blogView(store, context))!;
     await show(<theme.Blog {...blog.props} />);
     expect(screen.getByRole("link", { name: "Care for a lamp" })).toBeDefined();
     const view = (await contentView(store, context, "blog/choose"))!;
@@ -278,19 +254,18 @@ describe.each(inject("themes"))("the theme $name", ({ folder }) => {
   });
 
   it("suggests a product after an order", async () => {
-    const { store, context, show } = await open();
+    const { store, context, show } = await open(theme.content);
     const { products } = await store.catalog.listProducts("en", { limit: 1 });
     await show(<theme.AfterPurchase context={context} products={products} />);
     expect(screen.getByRole("link", { name: "Oak lamp" })).toBeDefined();
   });
 
+  it("has its texts in every language that it has", () => {
+    expect(themeContentProblems(theme.content)).toEqual([]);
+  });
+
   // Last, because it is about the texts that the parts above showed.
-  it("only shows texts that the store has", async () => {
-    const file = inject("messages");
-    const { storeMessages } = (file ? await import(/* @vite-ignore */ file) : {}) as {
-      storeMessages?: (locale: string) => object;
-    };
-    const known = storeMessages?.("en") ?? {};
-    expect([...asked].filter((key) => !(key in known))).toEqual([]);
+  it("only shows texts that it asks the store for", () => {
+    expect([...unknown]).toEqual([]);
   });
 });

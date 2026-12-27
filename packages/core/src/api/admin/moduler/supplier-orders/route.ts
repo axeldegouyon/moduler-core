@@ -10,12 +10,21 @@ const schema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
-/** List supplier orders; the queue holds those an operator must place by hand. */
+/** The orders that wait for an operator: to place at the supplier, or to prepare and ship. */
+const QUEUE = {
+  $or: [
+    { handoff_status: "IN_MANUAL_QUEUE" },
+    { handoff_status: "BY_HAND", stage: ["RECEIVED", "PREPARING"] },
+  ],
+};
+const BY_OPERATORS = new Set(["IN_MANUAL_QUEUE", "BY_HAND"]);
+
+/** List the orders with who delivers them. The queue holds those that wait for an operator. */
 export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   const { order_id, queue, limit, offset } = parseInput(schema, req.query);
-  const { supply, orders } = await getRuntime(req.scope);
+  const { supply, suppliers, orders } = await getRuntime(req.scope);
   const [rows, count] = await supply.listAndCountSupplierOrders(
-    { ...(order_id && { order_id }), ...(queue && { handoff_status: "IN_MANUAL_QUEUE" }) },
+    { ...(order_id && { order_id }), ...(queue && QUEUE) } as never,
     {
       relations: [
         "lines",
@@ -32,13 +41,20 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
   const placed = await orders.list({ id: rows.map((row) => row.order_id) });
   res.json({
     count,
+    is_external: await suppliers.isExternal(),
     supplier_orders: rows.map((row) => {
       const order = placed.find((candidate) => candidate.id === row.order_id);
       return {
         ...row,
         order_number: order?.number,
-        // Addresses are shown only for orders that must be placed by hand.
-        recipient: row.handoff_status === "IN_MANUAL_QUEUE" ? order?.recipient : undefined,
+        items: (order?.lines ?? []).map(({ id, title, option, sku, quantity }) => ({
+          id,
+          title: option ? `${title} – ${option}` : title,
+          sku,
+          quantity,
+        })),
+        // Addresses are shown only for the orders that an operator places or ships.
+        recipient: BY_OPERATORS.has(row.handoff_status) ? order?.recipient : undefined,
       };
     }),
   });

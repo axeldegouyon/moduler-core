@@ -1,6 +1,6 @@
-import { type AdapterContext, CAMPAIGN_MODELS, CAMPAIGN_NAMES, storeUrl } from "@modulerjs/config";
-import type { DittofeedClient } from "./client.js";
-import { EVENT_PROPERTY, renderEmail } from "./render.js";
+import { CAMPAIGN_MODELS, CAMPAIGN_NAMES, type ModuleContext, storeUrl } from "@modulerjs/config";
+import type { DittofeedClient } from "./client.ts";
+import { EVENT_PROPERTY, renderEmail } from "./render.ts";
 
 /**
  * Create the campaigns that Dittofeed does not have, each with the journey that sends it. None is
@@ -15,7 +15,7 @@ import { EVENT_PROPERTY, renderEmail } from "./render.js";
  */
 export async function createMissingCampaigns(
   client: DittofeedClient,
-  { config }: Pick<AdapterContext, "config">,
+  { config }: Pick<ModuleContext, "config">,
   subscriptionGroupId: string,
 ): Promise<string[]> {
   await ensureUserProperties(client);
@@ -32,7 +32,7 @@ export async function createMissingCampaigns(
         ...renderEmail(name, {
           storeName: config.identity.name,
           storeUrl: storeUrl(config),
-          fromAddress: config.email.fromAddress ?? config.identity.supportEmail,
+          fromAddress: config.emails.fromAddress ?? config.identity.supportEmail,
           supportEmail: config.identity.supportEmail,
           locales: config.locales,
           defaultLocale: config.defaultLocale,

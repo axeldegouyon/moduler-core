@@ -1,7 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { StoreConfig } from "@modulerjs/config";
 import { sandboxTrackers } from "@modulerjs/module-analytics-sandbox/browser";
 import { SandboxSink } from "@modulerjs/module-analytics-sandbox/server";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -9,12 +8,10 @@ import { sampleContact, sinkContract, type SinkHarness, trackerContract } from "
 
 const folder = mkdtempSync(join(tmpdir(), "moduler-sandbox-"));
 afterAll(() => rmSync(folder, { recursive: true }));
-const config = {
-  integrations: [{ family: "analytics", name: "sandbox", settings: { folder } }],
-} as unknown as StoreConfig;
+const settings = { folder };
 
 const harness = (): SinkHarness => {
-  const sink = new SandboxSink({ config });
+  const sink = new SandboxSink({ settings });
   return {
     sink,
     received: () => sink.received.map((event) => JSON.stringify(event)),

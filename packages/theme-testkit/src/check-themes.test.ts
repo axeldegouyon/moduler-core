@@ -24,9 +24,11 @@ describe("the command", () => {
     const { status, output } = run("broken");
     expect(status).toBe(1);
     for (const rule of [
+      "the theme hasty > says its name, its version",
       "the theme hasty > gives a value to every variable",
       "the theme hasty > leads to the categories, the pages of the footer",
-      "the theme hasty > only shows texts that the store has",
+      "the theme hasty > has its texts in every language",
+      "the theme hasty > only shows texts that it asks the store for",
       "the emails of the theme hasty > show everything the email holds",
     ]) {
       expect(output).toContain(rule);

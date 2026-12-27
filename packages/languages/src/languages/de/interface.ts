@@ -336,4 +336,21 @@ export const de: Messages = {
   "affiliate.useStripe": "Auszahlung auf mein Bankkonto, über Stripe",
   "affiliate.signInAgain":
     "Melden Sie sich zu Ihrer Sicherheit erneut an, um Ihre Auszahlungsart zu ändern.",
+
+  "nav.main": "Hauptnavigation",
+  "nav.skip": "Zum Inhalt springen",
+  "nav.menu": "Menü",
+  "nav.account": "Konto",
+  "nav.blog": "Blog",
+  "footer.pages": "Informationen",
+  "footer.help": "Hilfe",
+  "footer.order": "Wo ist meine Bestellung?",
+  "footer.privacy": "Meine personenbezogenen Daten",
+  "footer.affiliates": "Affiliates",
+  "blog.more": "Mehr lesen",
+  "notFound.title": "Diese Seite gibt es nicht",
+  "notFound.text": "Vielleicht ist sie umgezogen. Beginnen Sie am besten auf der Startseite.",
+  "error.title": "Etwas ist schiefgelaufen",
+  "error.text": "Bitte versuchen Sie es erneut. Falls es weiterhin auftritt, schreiben Sie uns.",
+  "error.retry": "Erneut versuchen",
 };

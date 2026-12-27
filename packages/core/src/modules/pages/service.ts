@@ -65,7 +65,21 @@ export default class PagesModuleService extends MedusaService({ Page, PageMedia,
       );
     }
     await this.assertFree(texts, known?.id, sharedContext);
+    if (
+      current &&
+      isNeeded(current) &&
+      (input.status !== "PUBLISHED" || input.role !== current.role)
+    ) {
+      throw needed();
+    }
     if (input.role) {
+      const [holder] = await this.listPages({ role: input.role }, {}, sharedContext);
+      if (holder && holder.id !== known?.id && input.status !== "PUBLISHED" && isNeeded(holder)) {
+        throw new MedusaError(
+          MedusaError.Types.INVALID_DATA,
+          "A published page has this use: publish this one to replace it",
+        );
+      }
       // Written at once: the ORM would give the role to the new page before it frees it.
       await sql(
         sharedContext,
@@ -96,6 +110,20 @@ export default class PagesModuleService extends MedusaService({ Page, PageMedia,
       );
     }
     return id;
+  }
+
+  /**
+   * Delete a page with its texts.
+   *
+   * @param id The page.
+   * @param sharedContext Medusa's transaction context.
+   * @throws {MedusaError} If the store needs it.
+   */
+  @InjectTransactionManager()
+  async removePage(id: string, @MedusaContext() sharedContext: Context = {}): Promise<void> {
+    await lockKey(sharedContext, "pages");
+    if (isNeeded(await this.retrievePage(id, {}, sharedContext))) throw needed();
+    await this.deletePages(id, sharedContext);
   }
 
   /** Refuse an address that another page has in the same language. */
@@ -147,3 +175,16 @@ export default class PagesModuleService extends MedusaService({ Page, PageMedia,
 }
 
 const WITH_TEXTS = { relations: ["texts"] };
+
+/** @param page A page. @returns Whether the store has nothing else for what it uses it for. */
+function isNeeded({ role, status }: Pick<PageRecord, "role" | "status">): boolean {
+  return role !== null && status === "PUBLISHED";
+}
+
+/** @returns The refusal of what would leave the store without one of its pages. */
+function needed(): MedusaError {
+  return new MedusaError(
+    MedusaError.Types.INVALID_DATA,
+    "The store needs this page: publish another one with the same use first",
+  );
+}

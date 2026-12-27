@@ -1,19 +1,17 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { StoreConfig, TransactionalMessage } from "@modulerjs/config";
+import type { TransactionalMessage } from "@modulerjs/config";
 import { SandboxMailer } from "@modulerjs/module-email-sandbox/server";
 import { afterAll, describe, expect, it } from "vitest";
 import { emailContract, type EmailHarness } from "./contract.js";
 
 const folder = mkdtempSync(join(tmpdir(), "moduler-sandbox-"));
 afterAll(() => rmSync(folder, { recursive: true }));
-const config = {
-  integrations: [{ family: "email", name: "sandbox", settings: { folder } }],
-} as unknown as StoreConfig;
+const settings = { folder };
 
 const harness = (): EmailHarness => {
-  const mailer = new SandboxMailer({ config });
+  const mailer = new SandboxMailer({ settings });
   return {
     mailer,
     received: () =>

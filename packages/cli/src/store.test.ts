@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -24,11 +25,10 @@ COMPOSE_PROFILES=
 IMAGE_PREFIX=
 EXTERNAL_DATABASE_URL=
 RESTIC_REPOSITORY=
-SMTP_PASSWORD=
-# STORE_EMAIL_SMTP_PORT=
 # COMPOSE_PROJECT_NAME=
 `;
 const ANSWERS = {
+  MODULER_LANGUAGE: "fr",
   MODULER_STORE_NAME: "Harbour Lane",
   MODULER_SUPPORT_EMAIL: "help@example.com",
   MODULER_COMPANY_NAME: "Harbour SAS",
@@ -49,10 +49,15 @@ class FakeServer implements Runner {
   volumes = "";
   state = "0 0";
   head = OLD;
+  /** The themes and the modules that are not in the commit. */
+  changes = "";
   /** What the storefront says of the pages it opened. */
   pages = JSON.stringify({ opened: 12, failed: 0, skipped: 0 });
   /** The start of the commands that fail once, and what happens then. */
   failing: string[] = [];
+
+  /** Changes the files, as another commit does. */
+  onCheckout: () => void = () => undefined;
 
   /** @inheritdoc */
   run(command: readonly string[], options: RunOptions = {}): Promise<string> {
@@ -64,7 +69,11 @@ class FakeServer implements Runner {
       return Promise.reject(new CommandError(`"${line}" failed.`));
     }
     if (options.output) writeFileSync(options.output, "data");
-    if (line.startsWith("git checkout")) this.head = command.at(-1)!;
+    if (line.startsWith("git checkout")) {
+      this.head = command.at(-1)!;
+      this.onCheckout();
+    }
+    if (line.startsWith("git status")) return Promise.resolve(this.changes);
     if (line === "git rev-parse HEAD") return Promise.resolve(this.head);
     if (line === "git rev-parse origin/HEAD") return Promise.resolve(NEW);
     if (line.includes(" exec -T ")) return Promise.resolve(this.pages);
@@ -115,15 +124,17 @@ describe("a new store", () => {
     await storeWith(ANSWERS).create();
     expect(env()).not.toContain("Harbour");
     const { options } = server.commands.find(({ line }) => line.includes(" up "))!;
-    expect(JSON.parse(options.env!.SETUP_SETTINGS!)).toEqual({
-      "identity.name": "Harbour Lane",
-      "identity.supportEmail": "help@example.com",
-      "identity.legalEntity.name": "Harbour SAS",
-      "identity.legalEntity.address": "1 Rue Haute, Lyon",
-      "identity.legalEntity.country": "fr",
+    expect(JSON.parse(options.env!.SETUP_ANSWERS!)).toEqual({
+      settings: {
+        "identity.name": "Harbour Lane",
+        "identity.supportEmail": "help@example.com",
+        "identity.legalEntity.name": "Harbour SAS",
+        "identity.legalEntity.address": "1 Rue Haute, Lyon",
+        "identity.legalEntity.country": "fr",
+      },
+      setup: { defaultLocale: "fr" },
     });
     expect(env()).toContain("ADMIN_ADDRESS=admin.shop.example.com");
-    expect(env()).toContain("STORE_PAYMENTS_PROVIDERS=system");
     expect(env()).toContain(`RELEASE=${OLD}`);
     expect(env()).not.toContain("a long password");
     const steps = server.that(" build ", " up ", "operator.js");
@@ -225,7 +236,7 @@ describe("a deployment", () => {
     await storeWith({ STORE_ADDRESS: "shop.example.com" }).deploy();
     expect(env()).toContain("STORE_ADDRESS=shop.example.com");
     expect(server.that("operator.js", "import")).toEqual([]);
-    expect(server.commands.some(({ options }) => options.env?.SETUP_SETTINGS)).toBe(false);
+    expect(server.commands.some(({ options }) => options.env?.SETUP_ANSWERS)).toBe(false);
   });
 
   it("fills an empty database with the first settings and the operator", async () => {
@@ -234,7 +245,7 @@ describe("a deployment", () => {
     expect(server.that(" up ")).toEqual([]);
     await storeWith(ANSWERS).deploy();
     const { options } = server.commands.find(({ line }) => line.includes(" up "))!;
-    expect(options.env!.SETUP_SETTINGS).toContain("Harbour Lane");
+    expect(options.env!.SETUP_ANSWERS).toContain("Harbour Lane");
     expect(server.that("operator.js")).toHaveLength(1);
   });
 
@@ -278,7 +289,7 @@ describe("an update", () => {
     expect(env()).toContain(`RELEASE=${NEW}`);
     expect(server.that("export", "checkout", " build ", " up ", "npm")).toEqual([
       "docker compose run --rm -T backup export databases",
-      `git checkout --quiet --detach ${NEW}`,
+      `git checkout --quiet --force --detach ${NEW}`,
       "docker compose --profile backup build backend storefront backup",
       "docker compose up --detach --remove-orphans",
       "npm run --silent tools",
@@ -292,6 +303,47 @@ describe("an update", () => {
     expect(env()).toContain(`RELEASE=${OLD}`);
     expect(server.that(" up ")).toHaveLength(2);
     expect(server.that("image rm", "npm")).toEqual([]);
+  });
+
+  describe("of a server with modules of its own", () => {
+    const list = (version: string) =>
+      JSON.stringify({ packages: { "@modulerjs/module-email-smtp": { version, integrity: "x" } } });
+    const code = "modules/email-smtp/src/index.ts";
+    const read = () => readFileSync(join(root, code), "utf8");
+    beforeEach(() => {
+      server.changes = " M moduler.json";
+      mkdirSync(join(root, code, ".."), { recursive: true });
+      writeFileSync(join(root, code), "installed here");
+      writeFileSync(join(root, "moduler.json"), list("1.2.0"));
+      // The new commit has another version of the module.
+      server.onCheckout = () => writeFileSync(join(root, code), "of the commit");
+    });
+
+    it("keeps them when they are newer than those of the commit", async () => {
+      server.onCheckout = () => {
+        writeFileSync(join(root, code), "of the commit");
+        writeFileSync(join(root, "moduler.json"), list("1.1.9"));
+      };
+      await storeWith().update(NEW);
+      expect(read()).toBe("installed here");
+      expect(readFileSync(join(root, "moduler.json"), "utf8")).toContain("1.2.0");
+      expect(server.that("package-lock-only")).toHaveLength(1);
+    });
+
+    it("takes those of the commit when they are newer", async () => {
+      server.onCheckout = () => {
+        writeFileSync(join(root, code), "of the commit");
+        writeFileSync(join(root, "moduler.json"), list("1.10.0"));
+      };
+      await storeWith().update(NEW);
+      expect(read()).toBe("of the commit");
+    });
+
+    it("puts everything back when the new version does not start", async () => {
+      server.failing = ["docker compose up"];
+      await expect(storeWith().update(NEW)).rejects.toThrow("previous version again");
+      expect(read()).toBe("installed here");
+    });
   });
 
   it("refuses a commit that was not merged", async () => {
@@ -318,6 +370,58 @@ describe("an update", () => {
     await storeWith().update(NEW);
     expect(backups().filter((name) => name.endsWith("-update"))).toHaveLength(3);
     expect(backups()).toContain("0-manual");
+  });
+});
+
+describe("a theme or a module installed on the server", () => {
+  const NAME = "@modulerjs/module-email-post";
+  const file = () => join(root, "modules/email-post/package.json");
+  /** Stands for the download of the package. */
+  const packages = {
+    add: async () => {
+      mkdirSync(join(file(), ".."), { recursive: true });
+      writeFileSync(file(), "{}");
+      server.changes = " M moduler.json";
+    },
+    update: () => Promise.reject(new CommandError("npm did not answer.")),
+  };
+  beforeEach(() => {
+    setup(root);
+    writeFileSync(join(root, ".env"), `${env()}RELEASE=${OLD}\n`);
+  });
+
+  it("is built under a name of its own, after a backup, then replaces the store", async () => {
+    await storeWith().install("install", NAME, packages);
+    expect(env()).toMatch(new RegExp(`^RELEASE=${OLD}-[0-9a-f]{12}$`, "m"));
+    expect(
+      server.that("export", " build ", " up ", "git checkout").map((line) => line.split(" ")[1]),
+    ).toEqual(["compose", "compose", "compose"]);
+    expect(backups()).toHaveLength(1);
+    expect(existsSync(file())).toBe(true);
+  });
+
+  it("goes away when the store does not start with it", async () => {
+    server.failing = ["docker compose up"];
+    await expect(storeWith().install("install", NAME, packages)).rejects.toThrow(
+      "previous version again",
+    );
+    expect(existsSync(file())).toBe(false);
+    expect(env()).toMatch(new RegExp(`^RELEASE=${OLD}$`, "m"));
+    expect(server.that(" up ")).toHaveLength(2);
+  });
+
+  it("does not stop the store when it cannot be built", async () => {
+    server.failing = ["docker compose --profile backup build"];
+    await expect(storeWith().install("install", NAME, packages)).rejects.toThrow("Nothing changed");
+    expect(existsSync(file())).toBe(false);
+    await expect(storeWith().install("update", NAME, packages)).rejects.toThrow("Nothing changed");
+    expect(server.that(" up ")).toEqual([]);
+  });
+
+  it("is refused when the images are built elsewhere", async () => {
+    writeFileSync(join(root, ".env"), env().replace("IMAGE_PREFIX=", "IMAGE_PREFIX=ghcr.io/a/b"));
+    await expect(storeWith().install("install", NAME, packages)).rejects.toThrow("built elsewhere");
+    expect(server.commands).toEqual([]);
   });
 });
 

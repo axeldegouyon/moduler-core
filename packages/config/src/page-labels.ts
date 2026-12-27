@@ -1,4 +1,4 @@
-import type { OutdatedPages } from "./integrations.js";
+import type { OutdatedPages } from "./ports.js";
 
 /** The language, the kind of page and its name: nothing is purged by a longer prefix. */
 const MAX_DEPTH = 3;

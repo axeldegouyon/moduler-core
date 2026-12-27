@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { CommandError, type EnvFile } from "./env-file.js";
+import type { FirstAnswers } from "./questions.js";
 import type { Runner, RunOptions } from "./runner.js";
 
 /** The parts of the store itself, apart from its data and its tools. */
@@ -50,22 +51,25 @@ export class Stack {
     private readonly patience = 180_000,
   ) {}
 
+  /** Whether the images are built elsewhere, and only downloaded here. */
+  get isFromRegistry(): boolean {
+    return this.env.get("IMAGE_PREFIX")?.includes("/") ?? false;
+  }
+
   /** Get the images of the release: from the registry when there is one, or by building them. */
   async prepare(): Promise<void> {
-    const isRegistry = this.env.get("IMAGE_PREFIX")?.includes("/");
-    await this.#compose(["--profile", "backup", isRegistry ? "pull" : "build", ...IMAGES]);
+    await this.#compose(["--profile", "backup", this.isFromRegistry ? "pull" : "build", ...IMAGES]);
   }
 
   /**
    * Update the database, then start or update everything.
    *
-   * @param settings The first settings of a new store, by their name. Those that the database
-   *   has already stay as they are.
+   * @param answers What a new store starts with. What the database has already stays as it is.
    * @throws {CommandError} If a part does not start or does not answer.
    */
-  async start(settings?: Readonly<Record<string, string>>): Promise<void> {
+  async start(answers?: FirstAnswers): Promise<void> {
     await this.#compose(["up", "--detach", "--remove-orphans"], {
-      ...(settings && { env: { SETUP_SETTINGS: JSON.stringify(settings) } }),
+      ...(answers && { env: { SETUP_ANSWERS: JSON.stringify(answers) } }),
     });
     const deadline = Date.now() + this.patience;
     while (!(await this.#isHealthy())) {

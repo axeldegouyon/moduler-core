@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { EnvFile } from "./env-file.js";
 import { listOf, type Prompter, type TextQuestion } from "./prompter.js";
 
@@ -11,8 +10,14 @@ const isCountry = (text: string) =>
 const isPort = (text: string) => (/^\d{2,5}$/.test(text) ? undefined : "Write a port number.");
 const startsWith = (prefix: string) => (text: string) =>
   text.startsWith(prefix) ? undefined : `It starts with ${prefix}.`;
-const isCode = (shape: RegExp, words: string) => (text: string) =>
-  shape.test(text) ? undefined : `Write ${words}.`;
+const isLanguage = (text: string) =>
+  /^[a-z]{2}(-[A-Z]{2})?$/.test(text) ? undefined : "Write a language, such as en or fr-BE.";
+
+/** What a new store starts with, in its database. The admin changes all of it after. */
+export interface FirstAnswers {
+  settings: Record<string, string>;
+  setup: { defaultLocale: string };
+}
 
 type Field = Omit<TextQuestion, "name" | "current"> & { fallback?: string };
 
@@ -25,15 +30,21 @@ export class Questions {
   ) {}
 
   /**
-   * Ask for the name, the contact and the company, which the legal pages show. They are settings
-   * of the database, so they are asked once, before it is filled: the admin changes them after.
+   * Ask for the main language, the name, the contact and the company, which the legal pages show.
+   * They go to the database, so they are asked once, before it is filled.
    *
-   * @returns The answers, by setting.
+   * @returns The answers.
    */
-  async identity(): Promise<Record<string, string>> {
+  async identity(): Promise<FirstAnswers> {
     const ask = (name: string, label: string, check?: TextQuestion["check"]) =>
       this.prompter.text({ name, label, ...(check && { check }) });
-    return {
+    const defaultLocale = await this.prompter.text({
+      name: "MODULER_LANGUAGE",
+      label: "Main language of the store",
+      current: "en",
+      check: isLanguage,
+    });
+    const settings = {
       "identity.name": await ask("MODULER_STORE_NAME", "Name of the store"),
       "identity.supportEmail": await ask(
         "MODULER_SUPPORT_EMAIL",
@@ -51,6 +62,7 @@ export class Questions {
         isCountry,
       ),
     };
+    return { settings, setup: { defaultLocale } };
   }
 
   /** The host names, for which Caddy gets the certificates. */
@@ -72,124 +84,6 @@ export class Questions {
     });
   }
 
-  /** Who sends the emails customers wait for. */
-  async email(): Promise<void> {
-    const service = await this.#choice(
-      "STORE_EMAIL_ADAPTER_KEY",
-      "Emails about orders and accounts",
-      {
-        none: "None yet: customers get no confirmation and cannot sign in",
-        smtp: "SMTP: any email provider",
-      },
-    );
-    if (service === "none") return;
-    await this.#text("STORE_EMAIL_FROM_ADDRESS", { label: "Address that sends", check: isEmail });
-    await this.#text("STORE_EMAIL_SMTP_HOST", { label: "SMTP server", check: isHost });
-    await this.#text("STORE_EMAIL_SMTP_PORT", { label: "Port", check: isPort, fallback: "587" });
-    const user = await this.#text("STORE_EMAIL_SMTP_USER", { label: "User", isOptional: true });
-    if (user) await this.#text("SMTP_PASSWORD", { label: "Password", isSecret: true });
-  }
-
-  /** Who runs the campaigns. */
-  async marketing(): Promise<void> {
-    const service = await this.#choice("STORE_MARKETING_ADAPTER_KEY", "Campaigns", {
-      none: "None",
-      dittofeed: "Dittofeed, once it runs",
-    });
-    if (service !== "dittofeed") return;
-    await this.#text("STORE_MARKETING_DITTOFEED_URL", {
-      label: "Address of Dittofeed",
-      fallback: "http://dittofeed:3000",
-      check: startsWith("http"),
-    });
-    await this.#text("STORE_MARKETING_DITTOFEED_WORKSPACE_ID", {
-      label: "Dittofeed, workspace id",
-    });
-    await this.#text("DITTOFEED_WRITE_KEY", {
-      label: 'Dittofeed, write key, with its "Basic "',
-      isSecret: true,
-      check: startsWith("Basic "),
-    });
-    await this.#text("DITTOFEED_ADMIN_KEY", { label: "Dittofeed, admin key", isSecret: true });
-    await this.#text("STORE_MARKETING_DITTOFEED_MARKETING_GROUP_ID", {
-      label: "Identifier of the marketing group",
-      fallback: randomUUID(),
-    });
-  }
-
-  /** What measures the visits and the advertising. */
-  async analytics(): Promise<void> {
-    const tools = await this.#choices("STORE_ANALYTICS_ADAPTER_KEYS", "Analytics and advertising", {
-      umami: "Umami: visits, funnel and revenue, without cookies",
-      meta: "Meta: Pixel and Conversions API",
-      googleTag: "Google Ads: conversions and remarketing",
-    });
-    if (tools.includes("umami")) {
-      const address = this.env.get("STATS_ADDRESS") ?? "stats.localhost";
-      await this.#text("STORE_ANALYTICS_UMAMI_SCRIPT_URL", {
-        label: "Address of Umami's script",
-        fallback: `https://${address}/script.js`,
-        check: startsWith("https://"),
-      });
-      await this.#text("STORE_ANALYTICS_UMAMI_WEBSITE_ID", { label: "Website id, shown by Umami" });
-    }
-    if (tools.includes("meta")) {
-      await this.#text("STORE_ANALYTICS_META_PIXEL_ID", { label: "Number of Meta's Pixel" });
-      await this.#text("META_CAPI_ACCESS_TOKEN", {
-        label: "Access token of Meta's Conversions API",
-        isSecret: true,
-      });
-    }
-    if (tools.includes("googleTag")) {
-      await this.#text("STORE_ANALYTICS_GOOGLE_TAG_TAG_ID", {
-        label: "Google Ads tag",
-        check: startsWith("AW-"),
-      });
-      await this.#text("STORE_ANALYTICS_GOOGLE_TAG_PURCHASE_LABEL", {
-        label: "Label of the purchase conversion",
-        isOptional: true,
-      });
-    }
-  }
-
-  /** How customers pay. */
-  async payments(): Promise<void> {
-    const providers = await this.#choices(
-      "STORE_PAYMENTS_PROVIDERS",
-      "Payments",
-      {
-        system: "Test orders, without money",
-        stripe: "Stripe: cards, wallets, local methods",
-        paypal: "PayPal",
-      },
-      "system",
-    );
-    const admin = this.env.get("ADMIN_ADDRESS");
-    if (providers.includes("stripe")) {
-      await this.#text("STORE_PAYMENTS_STRIPE_PUBLISHABLE_KEY", {
-        label: "Stripe, publishable key",
-        check: startsWith("pk_"),
-      });
-      await this.#text("STRIPE_API_KEY", { label: "Stripe, secret key", isSecret: true });
-      await this.#text("STRIPE_WEBHOOK_SECRET", {
-        label: `Stripe, secret of the webhook to https://${admin}/hooks/payment/stripe_stripe`,
-        isSecret: true,
-        check: startsWith("whsec_"),
-      });
-    }
-    if (providers.includes("paypal")) {
-      await this.#choice("STORE_PAYMENTS_PAYPAL_ENVIRONMENT", "PayPal, account", {
-        sandbox: "Test",
-        live: "Real money",
-      });
-      await this.#text("STORE_PAYMENTS_PAYPAL_CLIENT_ID", { label: "PayPal, client id" });
-      await this.#text("PAYPAL_CLIENT_SECRET", { label: "PayPal, client secret", isSecret: true });
-      await this.#text("PAYPAL_WEBHOOK_ID", {
-        label: `PayPal, id of the webhook to https://${admin}/hooks/payment/paypal_paypal`,
-      });
-    }
-  }
-
   /** What runs next to the store. */
   async tools(): Promise<void> {
     const tools = await this.#choices("COMPOSE_PROFILES", "Tools that run next to the store", {
@@ -206,7 +100,7 @@ export class Questions {
       await this.#address("MARKETING_ADDRESS", "Domain of Dittofeed", `marketing.${domain}`);
     }
     if (tools.includes("monitoring")) {
-      await this.#text("ALERT_TO", { label: "Who receives the alerts", check: isEmail });
+      await this.#alerts();
     }
     if (tools.includes("backup")) {
       await this.#text("RESTIC_REPOSITORY", {
@@ -221,52 +115,33 @@ export class Questions {
     }
   }
 
-  /** Who keeps the pages near the visitors, for the stores whose domain goes through a CDN. */
+  /**
+   * Which CDN is in front of the store, for those whose domain goes through one: Caddy then trusts
+   * it for the addresses of the visitors. Its account is in the admin, with the other modules.
+   */
   async cdn(): Promise<void> {
-    const service = await this.#choice("STORE_CDN_ADAPTER_KEY", "CDN, in front of the store", {
+    await this.#choice("CDN", "CDN, in front of the store", {
       none: "None: visitors reach this server",
       cloudflare: "Cloudflare",
       fastly: "Fastly",
       cloudfront: "Amazon CloudFront",
     });
-    if (service === "cloudflare") {
-      await this.#text("STORE_CDN_CLOUDFLARE_ZONE_ID", {
-        label: "Cloudflare, zone id of the domain",
-        check: isCode(/^[0-9a-f]{32}$/, "the 32 characters of the zone id"),
-      });
-      await this.#text("CLOUDFLARE_API_TOKEN", {
-        label: "Cloudflare, API token that can only purge the cache of this zone",
-        isSecret: true,
-      });
-    }
-    if (service === "fastly") {
-      await this.#text("STORE_CDN_FASTLY_SERVICE_ID", {
-        label: "Fastly, id of the service",
-        check: isCode(/^[0-9A-Za-z]{10,40}$/, "the letters and digits of the service id"),
-      });
-      await this.#text("FASTLY_API_TOKEN", {
-        label: "Fastly, API token of this service with the scope purge_select only",
-        isSecret: true,
-      });
-    }
-    if (service === "cloudfront") {
-      await this.#text("STORE_CDN_CLOUDFRONT_DISTRIBUTION_ID", {
-        label: "CloudFront, id of the distribution",
-        check: isCode(/^E[0-9A-Z]{5,30}$/, "the distribution id, which starts with E"),
-      });
-      const user = "CloudFront, user that may only create invalidations";
-      await this.#text("CLOUDFRONT_ACCESS_KEY_ID", {
-        label: `${user}: access key`,
-        isSecret: true,
-      });
-      await this.#text("CLOUDFRONT_SECRET_ACCESS_KEY", {
-        label: `${user}: secret key`,
-        isSecret: true,
-      });
-    }
   }
 
-  /** Any other variable, such as the setting of an integration the store added. */
+  /**
+   * Who receives the alerts, and through which server. They have an account of their own, because
+   * they must leave when the store, which knows the account of its emails, does not answer.
+   */
+  async #alerts(): Promise<void> {
+    await this.#text("ALERT_TO", { label: "Who receives the alerts", check: isEmail });
+    await this.#text("ALERT_FROM", { label: "Address that sends them", check: isEmail });
+    await this.#text("ALERT_SMTP_HOST", { label: "SMTP server of the alerts", check: isHost });
+    await this.#text("ALERT_SMTP_PORT", { label: "Port", check: isPort, fallback: "587" });
+    const user = await this.#text("ALERT_SMTP_USER", { label: "User", isOptional: true });
+    if (user) await this.#text("ALERT_SMTP_PASSWORD", { label: "Password", isSecret: true });
+  }
+
+  /** Any other variable of the store. */
   async other(): Promise<void> {
     const name = await this.prompter.text({
       name: "MODULER_VARIABLE",
@@ -303,19 +178,13 @@ export class Questions {
   }
 
   /** Choose several of the options; the names Moduler does not know are kept. */
-  async #choices(
-    name: string,
-    label: string,
-    options: Record<string, string>,
-    fallback?: string,
-  ): Promise<string[]> {
-    const current = this.env.get(name) ?? fallback;
-    const others = listOf(current).filter((key) => !Object.hasOwn(options, key));
-    const known = listOf(current).filter((key) => Object.hasOwn(options, key));
+  async #choices(name: string, label: string, options: Record<string, string>): Promise<string[]> {
+    const current = listOf(this.env.get(name));
+    const others = current.filter((key) => !Object.hasOwn(options, key));
+    const known = current.filter((key) => Object.hasOwn(options, key));
     const answer = await this.prompter.choices({ name, label, options, current: known.join(",") });
     const all = [...answer, ...others];
-    // An empty list of profiles is empty; a setting needs a word for it.
-    this.env.set(name, all.join(",") || (name.startsWith("STORE_") ? "none" : ""));
+    this.env.set(name, all.join(","));
     return all;
   }
 }

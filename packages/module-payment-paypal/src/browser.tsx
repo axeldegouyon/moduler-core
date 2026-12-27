@@ -2,8 +2,8 @@
 
 import { PayPalButtons, PayPalScriptProvider } from "@paypal/react-paypal-js/sdk-v5";
 import type { PaymentRendererProps } from "@modulerjs/config/browser";
-import type { PayPalBrowserSettings } from "./index.js";
-import { paypalLocale } from "./locale.js";
+import type { PayPalBrowserSettings } from "./index.ts";
+import { paypalLocale } from "./locale.ts";
 
 /** PayPal's own buttons, with Pay Later where PayPal offers it. */
 export default function PayPalPayment(props: PaymentRendererProps<PayPalBrowserSettings>) {

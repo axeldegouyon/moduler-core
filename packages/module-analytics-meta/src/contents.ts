@@ -1,4 +1,4 @@
-import type { META_EVENTS } from "./index.js";
+import type { META_EVENTS } from "./index.ts";
 
 /**
  * Describe the products of an event the way Meta's reference lists them. The browser and the

@@ -1,3 +1,4 @@
+import { editedLocales } from "@modulerjs/config";
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
 import { z } from "zod";
@@ -12,7 +13,7 @@ const textsSchema = z.strictObject({
 export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   const { alt } = parseInput(textsSchema, req.body);
   const { mediaStore, storefrontCache, config } = await getRuntime(req.scope);
-  if (Object.keys(alt).some((locale) => !config.locales.includes(locale))) {
+  if (Object.keys(alt).some((locale) => !editedLocales(config).includes(locale))) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "The store does not have this language");
   }
   await mediaStore.describe(parseInput(idText, req.params.id), alt);

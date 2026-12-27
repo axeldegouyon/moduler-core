@@ -3,8 +3,8 @@ import type { FulfilmentStage, SupplierOrderSnapshot } from "@modulerjs/config";
 const PROGRESS: readonly FulfilmentStage[] = ["RECEIVED", "PREPARING", "SHIPPED", "DELIVERED"];
 
 /**
- * Tell whether an order can move to a stage. Stages only move forward, and an order
- * can be cancelled until it is shipped.
+ * Tell whether a supplier can move an order to a stage. For them stages only move forward, and an
+ * order can be cancelled until it is shipped. An operator can set any stage.
  *
  * @param from The current stage, or null before the supplier accepted the order.
  * @param to The next stage.
@@ -21,6 +21,8 @@ export function canMoveTo(from: FulfilmentStage | null, to: FulfilmentStage): bo
 export interface StageState {
   stage: FulfilmentStage | null;
   onHold: boolean;
+  /** The last stage the supplier told, which an operator may have changed since. */
+  supplierStage: FulfilmentStage | null;
 }
 
 export interface StageChange {
@@ -36,13 +38,15 @@ export interface StageChange {
  *
  * @param current The order's stage and hold flag.
  * @param snapshot The supplier's view of the order.
- * @returns The change; a late or repeated snapshot changes nothing.
+ * @returns The change; a late or repeated snapshot changes nothing, and does not undo what an
+ *   operator set.
  */
 export function applySnapshot(
   current: StageState,
   snapshot: Pick<SupplierOrderSnapshot, "stage" | "onHold">,
 ): StageChange {
-  const reached = snapshot.stage && canMoveTo(current.stage, snapshot.stage);
+  const isNews = snapshot.stage !== current.supplierStage;
+  const reached = snapshot.stage && isNews && canMoveTo(current.stage, snapshot.stage);
   return {
     stage: reached ? snapshot.stage! : null,
     onHold: snapshot.onHold,

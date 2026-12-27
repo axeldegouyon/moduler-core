@@ -75,7 +75,12 @@ export class UnitEconomics {
       regionIds(container),
       quotes.averageCosts(region.countries, region.currency),
     ]);
-    const costs = new Map(products.map((row) => [row.variant_id, Number(row.unit_cost)]));
+    // Zero is a cost that nobody has said yet.
+    const costs = new Map(
+      products.flatMap(({ variant_id, unit_cost }) =>
+        Number(unit_cost) > 0 ? [[variant_id, Number(unit_cost)] as const] : [],
+      ),
+    );
     const variants = await this.catalog(ids.get(region.id));
     const bySku = new Map(variants.map((variant) => [variant.sku, variant.id]));
     const vat = region.vatRates[region.countries[0]] ?? 0;

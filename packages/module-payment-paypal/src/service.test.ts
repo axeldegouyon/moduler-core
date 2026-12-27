@@ -1,7 +1,7 @@
 import { PaymentActions, PaymentSessionStatus } from "@medusajs/framework/utils";
 import { beforeEach, describe, expect, it } from "vitest";
-import { PayPalError, toMoney } from "./client.js";
-import { PayPalProviderService } from "./service.js";
+import { PayPalError, toMoney } from "./client.ts";
+import { PayPalProviderService } from "./service.ts";
 
 interface Call {
   method: string;
@@ -208,11 +208,6 @@ describe("PayPalProviderService", () => {
       paypal.signature = "FAILURE";
       await expect(receive(event)).rejects.toThrow("signature");
     });
-  });
-
-  it("names the option that is missing", () => {
-    const check = () => PayPalProviderService.validateOptions({ ...options, webhookId: "" });
-    expect(check).toThrow("webhookId");
   });
 });
 

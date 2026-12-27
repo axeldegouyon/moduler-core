@@ -1,4 +1,4 @@
-import { defineIntegration, z } from "@modulerjs/config";
+import { defineModule, z } from "@modulerjs/config";
 
 /** What Meta's script receives. */
 export interface MetaBrowserSettings {
@@ -14,9 +14,10 @@ export const META_EVENTS = {
 } as const;
 
 /** Meta's Pixel and Conversions API. Both send each event with the same id, and Meta counts one. */
-export const meta = defineIntegration({
+export const meta = defineModule({
   family: "analytics",
   name: "meta",
+  title: "Meta",
   settings: z.strictObject({
     pixelId: z.string().regex(/^\d+$/, "must be the number of the pixel"),
     /** Version of Meta's API, such as `v27.0`; Meta retires each one after about two years. */
@@ -27,9 +28,8 @@ export const meta = defineIntegration({
     /** Shows the server's events in Meta's test tool. Remove it once the test is over. */
     testEventCode: z.string().min(1).optional(),
   }),
-  secrets: () => ["META_CAPI_ACCESS_TOKEN"],
+  secrets: ["accessToken"],
   purposes: () => ["MARKETING"],
-  receivesEvents: true,
   origins: () => ({
     script: ["https://connect.facebook.net"],
     connect: ["https://connect.facebook.net", "https://www.facebook.com"],
@@ -37,3 +37,5 @@ export const meta = defineIntegration({
   }),
   forBrowser: ({ pixelId }) => ({ pixelId }) satisfies MetaBrowserSettings,
 });
+
+export default meta;

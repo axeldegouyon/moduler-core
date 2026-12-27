@@ -87,14 +87,14 @@ export class OrderChanges {
           order?.number ?? 0,
         );
       }
-      await supply.cancelSupplierOrder(supplierOrder.id, {
+      const timesBefore = await supply.cancelSupplierOrder(supplierOrder.id, {
         source: "operator",
         operatorId,
       });
       if (!order) return;
       await events.publish({
         name: "order.stage_changed",
-        eventId: stageEventId(orderId, "CANCELLED"),
+        eventId: stageEventId(orderId, "CANCELLED", timesBefore),
         subjectId: order.subjectId,
         customerId: order.customerId,
         properties: { order_id: order.id, order_number: order.number, stage: "CANCELLED" },
@@ -286,7 +286,8 @@ export class OrderChanges {
         if (!(error instanceof SupplierError)) throw error;
       }
     }
-    await alerts.raise("returnAtSupplier", { number: order.number });
+    const isOwn = supplierOrder?.handoff_status === "BY_HAND";
+    await alerts.raise(isOwn ? "returnToStore" : "returnAtSupplier", { number: order.number });
     return null;
   }
 }

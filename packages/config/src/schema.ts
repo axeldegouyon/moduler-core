@@ -17,6 +17,8 @@ export interface SchemaLeaf {
   definition: SchemaDefinition;
   /** Whether it can be left out without getting a default. */
   isOptional: boolean;
+  /** What it gets when it is left out, if anything. */
+  initial: unknown;
 }
 
 const WRAPPERS = new Set(["optional", "default", "prefault", "nullable", "readonly"]);
@@ -42,7 +44,8 @@ export function definitionOf(schema: z.ZodType): SchemaDefinition {
 export function listLeaves(schema: z.ZodType, path: readonly string[] = []): SchemaLeaf[] {
   const definition = definitionOf(schema);
   if (definition.type !== "object") {
-    return [{ path, definition, isOptional: rawDefinition(schema).type === "optional" }];
+    const isOptional = rawDefinition(schema).type === "optional";
+    return [{ path, definition, isOptional, initial: schema.safeParse(undefined).data }];
   }
   return Object.entries(definition.shape!).flatMap(([key, value]) =>
     listLeaves(value, [...path, key]),
@@ -81,6 +84,8 @@ export interface SchemaField {
   options?: readonly string[];
   /** Whether it can be left empty. */
   isOptional: boolean;
+  /** What a new form shows, if anything. */
+  default?: unknown;
 }
 
 const FIELD_TYPES: Readonly<Record<string, FieldType>> = {
@@ -101,7 +106,7 @@ const FIELD_TYPES: Readonly<Record<string, FieldType>> = {
  * @returns One field per value, in the order of the schema.
  */
 export function describeFields(schema: z.ZodType): SchemaField[] {
-  return listLeaves(schema).map(({ path, definition, isOptional }) => {
+  return listLeaves(schema).map(({ path, definition, isOptional, initial }) => {
     const options =
       definition.entries ?? (definition.element && definitionOf(definition.element).entries);
     return {
@@ -110,6 +115,7 @@ export function describeFields(schema: z.ZodType): SchemaField[] {
       type: FIELD_TYPES[definition.type] ?? "text",
       ...(options && { options: Object.values(options) }),
       isOptional,
+      ...(initial !== undefined && { default: initial }),
     };
   });
 }

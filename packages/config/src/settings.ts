@@ -1,8 +1,10 @@
 import { z } from "zod";
-import type { BaseConfig } from "./store-config.js";
 import { CONSENT_PURPOSES, type ConsentPurpose } from "./events.js";
+import { findModule } from "./modules.js";
 import { countryCodeSchema, currencyCodeSchema } from "./money.js";
+import { PAYOUT_PROVIDERS } from "./payments.js";
 import { describeFields, type SchemaField, setAt } from "./schema.js";
+import type { BaseConfig } from "./store-setup.js";
 
 const text = z.string().trim().min(1);
 const amount = z.number().nonnegative();
@@ -73,6 +75,8 @@ const affiliatesSchema = z
         schedule: z.enum(["weekly", "monthly"]).default("monthly"),
         minimumAmount: amount.default(50),
         automatic: z.boolean().default(false),
+        /** What pays the affiliates. Without any, an operator does. */
+        providers: z.array(z.enum(PAYOUT_PROVIDERS)).default([]),
       })
       .prefault({}),
   })
@@ -171,6 +175,20 @@ const retentionSchema = z
   })
   .prefault({});
 
+/** The limits that protect the store. */
+const securitySchema = z
+  .strictObject({
+    /** Requests a minute accepted from one address, on each sensitive endpoint. */
+    requestsPerMinute: z.number().int().positive().default(30),
+    customerSessionDays: days.default(30),
+    affiliateSessionDays: days.default(1),
+    /** Shortest password of an operator. */
+    adminPasswordLength: z.number().int().min(12).max(128).default(12),
+    /** Failed calls in a row after which a webhook endpoint is turned off. */
+    webhookMaxFailures: z.number().int().positive().default(50),
+  })
+  .prefault({});
+
 const flagsSchema = z
   .strictObject({
     reviews: z.boolean().default(true),
@@ -183,6 +201,13 @@ const flagsSchema = z
 /** What an operator changes in the admin. The database holds every value, even a default one. */
 const settingsSchema = z.strictObject({
   identity: identitySchema,
+  /** The emails that the store sends. */
+  emails: z
+    .strictObject({
+      /** The address they come from; the support address of the store when it is empty. */
+      fromAddress: z.email().optional(),
+    })
+    .prefault({}),
   flags: flagsSchema,
   shipping: shippingSchema,
   returns: returnsSchema,
@@ -214,11 +239,12 @@ const settingsSchema = z.strictObject({
     .strictObject({
       /** Days before the visitor's choice of trackers is asked again. */
       validDays: days.default(182),
-      /** What visitors are asked for, besides what the integrations of the store need. */
+      /** What visitors are asked for, besides what the modules of the store need. */
       purposes: z.array(z.enum(CONSENT_PURPOSES)).default([]),
     })
     .prefault({}),
   retention: retentionSchema,
+  security: securitySchema,
 });
 
 export type StoreSettings = z.output<typeof settingsSchema>;
@@ -301,7 +327,7 @@ export function readSettings(values: SettingValues): {
 /**
  * Change settings, and check them together with the rest of the store.
  *
- * @param base What the code and the server say about the store.
+ * @param base What is known of the store besides its settings.
  * @param current The settings before.
  * @param changes The new values, by path; null empties an optional one, or gives a default back.
  * @returns The settings after.
@@ -361,8 +387,14 @@ function problemsOf(base: BaseConfig, settings: StoreSettings, changes: SettingV
       problems.push(`shipping.freeOver: no region sells in ${currency}`);
     }
   }
+  const payers = (changes["affiliates.payouts.providers"] ?? []) as readonly string[];
+  for (const provider of payers) {
+    if (!findModule(base, "payment", provider.toLowerCase())) {
+      problems.push(`affiliates.payouts.providers: the module of ${provider} is not turned on`);
+    }
+  }
   for (const flag of STRIPE_FLAGS) {
-    if (changes[`flags.${flag}`] === true && !base.payments.stripe) {
+    if (changes[`flags.${flag}`] === true && !hasStripe(base)) {
       problems.push(`flags.${flag}: needs Stripe`);
     }
   }
@@ -372,7 +404,12 @@ function problemsOf(base: BaseConfig, settings: StoreSettings, changes: SettingV
 /** The features that charge a card later, which only Stripe does here. */
 export const STRIPE_FLAGS = ["subscriptions", "oneClickBuy"] as const;
 
-/** Everything about a store: its code, its server and its settings. */
+/** @param base What is known of the store. @returns Whether customers can pay with Stripe. */
+export function hasStripe(base: Pick<BaseConfig, "modules">): boolean {
+  return findModule(base, "payment", "stripe") !== undefined;
+}
+
+/** Everything about a store: its regions, its languages, its modules and its settings. */
 export type StoreConfig = BaseConfig & StoreSettings;
 
 /** The settings the storefront reads. None of them is about costs or margins. */
@@ -421,7 +458,7 @@ export function publicSettings(settings: StoreSettings): PublicSettings {
  * Put the settings together with the rest of the store. A feature that needs Stripe stays off
  * without it, whatever the database says.
  *
- * @param base What the code and the server say about the store.
+ * @param base What is known of the store besides its settings.
  * @param settings Its settings, all of them or those of the storefront.
  * @returns The whole config.
  */
@@ -429,17 +466,16 @@ export function withSettings<Settings extends PublicSettings>(
   base: BaseConfig,
   settings: Settings,
 ): BaseConfig & Settings {
-  const hasStripe = base.payments.stripe !== undefined;
+  const canChargeLater = hasStripe(base);
   const { flags } = settings;
   return {
     ...base,
     ...settings,
     identity: { ...base.identity, ...settings.identity },
-    payments: { ...base.payments, ...settings.payments },
     flags: {
       ...flags,
-      subscriptions: flags.subscriptions && hasStripe,
-      oneClickBuy: flags.oneClickBuy && hasStripe,
+      subscriptions: flags.subscriptions && canChargeLater,
+      oneClickBuy: flags.oneClickBuy && canChargeLater,
     },
   };
 }
@@ -451,14 +487,14 @@ export function withSettings<Settings extends PublicSettings>(
  * @returns The purposes, in the order they are shown.
  */
 export function consentPurposes(
-  config: Pick<StorefrontConfig, "integrations" | "flags" | "consent">,
+  config: Pick<StorefrontConfig, "modules" | "flags" | "consent">,
 ): ConsentPurpose[] {
-  const { integrations, flags, consent } = config;
+  const { modules, flags, consent } = config;
   const needed = new Set<ConsentPurpose>([
     ...consent.purposes,
-    ...integrations.flatMap(({ purposes }) => purposes),
+    ...modules.flatMap(({ purposes }) => purposes),
     // Browsing that starts a campaign, and the partner who sent the visitor.
-    ...(integrations.some(({ family }) => family === "marketing") || flags.affiliates
+    ...(modules.some(({ family }) => family === "marketing") || flags.affiliates
       ? (["MARKETING"] as const)
       : []),
   ]);

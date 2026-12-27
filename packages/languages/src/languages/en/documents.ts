@@ -2,6 +2,8 @@
 export const en = {
   invoice: "Invoice",
   creditNote: "Credit note",
+  packingSlip: "Packing slip",
+  reference: "Reference",
   number: "Number",
   date: "Date",
   order: "Order",

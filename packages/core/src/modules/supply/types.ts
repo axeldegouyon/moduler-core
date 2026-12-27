@@ -1,7 +1,8 @@
-import type { FulfilmentStage, SupplierOrderSnapshot } from "@modulerjs/config";
+import type { FulfilmentStage, SupplierOrderSnapshot, Tracking } from "@modulerjs/config";
 import type { DateRange } from "./domain/delivery-estimator";
 
-export type StageSource = "callback" | "poll" | "operator";
+/** Who says that a stage is reached: `store` when the order never leaves for a supplier. */
+export type StageSource = "callback" | "poll" | "operator" | "store";
 
 export interface PlaceSupplierOrderInput {
   orderId: string;
@@ -26,10 +27,22 @@ export interface ApplySnapshotInput {
   operatorId?: string;
 }
 
+export interface SetStageInput {
+  supplierOrderId: string;
+  stage: FulfilmentStage;
+  /** A parcel to add. */
+  parcel?: Tracking;
+  source: "operator" | "store";
+  operatorId?: string;
+}
+
 export interface SnapshotOutcome {
   orderId: string;
   /** The stage newly reached, or null when progress did not change. */
   stage: FulfilmentStage | null;
+  /** How many times the order had already reached this stage. */
+  timesBefore: number;
+  occurredAt: Date;
   holdStarted: boolean;
   newTrackingNumbers: string[];
 }

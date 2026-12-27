@@ -1,6 +1,8 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+export type { ThemeContent } from "./theme-content.js";
+
 /**
  * List the themes of a store.
  *
@@ -19,7 +21,7 @@ export function listThemes(root: string): string[] {
  * Find a theme of a store.
  *
  * @param root The root of the store.
- * @param name Its name, as `theme` of the store config gives it.
+ * @param name Its name.
  * @returns Its folder.
  * @throws {Error} If `themes/` does not have it; the message lists those it has.
  */
@@ -27,7 +29,7 @@ export function themeFolder(root: string, name: string): string {
   const themes = listThemes(root);
   if (!themes.includes(name)) {
     const known = themes.length > 0 ? themes.join(", ") : "none";
-    throw new Error(`The store config asks for the theme "${name}", but themes/ has: ${known}`);
+    throw new Error(`The store uses the theme "${name}", but themes/ has: ${known}`);
   }
   return join(root, "themes", name);
 }

@@ -1,10 +1,20 @@
-export const HANDOFF_STATUSES = ["PENDING", "SUBMITTED", "IN_MANUAL_QUEUE", "CANCELLED"] as const;
+import type { FulfilmentStage } from "@modulerjs/config";
+
+/** `BY_HAND`: no supplier gets the order; the operators of the store say where it is. */
+export const HANDOFF_STATUSES = [
+  "PENDING",
+  "SUBMITTED",
+  "IN_MANUAL_QUEUE",
+  "BY_HAND",
+  "CANCELLED",
+] as const;
 export type HandoffStatus = (typeof HANDOFF_STATUSES)[number];
 
 const ALLOWED: Record<HandoffStatus, readonly HandoffStatus[]> = {
   PENDING: ["SUBMITTED", "IN_MANUAL_QUEUE", "CANCELLED"],
   IN_MANUAL_QUEUE: ["SUBMITTED", "CANCELLED"],
   SUBMITTED: ["CANCELLED"],
+  BY_HAND: ["CANCELLED"],
   CANCELLED: [],
 };
 
@@ -31,4 +41,17 @@ export class HandoffTransitionError extends Error {
 export function transitionHandoff(from: HandoffStatus, to: HandoffStatus): HandoffStatus {
   if (!ALLOWED[from].includes(to)) throw new HandoffTransitionError(from, to);
   return to;
+}
+
+/**
+ * Work out what becomes of the hand-off once somebody sets the stage of an order by hand. An
+ * order that no supplier has yet is not sent any more, or it could be delivered twice.
+ *
+ * @param stage The stage they set.
+ * @param isAtSupplier Whether a supplier has the order.
+ * @returns The hand-off status.
+ */
+export function handoffByHand(stage: FulfilmentStage, isAtSupplier: boolean): HandoffStatus {
+  if (stage === "CANCELLED") return "CANCELLED";
+  return isAtSupplier ? "SUBMITTED" : "BY_HAND";
 }

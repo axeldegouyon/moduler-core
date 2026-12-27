@@ -19,6 +19,12 @@ const CATALOG = new Set([
   "Translation",
 ]);
 
+/**
+ * Medusa also keeps there, for a few minutes, the sign-ins that wait for a second factor and the
+ * wrong codes. It is their only place: without them, no operator can sign in.
+ */
+const SIGN_INS = "auth:mfa:";
+
 /** An entry Medusa wants to keep. Its tags name every record found in it: `Product:prod_1`. */
 export interface CacheEntry {
   key: string;
@@ -60,15 +66,17 @@ function isEmpty(data: object): boolean {
  * of them read customers, promotions, stock locations or the rights of operators.
  *
  * @param Provider Medusa's provider.
- * @returns The same provider, which forgets every other entry.
+ * @returns The same provider, which forgets every other entry, apart from the sign-ins in progress.
  */
 export function catalogOnly(Provider: CacheProvider): CacheProvider {
   return class CatalogCacheProvider extends Provider {
     static identifier = "catalog-cache";
 
-    /** @param entry The entry to keep, if it only holds the catalog. */
+    /** @param entry The entry to keep, if it only holds the catalog or a sign-in. */
     override async set(entry: CacheEntry): Promise<void> {
-      if (isCatalog(entry.tags) && !isEmpty(entry.data)) await super.set(entry);
+      const isKept =
+        entry.key.startsWith(SIGN_INS) || (isCatalog(entry.tags) && !isEmpty(entry.data));
+      if (isKept) await super.set(entry);
     }
   };
 }

@@ -2,7 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError, Modules } from "@medusajs/framework/utils";
 import { originOf } from "../lib/http";
-import { getBaseConfig, getRuntime } from "../runtime";
+import { getRuntime } from "../runtime";
 import type { Attempt, GuardedArea } from "../services/accounts/sign-in-guard";
 import type { AuthEntry } from "../services/logs/activity-log";
 
@@ -142,12 +142,12 @@ export function recordPasswordChange(
 }
 
 /** Refuse short passwords to operators, the only accounts that have one. */
-export function strongPassword(
+export async function strongPassword(
   req: MedusaRequest,
   _res: MedusaResponse,
   next: MedusaNextFunction,
-): void {
-  const { adminPasswordLength } = getBaseConfig(req.scope).security;
+): Promise<void> {
+  const { adminPasswordLength } = (await getRuntime(req.scope)).config.security;
   if ((textOf(req, "password")?.length ?? 0) >= adminPasswordLength) return next();
   next(
     new MedusaError(

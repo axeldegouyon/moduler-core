@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SandboxSupplierAdapter } from "./index.js";
+import { SandboxSupplierAdapter } from "./server.ts";
 
 const orderRequest = {
   reference: "1001",

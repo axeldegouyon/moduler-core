@@ -58,6 +58,12 @@ export default class SupplierFulfillmentProvider extends AbstractFulfillmentProv
   ): Promise<Record<string, unknown>> {
     // The method travels with the order; nothing sent by the browser is kept.
     const quote = await this.#quote(optionData, context);
+    if (!quote) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "This shipping method does not deliver this cart",
+      );
+    }
     return { method_code: quote.methodCode, estimate: quote.estimate };
   }
 
@@ -73,7 +79,10 @@ export default class SupplierFulfillmentProvider extends AbstractFulfillmentProv
     context: PriceContext,
   ): Promise<CalculatedShippingOptionPrice> {
     const quote = await this.#quote(optionData, context);
-    return { calculated_amount: quote.price, is_calculated_price_tax_inclusive: true };
+    // Medusa asks for every method of the store at once, and one error would hide them all. Without
+    // a price, it leaves the method out, and takes it off a cart that chose it before.
+    const price = quote?.price as number;
+    return { calculated_amount: price, is_calculated_price_tax_inclusive: true };
   }
 
   /** @inheritdoc */
@@ -97,21 +106,13 @@ export default class SupplierFulfillmentProvider extends AbstractFulfillmentProv
    *
    * @param optionData The data of the shipping option.
    * @param context The cart.
-   * @returns The quote.
-   * @throws {MedusaError} If the method does not deliver this cart.
+   * @returns The quote, or null when the method does not deliver this cart.
    */
   async #quote(optionData: Record<string, unknown>, context: PriceContext) {
     const parcel = parcelOf(context);
-    const { shipping } = await this.#settings.current();
+    const { shipping } = (await this.#settings.current()).settings;
     const quotes = new ShippingQuoteService(this.#supply, shipping);
-    const quote = parcel && (await quotes.quote(parcel, String(optionData.method_code)));
-    if (!quote) {
-      throw new MedusaError(
-        MedusaError.Types.INVALID_DATA,
-        "This shipping method does not deliver this cart",
-      );
-    }
-    return quote;
+    return parcel && quotes.quote(parcel, String(optionData.method_code));
   }
 }
 

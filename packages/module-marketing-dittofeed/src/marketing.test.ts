@@ -1,22 +1,23 @@
-import type { StoreConfig } from "@modulerjs/config";
+import { sampleContext } from "@modulerjs/config/testing";
 import { describe, expect, it, vi } from "vitest";
-import { DittofeedClient, DittofeedMarketing } from "./server.js";
+import dittofeed from "./index.ts";
+import { DittofeedClient, DittofeedMarketing } from "./server.ts";
 
+const GROUP = "5f0c1d3e-1111-4222-8333-444455556666";
 const settings = {
   url: "http://dittofeed:3000",
   workspaceId: "ws",
-  writeKey: "Basic key",
-  adminKey: "admin",
-  signingSecret: "secret",
+  marketingGroupId: GROUP,
 };
-const config = {
-  identity: { id: "sample" },
-  integrations: [
-    { family: "marketing", name: "dittofeed", settings: { marketingGroupId: "group" } },
-  ],
-} as unknown as StoreConfig;
-const marketing = (http: typeof fetch) =>
-  new DittofeedMarketing({ config, env: {} }, new DittofeedClient(settings, http));
+const context = sampleContext(dittofeed, {
+  settings,
+  secrets: { writeKey: "Basic key", adminKey: "admin" },
+});
+const marketing = (http: typeof fetch) => {
+  const options = { url: settings.url, workspaceId: "ws", signingSecret: "secret" };
+  const keys = { writeKey: "Basic key", adminKey: "admin" };
+  return new DittofeedMarketing(context, new DittofeedClient({ ...options, ...keys }, http));
+};
 const event = {
   eventId: "7f3c1a52-6f0b-4f43-9f57-1a2b3c4d5e6f",
   name: "order.placed" as const,
@@ -51,8 +52,8 @@ describe("DittofeedMarketing", () => {
 
   it("reads opt-outs of the marketing group only", async () => {
     const subscriptions = [
-      [{ id: "group", subscribed: false }],
-      [{ id: "group", subscribed: true }],
+      [{ id: GROUP, subscribed: false }],
+      [{ id: GROUP, subscribed: true }],
       [{ id: "other", subscribed: false }],
     ];
     const http = vi.fn<typeof fetch>(async (_url, init) => {

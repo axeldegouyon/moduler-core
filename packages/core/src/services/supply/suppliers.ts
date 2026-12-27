@@ -2,9 +2,9 @@ import { MedusaError } from "@medusajs/framework/utils";
 import { SupplierError, type SupplierGateway } from "@modulerjs/config";
 import type SupplyModuleService from "../../modules/supply/service";
 import type { SupplierRecord } from "../../modules/supply/service";
-import type { SupplierGatewayRegistry } from "./gateway-registry";
+import { MANUAL, OWN, type SupplierGatewayRegistry } from "./gateway-registry";
 
-/** The connector of the simulated supplier, which a new store starts with when it has it. */
+/** The connector of the simulated supplier, which a store starts with when it is turned on. */
 const SANDBOX = "sandbox";
 
 /** Finds which supplier has an order, and which one gets the next. */
@@ -41,6 +41,28 @@ export class Suppliers {
     return this.active();
   }
 
+  /** @returns The store itself, as the supplier of the orders that it ships. */
+  async own(): Promise<SupplierRecord> {
+    const [known] = await this.supply.listSuppliers({ adapter_key: OWN });
+    if (known) return known;
+    // It ships from where the store already does.
+    const { ship_from_country } = await this.ensureActive();
+    return this.supply.createSuppliers({ name: "The store", adapter_key: OWN, ship_from_country });
+  }
+
+  /** @returns The external supplier that had the orders last; the first one of a new store. */
+  async lastExternal(): Promise<SupplierRecord> {
+    const known = await this.supply.listSuppliers({ adapter_key: { $ne: OWN } } as never, {
+      order: { is_active: "DESC", updated_at: "DESC" },
+    });
+    return known[0] ?? this.supply.createSuppliers(this.first());
+  }
+
+  /** @returns Whether an external supplier gets the next orders. */
+  async isExternal(): Promise<boolean> {
+    return (await this.active()).adapter_key !== OWN;
+  }
+
   /**
    * Find a supplier.
    *
@@ -68,7 +90,7 @@ export class Suppliers {
   /**
    * @param supplier A supplier.
    * @returns Its adapter.
-   * @throws {SupplierError} If its connector is not installed, or lacks a key.
+   * @throws {SupplierError} If its module is not installed, or lacks a key.
    */
   gateway(supplier: SupplierRecord): SupplierGateway {
     return this.gateways.of(supplier);
@@ -90,11 +112,11 @@ export class Suppliers {
     }
   }
 
-  /** @returns What the first supplier of a store is. */
+  /** @returns What the first supplier of a store is. Without a sandbox, an operator tells it. */
   private first() {
     const hasSandbox = this.gateways.list().some(({ key }) => key === SANDBOX);
     return hasSandbox
       ? { name: "Simulated supplier", adapter_key: SANDBOX, ship_from_country: "fr" }
-      : { name: "Supplier", adapter_key: "manual", ship_from_country: "fr" };
+      : { name: "Supplier", adapter_key: MANUAL, ship_from_country: "fr" };
   }
 }

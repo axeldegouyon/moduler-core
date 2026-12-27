@@ -1,14 +1,13 @@
 import { randomUUID } from "node:crypto";
 import {
-  type AdapterContext,
+  type ContextOf,
   type MarketingGateway,
   type OutboundEvent,
   type SetupReport,
-  settingsOf,
 } from "@modulerjs/config";
-import { createDittofeedClient, type DittofeedClient } from "./client.js";
-import { dittofeedMarketing } from "./index.js";
-import { createMissingCampaigns } from "./setup.js";
+import { createDittofeedClient, type DittofeedClient } from "./client.ts";
+import type dittofeedMarketing from "./index.ts";
+import { createMissingCampaigns } from "./setup.ts";
 
 const PAGE_SIZE = 100;
 /** Requests sent at the same time to check the engagement of contacts. */
@@ -20,15 +19,17 @@ const ENGAGED = ["DFEmailOpened", "DFEmailClicked"];
 export class DittofeedMarketing implements MarketingGateway {
   readonly #groupId: string;
 
-  /** @param context The store config and its secrets. @param client The client. */
+  private readonly context: ContextOf<typeof dittofeedMarketing>;
+  private readonly client: DittofeedClient;
+
+  /** @param context The store and the account. @param client The client. */
   constructor(
-    private readonly context: AdapterContext,
-    private readonly client: DittofeedClient = createDittofeedClient(
-      settingsOf(context.config, dittofeedMarketing),
-      context.env,
-    ),
+    context: ContextOf<typeof dittofeedMarketing>,
+    client: DittofeedClient = createDittofeedClient(context),
   ) {
-    this.#groupId = settingsOf(context.config, dittofeedMarketing).marketingGroupId;
+    this.context = context;
+    this.client = client;
+    this.#groupId = context.settings.marketingGroupId;
   }
 
   /** @inheritdoc */

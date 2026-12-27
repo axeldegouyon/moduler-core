@@ -1,12 +1,12 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import {
-  type AdapterContext,
-  settingsOf,
+  type ContextOf,
+  defineServer,
   type TransactionalMailer,
   type TransactionalMessage,
 } from "@modulerjs/config";
-import { emailSandbox } from "./index.js";
+import emailSandbox from "./index.ts";
 
 /** Writes each email in `emails`, in the folder of the sandbox, and sends nothing. */
 export class SandboxMailer implements TransactionalMailer {
@@ -16,9 +16,9 @@ export class SandboxMailer implements TransactionalMailer {
   isDown = false;
   readonly #folder: string;
 
-  /** @param context The store config. */
-  constructor({ config }: Pick<AdapterContext, "config">) {
-    this.#folder = join(settingsOf(config, emailSandbox).folder, "emails");
+  /** @param context Where the files go. */
+  constructor({ settings }: Pick<ContextOf<typeof emailSandbox>, "settings">) {
+    this.#folder = join(settings.folder, "emails");
   }
 
   /** @inheritdoc */
@@ -46,3 +46,5 @@ function headersOf({ from, to, replyTo, subject }: TransactionalMessage): string
     `Subject: ${subject}`,
   ].join("\n");
 }
+
+export default defineServer(emailSandbox, (context) => new SandboxMailer(context));

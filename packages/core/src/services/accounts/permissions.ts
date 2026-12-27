@@ -87,7 +87,7 @@ const MEDUSA_AREAS: ReadonlyMap<string, Rule> = new Map([
 
 /** The areas of Moduler's own admin API. One that is missing here is for owners only. */
 const MODULER_AREAS: ReadonlyMap<string, Rule> = new Map([
-  ...areas(customerCare, "subscriptions", "supplier-orders", "withdrawals"),
+  ...areas(customerCare, "orders", "subscriptions", "supplier-orders", "withdrawals"),
   ...areas(shared, "disputes", "invoices"),
   ...areas(
     management,
@@ -105,6 +105,7 @@ const MODULER_AREAS: ReadonlyMap<string, Rule> = new Map([
     "products",
     "reviews",
     "seo",
+    "shop",
     "supplier",
     "vat",
   ),

@@ -5,6 +5,7 @@ import {
   createShippingPricePolicy,
   type ShippingPricePolicy,
 } from "../../modules/supply/domain/shipping-price-policy";
+import { OWN } from "./gateway-registry";
 
 export interface Parcel {
   countryCode: string;
@@ -33,6 +34,8 @@ const OFFERED = { shipping_method: { is_active: true, supplier: { is_active: tru
 /** Prices shipping from the local copy of the supplier's rates, never from its API. */
 export class ShippingQuoteService {
   readonly #policy: ShippingPricePolicy;
+  /** The prices that a store writes itself are what its customers pay. */
+  readonly #ownPolicy: ShippingPricePolicy;
 
   /** @param supply The local rates. @param shipping The store's shipping settings. */
   constructor(
@@ -40,6 +43,7 @@ export class ShippingQuoteService {
     private readonly shipping: StoreConfig["shipping"],
   ) {
     this.#policy = createShippingPricePolicy(shipping);
+    this.#ownPolicy = createShippingPricePolicy({ ...shipping, price: { type: "pass_through" } });
   }
 
   /**
@@ -59,12 +63,13 @@ export class ShippingQuoteService {
         weight_from_g: { $lte: weight },
         weight_to_g: { $gt: weight },
       } as never,
-      { relations: ["shipping_method"] },
+      { relations: ["shipping_method", "shipping_method.supplier"] },
     );
     return rates
       .map((rate) => {
         const cost = Number(rate.cost_amount);
-        const price = this.#policy.price(
+        const isOwn = rate.shipping_method.supplier.adapter_key === OWN;
+        const price = (isOwn ? this.#ownPolicy : this.#policy).price(
           { amount: cost, currencyCode: rate.currency_code },
           parcel.total,
         );

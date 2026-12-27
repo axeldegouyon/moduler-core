@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
 import { Modules } from "@medusajs/framework/utils";
 import catalog from "../app/catalog.json";
-import { adminHeaders, APP, getRuntime, seedStore, Shopper, TEST_ENV } from "./helpers";
+import { adminHeaders, APP, getRuntime, seedStore, Shopper, SECRETS, TEST_ENV } from "./helpers";
 
 medusaIntegrationTestRunner({
   cwd: APP,
@@ -55,7 +55,7 @@ medusaIntegrationTestRunner({
     let sequence = 0;
     const stripe = (
       object: object,
-      { created = now, secret = TEST_ENV.STRIPE_WEBHOOK_SECRET } = {},
+      { created = now, secret = SECRETS.stripe.webhookSecret } = {},
     ) => {
       const body = JSON.stringify({
         id: `evt_${++sequence}`,

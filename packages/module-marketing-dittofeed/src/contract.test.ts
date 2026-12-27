@@ -1,16 +1,19 @@
-import type { StoreConfig } from "@modulerjs/config";
+import { sampleContext } from "@modulerjs/config/testing";
 import { marketingContract } from "@modulerjs/marketing-testkit";
 import { describe, it } from "vitest";
-import { DittofeedClient, DittofeedMarketing } from "./server.js";
+import dittofeed from "./index.ts";
+import { DittofeedClient, DittofeedMarketing } from "./server.ts";
 
 const GROUP = "5f0c1d3e-1111-4222-8333-444455556666";
-const config = {
-  identity: { id: "sample", name: "Sample", domain: "example.com", supportEmail: "a@example.com" },
-  locales: ["en"],
-  defaultLocale: "en",
-  email: {},
-  integrations: [{ family: "marketing", name: "dittofeed", settings: { marketingGroupId: GROUP } }],
-} as unknown as StoreConfig;
+const settings = {
+  url: "http://dittofeed:3000",
+  workspaceId: "ws",
+  marketingGroupId: GROUP,
+};
+const context = sampleContext(dittofeed, {
+  settings,
+  secrets: { writeKey: "Basic key", adminKey: "admin" },
+});
 
 interface Body {
   userId: string;
@@ -82,7 +85,7 @@ describe("DittofeedMarketing", () => {
     };
     const client = new DittofeedClient(options, dittofeed.http);
     return {
-      gateway: new DittofeedMarketing({ config, env: {} }, client),
+      gateway: new DittofeedMarketing(context, client),
       receivedEvents: () => dittofeed.events,
       refuse: () => {
         dittofeed.isDown = true;

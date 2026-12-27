@@ -15,6 +15,8 @@ export const SupplierOrder = model
     handoff_status: model.enum([...HANDOFF_STATUSES]).default("PENDING"),
     stage: model.enum([...FULFILMENT_STAGES]).nullable(),
     supplier_status: model.text().nullable(),
+    /** The last stage the supplier told. */
+    supplier_stage: model.enum([...FULFILMENT_STAGES]).nullable(),
     on_hold: model.boolean().default(false),
     hold_reason: model.text().nullable(),
     shipping_cost: model.bigNumber(),

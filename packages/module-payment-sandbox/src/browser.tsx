@@ -10,10 +10,10 @@ export default function SandboxPayment({ start, finish, fail }: PaymentRendererP
   };
   return (
     <div>
-      <button type="button" className="button" onClick={() => void pay()}>
+      <button type="button" className="mk-button" onClick={() => void pay()}>
         Sandbox: pay
       </button>{" "}
-      <button type="button" className="button button-secondary" onClick={() => fail()}>
+      <button type="button" className="mk-button" onClick={() => fail()}>
         Sandbox: fail
       </button>
     </div>

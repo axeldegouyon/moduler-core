@@ -4,6 +4,8 @@ import type { DocumentTexts } from "../../documents.js";
 export const de: DocumentTexts = {
   invoice: "Rechnung",
   creditNote: "Gutschrift",
+  packingSlip: "Lieferschein",
+  reference: "Artikelnummer",
   number: "Nummer",
   date: "Datum",
   order: "Bestellung",

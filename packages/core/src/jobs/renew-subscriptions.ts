@@ -1,4 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
+import { hasStripe } from "@modulerjs/config";
 import { getRuntime } from "../runtime";
 
 /**
@@ -8,7 +9,7 @@ import { getRuntime } from "../runtime";
  */
 export default async function run(container: MedusaContainer): Promise<void> {
   const { renewals, config } = await getRuntime(container);
-  if (config.payments.stripe) await renewals.run();
+  if (hasStripe(config)) await renewals.run();
 }
 
 export const config = { name: "moduler-renew-subscriptions", schedule: "*/30 * * * *" };

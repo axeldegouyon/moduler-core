@@ -1,11 +1,11 @@
 import {
-  type CdnContext,
   CdnError,
   type ContentDeliveryNetwork,
+  type ContextOf,
+  defineServer,
   type OutdatedPages,
-  settingsOf,
 } from "@modulerjs/config";
-import { cloudflare } from "./index.js";
+import cloudflare from "./index.ts";
 
 const API = "https://api.cloudflare.com/client/v4/zones";
 const TIMEOUT_MS = 10_000;
@@ -17,15 +17,17 @@ export class CloudflareCdn implements ContentDeliveryNetwork {
   readonly #address: string;
   readonly #token: string;
   readonly #domain: string;
+  readonly #http: typeof fetch;
 
-  /** @param context The store config and its secrets. @param http The HTTP client. */
+  /** @param context The store and the account. @param http The HTTP client. */
   constructor(
-    { config, env }: CdnContext,
-    private readonly http: typeof fetch = (input, init) => fetch(input, init),
+    { config, settings, secrets }: ContextOf<typeof cloudflare>,
+    http: typeof fetch = (input, init) => fetch(input, init),
   ) {
-    this.#address = `${API}/${settingsOf(config, cloudflare).zoneId}/purge_cache`;
-    this.#token = env.CLOUDFLARE_API_TOKEN!;
+    this.#address = `${API}/${settings.zoneId}/purge_cache`;
+    this.#token = secrets.apiToken!;
     this.#domain = config.identity.domain;
+    this.#http = http;
   }
 
   /** @inheritdoc */
@@ -49,7 +51,7 @@ export class CloudflareCdn implements ContentDeliveryNetwork {
   async #send(body: object): Promise<void> {
     let response: Response;
     try {
-      response = await this.http(this.#address, {
+      response = await this.#http(this.#address, {
         method: "POST",
         headers: { authorization: `Bearer ${this.#token}`, "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -63,3 +65,5 @@ export class CloudflareCdn implements ContentDeliveryNetwork {
     if (!ok) throw new CdnError(`status ${status}`, status === 429 || status >= 500);
   }
 }
+
+export default defineServer(cloudflare, (context) => new CloudflareCdn(context));

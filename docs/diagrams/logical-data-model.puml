@@ -126,6 +126,14 @@ package "Settings" as SE #F1F8E9 {
     updated_by : identifier
     *updated_at : datetime
   }
+  entity "store_module" as smodule {
+    *key : text <<PK>>  ' family and name, e.g. email:smtp
+    --
+    *is_active : boolean
+    *settings : json  ' the account, without its keys
+    secrets : encrypted  ' the keys of the account
+    updated_by : identifier
+  }
 }
 
 package "Supply   order data shared with suppliers" as SU #FFF3E0 {
@@ -133,9 +141,10 @@ package "Supply   order data shared with suppliers" as SU #FFF3E0 {
     *id : identifier <<PK>>
     --
     *name : text
-    *adapter_key : text  ' name of the connector, or manual
+    *adapter_key : text  ' name of the module, manual, or own for the store itself
     *ship_from_country : text
-    *settings : json  ' the account, without its keys
+    *settings : json  ' the account, without its keys; or the shipping prices
+    secrets : encrypted  ' the keys of the account
     *is_active : boolean  ' one supplier at most
   }
   entity "supplier_shipping_method" as smethod {
@@ -177,9 +186,10 @@ package "Supply   order data shared with suppliers" as SU #FFF3E0 {
     --
     *order_id : identifier <<FK>>
     *shipping_method_id : identifier <<FK>>
-    *handoff_status : text  ' PENDING | SUBMITTED | IN_MANUAL_QUEUE | CANCELLED
+    *handoff_status : text  ' PENDING | SUBMITTED | IN_MANUAL_QUEUE | BY_HAND | CANCELLED
     stage : text  ' RECEIVED | PREPARING | SHIPPED | DELIVERED | CANCELLED
     supplier_status : text  ' raw, for operators only
+    supplier_stage : text  ' the last one the supplier told
     *on_hold : boolean
     hold_reason : text
     *shipping_cost : decimal  ' supplier's rate when ordered
@@ -217,9 +227,9 @@ package "Supply   order data shared with suppliers" as SU #FFF3E0 {
     *id : identifier <<PK>>
     --
     *supplier_order_id : identifier <<FK>>
-    *stage : text <<unique per supplier order>>
+    *stage : text  ' again when an operator moves it back
     supplier_status : text
-    *source : text  ' callback | poll | operator
+    *source : text  ' callback | poll | operator | store
     recorded_by : identifier  ' set when the source is an operator
     *occurred_at : datetime
   }
@@ -593,6 +603,21 @@ package "Pages and search engines" as PG #F1F8E9 {
     *page_id : identifier <<FK>>
     *media_id : identifier <<FK, unique per page>>
   }
+  entity "shop_text" as shoptext {
+    *id : identifier <<PK>>
+    --
+    *name : text  ' given by the theme, e.g. home.title
+    *locale : text <<unique per name>>
+    *text : text
+    *updated_by : identifier
+  }
+  entity "shop_picture" as shoppicture {
+    *id : identifier <<PK>>
+    --
+    *name : text <<unique>>  ' e.g. home.hero
+    *media_id : identifier <<FK>>
+    *updated_by : identifier
+  }
   entity "email_text" as emailtext {
     *id : identifier <<PK>>
     --
@@ -717,6 +742,7 @@ page ||--o{ pagemedia : shows
 mediafile ||--o{ pagemedia : "used by"
 mediafile |o--o{ page : "main picture of"
 mediafile ||--o{ mediatext : "described in"
+mediafile ||--o{ shoppicture : "chosen as"
 page ||--o{ pathrecord : "reached at"
 product ||--o{ pathrecord : "reached at"
 product ||--o{ seotext : "found with"

@@ -1,17 +1,9 @@
 import { container as rootContainer } from "@medusajs/framework";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
-import {
-  type BaseConfig,
-  type IntegrationAdapters,
-  type StoreConfig,
-  type StoreSettings,
-  type SupplierConnector,
-  withSettings,
-} from "@modulerjs/config";
+import type { ContactResolver, EventSink, InstalledModule, StoreConfig } from "@modulerjs/config";
 import { MarketingSink } from "./adapters/marketing-sink";
 import { OrderEmailSink } from "./adapters/order-email-sink";
-import { createEventSinks, createMarketing } from "./integrations";
 import { ACCOUNTS_MODULE } from "./modules/accounts";
 import type AccountsModuleService from "./modules/accounts/service";
 import { AFFILIATES_MODULE } from "./modules/affiliates";
@@ -40,10 +32,13 @@ import { REPORTING_MODULE } from "./modules/reporting";
 import type ReportingModuleService from "./modules/reporting/service";
 import { REVIEWS_MODULE } from "./modules/reviews";
 import type ReviewsModuleService from "./modules/reviews/service";
+import { SHOP_MODULE } from "./modules/shop";
+import type ShopModuleService from "./modules/shop/service";
 import { SEO_MODULE } from "./modules/seo";
 import type SeoModuleService from "./modules/seo/service";
 import { SETTINGS_MODULE } from "./modules/settings";
 import type SettingsModuleService from "./modules/settings/service";
+import type { StoreState } from "./modules/settings/service";
 import { SUBSCRIPTIONS_MODULE } from "./modules/subscriptions";
 import type SubscriptionsModuleService from "./modules/subscriptions/service";
 import { SUPPLY_MODULE } from "./modules/supply";
@@ -55,8 +50,7 @@ import { AffiliateDesk } from "./services/affiliates/affiliate-desk";
 import { AffiliatePortal } from "./services/affiliates/affiliate-portal";
 import { type OperatorAlert, OperatorAlerts } from "./services/alerts/operator-alerts";
 import { Disputes } from "./services/disputes/disputes";
-import { createDisputeProviders } from "./services/disputes/providers";
-import { EmailComposer, type EmailOptions } from "./services/emails/email-composer";
+import { EmailComposer } from "./services/emails/email-composer";
 import { EmailDesk } from "./services/emails/email-desk";
 import { EventDispatcher } from "./services/events/event-dispatcher";
 import { findChangedProducts } from "./services/store/changed-products";
@@ -84,7 +78,6 @@ import { CardPayments } from "./services/payments/card-payments";
 import { OneClickBuy } from "./services/payments/one-click";
 import { SavedCards } from "./services/payments/saved-cards";
 import { AffiliatePayouts } from "./services/payouts/affiliate-payouts";
-import { createPayoutGateways } from "./services/payouts/gateways";
 import { SubscriptionNotices } from "./services/subscriptions/subscription-notices";
 import { SubscriptionRenewals } from "./services/subscriptions/subscription-renewals";
 import { Subscriptions } from "./services/subscriptions/subscriptions";
@@ -96,18 +89,25 @@ import { CouponIssuer } from "./services/promotions/coupon-issuer";
 import { AddressBook } from "./services/redirects/address-book";
 import { UnitEconomics } from "./services/reporting/unit-economics";
 import { ReviewDesk } from "./services/reviews/review-desk";
+import { ShopDesk } from "./services/shop/shop-desk";
+import { chooseTheme, type StoreTheme } from "./services/themes/themes";
+import { ModuleRegistry } from "./services/modules/module-registry";
+import { Installer } from "./services/modules/installer";
+import { ModulesDesk } from "./services/modules/modules-desk";
 import { SettingsDesk } from "./services/settings/settings-desk";
+import { SetupDesk } from "./services/settings/setup-desk";
 import { ContactDirectory } from "./services/store/contact-directory";
 import { FulfillmentMirror } from "./services/store/fulfillment-mirror";
 import { OrderReader } from "./services/store/order-reader";
 import { PriceHistory } from "./services/store/price-history";
 import { StoreSetup } from "./services/store/store-setup";
 import { CatalogSync } from "./services/supply/catalog-sync";
-import { SupplierGatewayRegistry } from "./services/supply/gateway-registry";
+import { hasOwnRates, SupplierGatewayRegistry } from "./services/supply/gateway-registry";
 import { OrderRouting } from "./services/supply/order-routing";
 import { OrderStatusSync } from "./services/supply/order-status-sync";
 import { ShippingQuoteService } from "./services/supply/shipping-quotes";
 import { SupplierDesk } from "./services/supply/supplier-desk";
+import { OwnDelivery } from "./services/supply/own-delivery";
 import { SupplierProducts } from "./services/supply/supplier-products";
 import { SupplierSync } from "./services/supply/supplier-sync";
 import { Suppliers } from "./services/supply/suppliers";
@@ -119,25 +119,23 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 /** Options of the plugin in the store's `medusa-config`. */
 export interface ModulerPluginOptions {
-  config: BaseConfig;
-  /** The supplier connectors the store installs, by name. */
-  supplierConnectors?: Readonly<Record<string, SupplierConnector>>;
-  /** Email, marketing, analytics and payment adapters installed by the store. */
-  integrations?: IntegrationAdapters;
-  /** The design of the emails and the store's own default words. */
-  emails?: EmailOptions;
+  /** The host name customers type. */
+  domain: string;
+  /** The modules that the store has in `modules/`. */
+  modules?: readonly InstalledModule[];
+  /** The themes that the store has in `themes/`, by name. */
+  themes?: Readonly<Record<string, StoreTheme>>;
 }
 
-/** Every service of the application, built from the store config and its settings. */
+/** Every service of the application, built from what the operators decided. */
 export type Runtime = ReturnType<typeof buildRuntime>;
 
-/** What stays the same while the application runs, and the services of the current settings. */
+/** What stays the same while the application runs, and the services of the current state. */
 interface Installation {
-  config: BaseConfig;
-  integrations?: IntegrationAdapters;
-  emails?: EmailOptions;
+  modules: ModuleRegistry;
+  themes: Readonly<Record<string, StoreTheme>>;
   gateways: SupplierGatewayRegistry;
-  settings?: StoreSettings;
+  state?: StoreState;
   runtime?: Runtime;
 }
 
@@ -147,8 +145,8 @@ const installations = new WeakMap<object, Installation>();
  * Find what the store gave to the plugin.
  *
  * @param container Medusa's container, or a scope of it.
- * @returns The config and the adapters.
- * @throws {Error} If the plugin has no store config.
+ * @returns The modules and the themes.
+ * @throws {Error} If the plugin has no options.
  */
 function installationOf(container: MedusaContainer): Installation {
   const configModule = container.resolve(ContainerRegistrationKeys.CONFIG_MODULE);
@@ -158,40 +156,52 @@ function installationOf(container: MedusaContainer): Installation {
     (entry) => typeof entry !== "string" && entry.resolve === PLUGIN_NAME,
   );
   const options = typeof plugin === "object" ? (plugin.options as unknown) : undefined;
-  const { config, supplierConnectors, integrations, emails } = (options ??
-    {}) as Partial<ModulerPluginOptions>;
-  if (!config) throw new Error(`${PLUGIN_NAME}: the plugin options need the store config`);
-  const gateways = new SupplierGatewayRegistry(supplierConnectors ?? {}, config, process.env);
-  const installation = { config, integrations, emails, gateways };
+  const {
+    domain,
+    modules: installed = [],
+    themes = {},
+  } = (options ?? {}) as Partial<ModulerPluginOptions>;
+  if (!domain) throw new Error(`${PLUGIN_NAME}: the plugin options need the domain of the store`);
+  const modules = createRegistry(installed, domain, process.env);
+  const installation = { modules, themes, gateways: new SupplierGatewayRegistry(modules) };
   installations.set(configModule, installation);
   return installation;
 }
 
 /**
- * Get what is known of the store without its database: its regions, languages and limits.
+ * Gather the modules of a store.
  *
- * @param container Medusa's container, or a scope of it.
- * @returns The config.
+ * @param modules Those of its `modules/` folder.
+ * @param domain The host name customers type.
+ * @param env Where the secrets of the server are read.
+ * @returns The registry.
  */
-export function getBaseConfig(container: MedusaContainer): BaseConfig {
-  return installationOf(container).config;
+export function createRegistry(
+  modules: readonly InstalledModule[],
+  domain: string,
+  env: Env,
+): ModuleRegistry {
+  return new ModuleRegistry(modules, domain, {
+    encryption: env.MODULER_ENCRYPTION_KEY!,
+    signing: env.MODULER_SIGNING_SECRET!,
+  });
 }
 
 /**
- * Get the services of the running application, with the current settings of the store. Ask for
- * them at each request, job or event: they are built again when a setting changes.
+ * Get the services of the running application, with what the operators decided. Ask for them at
+ * each request, job or event: they are built again when something changes.
  *
  * @param container Medusa's container, or a scope of it.
  * @returns The services.
- * @throws {Error} If the plugin has no store config.
+ * @throws {Error} If the plugin has no options.
  */
 export async function getRuntime(container: MedusaContainer): Promise<Runtime> {
   const installation = installationOf(container);
-  const settings = await container.resolve<SettingsModuleService>(SETTINGS_MODULE).current();
-  if (!installation.runtime || installation.settings !== settings) {
+  const state = await container.resolve<SettingsModuleService>(SETTINGS_MODULE).current();
+  if (!installation.runtime || installation.state !== state) {
     // The services outlive the request that first asks for them, so they get the root container.
-    installation.runtime = buildRuntime(rootContainer, installation, settings, process.env);
-    installation.settings = settings;
+    installation.runtime = buildRuntime(rootContainer, installation, state, process.env);
+    installation.state = state;
   }
   return installation.runtime;
 }
@@ -200,18 +210,21 @@ export async function getRuntime(container: MedusaContainer): Promise<Runtime> {
  * Build the services and connect them to each other.
  *
  * @param container Medusa's root container.
- * @param installation The config and the adapters of the store.
- * @param current The settings of the store.
+ * @param installation The modules and the themes of the store.
+ * @param state What the operators decided.
  * @param env Where secrets are read.
  * @returns The services.
  */
 function buildRuntime(
   container: MedusaContainer,
-  { config: base, integrations, emails: emailOptions, gateways }: Installation,
-  current: StoreSettings,
+  { modules, themes, gateways }: Installation,
+  state: StoreState,
   env: Env,
 ) {
-  const config: StoreConfig = withSettings(base, current);
+  const { base, config } = modules.config(state);
+  const store = { state, config };
+  gateways.use(store);
+  const theme = chooseTheme(themes, config.theme);
   const settings = container.resolve<SettingsModuleService>(SETTINGS_MODULE);
   const signingSecret = env.MODULER_SIGNING_SECRET!;
   const encryptionKey = env.MODULER_ENCRYPTION_KEY!;
@@ -270,8 +283,7 @@ function buildRuntime(
     allows: (subject, purpose) => eventStore.allows(subject, purpose, config.consent.validDays),
   };
 
-  const context = { config, env };
-  const marketing = createMarketing(context, integrations);
+  const marketing = modules.buildActive("marketing", store);
   const journeyLinks = new JourneyLinks(links, reviews, config);
   const invoices = new Invoices({ container, store: invoiceStore, orders, alerts, config });
   const orderEmails = new OrderEmailDetails(container, supply, customerOrders, orders);
@@ -283,7 +295,7 @@ function buildRuntime(
           journeyLinks.forEvent(event, locale),
         ),
       }),
-      ...createEventSinks({ ...context, contacts }, integrations),
+      ...eventSinks(modules, { ...store, contacts }),
     },
     consent,
     contacts,
@@ -301,7 +313,8 @@ function buildRuntime(
   const suppliers = new Suppliers(supply, gateways);
   const supplierSync = new SupplierSync(supply, suppliers, alerts, config.shipping);
   const shared = { supply, suppliers, orders, events, alerts, lock };
-  const routing = new OrderRouting({ ...shared, quotes, settings: config.handoff });
+  const own = new OwnDelivery(container, supply, suppliers);
+  const routing = new OrderRouting({ ...shared, quotes, own, settings: config.handoff });
   const lifecycle = new OrderLifecycle({
     container,
     flags: config.flags,
@@ -315,6 +328,7 @@ function buildRuntime(
   });
   const status = new OrderStatusSync({
     ...shared,
+    routing,
     onStage: async (orderId, stage, occurredAt) => {
       if (stage !== "DELIVERED") return;
       const approveAfter = new Date(occurredAt);
@@ -341,7 +355,11 @@ function buildRuntime(
   const disputes = new Disputes({
     container,
     store: disputeStore,
-    providers: createDisputeProviders(config, env),
+    providers: modules.list("payment").flatMap(({ definition }) => {
+      // Also for a module that was turned off: its customers can still contest a payment.
+      const provider = modules.build("payment", definition.name, store)?.disputes;
+      return provider ? [provider] : [];
+    }),
     events: eventStore,
     orders,
     affiliates,
@@ -377,7 +395,12 @@ function buildRuntime(
     notices,
     config,
   });
-  const payoutGateways = createPayoutGateways(config, env);
+  const payoutGateways = new Map(
+    config.affiliates.payouts.providers.flatMap((provider) => {
+      const gateway = modules.build("payment", provider.toLowerCase(), store)?.payouts;
+      return gateway ? [[provider, gateway] as const] : [];
+    }),
+  );
   const catalogSync = new CatalogSync({
     container,
     supply,
@@ -435,8 +458,23 @@ function buildRuntime(
     logger,
     findProducts: (change) => findChangedProducts(container, change),
   });
-  const mediaLibrary = new MediaLibrary(container, mediaStore, pageStore);
+  /** Give Medusa the regions, the languages and the payments of now. */
+  const applySetup = async () => {
+    const supplier = await suppliers.active();
+    const state = await settings.latest();
+    const { config: now } = modules.config(state);
+    if (hasOwnRates(supplier)) {
+      // The prices of the store are kept by country, and the countries may have changed.
+      gateways.use({ state, config: now });
+      await supplierSync.syncRates();
+    }
+    await new StoreSetup(container, now, supplier.ship_from_country).run();
+  };
+  const shopStore = container.resolve<ShopModuleService>(SHOP_MODULE);
+  const mediaLibrary = new MediaLibrary(container, mediaStore, pageStore, shopStore);
   return {
+    /** What is known of the store besides its settings. */
+    base,
     config,
     logger,
     logs,
@@ -467,14 +505,44 @@ function buildRuntime(
       config,
     }),
     pageStore,
+    shop: new ShopDesk({
+      store: shopStore,
+      media: mediaLibrary,
+      storefrontCache,
+      config,
+      content: theme.content,
+    }),
     emailDesk: new EmailDesk({
       container,
       store: container.resolve<EmailsModuleService>(EMAILS_MODULE),
-      composer: new EmailComposer(config, emailOptions),
+      composer: new EmailComposer(config, theme.emailLayout),
       emails,
       config,
     }),
     settings: new SettingsDesk({ container, store: settings, base, storefrontCache, logger }),
+    modules: new ModulesDesk({
+      registry: modules,
+      store: settings,
+      supply,
+      storefrontCache,
+      adminUrl: env.ADMIN_URL ?? "http://localhost:9000",
+      logger,
+      applySetup,
+    }),
+    installer: new Installer(env.INSTALLER_FOLDER || undefined),
+    setup: new SetupDesk({
+      container,
+      store: settings,
+      registry: modules,
+      themes,
+      pages: pageStore,
+      shop: shopStore,
+      storefrontCache,
+      logger,
+      applySetup,
+    }),
+    /** The CDN in front of the store, or null. */
+    cdn: modules.buildActive("cdn", store),
     productInfo,
     reviews,
     reviewDesk,
@@ -562,13 +630,13 @@ function buildRuntime(
     suppliers,
     supplierDesk: new SupplierDesk({
       supply,
+      suppliers,
+      own,
       gateways,
       sync: supplierSync,
       catalog: catalogSync,
-      offerShipping: async () => {
-        const { ship_from_country } = await suppliers.active();
-        await new StoreSetup(container, config, ship_from_country).run();
-      },
+      offerShipping: applySetup,
+      regions: config.regions,
     }),
     quotes,
     supplierSync,
@@ -578,6 +646,26 @@ function buildRuntime(
     mirror,
     encryptionKey,
   };
+}
+
+/**
+ * Build the tools that receive the store's events on the server.
+ *
+ * @param modules The modules of the store.
+ * @param context The state of the store, and who the events are about.
+ * @returns The sinks, by name.
+ */
+function eventSinks(
+  modules: ModuleRegistry,
+  context: { state: StoreState; config: StoreConfig; contacts: ContactResolver },
+): Record<string, EventSink> {
+  const active = context.config.modules.filter(({ receivesEvents }) => receivesEvents);
+  return Object.fromEntries(
+    active.flatMap(({ name }) => {
+      const sink = modules.build("analytics", name, context);
+      return sink ? [[name, sink] as const] : [];
+    }),
+  );
 }
 
 /** @param alert An alert. @returns A key that repeats it at most once a day. */
