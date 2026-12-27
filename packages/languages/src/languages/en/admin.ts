@@ -121,6 +121,7 @@ export const en = {
   "code.INCOMPLETE": "Not complete",
   "code.PACKAGE_USED": "In use",
   "code.PACKAGE_INSTALLED": "Installed",
+  "code.PACKAGE_ARCHIVE": "From a file",
   "code.PACKAGE_OWN": "Of this store",
   "code.live": "Real",
   "code.sandbox": "Test",
@@ -938,6 +939,11 @@ export const en = {
   "modules.sandbox": "For development: nothing real happens.",
   "modules.supplier": "Its account is on the page “Shipping and suppliers”.",
   "modules.one": "One at a time: turning one on turns the other off.",
+  "modules.none": "None",
+  "modules.noneText":
+    "The store works without this kind of service. What would need it does nothing.",
+  "modules.useNone": "Use none",
+  "modules.useNoneTitle": "Use no module of this kind?",
   "modules.webhooks": "Addresses to give to the service",
   "modules.webhook.payments": "Payments",
   "modules.webhook.payouts": "Affiliate payouts",
@@ -948,7 +954,7 @@ export const en = {
   "packages.intro":
     "A change is built while the store runs, after a copy of its data, and replaces it only if it starts well. The store may not answer for a few seconds.",
   "packages.away":
-    "To install, update and remove from here, start the installer on the server: see the operations guide. Without it, use “npm run add”, “npm run update” and “npm run remove” there, with the names of the modules.",
+    "To install, update and remove from here, start the installer on the server: see the operations guide. Without it, use “./moduler add”, “./moduler update” and “./moduler remove” there, with the names of the modules.",
   "packages.empty": "Nothing is installed.",
   "packages.version": "Version",
   "packages.next": "{version}, after an update of the store",
@@ -958,13 +964,19 @@ export const en = {
   "packages.remove": "Remove",
   "packages.removeTitle": "Remove {name}?",
   "packages.removeText":
-    "Its settings stay, for the day you install it again. Until then, the store can no longer refund the payments, nor follow the orders, that were made with it.",
+    "Its data stays, for the day you install it again. Until then, the store can no longer refund the payments, nor follow the orders, that were made with it.",
+  "packages.withData": "Delete its data",
+  "packages.withDataHint":
+    "For a module: its account, its keys and its variables on the server. For a theme: the texts and the pictures of the shop that only this theme shows. The orders and the customers stay. It cannot be undone, except from a backup.",
   "packages.check": "Check now",
   "packages.checked": "Last check: {date}",
   "packages.automatic": "Automatic updates",
   "packages.automaticHint":
     "Every night, after a copy of the data. If the new version does not start, the previous one comes back and you get an alert. A major version waits for you.",
   "packages.addTitle": "Add a module or a theme",
+  "packages.archive": "Add from a file",
+  "packages.archiveHint":
+    "A .zip file made with “./moduler pack”. Its code runs in your store, and nobody checked it: only add a file from someone you trust.",
   "packages.search": "Stripe, email, theme…",
   "packages.noResult": "Nothing matches this search.",
   "packages.nothingToAdd": "The store has everything.",

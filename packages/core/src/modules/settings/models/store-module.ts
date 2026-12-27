@@ -1,6 +1,6 @@
 import { model } from "@medusajs/framework/utils";
 
-/** What the operators said about a module of the store. A module without a row was never used. */
+/** What the operators said about a module of the store. Its row comes when it is installed. */
 export const StoreModule = model.define("store_module", {
   /** Its family and its name, such as `email:smtp`. */
   key: model.text().primaryKey(),

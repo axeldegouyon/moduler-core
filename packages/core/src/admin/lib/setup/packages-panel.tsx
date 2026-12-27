@@ -1,7 +1,9 @@
 import { Button, Input, Label, Switch, Text } from "@medusajs/ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, useAction } from "../ui/api";
-import { ConfirmButton, DataTable, Panel, Status } from "../ui/components";
+import { DataTable, FormDrawer, Panel, Status } from "../ui/components";
+import { FileButton, toBase64 } from "../ui/files";
+import { CheckField } from "../ui/schema-fields";
 import { useText } from "../ui/text";
 
 type PackageAction = "install" | "update" | "remove";
@@ -14,7 +16,7 @@ interface StorePackage {
   latest: string | null;
   /** A later version, which waits for an update of the store. */
   next: string | null;
-  state: "installed" | "own" | "available";
+  state: "installed" | "archive" | "own" | "available";
   isUsed: boolean;
   canUpdate: boolean;
 }
@@ -35,9 +37,10 @@ interface InstallerState {
 interface ListProps {
   packages: StorePackage[];
   isBusy: boolean;
-  change: (action: PackageAction, names: string[]) => Promise<boolean>;
+  change: (action: PackageAction, names: string[], withData?: boolean) => Promise<boolean>;
 }
 
+const WITH_DATA = "withData";
 const EVERY_MS = 5000;
 
 /** What the installer of the server does, or did last. */
@@ -122,14 +125,22 @@ function InstalledList({ packages, isBusy, change }: ListProps) {
                   {t("packages.update")}
                 </Button>
               )}
-              {state === "installed" && !isUsed && (
-                <ConfirmButton
+              {(state === "installed" || state === "archive") && !isUsed && (
+                <FormDrawer
                   button={t("packages.remove")}
                   title={t("packages.removeTitle", { name: shortName(name) })}
                   description={t("packages.removeText")}
+                  submit={t("packages.remove")}
                   disabled={isBusy}
-                  onConfirm={() => change("remove", [name])}
-                />
+                  onSubmit={(_values, form) =>
+                    change("remove", [name], new FormData(form).has(WITH_DATA))
+                  }
+                >
+                  <CheckField name={WITH_DATA} label={t("packages.withData")} isChecked={false} />
+                  <Text size="xsmall" className="text-ui-fg-subtle">
+                    {t("packages.withDataHint")}
+                  </Text>
+                </FormDrawer>
               )}
             </div>
           ),
@@ -226,7 +237,17 @@ export function PackagesPanel({ onChange }: { onChange: () => void }) {
   const isBusy = isRunning || isWaiting || status === "running";
   const ask = (body: object) =>
     run(() => api("packages", { method: "POST", body }), t("packages.asked"));
-  const change = (action: PackageAction, names: string[]) => ask({ action, names });
+  const change: ListProps["change"] = (action, names, withData) =>
+    ask({ action, names, ...(withData && { withData }) });
+  const upload = ([file]: File[]) =>
+    run(
+      async () =>
+        api("packages/archive", {
+          method: "POST",
+          body: { name: file!.name.slice(-120), content: await toBase64(file!) },
+        }),
+      t("packages.asked"),
+    );
   const updates = packages.filter(({ canUpdate }) => canUpdate).map(({ name }) => name);
   return (
     <>
@@ -279,7 +300,20 @@ export function PackagesPanel({ onChange }: { onChange: () => void }) {
         <Progress job={job} isWaiting={isWaiting} />
         <InstalledList {...{ packages, isBusy, change }} />
       </Panel>
-      <Panel title={t("packages.addTitle")}>
+      <Panel
+        title={t("packages.addTitle")}
+        actions={
+          <FileButton
+            button={t("packages.archive")}
+            accept=".zip,application/zip"
+            disabled={isBusy}
+            onFiles={upload}
+          />
+        }
+      >
+        <Text size="small" className="px-6 py-4 text-ui-fg-subtle">
+          {t("packages.archiveHint")}
+        </Text>
         <AvailableList {...{ packages, isBusy, change }} />
       </Panel>
     </>

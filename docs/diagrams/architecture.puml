@@ -48,7 +48,7 @@ rectangle "Application and domain" #E8F5E9 {
 rectangle "Payment providers (TB4)\nStripe: payment intents\nPayPal: orders" as PSP #FFF3E0
 rectangle "Other tools (TB2, TB3)" #FFF3E0 {
   component "Supplier" as SUP
-  component "Emails: SMTP\nMarketing: Dittofeed or another tool\nMeta: with consent" as SINKS
+  component "Emails: SMTP\nMarketing: a tool of your own\nMeta: with consent" as SINKS
 }
 
 SHOP --> V

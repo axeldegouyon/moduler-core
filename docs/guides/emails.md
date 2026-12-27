@@ -48,16 +48,16 @@ With the sandbox of the emails turned on, no email leaves. Each one is a page in
 
 ## Dittofeed
 
-Dittofeed sends the campaigns. You write them in its editor.
+Dittofeed sends the campaigns. You write them in its editor. Moduler connects to a Dittofeed that you have: its cloud, or a server that you [install yourself](https://docs.dittofeed.com/deployment/self-hosted). It neither installs nor updates it, and the backups of the store do not hold its data: save its databases yourself.
 
-1. Start it: add `marketing` to `COMPOSE_PROFILES` in `.env`, then `docker compose up -d`.
-2. Open `https://<MARKETING_ADDRESS>` and sign in with `DITTOFEED_PASSWORD`.
+1. Give your server an address with HTTPS, and set it as `DASHBOARD_URL` in Dittofeed: without it, the unsubscribe links lead elsewhere.
+2. Check the unsubscribe button that mailboxes show next to the sender. It sends a `POST` with a form to `/dashboard/public/subscription-management`, which Dittofeed 0.23 refuses. In your proxy, turn it into a `GET` of the same address, without its `Content-Type`.
 3. In its settings, connect an email provider in the EU, such as Amazon SES or Resend, and set the default sender. Publish the SPF, DKIM and DMARC records it gives for your domain.
-4. Set up the module **Dittofeed** in the admin of the store:
+4. In the store, `./moduler add module-marketing-dittofeed`, then set up the module **Dittofeed** in the admin:
 
 | Field | Value |
 |---|---|
-| Address | `http://dittofeed:3000` when it runs next to the store |
+| Address | The one of your Dittofeed, such as `https://marketing.example.com`. The backend of the store must reach it |
 | Workspace, write key, admin key | In the settings of Dittofeed. The write key keeps its `Basic ` at the start; create the admin key |
 | Marketing group | A new identifier, that `uuidgen` makes |
 

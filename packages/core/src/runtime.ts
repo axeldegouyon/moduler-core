@@ -1,7 +1,13 @@
 import { container as rootContainer } from "@medusajs/framework";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
-import type { ContactResolver, EventSink, InstalledModule, StoreConfig } from "@modulerjs/config";
+import {
+  type ContactResolver,
+  type EventSink,
+  findModule,
+  type InstalledModule,
+  type StoreConfig,
+} from "@modulerjs/config";
 import { THEMES_FOLDER } from "@modulerjs/config/theme";
 import { MarketingSink } from "./adapters/marketing-sink";
 import { OrderEmailSink } from "./adapters/order-email-sink";
@@ -95,6 +101,7 @@ import { chooseTheme, type StoreTheme } from "./services/themes/themes";
 import { ModuleRegistry } from "./services/modules/module-registry";
 import { Installer } from "./services/modules/installer";
 import { ModulesDesk } from "./services/modules/modules-desk";
+import { PackageScripts } from "./services/modules/package-scripts";
 import { SettingsDesk } from "./services/settings/settings-desk";
 import { SetupDesk } from "./services/settings/setup-desk";
 import { ContactDirectory } from "./services/store/contact-directory";
@@ -291,7 +298,7 @@ function buildRuntime(
   const sinks = new SinkRegistry(
     {
       email: new OrderEmailSink(emails, orders, links, config, orderEmails, invoices),
-      ...(marketing && {
+      ...(findModule(config, "marketing") && {
         marketing: new MarketingSink(marketing, contacts, (event, locale) =>
           journeyLinks.forEvent(event, locale),
         ),
@@ -530,6 +537,7 @@ function buildRuntime(
       logger,
       applySetup,
     }),
+    packageScripts: new PackageScripts({ container, registry: modules, themes, settings }),
     installer: new Installer({
       folder: env.INSTALLER_FOLDER || undefined,
       used: [...modules.activeFolders(state), `${THEMES_FOLDER}/${config.theme}`],
@@ -546,7 +554,7 @@ function buildRuntime(
       logger,
       applySetup,
     }),
-    /** The CDN in front of the store, or null. */
+    /** The CDN in front of the store. */
     cdn: modules.buildActive("cdn", store),
     productInfo,
     reviews,

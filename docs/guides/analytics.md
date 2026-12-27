@@ -12,10 +12,11 @@ Each tool is a [module](modules.md): an owner turns it on in the admin, under **
 
 ## Umami
 
-1. Add `analytics` to `COMPOSE_PROFILES` in `.env`, then `docker compose up -d`.
-2. Open `https://<STATS_ADDRESS>`, sign in as `admin` with the password `umami`, and change it at once.
-3. Add the website there, then set up the module **Umami** in the admin of the store, with the address of its script, `https://<STATS_ADDRESS>/script.js`, and the id of the website.
+Moduler connects to an Umami that you have: [Umami Cloud](https://umami.is), or a server that you [install yourself](https://umami.is/docs/install). It neither installs nor updates it, and the backups of the store do not hold its data.
 
+1. In Umami, add the website.
+2. In the store, `./moduler add module-analytics-umami`, or install it [from the admin](operations.md#modules-from-the-admin).
+3. Set up the module **Umami** in the admin, with the address of its script, such as `https://stats.example.com/script.js`, and the id of the website.
 4. Create a funnel report with the events `product_view`, `add_to_cart`, `checkout_start` and `purchase`. Filter it by `utm_source` to compare campaigns.
 
 The revenue and attribution reports read the value of `purchase`. No event holds an order number or personal data.

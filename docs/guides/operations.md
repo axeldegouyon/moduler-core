@@ -1,18 +1,19 @@
 # Run a store
 
-One server runs one store: `compose.yaml` starts the apps, the database, Redis and Caddy, and the tools you choose.
+One server runs one store: `compose.yaml` starts the apps, the database, Redis and Caddy, and two tools if you want them: the uptime checks and the backups.
 
 ## Put it online
 
 The server needs Docker with Compose, Git and Node.js 22.23.4 or later.
 
-1. Point the names of the store to the server: the store, the admin, and one for Umami and for Dittofeed if you use them. Open ports 80 and 443 only.
+1. Point the two names of the store to the server: the store and the admin. Open ports 80 and 443 only.
 2. Clone the repository of the store on the server, then:
 
 ```sh
-npm run tools     # installs the commands of Moduler, and nothing else
-npm run deploy
+./moduler deploy
 ```
+
+`./moduler` holds every command of the store, and `./moduler --help` lists them. The first time on a server, it downloads the few packages that it needs. If the shell answers "Permission denied", type `node moduler deploy`.
 
 | Choice | What happens |
 |---|---|
@@ -29,7 +30,7 @@ Caddy gets the TLS certificates by itself. `.env` holds every secret of the stor
 
 ### Without questions
 
-`npm run deploy -- --no-questions` takes the answers from environment variables: every variable of `.env.example`, and those below. It stops and names the one that is missing.
+`./moduler deploy --no-questions` takes the answers from environment variables: every variable of `.env.example`, in the store and in its modules, and those below. It stops and names the one that is missing.
 
 | Variable | Value |
 |---|---|
@@ -40,27 +41,28 @@ Caddy gets the TLS certificates by itself. `.env` holds every secret of the stor
 | `MODULER_MODULES` | The modules to install, such as `module-payment-stripe,module-email-smtp`; none by default |
 | `MODULER_OPERATOR_EMAIL`, `MODULER_OPERATOR_PASSWORD` | The first operator |
 | `MODULER_RESTORE` | For an empty database: `latest`, or a folder of `.store/backups` |
+| `MODULER_DELETE_DATA` | For `./moduler remove`: `keep` (default) or `delete` |
 | `MODULER_REPLACE_STORE` | The address of the store whose data is deleted (`STORE_ADDRESS`) |
 
 ### With a database of your own
 
-Set `DATABASE_URL`, in `.env` or in the questions of `npm run deploy`. Empty, the store uses the PostgreSQL that runs next to it in Docker. The nightly backup covers both.
+Set `DATABASE_URL`, in `.env` or in the questions of `./moduler deploy`. Empty, the store uses the PostgreSQL that runs next to it in Docker. The nightly backup covers both.
 
 The server of the database must accept connections from this one. End the address with `?sslmode=require` to encrypt them. The certificate of that server is not checked, so prefer the private network of your provider when it has one. `localhost` cannot work here: for a container, it is the container itself.
 
 ## Update
 
 ```sh
-npm run update
+./moduler update
 ```
 
-It saves the databases, moves to the last commit of the main branch, gets the images, updates the database, and starts the store. When the new version does not answer, the previous one comes back, with its images and its settings. The database keeps the changes: every version of Moduler works with the database of the next one. The last three of these backups stay on the server.
+It saves the database, moves to the last commit of the main branch, gets the images, updates the database, and starts the store. When the new version does not answer, the previous one comes back, with its images and its settings. The database keeps the changes: every version of Moduler works with the database of the next one. The last three of these backups stay on the server.
 
 The themes and the modules that npm gave to this server stay, and so do their versions. One that does not go with the new version of the store is updated with it; when it has no such version, the update stops and nothing changes.
 
 ### Modules from the admin
 
-At the bottom of **Configuration**, **Modules**, an owner can search the themes and the modules of Moduler, install them, update them and remove them, in one click. A small program does the work on the server, because the admin never controls it. To start it with the server:
+At the bottom of **Configuration**, **Modules**, an owner can search the themes and the modules of Moduler, install them, update them, remove them with or without their data, and [add one from a file](modules.md#from-another-author). A small program does the work on the server, because the admin never controls it. To start it with the server:
 
 ```sh
 mkdir -p ~/.config/systemd/user
@@ -69,22 +71,22 @@ systemctl --user enable --now "store-installer@$(systemd-escape --path "$PWD").s
 loginctl enable-linger
 ```
 
-Run them from the folder of the store, as the user who deploys it. `npm run installer` starts it by hand. Without this program, use [the commands](modules.md#add-update-or-remove-a-module) on the server.
+Run them from the folder of the store, as the user who deploys it. `./moduler installer` starts it by hand. Without this program, use [the commands](modules.md#add-update-or-remove-a-module) on the server.
 
-- It installs only the packages of `@modulerjs` whose signature npm confirms. The admin sends names, nothing else, and the activity log keeps who asked.
+- By name, it installs only the packages of `@modulerjs` whose signature npm confirms. A file that an owner adds has no signature: it is checked, but nobody vouches for its code. The activity log keeps who asked, and the SHA-256 of the file.
 - It saves the data, then builds the new version while the store runs. If the build fails, nothing changes. The store then does not answer for the time it takes to start, less than a minute. If the new version does not start, the previous one comes back.
 - It asks npm for the new versions every night, an hour after `BACKUP_AT`, and when it starts. **Check now** asks at once.
-- **Automatic updates**, off by default, installs these versions right after, for the modules and for the themes of npm. A major version waits for your click, and one that you changed is left as it is. When an update fails, the previous version comes back and the operators get an alert in the admin and by email.
+- **Automatic updates**, off by default, installs these versions right after, for the modules and for the themes of npm, never for those that came from a file. A major version waits for your click, and one that you changed is left as it is. When an update fails, the previous version comes back and the operators get an alert in the admin and by email.
 - The list and this switch are in `.store/installer`. On another server, turn the switch on again.
 
 ### Updates from GitHub
 
-The normal way is to run `npm run update` on the server, which builds the store. GitHub can also test each change of the main branch, build its images and update the server:
+The normal way is to run `./moduler update` on the server, which builds the store. GitHub can also test each change of the main branch, build its images and update the server:
 
 1. On the server, allow a key that can only do this: start an update, to a commit of the main branch. The line goes in `~/.ssh/authorized_keys`, with the folder of your store:
 
 ```
-restrict,command="cd /srv/store && npm run --silent update -- \"$SSH_ORIGINAL_COMMAND\"" ssh-ed25519 AAAA…
+restrict,command="/srv/store/moduler update \"$SSH_ORIGINAL_COMMAND\"" ssh-ed25519 AAAA…
 ```
 
 2. On GitHub, create the environment `production` with these secrets, and a required reviewer if you want to approve each update:
@@ -115,7 +117,7 @@ The storefront keeps each page it draws, and gives it to the next visitors.
 
 Without any change, a page is drawn again after 5 minutes. A product that leaves a category can stay among the suggestions of its former neighbours for that time.
 
-At the end of `npm run deploy`, `update` and `restore`, the store opens its home page, its categories and its 50 best-selling products of the last 90 days in every language, 4 at a time and for 2 minutes at most, so that no visitor waits for them. If that fails, the deployment goes on.
+At the end of `./moduler deploy`, `update` and `restore`, the store opens its home page, its categories and its 50 best-selling products of the last 90 days in every language, 4 at a time and for 2 minutes at most, so that no visitor waits for them. If that fails, the deployment goes on.
 
 ### With a CDN
 
@@ -132,7 +134,7 @@ Each CDN is tested against simulated answers. Before you open the store, change 
 
 The CDN is set in two places:
 
-1. On the server, `npm run deploy`, **Change the configuration**, **CDN**. Caddy then reads the address of each visitor from this CDN, and only from its networks. It is `CDN` in `.env`.
+1. On the server, `./moduler deploy`, **Change the configuration**, **CDN**. Caddy then reads the address of each visitor from this CDN, and only from its networks. It is `CDN` in `.env`.
 2. In the admin, **Configuration**, **Modules**, with its account. The store then empties its cache.
 
 #### Cloudflare
@@ -215,7 +217,7 @@ The CDN is set in two places:
 
 ## Backups
 
-With the `backup` tool, the databases, the uploaded files, the themes and the modules are sent every night to `RESTIC_REPOSITORY`, encrypted. Choose a place outside the server. The last backup is restored and checked on the first of each month.
+With the `backup` tool, the database, the uploaded files, the themes and the modules are sent every night to `RESTIC_REPOSITORY`, encrypted. Choose a place outside the server. The last backup is restored and checked on the first of each month.
 
 | Variable | Default | Use |
 |---|---|---|
@@ -226,17 +228,17 @@ With the `backup` tool, the databases, the uploaded files, the themes and the mo
 |---|---|
 | `docker compose exec backup backup now` | A backup outside the server, now |
 | `docker compose exec backup backup test` | Restores the last one apart, and counts its orders |
-| `npm run backup` | A copy of `.env` and the data in `.store/backups`, on this server. It is not encrypted |
-| `npm run restore latest` | Puts back the last nightly backup |
-| `npm run restore <folder>` | Puts back a folder of `.store/backups` |
+| `./moduler backup` | A copy of `.env` and the data in `.store/backups`, on this server. It is not encrypted |
+| `./moduler restore latest` | Puts back the last nightly backup |
+| `./moduler restore <folder>` | Puts back a folder of `.store/backups` |
 
 To move only the products, the pages and the customers, see [Import and export](import-export.md).
 
 A restoration saves the current data first, then asks for the name of the store.
 
-To move to another server, copy `.env` there, run `npm run deploy` and choose the last nightly backup. The themes and the modules that this server lacks come back with it: they are not in the repository. One that no longer goes with the store is updated.
+To move to another server, copy `.env` there, run `./moduler deploy` and choose the last nightly backup. The themes and the modules that this server lacks come back with it: they are not in the repository. One that no longer goes with the store is updated.
 
-The history of emails and events in ClickHouse is not backed up. Dittofeed's templates and journeys are, with its database. With an S3 bucket, turn on its versioning: its files are not in the backups.
+The servers of your analytics and marketing tools are not in these backups: they are yours to save. With an S3 bucket, turn on its versioning: its files are not in the backups.
 
 ## Watch
 

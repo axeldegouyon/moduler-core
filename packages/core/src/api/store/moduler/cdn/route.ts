@@ -17,7 +17,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
   const { pages } = parseInput(schema, req.body);
   const { cdn } = await getRuntime(req.scope);
   try {
-    await cdn?.purge(pages);
+    await cdn.purge(pages);
     res.sendStatus(204);
   } catch (error) {
     if (!(error instanceof CdnError)) throw error;

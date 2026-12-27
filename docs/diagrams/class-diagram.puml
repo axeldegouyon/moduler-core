@@ -43,22 +43,30 @@ package "Store repo  (per brand)" as S #F3E5F5 {
     +index.ts: ModuleDefinition
     +server.ts: ModuleServer
     +browser.ts: trackers or payment component
+    +install.ts / remove.ts: PackageScript
   }
   class StoreFile <<JSON: products, pages, customers>>
   class Environment <<.env: database, Redis, addresses, security keys>>
 }
 
-package "Server of the store  (@modulerjs/cli, outside of the containers)" as SV #ECEFF1 {
+package "Commands of the store  (cli/, outside of the containers)" as SV #ECEFF1 {
   class Store <<deploy, update, backup, restore>> {
-    +change(action, names)
+    +change(action, sources, withData)
+  }
+  class Stack <<Docker Compose>> {
+    +start() / import() / export()
+    +script(name, args, variables) <<in the backend>>
   }
   class Packages <<folders of the themes and the modules>> {
     +list() / search()
-    +change(action, names) <<install, update, remove>>
+    +change(action, sources) <<install, update, remove>>
     +bringBack(copy, folders)
   }
   class Registry <<npm>> {
     +search() / versions(name) / download(name, version)
+  }
+  class Archive <<.zip of any author>> {
+    +pack(folder) / unpack(content)
   }
   class InstallerProgram <<moduler installer>> {
     +beat() / work()
@@ -179,7 +187,11 @@ package "Application  (@modulerjs/core: services, called by routes, jobs, subscr
     }
     class ModulesDesk {
       +list() / save(family, name, input, operatorId)
-      +prepare(family, name)
+      +turn(folder, isOn) / prepare(family, name)
+    }
+    class PackageScripts <<install.ts and remove.ts of each package>> {
+      +install() <<each deployment>>
+      +remove(folder)
     }
     class SetupDesk <<regions, languages, theme>> {
       +read() / save(setup, operatorId)
@@ -188,7 +200,7 @@ package "Application  (@modulerjs/core: services, called by routes, jobs, subscr
       +read() / save(changes, operatorId)
     }
     class InstallerRequests <<files in a shared folder>> {
-      +view() / ask(request)
+      +view() / ask(request) / askArchive(content)
       +alertFailure() <<job>>
     }
   }
@@ -394,8 +406,8 @@ package "Application  (@modulerjs/core: services, called by routes, jobs, subscr
     class StoreSetup {
       +run()
     }
-    class StoreImport <<npm run import>> {
-      +importStoreFile(path): ImportReport
+    class StoreImport <<moduler import>> {
+      +importStoreFile(path, kind): ImportReport
     }
     class CatalogImport <<by handle and SKU>> {
       +run(catalog)
@@ -406,8 +418,8 @@ package "Application  (@modulerjs/core: services, called by routes, jobs, subscr
     class CustomersImport <<by email>> {
       +run(customers)
     }
-    class StoreExport <<npm run export>> {
-      +exportStoreFile(path): ExportReport
+    class StoreExport <<moduler export>> {
+      +exportStoreFile(path, kind): ExportReport
     }
     class PriceHistory {
       +record() <<job>>
@@ -661,11 +673,19 @@ StoreImport --> PagesImport
 StoreImport --> CustomersImport
 PagesImport --> Pages
 StoreModules <.. ModuleRegistry
+StoreModules <.. PackageScripts
+StoreThemes <.. PackageScripts
 StoreModules <.. Tracking
 StoreModules <.. Checkout
 StoreThemes <.. ThemeFiles
 StoreThemes <.. EmailLayout
 Packages --> Registry : downloads
+Packages --> Archive : unpacks
+Store --> Stack
+Stack ..> StoreImport
+Stack ..> StoreExport
+Stack ..> ModulesDesk
+Stack ..> PackageScripts
 Packages --> StoreModules : copies
 Packages --> StoreThemes : copies
 Store --> Packages
@@ -754,6 +774,7 @@ SettingsDesk --> StorefrontCache
 Pages --> StorefrontCache
 ModulesDesk --> ModuleRegistry
 ModulesDesk --> StorefrontCache
+StoreSetup --> PackageScripts
 SetupDesk --> StoreSetup
 SetupDesk --> StorefrontCache
 ShopDesk --> MediaLibrary

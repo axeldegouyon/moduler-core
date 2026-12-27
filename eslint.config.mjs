@@ -43,7 +43,7 @@ export default defineConfig(
   },
   {
     // They talk to people in the terminal.
-    files: ["packages/cli/**", "packages/{store,theme}-testkit/**"],
+    files: ["packages/{store,theme}-testkit/**"],
     rules: { "no-console": "off" },
   },
   {

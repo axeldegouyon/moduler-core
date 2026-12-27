@@ -103,16 +103,6 @@ export type BrowserEventName = (typeof BROWSER_EVENTS)[number];
 export const subjectIdSchema = z.uuid();
 export const eventIdSchema = z.uuid();
 
-export interface CommerceEvent<N extends EventName = EventName> {
-  eventId: string;
-  name: N;
-  schemaVersion: number;
-  occurredAt: Date;
-  subjectId: string;
-  customerId?: string;
-  properties: EventProperties<N>;
-}
-
 /** Raised when an event is unknown or carries a property outside its allow-list. */
 export class InvalidEventError extends Error {
   /**

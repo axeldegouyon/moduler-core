@@ -19,6 +19,8 @@
     ".": "./src/index.ts",
     "./browser": "./src/browser.ts",
     "./server": "./src/server.ts",
+    "./install": "./src/install.ts",
+    "./remove": "./src/remove.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {

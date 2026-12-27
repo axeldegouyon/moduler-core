@@ -26,7 +26,7 @@ interface Dependencies {
   reviews: ReviewsModuleService;
   reviewDesk: Pick<ReviewDesk, "remove">;
   affiliates: AffiliatesModuleService;
-  marketing: MarketingGateway | null;
+  marketing: MarketingGateway;
   emails: Pick<Emails, "send" | "forget">;
   cards: Pick<SavedCards, "list" | "remove">;
   links: SignedLinks;
@@ -175,7 +175,7 @@ export class PrivacyService {
     const { container, events, subscriptionStore, reviews, reviewDesk, affiliates } = this.deps;
     const person = await this.find(email);
 
-    await this.deps.marketing?.erase(email);
+    await this.deps.marketing.erase(email);
     const outbox = await events.listEventOutboxes(person.ownership as never, {
       take: null as never,
     });

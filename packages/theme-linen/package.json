@@ -19,6 +19,8 @@
     "product",
     "styles",
     "index.ts",
+    "install.ts",
+    "remove.ts",
     "theme.css"
   ],
   "publishConfig": {

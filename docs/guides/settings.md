@@ -21,7 +21,7 @@ Open **Configuration**, then **Store settings**. The settings are grouped by top
 - The storefront shows the change at the next page, legal pages included. Jobs and other processes follow within 5 seconds.
 - The activity log says who changed which settings.
 
-The database holds every setting, even those nobody changed, so a backup has them all. A new store gets its name, contact and company from the questions of `npm run deploy`, or samples in development, and the defaults of Moduler for the rest. An update adds the new settings with their default, and leaves the others alone.
+The database holds every setting, even those nobody changed, so a backup has them all. A new store gets its name, contact and company from the questions of `./moduler deploy`, or samples in development, and the defaults of Moduler for the rest. An update adds the new settings with their default, and leaves the others alone.
 
 ### Features
 
@@ -44,7 +44,7 @@ A region is a group of countries with one currency. Each country has its VAT rat
 
 ## In `.env`
 
-`.env.example` lists every variable. Apply a change on a server with `docker compose up -d`. No image is built again, except for `IMAGE_HOSTS`, which needs `npm run deploy`. In development, start the store again.
+`.env.example` lists every variable. The [modules and the themes](modules.md#its-data) that need some add their own. Apply a change on a server with `./moduler deploy`. In development, start the store again.
 
 ## Cache of the catalog
 

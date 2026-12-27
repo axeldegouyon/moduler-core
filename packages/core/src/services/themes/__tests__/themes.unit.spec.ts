@@ -31,12 +31,19 @@ describe("the themes of a store", () => {
     );
     write("email/index.ts", "module.exports = { default: () => 'drawn' };");
     writeContent({ en: TEXTS });
+    for (const file of ["install.ts", "remove.ts"]) {
+      write(file, "module.exports = { default: async () => undefined };");
+    }
   });
   afterEach(() => rmSync(root, { recursive: true }));
 
   it("give the design of the emails and the texts of the shop", () => {
-    const { emailLayout, content, ...about } = chooseTheme(loadThemes(root), "linen");
+    const { emailLayout, content, install, remove, ...about } = chooseTheme(
+      loadThemes(root),
+      "linen",
+    );
     expect(about).toEqual({ title: "Linen", version: "1.0.0" });
+    expect([install, remove]).toEqual([expect.any(Function), expect.any(Function)]);
     expect(emailLayout({} as never)).toBe("drawn");
     expect(content.texts.en["home.title"]).toBe("Lamps");
   });
@@ -56,5 +63,10 @@ describe("the themes of a store", () => {
     expect(() => loadThemes(root)).toThrow("needs content/index.ts");
     rmSync(join(root, "local/themes/linen/email"), { recursive: true });
     expect(() => loadThemes(root)).toThrow("needs email/index.ts");
+  });
+
+  it("stop the backend at its start when a script is missing", () => {
+    rmSync(join(root, "local/themes/linen/remove.ts"));
+    expect(() => loadThemes(root)).toThrow("needs remove.ts");
   });
 });

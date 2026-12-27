@@ -7,6 +7,7 @@ import {
   type ContactResolver,
   describeActive,
   defineModule,
+  findModule,
   type InstalledModule,
   type ModuleAccount,
   type ModuleAdapters,
@@ -14,11 +15,13 @@ import {
   type ModuleFamily,
   moduleFolder,
   MODULES_FOLDER,
+  type SingleFamily,
   type StoreConfig,
   withSettings,
   z,
 } from "@modulerjs/config";
 import { ManualSupplierAdapter } from "../../adapters/manual-supplier";
+import { NO_ADAPTERS } from "../../adapters/no-module";
 import { decrypt, encrypt } from "../../lib/crypto";
 import { type OwnRates, ownRatesSchema, toRateTable } from "../../modules/supply/domain/own-rates";
 import type { ModuleRow, StoreState } from "../../modules/settings/service";
@@ -250,14 +253,15 @@ export class ModuleRegistry {
    *
    * @param family The family.
    * @param context The state of the store.
-   * @returns The adapter, or null when no module of the family is turned on.
+   * @returns The adapter; one that does nothing when no module of the family is turned on.
    */
-  buildActive<Family extends ModuleFamily>(
+  buildActive<Family extends SingleFamily>(
     family: Family,
     context: { state: StoreState; config: StoreConfig },
-  ): ModuleAdapters[Family] | null {
-    const active = context.config.modules.find((module) => module.family === family);
-    return active ? this.build(family, active.name, context) : null;
+  ): ModuleAdapters[Family] {
+    const active = findModule(context.config, family);
+    const adapter = active && this.build(family, active.name, context);
+    return adapter ?? (NO_ADAPTERS[family] as ModuleAdapters[Family]);
   }
 
   /** @param row A row. @returns The account it holds. */

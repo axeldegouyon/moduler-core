@@ -1,8 +1,9 @@
 import { Button, Drawer, Input, Text } from "@medusajs/ui";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { api, useAction, useApi } from "../ui/api";
 import { useText } from "../ui/text";
 import { Pager, Ready } from "../ui/components";
+import { FileButton, toBase64 } from "../ui/files";
 
 /** A picture of the library. */
 export interface MediaItem {
@@ -23,22 +24,10 @@ export interface MediaPage {
 
 const PAGE = 24;
 
-/** @param file A file. @returns Its content in base64. */
-async function toBase64(file: File): Promise<string> {
-  const reader = new FileReader();
-  await new Promise((resolve, reject) => {
-    reader.onload = resolve;
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-  return (reader.result as string).split(",")[1] ?? "";
-}
-
 /** A button that adds pictures to the library, one after the other. */
 export function UploadButton({ onDone }: { onDone: () => void }) {
   const { t } = useText();
   const { isRunning, run } = useAction(onDone);
-  const id = useId();
   const upload = async (files: File[]) => {
     for (const file of files) {
       await api("media", {
@@ -48,32 +37,13 @@ export function UploadButton({ onDone }: { onDone: () => void }) {
     }
   };
   return (
-    <>
-      <input
-        id={id}
-        type="file"
-        multiple
-        accept="image/jpeg,image/png,image/webp"
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden
-        onChange={({ target }) => {
-          const files = [...(target.files ?? [])];
-          // The same file can then be chosen again, after an error for example.
-          target.value = "";
-          if (files.length > 0) void run(() => upload(files), t("media.added"));
-        }}
-      />
-      <Button
-        size="small"
-        variant="secondary"
-        type="button"
-        isLoading={isRunning}
-        onClick={() => document.getElementById(id)?.click()}
-      >
-        {t("media.add")}
-      </Button>
-    </>
+    <FileButton
+      button={t("media.add")}
+      accept="image/jpeg,image/png,image/webp"
+      isMultiple
+      isRunning={isRunning}
+      onFiles={(files) => run(() => upload(files), t("media.added"))}
+    />
   );
 }
 

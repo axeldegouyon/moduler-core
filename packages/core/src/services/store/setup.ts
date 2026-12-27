@@ -28,7 +28,7 @@ export interface StoreAnswers extends Pick<FirstState, "setup"> {
 
 /**
  * Prepare the store: write the settings and the drafts of the pages that the database does not
- * have yet, choose its first supplier, then give Medusa what the operators decided: regions, taxes, languages,
+ * have yet, run the scripts of its themes and modules, choose its first supplier, then give Medusa what the operators decided: regions, taxes, languages,
  * shipping options and the storefront's key.
  * It runs at every deployment, changes nothing when nothing changed, and never
  * touches a product.
@@ -46,9 +46,10 @@ export async function setupStore(
   answers: StoreAnswers = {},
 ): Promise<StoreTargets> {
   const settings = container.resolve<SettingsModuleService>(SETTINGS_MODULE);
-  const { modules: desk } = await getRuntime(container);
+  const { modules: desk, packageScripts } = await getRuntime(container);
   const modules = answers.modules?.map((module) => desk.firstRow(module));
   await settings.open({ setup: answers.setup, modules });
+  await packageScripts.install();
   const { base } = await getRuntime(container);
   const { refused } = await settings.fill(base, answers.settings);
   const runtime = await getRuntime(container);

@@ -121,6 +121,7 @@ export const es: AdminTexts = {
   "code.INCOMPLETE": "Incompleto",
   "code.PACKAGE_USED": "En uso",
   "code.PACKAGE_INSTALLED": "Instalado",
+  "code.PACKAGE_ARCHIVE": "De un archivo",
   "code.PACKAGE_OWN": "De esta tienda",
   "code.live": "Real",
   "code.sandbox": "Prueba",
@@ -954,6 +955,11 @@ export const es: AdminTexts = {
   "modules.sandbox": "Para el desarrollo: no ocurre nada real.",
   "modules.supplier": "Su cuenta está en la página «Envíos y proveedores».",
   "modules.one": "Uno a la vez: activar uno desactiva el otro.",
+  "modules.none": "Ninguno",
+  "modules.noneText":
+    "La tienda funciona sin este tipo de servicio. Lo que lo necesitaría no hace nada.",
+  "modules.useNone": "No usar ninguno",
+  "modules.useNoneTitle": "¿No usar ningún módulo de este tipo?",
   "modules.webhooks": "Direcciones que debe dar al servicio",
   "modules.webhook.payments": "Pagos",
   "modules.webhook.payouts": "Pagos a afiliados",
@@ -964,7 +970,7 @@ export const es: AdminTexts = {
   "packages.intro":
     "Un cambio se construye mientras la tienda funciona, después de una copia de sus datos, y solo la sustituye si arranca bien. La tienda puede no responder durante unos segundos.",
   "packages.away":
-    "Para instalar, actualizar y quitar desde aquí, inicie el instalador en el servidor: consulte la guía de operaciones. Sin él, use allí «npm run add», «npm run update» y «npm run remove», con los nombres de los módulos.",
+    "Para instalar, actualizar y quitar desde aquí, inicie el instalador en el servidor: consulte la guía de operaciones. Sin él, use allí «./moduler add», «./moduler update» y «./moduler remove», con los nombres de los módulos.",
   "packages.empty": "No hay nada instalado.",
   "packages.version": "Versión",
   "packages.next": "{version}, después de una actualización de la tienda",
@@ -974,13 +980,19 @@ export const es: AdminTexts = {
   "packages.remove": "Quitar",
   "packages.removeTitle": "¿Quitar {name}?",
   "packages.removeText":
-    "Sus ajustes se conservan para el día en que lo instale de nuevo. Hasta entonces, la tienda ya no puede reembolsar los pagos ni seguir los pedidos que se hicieron con él.",
+    "Sus datos se conservan para el día en que lo instale de nuevo. Hasta entonces, la tienda ya no puede reembolsar los pagos ni seguir los pedidos que se hicieron con él.",
+  "packages.withData": "Eliminar sus datos",
+  "packages.withDataHint":
+    "Para un módulo: su cuenta, sus claves y sus variables en el servidor. Para un tema: los textos y las imágenes de la tienda que solo este tema muestra. Los pedidos y los clientes se conservan. No se puede deshacer, salvo desde una copia de seguridad.",
   "packages.check": "Comprobar ahora",
   "packages.checked": "Última comprobación: {date}",
   "packages.automatic": "Actualizaciones automáticas",
   "packages.automaticHint":
     "Cada noche, después de una copia de los datos. Si la versión nueva no arranca, vuelve la anterior y usted recibe una alerta. Una versión mayor espera su decisión.",
   "packages.addTitle": "Añadir un módulo o un tema",
+  "packages.archive": "Añadir desde un archivo",
+  "packages.archiveHint":
+    "Un archivo .zip hecho con «./moduler pack». Su código se ejecuta en su tienda y nadie lo ha comprobado: añada solo el archivo de alguien en quien confíe.",
   "packages.search": "Stripe, email, tema…",
   "packages.noResult": "Nada coincide con esta búsqueda.",
   "packages.nothingToAdd": "La tienda ya lo tiene todo.",

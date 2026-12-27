@@ -1,9 +1,7 @@
-import type { Context, InferTypeOf } from "@medusajs/framework/types";
+import type { Context } from "@medusajs/framework/types";
 import { InjectTransactionManager, MedusaContext, MedusaService } from "@medusajs/framework/utils";
 import { lockKey } from "../../lib/sql";
 import { ShopPicture, ShopText } from "./models";
-
-export type ShopTextRecord = InferTypeOf<typeof ShopText>;
 
 /** What an operator changes in the shop. Null gives back what the theme shows. */
 export interface ShopChanges {

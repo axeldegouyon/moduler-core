@@ -18,6 +18,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./browser": "./src/browser.ts",
+    "./install": "./src/install.ts",
+    "./remove": "./src/remove.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {

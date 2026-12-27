@@ -13,7 +13,7 @@ type FileAddress = FileCustomer["addresses"][number];
 interface Dependencies {
   container: MedusaContainer;
   eventStore: Pick<EventsModuleService, "listPrivacyRequests">;
-  marketing: Pick<MarketingGateway, "identify"> | null;
+  marketing: Pick<MarketingGateway, "identify">;
   signingSecret: string;
   /** The language of the customers whose file names none. */
   defaultLocale: string;
@@ -103,7 +103,7 @@ export class CustomersImport {
         }),
       },
     });
-    if (!marketing || !this.deps.marketing) return true;
+    if (!marketing) return true;
     try {
       await this.deps.marketing.identify({
         email,

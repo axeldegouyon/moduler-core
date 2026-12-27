@@ -106,6 +106,12 @@ export default defineMiddlewares({
       // A CSV of up to two million characters.
       bodyParser: { sizeLimit: "8mb" },
     },
+    // An archive of up to 10 MB, in base64.
+    {
+      matcher: "/admin/moduler/packages/archive",
+      method: ["POST"],
+      bodyParser: { sizeLimit: "14mb" },
+    },
     // A picture of up to 20 MB, in base64.
     { matcher: "/admin/moduler/media", method: ["POST"], bodyParser: { sizeLimit: "28mb" } },
     ...["cards", "one-click", "subscriptions"].map((area) => ({

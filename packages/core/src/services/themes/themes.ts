@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { type ThemeContent, themeContentProblems } from "@modulerjs/config";
+import { type PackageScript, type ThemeContent, themeContentProblems } from "@modulerjs/config";
 import type { EmailLayout } from "@modulerjs/config/email";
 import { listThemes, themeFolder } from "@modulerjs/config/theme";
 import { plainLayout } from "../emails/plain-layout";
@@ -15,6 +15,9 @@ export interface StoreTheme {
   emailLayout: EmailLayout;
   /** The texts and the pictures that the shop shows until the store has its own. */
   content: ThemeContent;
+  /** Prepares the database for it, and deletes its data. */
+  install?: PackageScript;
+  remove?: PackageScript;
 }
 
 /** For a backend without a storefront: the emails are plain, and the shop has no text. */
@@ -34,8 +37,8 @@ const NO_THEME: StoreTheme = {
 };
 
 /**
- * Read the themes of a store: the files `package.json`, `email/index.ts` and `content/index.ts` of
- * each one.
+ * Read the themes of a store: the files `package.json`, `email/index.ts`, `content/index.ts`,
+ * `install.ts` and `remove.ts` of each one.
  *
  * @param root The root of the store.
  * @returns The themes, by name.
@@ -72,11 +75,18 @@ function loadTheme(root: string, name: string): StoreTheme {
   }
   const problems = themeContentProblems(content);
   if (problems.length > 0) throw new Error(`The theme "${name}": ${problems.join("; ")}`);
+  const [install, remove] = ["install.ts", "remove.ts"].map((file) => {
+    const script = defaultOf(join(folder, file));
+    if (typeof script === "function") return script as PackageScript;
+    throw new Error(
+      `The theme "${name}" needs ${file}, with the result of defineScript by default`,
+    );
+  });
   const { version, title } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as Pick<
     StoreTheme,
     "title" | "version"
   >;
-  return { emailLayout: emailLayout as EmailLayout, content, version, title };
+  return { emailLayout: emailLayout as EmailLayout, content, version, title, install, remove };
 }
 
 /** @param file A file. @returns What it exports by default; nothing when it does not exist. */

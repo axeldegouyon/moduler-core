@@ -61,12 +61,20 @@ medusaIntegrationTestRunner({
       expect((await api.get(PATH, config)).data).toMatchObject({ isWaiting: true });
       expect((await ask({ action: "check" })).status).toBe(409);
       rmSync(join(folder, "requests", requests()[0]!));
+      const content = Buffer.from("PK\u0003\u0004 sample").toString("base64");
+      const sent = await api.post(`${PATH}/archive`, { name: "a.zip", content }, config);
+      expect([sent.status, requests()]).toEqual([
+        202,
+        expect.arrayContaining([expect.stringMatching(/\.zip$/), expect.stringMatching(/\.json$/)]),
+      ]);
+      for (const file of requests()) rmSync(join(folder, "requests", file));
       expect((await ask({ action: "automatic", isOn: true })).status).toBe(202);
       const log = async () =>
         JSON.stringify((await api.get("/admin/moduler/logs/audit", config)).data);
       // The log is written once the answer is sent.
       while (!(await log()).includes("automatic updates: on")) await sleep(50);
       expect(await log()).toContain(`install ${SMTP}`);
+      expect(await log()).toContain("install the archive a.zip (sha256 ");
     });
 
     it("is for owners who signed in", async () => {
@@ -75,11 +83,14 @@ medusaIntegrationTestRunner({
       expect((await api.get(PATH, manager)).status).toBe(403);
       const body = { action: "install", names: [SMTP] };
       expect((await api.post(PATH, body, manager)).status).toBe(403);
+      const archive = { name: "a.zip", content: Buffer.from("PK\u0003\u0004").toString("base64") };
+      expect((await api.post(`${PATH}/archive`, archive, manager)).status).toBe(403);
       const { token } = await getContainer()
         .resolve(Modules.API_KEY)
         .createApiKeys({ title: "A program", type: "secret", created_by: "test" });
       const program = { auth: { username: token, password: "" }, validateStatus: () => true };
       expect((await api.post(PATH, body, program)).status).toBe(403);
+      expect((await api.post(`${PATH}/archive`, archive, program)).status).toBe(403);
       expect(requests()).toEqual([]);
     });
   },

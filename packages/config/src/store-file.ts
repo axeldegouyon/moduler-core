@@ -74,7 +74,7 @@ export const customerSchema = z.strictObject({
   addresses: z.array(addressSchema).default([]),
 });
 
-/** What `npm run export` writes and `npm run import` reads: products, pages and customers. */
+/** What an export writes and an import reads: products, pages and customers. */
 export const storeFileSchema = catalogSchema
   .extend({
     pictures: z.array(pictureSchema).default([]),
@@ -113,6 +113,32 @@ export const storeFileSchema = catalogSchema
       (index) => ["pages", addresses[index]!.index, "texts", addresses[index]!.locale, "path"],
     );
   });
+
+/** The lists of a file that go with each kind of content. */
+const LISTS = {
+  product: ["attributes", "words", "categories", "products"],
+  page: ["pictures", "pages"],
+  customer: ["customers"],
+} as const satisfies Record<string, readonly (keyof StoreFile)[]>;
+
+/** What can be imported or exported alone. */
+export type StoreFileKind = keyof typeof LISTS;
+export const STORE_FILE_KINDS = Object.keys(LISTS) as readonly StoreFileKind[];
+
+/**
+ * Leave out of a file what is of another kind. Nothing is checked.
+ *
+ * @param content The content of a file.
+ * @param kind What to keep.
+ * @returns The same content, without the lists of the other kinds.
+ */
+export function onlyKind<Content extends object>(content: Content, kind: StoreFileKind): Content {
+  const others = STORE_FILE_KINDS.filter((other) => other !== kind);
+  const names = new Set<string>(others.flatMap((other) => LISTS[other]));
+  return Object.fromEntries(
+    Object.entries(content).filter(([name]) => !names.has(name)),
+  ) as Content;
+}
 
 export type StoreFile = z.output<typeof storeFileSchema>;
 export type StoreFileInput = z.input<typeof storeFileSchema>;

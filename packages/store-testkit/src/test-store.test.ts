@@ -23,7 +23,7 @@ describe("a store for the tests", () => {
     const env = { DATABASE_URL: "postgres://nobody@127.0.0.1:1/shop" };
     const store = new TestStore({ root, ...options, env });
     await expect(store.open()).rejects.toThrow(
-      "npm run add theme-linen module-analytics-sandbox module-supplier-sandbox",
+      "./moduler add theme-linen module-analytics-sandbox module-supplier-sandbox",
     );
     await store.remove();
   });

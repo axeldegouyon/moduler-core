@@ -21,12 +21,12 @@ const PAGE = 200;
 export class MarketingProfiles {
   /**
    * @param container Medusa's container.
-   * @param marketing The marketing tool, or null when the store has none.
+   * @param marketing The marketing tool.
    * @param events The outbox.
    */
   constructor(
     private readonly container: MedusaContainer,
-    private readonly marketing: MarketingGateway | null,
+    private readonly marketing: MarketingGateway,
     private readonly events: Pick<EventPublisher, "publish">,
   ) {}
 
@@ -60,7 +60,7 @@ export class MarketingProfiles {
         input: { customersData: [{ email, metadata }] },
       });
     }
-    await this.marketing?.identify({
+    await this.marketing.identify({
       email,
       locale: contact.locale,
       ...(contact.optIn && { optIn: true }),
@@ -80,7 +80,7 @@ export class MarketingProfiles {
    */
   async setOptIn(email: string, optIn: boolean): Promise<void> {
     await this.store([email.trim().toLowerCase()], optIn);
-    await this.marketing?.setSubscription(email, optIn);
+    await this.marketing.setSubscription(email, optIn);
   }
 
   /**
@@ -89,7 +89,6 @@ export class MarketingProfiles {
    * @returns How many contacts opted out.
    */
   async syncOptOuts(): Promise<number> {
-    if (!this.marketing) return 0;
     const customers = this.container.resolve(Modules.CUSTOMER);
     let optedOut = 0;
     let cursor = "";

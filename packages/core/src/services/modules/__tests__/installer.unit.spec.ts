@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Installer, installerRequestSchema } from "../installer";
+import { Installer, installerRequestSchema, MAX_ARCHIVE_BYTES } from "../installer";
 
 const NOW = new Date("2026-12-27T10:00:00.000Z");
 let folder: string;
@@ -18,6 +18,7 @@ const PACKAGES = [
   one("last", "1.0.0", "1.0.0", "installed"),
   one("used", "1.0.0", "1.0.0", "installed"),
   one("own", "1.0.0", null, "own"),
+  one("file", "1.0.0", null, "archive"),
 ];
 const say = (state: object) =>
   writeFileSync(
@@ -79,6 +80,7 @@ describe("the installer of the server", () => {
     ["update", "new"],
     ["update", "last"],
     ["update", "own"],
+    ["update", "file"],
     ["remove", "new"],
     ["remove", "own"],
     ["remove", "used"],
@@ -89,6 +91,31 @@ describe("the installer of the server", () => {
     expect(requests()).toEqual([]);
     await installer().ask({ action, names: [right] });
     expect(requests()).toHaveLength(1);
+  });
+
+  it("removes what came from an archive, with its data when the owner wants it", async () => {
+    say({});
+    await installer().ask({ action: "remove", names: ["file"], withData: true });
+    expect(JSON.parse(readFileSync(join(folder, "requests", requests()[0]!), "utf8"))).toEqual({
+      ...{ id: expect.any(String), action: "remove", names: ["file"], withData: true },
+    });
+  });
+
+  it("gets an archive before the request that names it", async () => {
+    say({});
+    const zip = Buffer.concat([Buffer.from("PK\u0003\u0004"), Buffer.alloc(8)]);
+    await expect(installer().askArchive(Buffer.from("text"))).rejects.toThrow(".zip");
+    const large = Buffer.concat([zip, Buffer.alloc(MAX_ARCHIVE_BYTES)]);
+    await expect(installer().askArchive(large)).rejects.toThrow("10 MB");
+    expect(requests()).toEqual([]);
+    await installer().askArchive(zip);
+    const name = requests().find((file) => file.endsWith(".json"))!;
+    const request = JSON.parse(readFileSync(join(folder, "requests", name), "utf8"));
+    expect(request).toEqual({ id: expect.any(String), action: "archive" });
+    expect(readFileSync(join(folder, "requests", `${request.id}.zip`))).toEqual(zip);
+    await expect(installer().askArchive(zip)).rejects.toThrow("busy");
+    say({ seenAt: "2026-12-27T09:58:00.000Z" });
+    await expect(installer().askArchive(zip)).rejects.toThrow("not run");
   });
 
   it("is told to look for new versions, and whether to install them at night", async () => {

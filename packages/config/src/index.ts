@@ -6,6 +6,7 @@ export * from "./environment.js";
 export { describeFields, type FieldType, type SchemaField } from "./schema.js";
 export * from "./emails.js";
 export * from "./modules.js";
+export * from "./scripts.js";
 export * from "./payments.js";
 export * from "./ports.js";
 export * from "./page-labels.js";

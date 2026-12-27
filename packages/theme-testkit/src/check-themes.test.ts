@@ -25,6 +25,8 @@ describe("the command", () => {
     expect(status).toBe(1);
     for (const rule of [
       "the theme hasty > says its name, its version",
+      "the theme hasty > has the script install.ts",
+      "the theme hasty > has the script remove.ts",
       "the theme hasty > gives a value to every variable",
       "the theme hasty > leads to the categories, the pages of the footer",
       "the theme hasty > has its texts in every language",

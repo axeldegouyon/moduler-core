@@ -90,13 +90,26 @@ describe("ModuleRegistry", () => {
   it("builds the module in use with its account", () => {
     const state = stateWith(row());
     const { config } = registry.config(state);
-    expect(registry.buildActive("email", { state, config })).not.toBeNull();
+    registry.buildActive("email", { state, config });
     expect(built.at(-1)).toMatchObject({
       settings: { host: "mail.example.com", port: 587 },
       secrets: { password: "never shown" },
       signingSecret: "a signing key",
     });
-    expect(registry.buildActive("marketing", { state, config })).toBeNull();
+  });
+
+  it("does nothing, and fails at nothing, in a family that has no module turned on", async () => {
+    const count = built.length;
+    for (const state of [stateWith(), stateWith(row({ is_active: false }))]) {
+      const context = { state, config: registry.config(state).config };
+      await registry.buildActive("email", context).send({} as never);
+      await registry.buildActive("cdn", context).purge("all");
+      const marketing = registry.buildActive("marketing", context);
+      await marketing.identify({ email: "a@example.com", locale: "en" });
+      expect(await marketing.listOptOuts(["a@example.com"])).toEqual([]);
+      expect(await marketing.listUnengaged(["a@example.com"], new Date())).toEqual([]);
+    }
+    expect(built).toHaveLength(count);
   });
 
   it("still builds a payment that was turned off, for its refunds", () => {

@@ -17,4 +17,12 @@ const linen = {
   },
 };
 
-module.exports = { linen };
+/** Another theme, with a text and a picture that only it has. */
+const slate = {
+  emailLayout: plainLayout,
+  content: { texts: { en: { ...texts, "slate.note": "Slate" } }, pictures: ["slate.cover"] },
+  install: ({ data }) => data.add(),
+  remove: ({ data }) => data.remove(),
+};
+
+module.exports = { linen, slate };

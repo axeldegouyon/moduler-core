@@ -188,6 +188,11 @@ describe.each(inject("themes"))("the theme $name", ({ name, folder }) => {
     expect(about.peerDependencies?.["@modulerjs/storefront"]).toBeTruthy();
   });
 
+  it.each(["install.ts", "remove.ts"])("has the script %s for the database", async (file) => {
+    const script = (await import(/* @vite-ignore */ join(folder, file))) as { default: unknown };
+    expect(script.default).toBeTypeOf("function");
+  });
+
   it("gives a value to every variable that the storefront package draws with", () => {
     const styles = stylesOf(join(folder, "theme.css"));
     const missing = THEME_TOKENS.filter((token) => !styles.includes(`${token}:`));
