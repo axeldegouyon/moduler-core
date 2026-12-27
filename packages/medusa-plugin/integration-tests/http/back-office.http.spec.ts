@@ -12,8 +12,6 @@ import {
   TEST_ENV,
 } from "./helpers";
 
-jest.setTimeout(45_000);
-
 const CREATOR = "creator@example.com";
 
 medusaIntegrationTestRunner({
@@ -22,13 +20,13 @@ medusaIntegrationTestRunner({
   env: TEST_ENV,
   testSuite: ({ api, getContainer }) => {
     let shopper: Shopper;
-    let runtime: ReturnType<typeof getRuntime>;
+    let runtime: Awaited<ReturnType<typeof getRuntime>>;
     let userId: string;
     let config: Awaited<ReturnType<typeof adminHeaders>>["config"];
     beforeEach(async () => {
       const { publishableKey } = await seedStore(getContainer(), catalog);
       shopper = new Shopper(api, publishableKey);
-      runtime = getRuntime(getContainer());
+      runtime = await getRuntime(getContainer());
       ({ userId, config } = await adminHeaders(getContainer()));
     });
     afterEach(() => jest.restoreAllMocks());
@@ -42,7 +40,10 @@ medusaIntegrationTestRunner({
       const pages = [
         "supplier-orders?queue=true",
         "supplier",
+        "suppliers",
+        "settings",
         `products/${product}`,
+        `products/${product}/subscription`,
         "reviews",
         "affiliates",
         "commissions",
@@ -62,6 +63,32 @@ medusaIntegrationTestRunner({
         const anonymous = await api.get(`/admin/moduler/${page}`, { validateStatus: () => true });
         expect([page, anonymous.status]).toEqual([page, 401]);
       }
+    });
+
+    it("chooses the subscription intervals of a product, and keeps the rest of it", async () => {
+      const fields = "fields=id,metadata";
+      const read = async () =>
+        (await shopper.get(`/store/products?handle=sample-mug&${fields}`)).data.products[0];
+      const { id, metadata } = await read();
+      const path = `products/${id}/subscription`;
+      expect((await get(path)).data).toEqual({
+        intervals_days: [30, 60],
+        notice_days: 3,
+        is_enabled: true,
+      });
+      expect((await post(path, { intervals_days: [45, 14, 45] })).status).toBe(204);
+      expect((await get(path)).data.intervals_days).toEqual([14, 45]);
+      for (const intervals_days of [[0], [7.5], ["30"], [null], "30", [3]]) {
+        expect([intervals_days, (await post(path, { intervals_days })).status]).toEqual([
+          intervals_days,
+          400,
+        ]);
+      }
+      expect(
+        (await post("products/prod_unknown/subscription", { intervals_days: [] })).status,
+      ).toBe(404);
+      expect((await post(path, { intervals_days: [] })).status).toBe(204);
+      expect((await read()).metadata).toEqual({ ...metadata, subscription_intervals_days: [] });
     });
 
     it("places a queued order by hand, then enters its tracking", async () => {

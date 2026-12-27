@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { storeConfig } from "../testing/fixtures.js";
+import { liveConfig } from "../testing/fixtures.js";
 import type { Backend, BackendRequest } from "./backend.js";
 import { Catalog } from "./catalog.js";
 
@@ -21,7 +21,7 @@ const PRODUCT = {
   description: null,
   thumbnail: null,
   metadata: {
-    subscribable: true,
+    subscription_intervals_days: [60, 30],
     attributes: { colour: "oak", care: "dry" },
     attribute_translations: { fr: { colour: "chêne" } },
   },
@@ -39,7 +39,7 @@ function catalogOf(answers: Record<string, unknown>) {
       return answers[path];
     },
   } as Backend;
-  return { calls, catalog: new Catalog(backend, storeConfig()) };
+  return { calls, catalog: new Catalog(backend, liveConfig()) };
 }
 
 const REGIONS = {
@@ -74,7 +74,7 @@ describe("Catalog", () => {
       price: { amount: 20, compareAt: 25 },
       hasSeveralPrices: true,
       inStock: true,
-      subscribable: true,
+      subscriptionIntervals: [30, 60],
       image: "https://img.test/1.webp",
       options: [{ title: "Size", values: ["L", "S"] }],
       attributes: { colour: "chêne", care: "dry" },
@@ -97,7 +97,7 @@ describe("Catalog", () => {
         return { count: 101, product_categories: query.offset === 100 ? [last] : [] };
       },
     } as unknown as Backend;
-    const catalog = new Catalog(backend, storeConfig());
+    const catalog = new Catalog(backend, liveConfig());
     expect(await catalog.getCategory("last", "fr")).toMatchObject({ name: "Dernière" });
     expect(calls).toMatchObject([
       { offset: 0, locale: "fr" },

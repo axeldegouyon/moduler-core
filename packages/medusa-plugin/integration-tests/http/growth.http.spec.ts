@@ -3,8 +3,6 @@ import { randomUUID } from "node:crypto";
 import catalog from "../app/catalog.json";
 import { adminHeaders, APP, getRuntime, seedStore, Shopper, TEST_ENV } from "./helpers";
 
-jest.setTimeout(45_000);
-
 const HOUR = 3_600_000;
 const later = (hours: number) => new Date(Date.now() + hours * HOUR);
 
@@ -14,11 +12,11 @@ medusaIntegrationTestRunner({
   env: TEST_ENV,
   testSuite: ({ api, getContainer }) => {
     let shopper: Shopper;
-    let runtime: ReturnType<typeof getRuntime>;
+    let runtime: Awaited<ReturnType<typeof getRuntime>>;
     beforeEach(async () => {
       const { publishableKey } = await seedStore(getContainer(), catalog);
       shopper = new Shopper(api, publishableKey);
-      runtime = getRuntime(getContainer());
+      runtime = await getRuntime(getContainer());
     });
     const emitted = async (name: string) =>
       (await runtime.eventStore.listEventOutboxes({ name }, { order: { created_at: "ASC" } })).map(
@@ -81,7 +79,7 @@ medusaIntegrationTestRunner({
       await runtime.lifecycle.captureAndRoute(order.id);
       const [{ supplier_ref }] = await runtime.supply.listSupplierOrders({ order_id: order.id });
       sandbox().setStatus(supplier_ref!, "delivered");
-      await runtime.status.onSupplierUpdate(supplier_ref!);
+      await runtime.status.onSupplierUpdate((await runtime.suppliers.active()).id, supplier_ref!);
       await runtime.scheduler.afterDelivery(later(13 * 24));
       expect(await emitted("review.requested")).toHaveLength(0);
       await runtime.scheduler.afterDelivery(later(14 * 24 + 1));

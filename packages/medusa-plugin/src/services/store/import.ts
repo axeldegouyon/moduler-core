@@ -22,11 +22,16 @@ export async function importCatalog(
   catalog: unknown,
   folder: string = process.cwd(),
 ): Promise<ImportReport> {
-  const { config, storefrontCache } = getRuntime(container);
+  const { config, storefrontCache } = await getRuntime(container);
   const targets = await setupStore(container);
   const report = await new CatalogImport(
     container,
-    { ...targets, locales: config.locales, defaultLocale: config.defaultLocale },
+    {
+      ...targets,
+      locales: config.locales,
+      defaultLocale: config.defaultLocale,
+      noticeDays: config.subscriptions.noticeDays,
+    },
     new CatalogPictures(container, folder),
   ).run(catalog);
   // A script ends before the events of its changes are handled.

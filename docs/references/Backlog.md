@@ -48,24 +48,23 @@ As a store developer, I want Moduler as two versioned packages plus a starter st
 
 | | |
 |---|---|
-| Technical | Monorepo with `packages/medusa-plugin`, `packages/storefront-kit`, `packages/config` (config and event schemas, ports to suppliers, emails, marketing and events), `packages/integration-*` (US-46), `packages/supplier-testkit` (US-16); the starter is its own repository, `moduler-web-template`; Changesets for versions; Medusa plugin build (`.medusa/server`); store repos pin versions and use Renovate to propose upgrades. Deployment: one Docker Compose stack per store (Medusa, storefront, Postgres, Redis, and the tools the store chooses: Dittofeed lite, Umami, uptime checks, backups) behind Caddy with TLS; nightly off-server backup of the Postgres databases and uploaded files with a monthly restore test; uptime alerts. ClickHouse, which only holds Dittofeed's event history, is not backed up. |
+| Technical | Monorepo with `packages/medusa-plugin`, `packages/storefront-kit`, `packages/config` (config and event schemas, ports to suppliers, emails, marketing and events), `packages/integration-*` (US-46), `packages/supplier-testkit` (US-16); the starter is its own repository, `moduler-web-template`; Changesets for versions; Medusa plugin build (`.medusa/server`). Deployment: one Docker Compose stack per store (Medusa, storefront, Postgres, Redis, and the tools the store chooses: Dittofeed lite, Umami, uptime checks, backups) behind Caddy with TLS; nightly off-server backup of the Postgres databases and uploaded files with a monthly restore test; uptime alerts. ClickHouse, which only holds Dittofeed's event history, is not backed up. |
 | Security | No secrets in any repo; only `.env.example` committed; npm trusts one workflow and one approved environment, so there is no registry token to leak. |
 | Priority | Must |
 | Depends on | – |
 
 ### US-02 – Store configuration contract
 
-As a store developer, I want one typed config file per store, validated at boot, so that a wrong or missing setting fails fast instead of failing at checkout.
+As a store developer, I want each setting in one typed and validated place, so that a wrong or missing one is refused at once instead of failing at checkout.
 
 **Acceptance criteria**
 
-- Given a store config with a missing required value (store name, default region, Stripe key, supplier adapter), when the backend or storefront boots, then it stops with a message naming the missing key.
-- Given a `STORE_…` environment variable, then it wins over the same key of the config file, so that what differs between stores can change in `.env` or Docker without a new build.
-- Given config, then it holds store identity (name, domain, support email, legal entity), regions, currencies, locales, free-shipping threshold, enabled payment methods, supplier, email, marketing and analytics adapters, retention periods and feature flags (e.g. `reviews`, `affiliates`).
+- Given a config file or an environment with a missing or wrong value (default region, Stripe key), when the backend or storefront boots, then it stops with a message naming the key or the variable.
+- Given any setting, then it is in one place only: the config file for what goes with the code (languages, regions, limits), the environment for secrets, addresses and services, the database for what an operator decides (US-49).
 
 | | |
 |---|---|
-| Technical | Schema validated with Zod, which also gives the names of the variables; secrets read from environment, never from the config file; the plugin and kit read config, never hard-code store values. |
+| Technical | Schemas validated with Zod, which also give the names of the variables; secrets read from environment, never from the config file; the plugin and kit read config, never hard-code store values. |
 | Security | Config file contains no secrets; secret names only. |
 | Priority | Must |
 | Depends on | US-01 |
@@ -241,7 +240,7 @@ As a shopper, I want to pay by card, Apple Pay, Google Pay, PayPal or buy-now-pa
 - Given the checkout page on mobile, then accepted payment methods are visible above the fold.
 - Given a payment confirmed by either provider (webhook or capture response), then the payment is captured and the order completed exactly once; given a failed or cancelled payment, then the cart stays open.
 - Given a refund from the admin, then it goes back through the provider that took the payment (Stripe or PayPal), fully or partially.
-- Given a store that needs another provider (for example Mollie or Adyen), then it is added as a Medusa payment provider package and enabled per region in the store config, with no change to checkout, orders, refunds or events; the kit renders it through a payment-method renderer registered by that provider.
+- Given a store that needs another provider (for example Mollie or Adyen), then it is added as a Medusa payment provider package and enabled per region in `.env`, with no change to checkout, orders, refunds or events; the kit renders it through a payment-method renderer registered by that provider.
 
 Stripe (Medusa's official provider) and PayPal (Moduler's own provider package) both sit behind Medusa's payment provider interface. Any other provider is a package plus config.
 
@@ -275,17 +274,20 @@ One event schema, emitted once and fanned out by consent. The outbox makes deliv
 
 ### US-14 – Supplier port and adapter registry
 
-As the platform, I want the store's single supplier behind one `SupplierGateway` interface, with its adapter chosen in config, so that changing supplier is a new adapter, not a rewrite.
+As the platform, I want the store's single supplier behind one `SupplierGateway` interface, with its connector chosen in the admin, so that changing supplier is a new adapter, not a rewrite.
 
 **Acceptance criteria**
 
 - Given two adapters, when the same contract test suite runs on both, then both pass.
-- Given a store config with `adapter_key = manual`, when an order is routed, then the manual adapter is used without code change.
+- Given an active supplier with the connector `manual`, when an order is routed, then the manual adapter is used without code change.
+- Given a connector, then it lists the keys it needs; the admin shows those that are missing, never their values.
+- Given several suppliers, then one is active and gets the new orders; the orders already sent stay with theirs.
+- Given a supplier that lacks a key, a rate or a product of the active one, when an operator activates it, then nothing changes and the message says what is missing.
 - Given an adapter lacking a capability (cancel, returns, tracking), then `capabilities()` says so and the workflow falls back to the manual queue.
 - Given any adapter, then it translates its own order statuses into Moduler's fulfilment stages (RECEIVED, PREPARING, SHIPPED, DELIVERED, CANCELLED) or a HOLD, through a status map shipped with the adapter; Moduler never reads a supplier status string.
 - Given any adapter, then it returns its shipping methods and rate table in Moduler's format (method code, countries, weight bands in grams, cost, currency, handling and transit days).
 
-Each store has one supplier in v1. Only suppliers with an order API (official or integrated by us) are supported; each is one adapter package implementing this port, with order calls, a rate table and a status map. The manual queue (US-15) is only the fallback.
+Each store has one active supplier in v1. Only suppliers with an order API (official or integrated by us) are supported; each is one adapter package implementing this port, with order calls, a rate table and a status map. The manual queue (US-15) is only the fallback.
 
 | | |
 |---|---|
@@ -468,7 +470,7 @@ As the marketing system, I want customer profiles and commerce events, so that j
 - Given an email captured (checkout, newsletter form, account), then `identify` creates or updates the profile with locale, marketing opt-in and store id.
 - Given events from the outbox, then each reaches the marketing tool once, keyed by `event_id`.
 - Given an unsubscribe in the marketing tool or an opt-out on the store, then both sides agree within 1 hour.
-- Given a store that uses another marketing tool, then it installs an adapter and names it in its config, without a change in Moduler.
+- Given a store that uses another marketing tool, then it installs an adapter and names it in `.env`, without a change in Moduler.
 
 Dittofeed is the first integration. It is self-hosted (lite stack: Postgres + ClickHouse) in each store's own stack; an instance is never shared between stores.
 
@@ -527,7 +529,7 @@ As an operator, I want traffic, sources and funnel steps for every visitor, so t
 
 - Given any page, then a pageview with UTM source is recorded, with no cookie or local storage.
 - Given `add_to_cart`, `checkout_start` and `purchase`, then each appears in Umami with at most 2 properties.
-- Given a store that uses another analytics tool, then it installs a tracker and names it in its config; the tool loads only with the consent it declares.
+- Given a store that uses another analytics tool, then it installs a tracker and names it in `.env`; the tool loads only with the consent it declares.
 
 Umami covers web analytics: cookieless measurement plus funnels, journeys, revenue, attribution and consent-gated replays in one tool. It is self-hosted next to each store's stack and runs in the browser, beside the server-side event pipeline (US-13).
 
@@ -569,7 +571,7 @@ As a customer, I want to export or erase my data, so that I stay in control.
 
 | | |
 |---|---|
-| Technical | `PrivacyService`, `DataRetention`, `OrderRetention`; periods in `retention` of the store config; an erasure covers Medusa's customers, open carts, saved cards and sent emails, the marketing tool, the outbox and reviews. Umami holds nothing that identifies a person, so there is nothing to erase there. The confirmation page gives the export at once. |
+| Technical | `PrivacyService`, `DataRetention`, `OrderRetention`; periods in the `retention` settings; an erasure covers Medusa's customers, open carts, saved cards and sent emails, the marketing tool, the outbox and reviews. Umami holds nothing that identifies a person, so there is nothing to erase there. The confirmation page gives the export at once. |
 | Security | Identity verified before any export or erasure; actions logged without PII. |
 | Priority | Must |
 | Depends on | US-13, US-24 |
@@ -654,7 +656,7 @@ As an operator, I want one admin where I manage orders, products, customers, rev
   - review moderation (US-28);
   - affiliates, creator codes, commission report and payouts marked paid (US-22, US-34);
   - automated affiliate payout runs (US-43);
-  - subscriptions and their renewals (US-44);
+  - subscriptions and their renewals, and the intervals of each product on its page (US-44);
   - issued single-use coupons (US-21);
   - withdrawal statements on the order detail page (US-32);
   - unit economics and daily P&L (US-39);
@@ -839,7 +841,7 @@ As an affiliate, I want my approved commissions paid automatically to my PayPal 
 
 - Given an affiliate signed in to the portal, then they see their codes, link, commissions by status and payout history, and choose one payout method: PayPal (PayPal email) or Stripe (Stripe-hosted onboarding of a connected account).
 - Given the store's payout schedule (default monthly) and minimum amount, when a payout run starts, then each affiliate's APPROVED commissions (US-34) are grouped into one payout per currency; amounts below the minimum roll over to the next run.
-- Given a payout run, then the operator approves it in the admin before any money leaves; a store may switch to fully automatic runs in config.
+- Given a payout run, then the operator approves it in the admin before any money leaves; a store may switch to fully automatic runs in its settings.
 - Given an approved run, then each payout is sent through the affiliate's chosen provider with an idempotency key, so a retry never pays twice.
 - Given the provider confirms a payout, then its commissions become PAID with the date and provider reference; given a payout that fails, is returned or stays unclaimed, then its commissions go back to APPROVED and the operator is alerted with the reason.
 - Given an affiliate without a completed payout method, then nothing is sent, the balance is kept and the affiliate is asked by email to complete it.
@@ -861,7 +863,7 @@ As a returning customer, I want to subscribe to a product and have it ordered an
 
 **Acceptance criteria**
 
-- Given a product the store marks as subscribable, then the product page offers a one-time purchase or a subscription, with the store's intervals (e.g. every 30, 60 or 90 days) and optional subscriber discount; the subscription is never pre-selected.
+- Given a product with subscription intervals, chosen in days for this product in the admin or the catalog file (e.g. 14, 30 or 45), then the product page offers a one-time purchase or a subscription at one of them, with an optional subscriber discount; the subscription is never pre-selected. A product without intervals has no subscription.
 - Given a customer who subscribes, then they are signed in to an account, see the price, interval, next charge date and how to cancel, and give explicit agreement to future automatic charges; the first order is paid at checkout and the card is saved at Stripe for later charges.
 - Given a renewal date, then the saved card is charged without any customer action and one normal order is created, following the same routing, events, status page and emails as any other order.
 - Given a renewal job that runs twice or is retried, then there is exactly one charge and one order per subscription and renewal date.
@@ -869,14 +871,15 @@ As a returning customer, I want to subscribe to a product and have it ordered an
 - Given a failed charge, then it is retried on the store's schedule (default 3 attempts over 7 days) and the customer is emailed a link to update the card; if the bank asks for authentication, the link opens the 3-D Secure confirmation. After the last failure the subscription is paused, with no order created.
 - Given an item out of stock at renewal, then nothing is charged, the renewal is postponed and the customer and operator are told.
 - Given the account page, then the customer can change the interval, quantity, address or card, skip a renewal, pause, or cancel online in a few clicks; a cancellation stops all future charges and is confirmed by email.
+- Given an interval that the store removes from a product, or a product no longer sold by subscription, then each customer who has it receives one more delivery and the subscription ends by itself. The notice says that this delivery is the last one, and nothing is charged after it, even if the store offers the interval again. A customer who chooses an interval still offered keeps the subscription.
 - Given a change in price or shipping cost, then the customer is told before the next renewal and can cancel first; the new amount is never charged without that notice.
 
 Moduler owns the schedule and creates a Medusa order at each renewal, charging the saved card through Stripe as a merchant-initiated payment with its own mandate, separate from the one-click consent (US-40). Each renewal goes through stock, shipping and supplier routing like any other order. Subscriptions are paid by card through Stripe only.
 
 | | |
 |---|---|
-| Technical | `subscription` and `subscription_renewal` tables; `Subscriptions` and `SubscriptionRenewals` services, run by a job every 30 minutes; Stripe off-session payments on the card saved with `setup_future_usage`: money is held, then captured with the order; one renewal per subscription and date; shipping priced from local rates (US-18); events `subscription.created`, `subscription.renewed`, `subscription.payment_failed`, `subscription.paused` and `subscription.cancelled` added to the schema (US-13). |
-| Security | Card data stays at Stripe; the mandate (text, version, date) is stored as proof; endpoints check the subscription belongs to the signed-in customer; email links never change or cancel without a valid signed token or sign-in; renewal notice and online cancellation rules for each market to confirm with counsel. |
+| Technical | `subscriptions` module with the `subscription` and `subscription_renewal` tables; intervals of a product in its Medusa metadata (`subscription_intervals_days`); `Subscriptions` and `SubscriptionRenewals` services, run by a job every 30 minutes; Stripe off-session payments on the card saved with `setup_future_usage`: money is held, then captured with the order; one renewal per subscription and date; shipping priced from local rates (US-18); events `subscription.created`, `subscription.renewed`, `subscription.payment_failed`, `subscription.paused` and `subscription.cancelled` added to the schema (US-13). |
+| Security | Card data stays at Stripe; the mandate (text, version, date) is stored as proof; endpoints check the subscription belongs to the signed-in customer; email links never change or cancel without a valid signed token or sign-in; the intervals are checked on the server, and each one is longer than the notice before a charge; renewal notice and online cancellation rules for each market to confirm with counsel. |
 | Priority | Could |
 | Depends on | US-12, US-17, US-25, US-40 |
 
@@ -905,9 +908,9 @@ As a store developer, I want each outside service in its own package, so that my
 
 **Acceptance criteria**
 
-- Given an integration that the store lists, then its settings are part of the config, checked at start, and each one has a `STORE_…` variable.
-- Given an integration that the config does not name, then it is not started, its secrets are not required and its addresses stay blocked.
-- Given an integration that the config names and the store did not install, then the backend does not start and says which ones are installed.
+- Given an integration that the store lists, then each of its settings is a `STORE_…` variable, checked at start.
+- Given an integration that `.env` does not name, then it is not started, its secrets are not required and its addresses stay blocked.
+- Given an integration that `.env` names and the store did not install, then the backend does not start and says which ones are installed.
 - Given several analytics tools, then they run together, and each one gets the same event id.
 - Given Google Ads, then its tag loads only after marketing consent, states that consent to Google, and counts each purchase once with its value.
 - Given a service of the store's own, then its developer adds it with files of the store only.
@@ -915,7 +918,7 @@ As a store developer, I want each outside service in its own package, so that my
 | | |
 |---|---|
 | Technical | `defineIntegration` in `@modulerjs/config`; one package per service with the entries `.`, `./server` and `./browser`. First ones: SMTP and Dittofeed (email), Dittofeed (marketing), Umami, Meta and Google Ads (analytics), PayPal (payment). |
-| Security | Secrets are named in the config and read by the backend only; `forBrowser` lists what the browser sees; the security policy allows only the addresses of the integrations in use; consent is enforced by Moduler. |
+| Security | Secrets are named by the integration and read by the backend only; `forBrowser` lists what the browser sees; the security policy allows only the addresses of the integrations in use; consent is enforced by Moduler. |
 | Priority | Must |
 | Depends on | US-01, US-10, US-12, US-13, US-25 |
 
@@ -925,10 +928,10 @@ As an operator, I want one command to open, change and update a store on my serv
 
 **Acceptance criteria**
 
-- Given a server with a `.env`, when the operator deploys, then the store starts with it; the database is kept, or created and filled from a backup or with a first operator.
+- Given a server with a `.env`, when the operator deploys, then the store starts with it; the database is kept, or created and filled from a backup, or with its first settings and operator.
 - Given a store, when the operator changes its configuration, then only `.env` changes and the data stays.
 - Given a new store, then the command asks for what it needs and starts it, with sample products if wanted.
-- Given a server that already has a store, when a new one is created, then nothing is deleted before a backup is made and the name of the old store is typed.
+- Given a server that already has a store, when a new one is created, then nothing is deleted before a backup is made and the address of the old store is typed.
 - Given environment variables instead of a person, then every choice can be made without a question, and a missing one stops the command before any change.
 - Given an update that fails, then the previous version runs again by itself.
 - Given a change on the main branch, then GitHub tests it, builds its images and updates the server, if the store wants it.
@@ -958,3 +961,25 @@ As an operator, I want the backend to remember the catalog, so that a large stor
 | Security | The list is an allow-list: a new kind of data in Medusa stays out of the cache. |
 | Priority | Could |
 | Depends on | US-01 |
+
+### US-49 – Settings in the admin
+
+As an operator, I want to change the settings of my store in its admin, so that I need neither a developer nor a new version.
+
+**Acceptance criteria**
+
+- Given a new store, then the database holds every setting: the answers of the deployment, and the defaults of Moduler for the rest.
+- Given an update that adds a setting, then the store gets it with its default, and the values it had stay.
+- Given a changed setting, then the storefront, its legal pages, the backend and the jobs use it without a restart.
+- Given a wrong value, then nothing is saved and the message names the setting.
+- Given a setting that was changed, then one click gives its default back.
+- Given a backend that stops for a moment, then the pages of the storefront still open.
+- Given subscriptions or one-click buy without Stripe, then their switch is locked and says why.
+- Given subscriptions turned off, then each subscriber gets one last delivery, announced by email. Given affiliates turned off, then no new commission is earned and those earned are paid.
+
+| | |
+|---|---|
+| Technical | Module `settings` with the table `store_setting`; schema, defaults and checks in `@modulerjs/config`; `SettingsDesk` for the admin, `LiveConfig` in the storefront kit; `runtime.ts` builds the services again after a change. |
+| Security | Settings hold no secret; the storefront gets the settings of a list; the logs name what was changed and by whom, not the values. |
+| Priority | Must |
+| Depends on | US-02, US-14 |

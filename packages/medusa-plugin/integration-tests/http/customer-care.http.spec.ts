@@ -4,8 +4,6 @@ import sharp from "sharp";
 import catalog from "../app/catalog.json";
 import { adminHeaders, APP, getRuntime, seedStore, Shopper, TEST_ENV } from "./helpers";
 
-jest.setTimeout(45_000);
-
 medusaIntegrationTestRunner({
   cwd: APP,
   medusaConfigFile: APP,
@@ -18,7 +16,7 @@ medusaIntegrationTestRunner({
     });
 
     const buyRouted = async (items = [{ sku: "MUG", quantity: 2 }], options?: object) => {
-      const { lifecycle, supply } = getRuntime(getContainer());
+      const { lifecycle, supply } = await getRuntime(getContainer());
       const order = await shopper.buy(items, options);
       await lifecycle.captureAndRoute(order.id);
       const [supplierOrder] = await supply.listSupplierOrders({ order_id: order.id });
@@ -43,7 +41,7 @@ medusaIntegrationTestRunner({
       const { data } = await shopper.get("/store/products?handle=sample-mug&fields=id");
       const url = `/store/moduler/products/${data.products[0].id}?locale=en`;
       expect((await shopper.get(url)).data).toMatchObject({ claims: [] });
-      const { productInfo } = getRuntime(getContainer());
+      const { productInfo } = await getRuntime(getContainer());
       const claims = await productInfo.listApprovedClaims({ claim_text: "Dishwasher safe" });
       await productInfo.approveClaim(claims[0].id, "user_1");
       const shown = (await shopper.get(url)).data;
@@ -53,7 +51,7 @@ medusaIntegrationTestRunner({
 
     it("publishes a moderated review whose photo lost its metadata", async () => {
       const { order } = await buyRouted([{ sku: "MUG", quantity: 1 }]);
-      const { reviews } = getRuntime(getContainer());
+      const { reviews } = await getRuntime(getContainer());
       const token = (await reviews.issueInvite(order.id, 30))!;
       const opened = await shopper.post("/store/moduler/reviews/lookup", { token });
       const photo = await sharp({
@@ -92,7 +90,7 @@ medusaIntegrationTestRunner({
         .resolve(Modules.FILE)
         .getAsBuffer(saved.photos[0].file_key);
       expect(stored.includes("private-metadata")).toBe(false);
-      await getRuntime(getContainer()).reviewDesk.remove([saved.id]);
+      await (await getRuntime(getContainer())).reviewDesk.remove([saved.id]);
     });
 
     it("applies one code per order, and says why a code is refused", async () => {
@@ -138,12 +136,9 @@ medusaIntegrationTestRunner({
       });
       expect(stacked.status).toBe(400);
 
-      const code = await getRuntime(container).coupons.issueSingleUse(
-        "TEN",
-        "someone@example.com",
-        "test",
-        7,
-      );
+      const code = await (
+        await getRuntime(container)
+      ).coupons.issueSingleUse("TEN", "someone@example.com", "test", 7);
       expect(await apply(code)).toEqual({ applied: false, reason: "OTHER_EMAIL" });
       const theirs = await shopper.cart([{ sku: "MUG", quantity: 1 }], {
         email: "someone@example.com",
@@ -160,7 +155,7 @@ medusaIntegrationTestRunner({
     });
 
     it("exports, then erases, a person who confirms by email", async () => {
-      const runtime = getRuntime(getContainer());
+      const runtime = await getRuntime(getContainer());
       const subject = randomUUID();
       const { order } = await buyRouted([{ sku: "MUG", quantity: 1 }], {
         email: "Shopper@Example.com",
@@ -211,7 +206,7 @@ medusaIntegrationTestRunner({
     });
 
     it("deletes an order and all it holds once its legal period ends, and not before", async () => {
-      const runtime = getRuntime(getContainer());
+      const runtime = await getRuntime(getContainer());
       const { Modules } = await import("@medusajs/framework/utils");
       const { order } = await buyRouted([{ sku: "MUG", quantity: 1 }]);
       const recent = await shopper.buy([{ sku: "MUG", quantity: 1 }], {
@@ -234,8 +229,8 @@ medusaIntegrationTestRunner({
       });
       expect(sent.status).toBe(201);
 
-      const { customerOrders } = runtime;
-      const subscription = await customerOrders.createSubscriptions({
+      const { subscriptionStore } = runtime;
+      const subscription = await subscriptionStore.createSubscriptions({
         id: "subs_1",
         customer_id: "cus_1",
         variant_id: "variant_1",
@@ -253,7 +248,7 @@ medusaIntegrationTestRunner({
         mandate_at: new Date("2015-01-01"),
         cancelled_at: new Date("2015-03-01"),
       });
-      await customerOrders.createSubscriptionRenewals({
+      await subscriptionStore.createSubscriptionRenewals({
         subscription_id: subscription.id,
         renewal_on: "2015-02-01",
         amount: 20,
@@ -278,7 +273,7 @@ medusaIntegrationTestRunner({
       await runtime.retention.purgeExpired();
       const kept = await orders.listOrders({}, { select: ["id"] });
       expect(kept.map(({ id }) => id)).toEqual([recent.id]);
-      expect(await customerOrders.listSubscriptions({})).toHaveLength(0);
+      expect(await subscriptionStore.listSubscriptions({})).toHaveLength(0);
       expect(await runtime.reviews.listReviews({})).toHaveLength(0);
       expect(await runtime.supply.listSupplierOrders({ order_id: order.id })).toHaveLength(0);
 
