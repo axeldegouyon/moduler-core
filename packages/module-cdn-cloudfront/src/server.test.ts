@@ -8,6 +8,7 @@ const SECRET = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
 const config = defineStoreConfig(
   {
     id: "sample",
+    theme: "linen",
     defaultRegion: "fr",
     defaultLocale: "fr",
     locales: ["fr"],

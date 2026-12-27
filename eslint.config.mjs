@@ -40,8 +40,8 @@ export default defineConfig(
     rules: { "no-console": ["error", { allow: ["error"] }] },
   },
   {
-    // It talks to the operator in the terminal.
-    files: ["packages/cli/**"],
+    // They talk to people in the terminal.
+    files: ["packages/cli/**", "packages/{store,theme}-testkit/**"],
     rules: { "no-console": "off" },
   },
   {

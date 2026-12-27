@@ -50,7 +50,7 @@ As a store developer, I want Moduler as two versioned packages plus a starter st
 
 | | |
 |---|---|
-| Technical | Monorepo with `packages/core`, `packages/storefront-kit`, `packages/config` (config and event schemas, ports to suppliers, emails, marketing and events), `packages/module-*` (US-46), `packages/*-testkit` (US-64); the starter is its own repository, `moduler-store`; Changesets for versions; Medusa plugin build (`.medusa/server`). Deployment: one Docker Compose stack per store (Medusa, storefront, Postgres, Redis, and the tools the store chooses: Dittofeed lite, Umami, uptime checks, backups) behind Caddy with TLS; nightly off-server backup of the Postgres databases and uploaded files with a monthly restore test; uptime alerts. ClickHouse, which only holds Dittofeed's event history, is not backed up. |
+| Technical | Monorepo with `packages/core`, `packages/storefront-kit`, `packages/config` (config and event schemas, ports to suppliers, emails, marketing and events), `packages/module-*` (US-46), `packages/*-testkit` (US-57, US-64); the starter is its own repository, `moduler-store`; Changesets for versions; Medusa plugin build (`.medusa/server`). Deployment: one Docker Compose stack per store (Medusa, storefront, Postgres, Redis, and the tools the store chooses: Dittofeed lite, Umami, uptime checks, backups) behind Caddy with TLS; nightly off-server backup of the Postgres databases and uploaded files with a monthly restore test; uptime alerts. ClickHouse, which only holds Dittofeed's event history, is not backed up. |
 | Security | No secrets in any repo; only `.env.example` committed; npm trusts one workflow and one approved environment, so there is no registry token to leak. |
 | Priority | Must |
 | Depends on | – |
@@ -130,14 +130,14 @@ As a store developer, I want to load products, variants, prices, categories and 
 
 - Given a catalog file with its pictures, when the import runs twice, then the catalog is identical (idempotent by handle and SKU).
 - Given a deployment, then the store config is applied and no product changes.
-- Given a store that already has products, then the sample products are refused.
+- Given a store that already has products, then the sample products are refused. They are not in the repository of the store.
 - Given a bundle, then it lists component variants and quantities, its price is set explicitly, and stock is reserved for each component.
 - Given quantity price tiers in the file (e.g. 1, 2, 3+), then they are stored as Medusa prices with minimum quantities and the cart applies them without a coupon ("buy more, save more").
 - Given product attributes defined by the store (e.g. a cosmetics store's ingredient list), then they are stored as typed product attributes without a Moduler code change.
 
 | | |
 |---|---|
-| Technical | Medusa products, variants, categories, inventory kits for bundles; store-defined attribute definitions in the file. Three commands of the starter: `configure`, `import` and `demo`. Pictures go through Medusa's file module, once per content. |
+| Technical | Medusa products, variants, categories, inventory kits for bundles; store-defined attribute definitions in the file. Two commands of the starter, `configure` and `import`; the samples come with `store-testkit samples`. Pictures go through Medusa's file module, once per content. |
 | Security | None specific. |
 | Priority | Must |
 | Depends on | US-05 |
@@ -932,7 +932,7 @@ As an operator, I want one command to open, change and update a store on my serv
 
 - Given a server with a `.env`, when the operator deploys, then the store starts with it; the database is kept, or created and filled from a backup, or with its first settings and operator.
 - Given a store, when the operator changes its configuration, then only `.env` changes and the data stays.
-- Given a new store, then the command asks for what it needs and starts it, with sample products if wanted.
+- Given a new store, then the command asks for what it needs and starts it, without any sample product.
 - Given a server that already has a store, when a new one is created, then nothing is deleted before a backup is made and the address of the old store is typed.
 - Given environment variables instead of a person, then every choice can be made without a question, and a missing one stops the command before any change.
 - Given an update that fails, then the previous version runs again by itself.
@@ -1124,7 +1124,9 @@ As a store developer, I want the design apart from the logic, so that I can chan
 
 - Given a theme, then the compiler says what is missing.
 - Given a store, then its themes are in its own folder `themes/`, and an update of Moduler does not change them.
-- Given another theme, then one file names it for the shop and for the emails, and the page files stay the same.
+- Given another theme, then one line of the store config names it for the shop and for the emails, and the page files stay the same.
+- Given a name that does not exist, then the build and the backend stop and list the themes of the store.
+- Given a theme that forgets a link the law asks for, a variable or a text, then one command names it.
 - Given a product, a category or an email, then the theme chooses its design among several.
 - Given a design, then it is one file, in the folder of its kind.
 - Given the checkout, then it has the logo, the colours and the fonts of the theme, and nothing else of it.
@@ -1132,7 +1134,7 @@ As a store developer, I want the design apart from the logic, so that I can chan
 
 | | |
 |---|---|
-| Technical | The workspace `@store/theme` of `moduler-store`, with Linen as the first theme; the contract is `Theme`, `defineTheme` and `THEME_TOKENS` in `@modulerjs/storefront-kit/theme`; one test suite for every folder of `themes/`. |
+| Technical | The folder `themes/` of `moduler-store`, with Linen as the first theme, and `theme` in the store config; the contract is `Theme`, `defineTheme` and `THEME_TOKENS` in `@modulerjs/storefront-kit/theme`; `@modulerjs/theme-testkit` checks every folder of `themes/`. |
 | Security | A theme receives no secret; `config` stays on the server. |
 | Priority | Should |
 | Depends on | US-08, US-11 |
@@ -1259,10 +1261,11 @@ As a store developer, I want each kind of service simulated and its rules writte
 - Given a store in production that uses a sandbox, then the backend says it in its log.
 - Given an integration, then the tests of its family run on it with one call, in any test runner.
 - Given an adapter that breaks a rule, such as one that hides a refusal or takes a payment twice, then a test fails and says which rule.
+- Given a store, when one command tests it, then a purchase, a withdrawal, accessibility and speed are checked on a temporary database with sample products, and nothing of it stays in the store or in its database.
 
 | | |
 |---|---|
-| Technical | `@modulerjs/module-<family>-sandbox` and `@modulerjs/<family>-testkit`; `contractOf` in `@modulerjs/config/contract`; every integration of Moduler passes the tests of its family. |
+| Technical | `@modulerjs/module-<family>-sandbox` and `@modulerjs/<family>-testkit`; `contractOf` in `@modulerjs/config/contract`; every integration of Moduler passes the tests of its family; `@modulerjs/store-testkit` holds the sample products and the browser tests. |
 | Security | The sandboxes write personal data in `.sandbox/`, which Git and Docker ignore: use sample data. |
 | Priority | Should |
 | Depends on | US-46 |

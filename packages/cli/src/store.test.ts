@@ -112,7 +112,7 @@ describe("setup", () => {
 
 describe("a new store", () => {
   it("writes the answers, starts, then creates the operator without keeping the password", async () => {
-    await storeWith({ ...ANSWERS, MODULER_SAMPLE_PRODUCTS: "yes" }).create();
+    await storeWith(ANSWERS).create();
     expect(env()).not.toContain("Harbour");
     const { options } = server.commands.find(({ line }) => line.includes(" up "))!;
     expect(JSON.parse(options.env!.SETUP_SETTINGS!)).toEqual({
@@ -126,10 +126,12 @@ describe("a new store", () => {
     expect(env()).toContain("STORE_PAYMENTS_PROVIDERS=system");
     expect(env()).toContain(`RELEASE=${OLD}`);
     expect(env()).not.toContain("a long password");
-    const steps = server.that(" build ", " up ", "operator.js", "demo.js");
-    expect(steps.map((line) => / build | up |operator\.js|demo\.js/.exec(line)![0].trim())).toEqual(
-      ["build", "up", "operator.js", "demo.js"],
-    );
+    const steps = server.that(" build ", " up ", "operator.js");
+    expect(steps.map((line) => / build | up |operator\.js/.exec(line)![0].trim())).toEqual([
+      "build",
+      "up",
+      "operator.js",
+    ]);
     const creation = server.commands.find(({ line }) => line.includes("operator.js"))!;
     expect(creation.line).not.toContain("a long password");
     expect(creation.options.env).toMatchObject({ OPERATOR_PASSWORD: "a long password" });
@@ -327,8 +329,8 @@ describe("the pages", () => {
     );
   const steps = () =>
     server
-      .that(" up ", "demo.js", " exec -T ")
-      .map((line) => / up |demo\.js| exec -T /.exec(line)![0].trim());
+      .that(" up ", "operator.js", " exec -T ")
+      .map((line) => / up |operator\.js| exec -T /.exec(line)![0].trim());
   beforeEach(() => {
     messages.length = 0;
     setup(root);
@@ -344,11 +346,11 @@ describe("the pages", () => {
     expect(messages).toContain("12 pages are ready");
   });
 
-  it("are prepared after the samples of a new store, an update, and a return", async () => {
+  it("are prepared after the operator of a new store, an update, and a return", async () => {
     server.state = "0 0";
     rmSync(join(root, ".env"));
-    await store({ ...ANSWERS, MODULER_SAMPLE_PRODUCTS: "yes" }).create();
-    expect(steps()).toEqual(["up", "demo.js", "exec -T"]);
+    await store(ANSWERS).create();
+    expect(steps()).toEqual(["up", "operator.js", "exec -T"]);
     server.commands.length = 0;
     await store().update(NEW);
     expect(steps()).toEqual(["up", "exec -T"]);

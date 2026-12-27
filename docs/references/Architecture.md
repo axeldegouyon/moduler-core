@@ -227,7 +227,11 @@ moduler/
         server.ts          adapters for the backend, or for the storefront for a CDN
         browser.ts         trackers or payment component for the storefront
     cli/                   @modulerjs/cli, the command `moduler`: setup, deploy, update, backup, restore
-    *-testkit/             @modulerjs/<family>-testkit, the tests that every integration of a family must pass
+    <family>-testkit/      @modulerjs/<family>-testkit, the tests that every integration of a family must pass
+    theme-testkit/         @modulerjs/theme-testkit, a command that checks the themes of a store
+    store-testkit/         @modulerjs/store-testkit, a command that tests a whole store in a browser
+      demo/                sample catalog, its pictures and an article
+      src/checks/          test purchase, accessibility and performance budgets
   scripts/                 brand check, local registry
   docs/
     README.md
@@ -238,14 +242,12 @@ moduler/
 
 moduler-store/             the starter, in its own repository, copied to open a store
   store/                   what makes the store: config, integrations, MDX pages, texts
-  themes/                  design of the shop and of the emails; its package.json names the theme in use
+  themes/                  design of the shop and of the emails; `theme` of the store config names the one in use
     linen/                 the first theme: one file for each design, in layout, pages, product, category and email
-  demo/                    sample catalog and its pictures
   local/                   private catalogs and scripts, ignored by Git
   apps/
     backend/               Medusa app: core, suppliers, integrations, scripts to configure and import
     storefront/            Next.js app: pages that load the data and give it to the theme, trackers, payment components, CDNs
-  e2e/                     test purchase, accessibility and performance budgets
   infra/                   services passed to the apps, Caddy, Postgres, backup and uptime checks
   compose.yaml             one stack per store
   .env.example             names of the secrets, without values, and of the services
@@ -256,13 +258,15 @@ moduler-store/             the starter, in its own repository, copied to open a 
 An arrow reads "depends on".
 
 ```
-store apps -> store themes   -> storefront-kit; config, for the emails
+store apps -> store themes   -> storefront-kit; config, for the emails. Found by name, from the store config
            -> storefront-kit -> config, languages
            -> core           -> config, languages, module-payment-paypal
            -> module-*       -> config
 module-marketing-dittofeed -> languages
 languages        -> config
-*-testkit        -> config; the sandbox of the family in its tests
+<family>-testkit -> config; the sandbox of the family in its tests
+theme-testkit    -> config; the storefront kit and the React of the store it checks
+store-testkit    -> config; the core of the store it fills
 module-*         -> the testkit of the family, in its tests
 cli              -> nothing: a server installs it alone
 ```

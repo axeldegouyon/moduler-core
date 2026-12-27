@@ -1,5 +1,7 @@
 import type { BaseConfig } from "@modulerjs/config";
+import { themeFolder } from "@modulerjs/config/theme";
 import { serialize } from "next-mdx-remote/serialize";
+import { relative, sep } from "node:path";
 import remarkGfm from "remark-gfm";
 import { onlyApprovedComponents } from "./pages/approved-components.js";
 import { PageList } from "./pages/page-list.js";
@@ -50,4 +52,21 @@ export async function checkContent(config: BaseConfig, contentDirectory: string)
       throw new Error(`${locale}/${slug}.mdx: ${(error as Error).message}`, { cause: error });
     }
   }
+}
+
+/**
+ * Make `@theme/…` stand for the theme that the store config names, in the code and in the styles.
+ *
+ * @param config The store config.
+ * @param root The root of the store.
+ * @returns The aliases, for `turbopack.resolveAlias`.
+ * @throws {Error} If `themes/` does not have this theme.
+ */
+export function themeAlias(
+  config: Pick<BaseConfig, "theme">,
+  root: string,
+): Record<string, string> {
+  // The bundler only knows paths from the folder of the app, with slashes.
+  const folder = relative(process.cwd(), themeFolder(root, config.theme)).split(sep).join("/");
+  return { "@theme/*": `${folder}/*` };
 }

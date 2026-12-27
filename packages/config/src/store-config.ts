@@ -89,6 +89,8 @@ type Report = (path: Path, message: string) => void;
 const fileSchema = z.strictObject({
   /** Names the store in the tools that several stores share. It never changes. */
   id: idSchema,
+  /** The folder of `themes/` that draws the shop and the emails. */
+  theme: idSchema,
   defaultLocale: localeSchema,
   locales: z.array(localeSchema).min(1),
   defaultRegion: text,

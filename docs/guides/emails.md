@@ -31,13 +31,13 @@ export const emails: EmailOptions = {
 
 ## Change the design
 
-The design comes from the theme, in `themes/linen/email/`. `apps/backend/src/emails.ts` gives it the logo and the colours of the store:
+The design comes from the theme, in `themes/linen/email/`. Give it the logo and the colours of the store in its `index.ts`:
 
 ```ts
-layout: emailLayout({
+const standard = standardEmail({
   logo: { src: "/images/logo.png", width: 160, height: 40 },
   colors: { accent: "#1d5a49" },
-}),
+});
 ```
 
 Use a PNG or a JPEG for the logo: many mailboxes do not show SVG or WebP. [Themes](themes.md#emails) explains how to write another design.

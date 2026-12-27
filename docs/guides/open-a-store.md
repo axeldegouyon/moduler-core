@@ -14,7 +14,7 @@ npm run setup      # writes .env, with random secrets
 npm run services   # starts PostgreSQL in Docker
 npm run migrate
 npm run configure  # settings, supplier, regions, languages, public key
-npm run demo       # sample products and settings, only in an empty store
+npx @modulerjs/store-testkit samples   # optional: sample products, only in an empty store
 npm run dev
 ```
 
@@ -53,17 +53,50 @@ Have the legal texts checked by counsel: those of the starter are samples.
 
 ### Import a catalog
 
-Copy `demo/catalog.json` to `local/`, with your pictures next to it, and write your products in it. Git ignores `local/`: a private catalog stays on your computer.
+Write your products in `local/catalog.json`, with your pictures next to it. Git ignores `local/`: a private catalog stays on your computer.
+
+```json
+{
+  "categories": [
+    {
+      "handle": "mugs",
+      "name": "Mugs",
+      "translations": { "fr": { "name": "Tasses" } }
+    }
+  ],
+  "products": [
+    {
+      "handle": "stoneware-mug",
+      "title": "Stoneware mug",
+      "description": "Holds 300 ml.",
+      "categories": ["mugs"],
+      "images": ["images/mug.webp"],
+      "variants": [{ "sku": "MUG-1", "title": "Slate", "weightG": 350, "prices": { "eur": 18 } }],
+      "translations": { "fr": { "title": "Tasse en grès", "description": "Contient 300 ml." } }
+    }
+  ]
+}
+```
 
 ```sh
 npm run import -- local/catalog.json
 ```
+
+The [sample catalog](../../packages/store-testkit/demo/catalog.json) shows every field: options, bundles, prices by quantity, safety information.
 
 Running it again changes only what differs, by handle and SKU. On a server, `local/` is available to the `migrate` container:
 
 ```sh
 docker compose run --rm migrate medusa exec ./src/scripts/import.js local/catalog.json
 ```
+
+### Test the store
+
+```sh
+npx @modulerjs/store-testkit
+```
+
+It builds the store, starts it on ports 3100 and 9100 with sample products, and tests it in a browser: a purchase, a withdrawal, accessibility, speed. It uses a database of its own, on the server of `DATABASE_URL`, and none of the outside services of `.env`. At the end it deletes this database and the pages it built, so nothing of the test reaches your store. When a test fails, it says where the logs are.
 
 ### Sell by subscription
 

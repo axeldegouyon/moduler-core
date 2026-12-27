@@ -36,7 +36,7 @@ For a language Moduler does not have, such as Italian:
 2. Translate the interface and the emails in the store as the table says, or add the language to Moduler.
 3. In your catalog file, add `it` to the `translations` of each product and category, and to `words`.
 4. Add `it` to `locales`.
-5. Run `npm test` and `npm run build`, which name the missing texts and pages, then `npm run configure` and import the catalog again.
+5. Run `npm run lint` and `npm run build`, which name the missing texts and pages, then `npm run configure` and import the catalog again.
 
 Have the legal pages checked for each country: those of the starter are samples.
 

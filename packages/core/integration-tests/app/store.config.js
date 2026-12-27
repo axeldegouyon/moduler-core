@@ -8,6 +8,7 @@ const region = { currency: "eur", defaultLocale: "fr" };
 module.exports = defineStoreConfig(
   {
     id: "sample-store",
+    theme: "linen",
     defaultRegion: "fr",
     defaultLocale: "en",
     locales: ["en", "fr"],

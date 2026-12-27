@@ -1,0 +1,230 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { closeSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
+import { Client } from "pg";
+import { commandOf, run } from "./run.js";
+import { SAMPLES_SCRIPT } from "./samples.js";
+import { missingVariables, readEnvFile, readIntegrations } from "./store-files.js";
+
+const BACKEND_PORT = 9100;
+const STOREFRONT_PORT = 3100;
+const START_SECONDS = 90;
+/** Secrets of the store that live as long as the test. */
+const SECRETS = [
+  "JWT_SECRET",
+  "COOKIE_SECRET",
+  "MODULER_SIGNING_SECRET",
+  "MODULER_ENCRYPTION_KEY",
+  "STOREFRONT_REVALIDATE_SECRET",
+];
+
+export interface TestStoreOptions {
+  /** The root of the store, with its packages installed. */
+  root: string;
+  /** Says what is being done. */
+  log: (message: string) => void;
+  /** The environment; that of the program by default. */
+  env?: Readonly<Record<string, string | undefined>>;
+}
+
+/**
+ * A store with sample products, on a database and ports of its own, next to the one of the
+ * developer. It uses none of the outside services that `.env` names.
+ */
+export class TestStore {
+  /** The address of the shop. */
+  readonly url = `http://localhost:${STOREFRONT_PORT}`;
+  /** Its logs, and what the tests write. */
+  readonly folder = mkdtempSync(join(tmpdir(), "store-testkit-"));
+  readonly #root: string;
+  readonly #backend: string;
+  readonly #log: TestStoreOptions["log"];
+  readonly #database: { server: string; name: string };
+  readonly #env: NodeJS.ProcessEnv;
+  readonly #apps = new Map<string, ChildProcess>();
+  #isCreated = false;
+  #isRemoved = false;
+
+  /**
+   * @param options The store, and who hears of the progress.
+   * @throws {Error} If no database server is known.
+   */
+  constructor({ root, log, env = process.env }: TestStoreOptions) {
+    this.#root = root;
+    this.#backend = join(root, "apps/backend/.medusa/server");
+    this.#log = log;
+    const file = readEnvFile(join(root, ".env"));
+    const address = env.DATABASE_URL || file.DATABASE_URL;
+    if (!address) throw new Error("Set DATABASE_URL, or write it in .env with npm run setup");
+    const url = new URL(address);
+    const name = `${url.pathname.slice(1)}_testkit`;
+    url.pathname = "/postgres";
+    // This database is always there, even before the one of the store is created.
+    this.#database = { server: url.href, name };
+    url.pathname = `/${name}`;
+    // An empty value hides the one of `.env`: no email, no payment and no file goes outside.
+    const known = { ...readEnvFile(join(root, ".env.example")), ...file };
+    this.#env = {
+      ...env,
+      ...Object.fromEntries(Object.keys(known).map((key) => [key, ""])),
+      ...Object.fromEntries(SECRETS.map((key) => [key, randomBytes(32).toString("hex")])),
+      DATABASE_URL: url.href,
+      PUBLISHABLE_KEY_FILE: join(this.folder, "publishable-key"),
+      ADMIN_URL: `http://localhost:${BACKEND_PORT}`,
+      MEDUSA_URL: `http://localhost:${BACKEND_PORT}`,
+      STOREFRONT_URL: this.url,
+      STORE_DOMAIN: `localhost:${STOREFRONT_PORT}`,
+      LOG_LEVEL: "info",
+    };
+  }
+
+  /**
+   * Build the store, fill its database and start it.
+   *
+   * @throws If a step fails; the message ends with what the step wrote.
+   */
+  async open(): Promise<void> {
+    const missing = missingVariables(this.#root, await readIntegrations(this.#root));
+    if (missing.length > 0) throw new Error(missing.join("\n"));
+    for (const port of [BACKEND_PORT, STOREFRONT_PORT]) {
+      if (await isTaken(port)) throw new Error(`Port ${port} is in use: stop what runs on it`);
+    }
+    this.#log(`Creating the database ${this.#database.name}`);
+    await this.#sql(`drop database if exists "${this.#database.name}" with (force)`);
+    await this.#sql(`create database "${this.#database.name}"`);
+    this.#isCreated = true;
+
+    this.#log("Building the store");
+    const medusa = commandOf(this.#root, "@medusajs/cli", "medusa");
+    const next = commandOf(this.#root, "next");
+    const storefront = join(this.#root, "apps/storefront");
+    this.#forgetPages();
+    const inApp = (folder: string) => ({ cwd: folder, env: this.#env });
+    await Promise.all([
+      run([medusa, "build"], inApp(join(this.#root, "apps/backend"))),
+      run([next, "build"], inApp(storefront)),
+    ]);
+    // The pictures of the samples stay in the build, and never reach those of the developer.
+    this.#forgetPictures();
+
+    this.#log("Preparing the database and the sample products");
+    const inBackend = inApp(this.#backend);
+    await run([medusa, "db:migrate", "--execute-safe-links"], inBackend);
+    await run([medusa, "exec", "./src/scripts/configure.js"], inBackend);
+    await run([medusa, "exec", SAMPLES_SCRIPT], inBackend);
+
+    this.#log("Starting the store");
+    this.#start("backend", [medusa, "start", "--port", String(BACKEND_PORT)], this.#backend);
+    await this.#answers("backend", `http://localhost:${BACKEND_PORT}/health`);
+    this.#start("storefront", [next, "start", "--port", String(STOREFRONT_PORT)], storefront);
+    await this.#answers("storefront", `${this.url}/api/health`);
+  }
+
+  /**
+   * Stop the store, and delete its database, its pages and its pictures.
+   *
+   * @param keepLogs Whether the logs stay, to understand what failed.
+   */
+  async remove(keepLogs = false): Promise<void> {
+    if (this.#isRemoved) return;
+    this.#isRemoved = true;
+    await Promise.all([...this.#apps.values()].map(stop));
+    if (this.#isCreated) {
+      await this.#sql(`drop database if exists "${this.#database.name}" with (force)`);
+      this.#forgetPages();
+      this.#forgetPictures();
+    }
+    if (!keepLogs) rmSync(this.folder, { recursive: true, force: true });
+  }
+
+  /** Delete the build of the storefront, which keeps the pages it showed, but not that of `next dev`. */
+  #forgetPages(): void {
+    const build = join(this.#root, "apps/storefront/.next");
+    for (const name of listFolder(build).filter((entry) => entry !== "dev")) {
+      rmSync(join(build, name), { recursive: true, force: true });
+    }
+  }
+
+  /** Delete the uploads of the built backend. When they are a link, only the link goes. */
+  #forgetPictures(): void {
+    rmSync(join(this.#backend, "static"), { recursive: true, force: true });
+  }
+
+  /** @param statement A statement for the database server. */
+  async #sql(statement: string): Promise<void> {
+    const client = new Client({ connectionString: this.#database.server });
+    try {
+      await client.connect();
+      await client.query(statement);
+    } catch (error) {
+      const { host } = new URL(this.#database.server);
+      const reason = (error as Error).message || (error as { code?: string }).code;
+      throw new Error(`The database server ${host} refused: ${reason}`, { cause: error });
+    } finally {
+      await client.end().catch(() => undefined);
+    }
+  }
+
+  /** @param name The app. @param args Its command. @param cwd Where it runs. */
+  #start(name: string, args: string[], cwd: string): void {
+    const log = openSync(this.#logOf(name), "w");
+    const stdio = ["ignore", log, log] as const;
+    this.#apps.set(name, spawn(process.execPath, args, { cwd, env: this.#env, stdio: [...stdio] }));
+    closeSync(log);
+  }
+
+  /** @param name The app. @param url What it answers once it is ready. */
+  async #answers(name: string, url: string): Promise<void> {
+    const app = this.#apps.get(name)!;
+    for (let second = 0; second < START_SECONDS && app.exitCode === null; second++) {
+      const signal = AbortSignal.timeout(5000);
+      if (
+        await fetch(url, { signal }).then(
+          (response) => response.ok,
+          () => false,
+        )
+      )
+        return;
+      await wait(1000);
+    }
+    const end = readFileSync(this.#logOf(name), "utf8").trimEnd().split("\n").slice(-20).join("\n");
+    throw new Error(`The ${name} did not start\n${end}`);
+  }
+
+  #logOf(name: string): string {
+    return join(this.folder, `${name}.log`);
+  }
+}
+
+/** @param folder A folder. @returns The names of what it holds; none when it does not exist. */
+function listFolder(folder: string): string[] {
+  try {
+    return readdirSync(folder);
+  } catch {
+    return [];
+  }
+}
+
+/** @param app A program. Stop it, by force after five seconds. */
+async function stop(app: ChildProcess): Promise<void> {
+  if (app.exitCode !== null || app.signalCode !== null) return;
+  const closed = new Promise((resolve) => app.once("close", resolve));
+  app.kill();
+  const force = setTimeout(() => app.kill("SIGKILL"), 5000);
+  await closed;
+  clearTimeout(force);
+}
+
+/** @param port A port of this computer. @returns Whether a program listens on it. */
+function isTaken(port: number): Promise<boolean> {
+  // Listening answers at once; connecting to a closed port can hang for minutes under WSL.
+  return new Promise((resolve) => {
+    const server = createServer();
+    server.once("error", () => resolve(true));
+    server.listen(port, () => server.close(() => resolve(false)));
+  });
+}

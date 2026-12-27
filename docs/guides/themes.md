@@ -14,24 +14,20 @@ Edit the files of `themes/linen/`. `npm run dev` shows each change at once. Star
 }
 ```
 
-The checkout takes the same values. Keep text at a contrast of 4.5:1 or more; `npm run e2e` measures it.
+The checkout takes the same values. Keep text at a contrast of 4.5:1 or more; [the tests of the store](#tests) measure it.
 
 ## Make another theme
 
 1. Copy `themes/linen/` under another name, such as `themes/my-theme/`.
-2. In `themes/package.json`, write its name in the three lines of `exports`:
+2. Write its name in `store/store.config.ts`:
 
-```json
-"exports": {
-  ".": "./my-theme/index.ts",
-  "./email": "./my-theme/email/index.ts",
-  "./theme.css": "./my-theme/theme.css"
-}
+```ts
+theme: "my-theme",
 ```
 
 3. Restart `npm run dev`, or deploy.
 
-The shop and the emails both read this file, so nothing else changes. Keep `linen/` to come back to it, or delete it. A theme that someone gives you goes in the same place.
+The shop and the emails both follow this line, so nothing else changes. A name that `themes/` does not have stops the build and the backend, with the names it could be. Keep `linen/` to come back to it, or delete it. A theme that someone gives you goes in the same place.
 
 ## How a theme is organized
 
@@ -106,16 +102,16 @@ A theme that has texts of its own lists their names as a type, such as `LinenTex
 
 ## Emails
 
-A mailbox reads neither the stylesheet nor the components of the store, so a theme has a separate part for the emails: the folder `email/`. `emailLayout` takes a logo, colours and a font, in `apps/backend/src/emails.ts`.
+A mailbox reads neither the stylesheet nor the components of the store, so a theme has a separate part for the emails: the folder `email/`. What its `index.ts` exports by default is the design in use. In Linen, `standardEmail` takes a logo, colours and a font there.
 
 The colours of the emails are in `email/options.ts`. Change them with those of `styles/tokens.css`.
 
-For another design, write a function that receives the email and returns its HTML:
+For another design, write a function that receives the email and returns its HTML, and export it from `email/index.ts`:
 
 ```ts
 import { type EmailLayout, html, renderText } from "@modulerjs/config/email";
 
-export const layout: EmailLayout = ({ locale, direction, subject, text, button, legalLinks }) => html`
+const layout: EmailLayout = ({ locale, direction, subject, text, button, legalLinks }) => html`
   <!doctype html>
   <html lang="${locale}" dir="${direction}">
     <head><title>${subject}</title></head>
@@ -126,6 +122,7 @@ export const layout: EmailLayout = ({ locale, direction, subject, text, button, 
     </body>
   </html>
 `;
+export default layout;
 ```
 
 - `html` escapes every value, because some come from visitors. Never build the page by joining strings.
@@ -147,4 +144,12 @@ The files of the theme are yours, so our later changes to Linen do not reach you
 
 ## Tests
 
-`npm test -w @store/theme` runs the same tests on every folder of `themes/`: each part can be drawn, every variable has a value, the links that the law asks for are there, and the emails show everything they hold.
+Neither command adds anything to the store. Run them from its root:
+
+```sh
+npx @modulerjs/theme-testkit   # a few seconds, without a running store
+npx @modulerjs/store-testkit   # about a minute, in a real browser
+```
+
+- `theme-testkit` checks every folder of `themes/`: each part can be drawn, every variable has a value, the links that the law asks for are there, each text exists in `store/messages`, and the emails show everything they hold.
+- `store-testkit` buys a product, withdraws from the order, and measures accessibility and speed. It makes a temporary database with sample products on the PostgreSQL server of your `.env`, and deletes it at the end. See [Test the store](open-a-store.md#test-the-store).

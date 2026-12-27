@@ -59,4 +59,4 @@ Without any code, **Outgoing webhooks** in the admin sends chosen events to any 
 
 ## After each change of theme or app
 
-`npm run e2e` buys a product and checks that the store records its steps for a visitor who agrees, and nothing for one who refuses. Run it on staging with `STORE_URL=https://<staging address>`, then look at your analytics tools: the tests have no access to them.
+`npx @modulerjs/store-testkit` buys a product and checks that the store records its steps for a visitor who agrees, and nothing for one who refuses. Run it on staging too, with `STORE_URL=https://<staging address>` and the [sample products](open-a-store.md#1-run-the-store) in that store, then look at your analytics tools: the tests have no access to them.
