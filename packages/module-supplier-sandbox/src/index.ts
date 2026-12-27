@@ -32,7 +32,8 @@ export interface SandboxStep {
 export interface SandboxOptions {
   /** Key that signs the callbacks. */
   callbackSecret: string;
-  catalog: SupplierCatalogItem[];
+  /** What it sells. Without it, the supplier accepts every SKU, and says neither stock nor cost. */
+  catalog?: SupplierCatalogItem[];
   countries?: string[];
   currencyCode?: string;
   schedule?: SandboxStep[];
@@ -131,7 +132,7 @@ export class SandboxSupplierAdapter implements SupplierGateway {
       cancel: true,
       returns: true,
       tracking: true,
-      catalog: true,
+      catalog: this.#options.catalog !== undefined,
       callbacks: true,
       ...this.#options.capabilities,
     };
@@ -142,9 +143,10 @@ export class SandboxSupplierAdapter implements SupplierGateway {
     this.#maybeFail();
     const known = this.#refsByKey.get(request.idempotencyKey);
     if (known) return { ref: known };
-    for (const line of request.lines) {
-      if (!this.#options.catalog.some((item) => item.supplierSku === line.supplierSku)) {
-        throw new SupplierError(`Unknown supplier SKU ${line.supplierSku}`, false);
+    const { catalog } = this.#options;
+    for (const { supplierSku } of catalog ? request.lines : []) {
+      if (!catalog!.some((item) => item.supplierSku === supplierSku)) {
+        throw new SupplierError(`Unknown supplier SKU ${supplierSku}`, false);
       }
     }
     const ref = `SBX-${randomUUID().slice(0, 8).toUpperCase()}`;
@@ -196,7 +198,7 @@ export class SandboxSupplierAdapter implements SupplierGateway {
   /** @inheritdoc */
   async fetchCatalog(): Promise<SupplierCatalogItem[]> {
     this.#maybeFail();
-    return structuredClone(this.#options.catalog);
+    return structuredClone(this.#options.catalog ?? []);
   }
 
   /** @inheritdoc */

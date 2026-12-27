@@ -129,7 +129,7 @@ package "Presentation   TB1: untrusted input" as P #E3F2FD {
     class Redirects <<used by the proxy>> {
       +find(pathname): Address [0..1]
     }
-    interface Theme <<contract, @modulerjs/theme>> {
+    interface Theme <<contract, themes of the store>> {
       +Logo, Layout, Home, Blog, Content, Landing, AfterPurchase
       +productLayout(product) / categoryLayout(category)
     }
@@ -148,7 +148,7 @@ package "Presentation   TB1: untrusted input" as P #E3F2FD {
   class AdminRoutes <<API routes, /admin/moduler>>
 }
 
-package "Application  (@modulerjs/medusa-plugin: services, called by routes, jobs, subscribers and workflow hooks)" as A #E8F5E9 {
+package "Application  (@modulerjs/core: services, called by routes, jobs, subscribers and workflow hooks)" as A #E8F5E9 {
   package "Accounts and logs" as AA #F4FBF4 {
     class Accounts {
       +roleOf(userId): Role [0..1]
@@ -381,7 +381,7 @@ package "Application  (@modulerjs/medusa-plugin: services, called by routes, job
 }
 
 package "Domain" as D #FFF8E1 {
-  package "Module services  (@modulerjs/medusa-plugin: tables and the rules on them)" as DM #FFFDF4 {
+  package "Module services  (@modulerjs/core: tables and the rules on them)" as DM #FFFDF4 {
     class SupplyModuleService {
       +expectRouting(orderId, nextAttemptAt)
       +createPendingOrder(input) / markSubmitted(id, ref)

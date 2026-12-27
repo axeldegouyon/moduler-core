@@ -119,8 +119,8 @@ A feature that a store can have or not, such as subscriptions, affiliates or rev
 
 | Where | Content | Example |
 |---|---|---|
-| `packages/medusa-plugin/src/modules/<name>/` | Its own data module: tables, rules on them, migrations. No other feature shares it | `modules/subscriptions/` |
-| `packages/medusa-plugin/src/services/<name>/` | Its logic | `services/subscriptions/` |
+| `packages/core/src/modules/<name>/` | Its own data module: tables, rules on them, migrations. No other feature shares it | `modules/subscriptions/` |
+| `packages/core/src/services/<name>/` | Its logic | `services/subscriptions/` |
 | `src/api/admin/moduler/<name>/`, `src/api/store/moduler/<name>/` | Its routes. A route about one product is under `products/[id]/`, and the signed-in space of affiliates is `affiliate-portal/` | `api/store/moduler/subscriptions/` |
 | `src/admin/routes/supplier/<name>/` | Its page in the admin | `admin/routes/supplier/subscriptions/` |
 | `packages/storefront-kit/src/<name>/` | Its pages in the storefront | `subscriptions/` |
@@ -155,7 +155,7 @@ What serves several features keeps its own folder: `services/payouts/` sends mon
 | Pattern | Where | Why |
 |---|---|---|
 | Port + Strategy | `SupplierGateway`, `TransactionalMailer`, `MarketingGateway`, `EventSink`, `Tracker`, `AffiliatePayoutGateway`, `DisputeProvider` | A store changes its supplier, email, marketing, analytics or payment service with one package and one choice, without a Moduler release |
-| Descriptor | `defineIntegration` | One definition gives the settings, the variables, the secrets, the consent and the security policy of a service, so that neither the plugin nor the kit knows any service |
+| Descriptor | `defineIntegration` | One definition gives the settings, the variables, the secrets, the consent and the security policy of a service, so that neither the core nor the kit knows any service |
 | Descriptor + Factory | `SupplierConnector`, `SupplierGatewayRegistry` | A connector states its keys and what it asks about an account; the registry builds one adapter for each supplier of the database |
 | Factory | `createMailer`, `createMarketing`, `createEventSinks`, `SinkRegistry` | Picks each adapter by its key, among those the store installs; `SinkRegistry` also builds the webhook endpoints created in the admin |
 | Anti-corruption layer | `SupplierOrderSnapshot`, `StatusMap` | Translates supplier status codes to Moduler's stages, so no service or customer page depends on a supplier string; the raw status is kept for operators only |
@@ -173,7 +173,7 @@ What serves several features keeps its own folder: `services/payouts/` sends mon
 | Composition root | `runtime.ts`, `StoreConfig` | Single entry point for the config, the settings and the adapters. What is known at start is checked at start, and a changed setting is checked before it is saved |
 | Contract | `Theme` and `defineTheme` in the storefront kit | The kit prepares what a page needs, the theme draws it: each one changes without the other |
 | Append-only table | `audit_log`, `auth_log`, `invoice` | A trigger of the database refuses an update, whatever the code does |
-| Tagged cache | `cache-tags.ts` and `Catalog` in the storefront kit, `StorefrontCache` and `findChangedProducts` in the plugin | A changed product refreshes what shows it. A list has the tag of all lists, because Next asks for the tags before the answer: it cannot name the products in it |
+| Tagged cache | `cache-tags.ts` and `Catalog` in the storefront kit, `StorefrontCache` and `findChangedProducts` in the core | A changed product refreshes what shows it. A list has the tag of all lists, because Next asks for the tags before the answer: it cannot name the products in it |
 | Last known good copy | `Backend` of the storefront kit | It keeps the last 200 answers about the settings and the catalog, so that pages still open while the backend restarts |
 
 ## Structure
@@ -185,7 +185,7 @@ moduler/
   packages/
     config/                @modulerjs/config: StoreConfig, its variables, settings and event schemas (Zod), the definition of an integration, ports for suppliers, emails, marketing, events, trackers and payments, status map
     languages/             @modulerjs/languages: texts of the interface, emails and admin, one folder per language
-    medusa-plugin/         @modulerjs/medusa-plugin
+    core/                  @modulerjs/core, the backend, as a Medusa plugin
       src/
         config/            the Medusa configuration of a store, from its config
         modules/           one folder per module above: tables, rules, migrations
@@ -197,10 +197,13 @@ moduler/
         subscribers/       reactions to Medusa events
         api/               store, admin and webhook routes
         admin/             widgets and pages (React + Vite)
+          lib/ui/          components, forms, calls to the API and texts, for every page
+          lib/editor/      editors of the pages, emails, pictures and search results
+          lib/orders/      disputes, invoices and supplier orders
         lib/               signatures, encryption, public HTTPS client, CSV, logger, rate limiter
         integrations.ts    picks the email, marketing and event adapters
         runtime.ts         builds the services from the store config
-      integration-tests/   the plugin in a Medusa application, over HTTP
+      integration-tests/   the core in a Medusa application, over HTTP
     storefront-kit/        @modulerjs/storefront-kit
       src/
         data/              backend client, live settings, catalog, StoreApi (the handler of /api/store), tags of the cache, preparation of the pages, what a CDN has to forget
@@ -218,15 +221,17 @@ moduler/
         theme/             what a theme provides and receives, and what each page gives it
         redirects.ts       old addresses, in the proxy of the storefront
         seo/               sitemap, robots, canonical URLs, structured data
-    theme/                 @modulerjs/theme: example themes, one folder each
-      default/             the theme of a new store, and the design of its emails
     module-*/              @modulerjs/module-<family>-<name>, one per outside service, and a sandbox per family
       src/
         index.ts           definition: settings, secrets, consent, addresses
         server.ts          adapters for the backend, or for the storefront for a CDN
         browser.ts         trackers or payment component for the storefront
     cli/                   @modulerjs/cli, the command `moduler`: setup, deploy, update, backup, restore
-    *-testkit/             @modulerjs/<family>-testkit, the tests that every integration of a family must pass
+    <family>-testkit/      @modulerjs/<family>-testkit, the tests that every integration of a family must pass
+    theme-testkit/         @modulerjs/theme-testkit, a command that checks the themes of a store
+    store-testkit/         @modulerjs/store-testkit, a command that tests a whole store in a browser
+      demo/                sample catalog, its pictures and an article
+      src/checks/          test purchase, accessibility and performance budgets
   scripts/                 brand check, local registry
   docs/
     README.md
@@ -237,12 +242,12 @@ moduler/
 
 moduler-store/             the starter, in its own repository, copied to open a store
   store/                   what makes the store: config, integrations, MDX pages, texts
-  demo/                    sample catalog and its pictures
+  themes/                  design of the shop and of the emails; `theme` of the store config names the one in use
+    linen/                 the first theme: one file for each design, in layout, pages, product, category and email
   local/                   private catalogs and scripts, ignored by Git
   apps/
-    backend/               Medusa app: plugin, suppliers, integrations, scripts to configure and import
-    storefront/            Next.js app: choice of the theme, pages that load the data, trackers, payment components, CDNs
-  e2e/                     test purchase, accessibility and performance budgets
+    backend/               Medusa app: core, suppliers, integrations, scripts to configure and import
+    storefront/            Next.js app: pages that load the data and give it to the theme, trackers, payment components, CDNs
   infra/                   services passed to the apps, Caddy, Postgres, backup and uptime checks
   compose.yaml             one stack per store
   .env.example             names of the secrets, without values, and of the services
@@ -253,15 +258,17 @@ moduler-store/             the starter, in its own repository, copied to open a 
 An arrow reads "depends on".
 
 ```
-store apps -> storefront-kit -> config, languages
-           -> theme          -> storefront-kit, config
-           -> medusa-plugin  -> config, languages, module-payment-paypal
+store apps -> store themes   -> storefront-kit; config, for the emails. Found by name, from the store config
+           -> storefront-kit -> config, languages
+           -> core           -> config, languages, module-payment-paypal
            -> module-*       -> config
 module-marketing-dittofeed -> languages
 languages        -> config
-*-testkit        -> config; the sandbox of the family in its tests
+<family>-testkit -> config; the sandbox of the family in its tests
+theme-testkit    -> config; the storefront kit and the React of the store it checks
+store-testkit    -> config; the core of the store it fills
 module-*         -> the testkit of the family, in its tests
 cli              -> nothing: a server installs it alone
 ```
 
-The ports are in `@modulerjs/config`, and those of the browser in its entry `browser`, so that an integration depends on neither the plugin nor the kit. The plugin uses PayPal's client for the payouts of affiliates.
+The ports are in `@modulerjs/config`, and those of the browser in its entry `browser`, so that an integration depends on neither the core nor the kit. The core uses PayPal's client for the payouts of affiliates.

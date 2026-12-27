@@ -17,6 +17,7 @@ const base = (env: Record<string, string> = {}) =>
   defineStoreConfig(
     {
       id: "sample",
+      theme: "linen",
       defaultRegion: "eu",
       defaultLocale: "en",
       locales: ["en"],

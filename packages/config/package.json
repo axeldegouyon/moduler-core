@@ -31,6 +31,10 @@
       "types": "./dist/email.d.ts",
       "default": "./dist/email.js"
     },
+    "./theme": {
+      "types": "./dist/theme.d.ts",
+      "default": "./dist/theme.js"
+    },
     "./sandbox": {
       "types": "./dist/sandbox.d.ts",
       "default": "./dist/sandbox.js"
@@ -54,6 +58,7 @@
       "src/browser.ts",
       "src/contract.ts",
       "src/email.ts",
+      "src/theme.ts",
       "src/sandbox.ts"
     ]
   }

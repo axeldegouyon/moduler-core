@@ -36,7 +36,7 @@ For a language Moduler does not have, such as Italian:
 2. Translate the interface and the emails in the store as the table says, or add the language to Moduler.
 3. In your catalog file, add `it` to the `translations` of each product and category, and to `words`.
 4. Add `it` to `locales`.
-5. Run `npm test` and `npm run build`, which name the missing texts and pages, then `npm run configure` and import the catalog again.
+5. Run `npm run lint` and `npm run build`, which name the missing texts and pages, then `npm run configure` and import the catalog again.
 
 Have the legal pages checked for each country: those of the starter are samples.
 
@@ -59,4 +59,4 @@ The emails have no plural forms: write sentences that work with any number.
 
 **Right to left.** The page takes its direction from its language, and the theme uses sides that turn with it (`margin-inline-start`, never `margin-left`).
 
-**Fonts.** The theme uses the fonts of the visitor's device, which cover every script. If you add your own in `src/theme.css`, keep the others after it.
+**Fonts.** The theme uses the fonts of the visitor's device, which cover every script. If you add your own in `themes/linen/styles/tokens.css`, keep the others after it.

@@ -8,6 +8,7 @@ const ZONE = "0123456789abcdef0123456789abcdef";
 const config = defineStoreConfig(
   {
     id: "sample",
+    theme: "linen",
     defaultRegion: "fr",
     defaultLocale: "fr",
     locales: ["fr"],

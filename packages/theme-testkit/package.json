@@ -1,0 +1,75 @@
+{
+  "name": "@modulerjs/theme-testkit",
+  "version": "1.0.0",
+  "description": "Checks that the themes of a store are complete, without a running store.",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "directory": "packages/theme-testkit"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "bin": {
+    "theme-testkit": "dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node -e \"fs.chmodSync('dist/main.js', 0o755)\"",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modulerjs/config": "1.0.0",
+    "@testing-library/dom": "10.4.2",
+    "jsdom": "31.3.0",
+    "vitest": "5.1.2"
+  },
+  "peerDependencies": {
+    "@modulerjs/storefront-kit": "1.0.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "peerDependenciesMeta": {
+    "@modulerjs/storefront-kit": {
+      "optional": true
+    },
+    "next": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@modulerjs/storefront-kit": "1.0.0",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "typedocOptions": {
+    "entryPoints": [
+      "src/index.ts"
+    ]
+  }
+}

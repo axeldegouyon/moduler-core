@@ -8,6 +8,7 @@ const TOKEN = "secret-token";
 const config = defineStoreConfig(
   {
     id: "sample",
+    theme: "linen",
     defaultRegion: "fr",
     defaultLocale: "fr",
     locales: ["fr"],

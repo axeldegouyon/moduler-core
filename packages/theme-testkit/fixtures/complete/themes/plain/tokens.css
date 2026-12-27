@@ -1,0 +1,35 @@
+:root {
+  --color-background: initial;
+  --color-surface: initial;
+  --color-text: initial;
+  --color-muted: initial;
+  --color-line: initial;
+  --color-control: initial;
+  --color-accent: initial;
+  --color-accent-strong: initial;
+  --color-on-accent: initial;
+  --color-saving: initial;
+  --color-error: initial;
+  --color-focus: initial;
+  --font-body: initial;
+  --font-heading: initial;
+  --text-small: initial;
+  --text-body: initial;
+  --text-large: initial;
+  --text-h3: initial;
+  --text-h2: initial;
+  --text-h1: initial;
+  --weight-heading: initial;
+  --leading: initial;
+  --space-1: initial;
+  --space-2: initial;
+  --space-3: initial;
+  --space-4: initial;
+  --space-5: initial;
+  --space-6: initial;
+  --space-7: initial;
+  --radius-small: initial;
+  --radius: initial;
+  --width-page: initial;
+  --width-text: initial;
+}

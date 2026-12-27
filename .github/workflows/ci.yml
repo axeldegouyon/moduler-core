@@ -49,6 +49,42 @@ jobs:
       - run: npm run build
       - run: npm test
 
+  # The template with the packages of this change. It runs once the repository variable
+  # STORE_REPOSITORY names the template, such as `owner/moduler-store`.
+  store:
+    if: vars.STORE_REPOSITORY != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ vars.STORE_REPOSITORY }}
+          token: ${{ secrets.STORE_REPOSITORY_TOKEN || github.token }}
+          path: store
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run registry > /dev/null &
+      - run: timeout 60 sh -c 'until curl -fs http://localhost:4873/-/ping; do sleep 1; done'
+      - run: npm run publish:local
+      - run: npm install --registry http://localhost:4873 --prefer-online --no-audit
+        working-directory: store
+      - run: node ../packages/theme-testkit/dist/main.js
+        working-directory: store
+      - run: node ../packages/store-testkit/dist/main.js
+        working-directory: store
+        env: { DATABASE_URL: "postgres://postgres:postgres@localhost:5432/store" }
+
   audit:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

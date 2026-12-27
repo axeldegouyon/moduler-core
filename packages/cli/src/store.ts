@@ -142,12 +142,6 @@ export class Store {
       throw new CommandError("This database holds the store to replace: give an empty one.");
     }
     const operator = await this.#askOperator();
-    const wantsSamples = await this.prompter.choice({
-      name: "MODULER_SAMPLE_PRODUCTS",
-      label: "Sample products",
-      options: { no: "No", yes: "Yes" },
-      current: "no",
-    });
 
     if (old) await this.#saveCopy("replace", hasData ? this.#stack(old) : undefined);
     if (old && hasData) {
@@ -163,7 +157,6 @@ export class Store {
     }
     await this.#start(stack, settings);
     await stack.createOperator(operator.email, operator.password);
-    if (wantsSamples === "yes") await stack.addSamples();
     await this.#openPages(stack);
     this.#tellAddresses(env);
   }

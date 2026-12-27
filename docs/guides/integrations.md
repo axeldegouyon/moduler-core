@@ -78,7 +78,7 @@ STORE_ANALYTICS_ADAPTER_KEYS=umami,sample
 STORE_ANALYTICS_SAMPLE_SITE=abc
 ```
 
-Add its variables to `.env.example` and `infra/settings.yaml`: `npm test` names those that are missing. Add its secrets to `.env`, to `.env.example` without their value, and to `x-backend` in `compose.yaml`, or to `storefront` for a CDN.
+Add its variables to `.env.example` and `infra/settings.yaml`: `npx @modulerjs/store-testkit` starts by naming those that are missing. Add its secrets to `.env`, to `.env.example` without their value, and to `x-backend` in `compose.yaml`, or to `storefront` for a CDN.
 
 ## 2. Email or marketing
 

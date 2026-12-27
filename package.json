@@ -8,6 +8,8 @@
     "packages/config",
     "packages/languages",
     "packages/module-*",
+    "packages/storefront-kit",
+    "packages/core",
     "packages/*-testkit",
     "packages/*"
   ],

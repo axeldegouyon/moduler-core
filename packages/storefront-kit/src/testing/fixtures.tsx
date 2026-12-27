@@ -64,6 +64,7 @@ export interface Overrides {
 
 const FILE: StoreConfigInput = {
   id: "example",
+  theme: "linen",
   regions: [
     {
       id: "eu",

@@ -150,11 +150,6 @@ export class Stack {
     });
   }
 
-  /** Add the sample products, if the store has none. */
-  async addSamples(): Promise<void> {
-    await this.#script("demo");
-  }
-
   /** @param releases The releases to keep. Delete the images of the others. */
   async forgetImages(releases: readonly string[]): Promise<void> {
     const prefix = this.env.get("IMAGE_PREFIX") ?? "store";

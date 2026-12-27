@@ -50,4 +50,12 @@ describe("sandbox behaviour", () => {
       createSandbox().placeOrder({ ...orderRequest, lines, idempotencyKey: "a" }),
     ).rejects.toMatchObject({ retryable: false });
   });
+
+  it("accepts every SKU when it has no catalog, and says so", async () => {
+    const sandbox = new SandboxSupplierAdapter({ callbackSecret: "test-secret" });
+    expect(sandbox.capabilities().catalog).toBe(false);
+    const lines = [{ supplierSku: "ANY", quantity: 1 }];
+    const { ref } = await sandbox.placeOrder({ ...orderRequest, lines, idempotencyKey: "a" });
+    expect((await sandbox.getOrderSnapshot(ref)).stage).toBe("RECEIVED");
+  });
 });

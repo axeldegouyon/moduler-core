@@ -2,6 +2,7 @@
  * The design of the emails: what a theme receives and what it returns. It holds nothing of React
  * or Next, because the backend writes the emails.
  */
+import type { EmailTemplate } from "./emails.js";
 
 /** HTML that is safe to show. Only `html` and what is built on it make some. */
 export class Html {
@@ -61,6 +62,8 @@ export interface EmailLink {
 
 /** Everything an email shows. A design must show all of it, in the order it likes. */
 export interface EmailContent {
+  /** Which email it is, for a theme that has several designs. */
+  template: EmailTemplate;
   locale: string;
   direction: "ltr" | "rtl";
   subject: string;

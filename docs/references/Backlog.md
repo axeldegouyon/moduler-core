@@ -38,19 +38,19 @@ As a store developer, I want Moduler as two versioned packages plus a starter st
 
 **Acceptance criteria**
 
-- Given the Moduler monorepo, when a release is tagged, then `@modulerjs/medusa-plugin` and `@modulerjs/storefront-kit` are published on npm by a trusted workflow, without any token, with a semantic version and changelog.
+- Given the Moduler monorepo, when a release is tagged, then `@modulerjs/core` and `@modulerjs/storefront-kit` are published on npm by a trusted workflow, without any token, with a semantic version and changelog.
 - Given the starter, when a developer creates a store from it, adds config and seed data and runs it, then a paid test order (Stripe test mode) completes in under one working day with no change inside Moduler packages.
-- Given the starter storefront, then its views form a complete, neutral default theme (home, category, product, bundle landing, cart, checkout, order confirmation, order status, account, withdrawal, legal pages) built only from kit components and one design-tokens file (colours, type, spacing, radius), meeting WCAG 2.2 AA and the US-08 performance budget, so that a new store starts by replacing tokens, copy and images rather than writing views from scratch.
+- Given the starter storefront, then its views form a complete, neutral theme, Linen (home, category, product, bundle landing, cart, checkout, order confirmation, order status, account, withdrawal, legal pages) built only from kit components and one design-tokens file (colours, type, spacing, radius), meeting WCAG 2.2 AA and the US-08 performance budget, so that a new store starts by replacing tokens, copy and images rather than writing views from scratch.
 - Given any change to Moduler packages, when CI runs, then a brand-neutrality check fails the build on any store name, domain, colour or copy listed in a deny-list, and lint, type check, unit and contract tests pass.
 
-- Moduler ships as versioned packages (`@modulerjs/medusa-plugin`, `@modulerjs/storefront-kit`) plus a starter store repo.
+- Moduler ships as versioned packages (`@modulerjs/core`, `@modulerjs/storefront-kit`) plus a starter store repo.
 - Moduler is built on Medusa's extension points and never forks Medusa core. Upstream contributions cover bugs, generic hooks and standalone packages.
 - TypeScript everywhere, with the same frontend split as Medusa: React + Vite for the admin extensions (US-33), Next.js for the storefront kit and store views (US-08).
 - One isolated stack per store: own backend, database, Stripe account, email, marketing and analytics tools. An instance never serves several stores. Brands stay isolated in customers, GDPR controller, admin and payouts.
 
 | | |
 |---|---|
-| Technical | Monorepo with `packages/medusa-plugin`, `packages/storefront-kit`, `packages/config` (config and event schemas, ports to suppliers, emails, marketing and events), `packages/module-*` (US-46), `packages/*-testkit` (US-64); the starter is its own repository, `moduler-store`; Changesets for versions; Medusa plugin build (`.medusa/server`). Deployment: one Docker Compose stack per store (Medusa, storefront, Postgres, Redis, and the tools the store chooses: Dittofeed lite, Umami, uptime checks, backups) behind Caddy with TLS; nightly off-server backup of the Postgres databases and uploaded files with a monthly restore test; uptime alerts. ClickHouse, which only holds Dittofeed's event history, is not backed up. |
+| Technical | Monorepo with `packages/core`, `packages/storefront-kit`, `packages/config` (config and event schemas, ports to suppliers, emails, marketing and events), `packages/module-*` (US-46), `packages/*-testkit` (US-57, US-64); the starter is its own repository, `moduler-store`; Changesets for versions; Medusa plugin build (`.medusa/server`). Deployment: one Docker Compose stack per store (Medusa, storefront, Postgres, Redis, and the tools the store chooses: Dittofeed lite, Umami, uptime checks, backups) behind Caddy with TLS; nightly off-server backup of the Postgres databases and uploaded files with a monthly restore test; uptime alerts. ClickHouse, which only holds Dittofeed's event history, is not backed up. |
 | Security | No secrets in any repo; only `.env.example` committed; npm trusts one workflow and one approved environment, so there is no registry token to leak. |
 | Priority | Must |
 | Depends on | – |
@@ -66,7 +66,7 @@ As a store developer, I want each setting in one typed and validated place, so t
 
 | | |
 |---|---|
-| Technical | Schemas validated with Zod, which also give the names of the variables; secrets read from environment, never from the config file; the plugin and kit read config, never hard-code store values. |
+| Technical | Schemas validated with Zod, which also give the names of the variables; secrets read from environment, never from the config file; the core and the kit read config, never hard-code store values. |
 | Security | Config file contains no secrets; secret names only. |
 | Priority | Must |
 | Depends on | US-01 |
@@ -130,14 +130,14 @@ As a store developer, I want to load products, variants, prices, categories and 
 
 - Given a catalog file with its pictures, when the import runs twice, then the catalog is identical (idempotent by handle and SKU).
 - Given a deployment, then the store config is applied and no product changes.
-- Given a store that already has products, then the sample products are refused.
+- Given a store that already has products, then the sample products are refused. They are not in the repository of the store.
 - Given a bundle, then it lists component variants and quantities, its price is set explicitly, and stock is reserved for each component.
 - Given quantity price tiers in the file (e.g. 1, 2, 3+), then they are stored as Medusa prices with minimum quantities and the cart applies them without a coupon ("buy more, save more").
 - Given product attributes defined by the store (e.g. a cosmetics store's ingredient list), then they are stored as typed product attributes without a Moduler code change.
 
 | | |
 |---|---|
-| Technical | Medusa products, variants, categories, inventory kits for bundles; store-defined attribute definitions in the file. Three commands of the starter: `configure`, `import` and `demo`. Pictures go through Medusa's file module, once per content. |
+| Technical | Medusa products, variants, categories, inventory kits for bundles; store-defined attribute definitions in the file. Two commands of the starter, `configure` and `import`; the samples come with `store-testkit samples`. Pictures go through Medusa's file module, once per content. |
 | Security | None specific. |
 | Priority | Must |
 | Depends on | US-05 |
@@ -153,7 +153,7 @@ As an operator, I want each product to carry its GPSR information and evidence-b
 
 | | |
 |---|---|
-| Technical | `product_safety_info` and `approved_claim` in the plugin; admin widget; category-specific fields stay store attributes (US-06). |
+| Technical | `product_safety_info` and `approved_claim` in the core; admin widget; category-specific fields stay store attributes (US-06). |
 | Security | Operator-only edits; who approved each claim is recorded. |
 | Priority | Must |
 | Depends on | US-06 |
@@ -209,7 +209,7 @@ As a visitor, I want to refuse tracking as easily as I accept it, so that my pri
 
 | | |
 |---|---|
-| Technical | Banner and `ConsentManager` in the kit; consent API in the plugin used by `ConsentGuardSink` (US-13). |
+| Technical | Banner and `ConsentManager` in the kit; consent API in the core used by `ConsentGuardSink` (US-13). |
 | Security | ePrivacy/GDPR; CNIL rules for France; consent proof retained 5 years (to confirm with counsel). |
 | Priority | Must |
 | Depends on | US-08 |
@@ -518,7 +518,7 @@ Lifecycle delays (abandoned cart, review request, repurchase, inactivity) are st
 
 | | |
 |---|---|
-| Technical | Scheduled jobs in the plugin; resume link restores the cart; `setupMarketing` creates the journeys in Dittofeed, stopped until the operator reviews them. |
+| Technical | Scheduled jobs in the core; resume link restores the cart; `setupMarketing` creates the journeys in Dittofeed, stopped until the operator reviews them. |
 | Security | Marketing journeys only for opted-in profiles; one-click unsubscribe. |
 | Priority | Must |
 | Depends on | US-21, US-24 |
@@ -555,7 +555,7 @@ As a customer, I want to review a product I received, so that other shoppers see
 
 | | |
 |---|---|
-| Technical | `ReviewDesk`, `review_invite`, `review` in the plugin; kit components for display. The link is issued again at each sending, because only its hash is stored. |
+| Technical | `ReviewDesk`, `review_invite`, `review` in the core; kit components for display. The link is issued again at each sending, because only its hash is stored. |
 | Security | Token hashed at rest; display name only; removable on request; no fake or incentivised reviews. |
 | Priority | Must |
 | Depends on | US-19, US-25 |
@@ -651,7 +651,7 @@ As an operator, I want one admin where I manage orders, products, customers, rev
   - promotions, campaigns and price lists;
   - settings: regions, tax, currencies, sales channels, shipping options, store details;
   - users: invitations, profiles and second factor (US-03), publishable and secret API keys.
-- Given Moduler's admin extensions (widgets and pages in the plugin), then the operator also has:
+- Given Moduler's admin extensions (widgets and pages in the core), then the operator also has:
   - supplier manual queue and on-demand rate and catalog sync (US-15, US-18, US-36);
   - supplier status and tracking on the order detail page (US-19);
   - product safety information and claim approval on the product page (US-07);
@@ -670,7 +670,7 @@ The admin is Medusa's dashboard plus Moduler's extensions, so upgrades come with
 
 | | |
 |---|---|
-| Technical | Medusa admin dashboard (React + Vite); Moduler extensions are React + TypeScript components bundled by Medusa's Vite build, with no Next.js: admin widgets (injected into Medusa pages) and admin routes (new pages) shipped in `@modulerjs/medusa-plugin`; Moduler adds no separate admin app. |
+| Technical | Medusa admin dashboard (React + Vite); Moduler extensions are React + TypeScript components bundled by Medusa's Vite build, with no Next.js: admin widgets (injected into Medusa pages) and admin routes (new pages) shipped in `@modulerjs/core`; Moduler adds no separate admin app. |
 | Security | Admin users only, second factor required (US-03); admin API routes check the authenticated admin user; personal data shown only where the task needs it. |
 | Priority | Must |
 | Depends on | US-03 |
@@ -932,7 +932,7 @@ As an operator, I want one command to open, change and update a store on my serv
 
 - Given a server with a `.env`, when the operator deploys, then the store starts with it; the database is kept, or created and filled from a backup, or with its first settings and operator.
 - Given a store, when the operator changes its configuration, then only `.env` changes and the data stays.
-- Given a new store, then the command asks for what it needs and starts it, with sample products if wanted.
+- Given a new store, then the command asks for what it needs and starts it, without any sample product.
 - Given a server that already has a store, when a new one is created, then nothing is deleted before a backup is made and the address of the old store is typed.
 - Given environment variables instead of a person, then every choice can be made without a question, and a missing one stops the command before any change.
 - Given an update that fails, then the previous version runs again by itself.
@@ -1123,14 +1123,18 @@ As a store developer, I want the design apart from the logic, so that I can chan
 **Acceptance criteria**
 
 - Given a theme, then the compiler says what is missing.
-- Given another theme, then one import and one stylesheet change it, and the page files stay the same.
-- Given a product or a category, then the theme chooses its layout.
+- Given a store, then its themes are in its own folder `themes/`, and an update of Moduler does not change them.
+- Given another theme, then one line of the store config names it for the shop and for the emails, and the page files stay the same.
+- Given a name that does not exist, then the build and the backend stop and list the themes of the store.
+- Given a theme that forgets a link the law asks for, a variable or a text, then one command names it.
+- Given a product, a category or an email, then the theme chooses its design among several.
+- Given a design, then it is one file, in the folder of its kind.
 - Given the checkout, then it has the logo, the colours and the fonts of the theme, and nothing else of it.
 - Given a minor version of Moduler, then a theme keeps working.
 
 | | |
 |---|---|
-| Technical | `@modulerjs/theme`; the contract is `Theme`, `defineTheme` and `THEME_TOKENS` in `@modulerjs/storefront-kit/theme`; one test suite for every theme. |
+| Technical | The folder `themes/` of `moduler-store`, with Linen as the first theme, and `theme` in the store config; the contract is `Theme`, `defineTheme` and `THEME_TOKENS` in `@modulerjs/storefront-kit/theme`; `@modulerjs/theme-testkit` checks every folder of `themes/`. |
 | Security | A theme receives no secret; `config` stays on the server. |
 | Priority | Should |
 | Depends on | US-08, US-11 |
@@ -1257,10 +1261,11 @@ As a store developer, I want each kind of service simulated and its rules writte
 - Given a store in production that uses a sandbox, then the backend says it in its log.
 - Given an integration, then the tests of its family run on it with one call, in any test runner.
 - Given an adapter that breaks a rule, such as one that hides a refusal or takes a payment twice, then a test fails and says which rule.
+- Given a store, when one command tests it, then a purchase, a withdrawal, accessibility and speed are checked on a temporary database with sample products, and nothing of it stays in the store or in its database.
 
 | | |
 |---|---|
-| Technical | `@modulerjs/module-<family>-sandbox` and `@modulerjs/<family>-testkit`; `contractOf` in `@modulerjs/config/contract`; every integration of Moduler passes the tests of its family. |
+| Technical | `@modulerjs/module-<family>-sandbox` and `@modulerjs/<family>-testkit`; `contractOf` in `@modulerjs/config/contract`; every integration of Moduler passes the tests of its family; `@modulerjs/store-testkit` holds the sample products and the browser tests. |
 | Security | The sandboxes write personal data in `.sandbox/`, which Git and Docker ignore: use sample data. |
 | Priority | Should |
 | Depends on | US-46 |
