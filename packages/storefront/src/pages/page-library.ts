@@ -1,6 +1,7 @@
-import { BLOG_PATH, type PageRole, PAGE_ROLES, translationFor } from "@moduler/config";
+import { isPath, type PageRole, PAGE_ROLES, translationFor } from "@moduler/config";
 import type { Backend } from "../data/backend.js";
 import { PAGES_TAG } from "../data/cache-tags.js";
+import type { Located } from "../data/catalog.js";
 import type { LiveConfig } from "../data/live-config.js";
 import type { Seo } from "../data/types.js";
 import { inLanguage, type Picture, type RawPicture } from "./picture.js";
@@ -9,12 +10,11 @@ import { inLanguage, type Picture, type RawPicture } from "./picture.js";
 export interface PageSummary {
   id: string;
   locale: string;
-  /** Its address in its language, for example `blog/how-to-choose`. */
+  /** Its address as the code writes it, for example `article/how-to-choose`. */
   slug: string;
   title: string;
   description: string;
-  /** `blog` is an article. */
-  kind: "page" | "legal" | "blog";
+  kind: "page" | "legal" | "article";
   /** What the store uses it for, such as `terms`. */
   role: PageRole | null;
   tags: string[];
@@ -42,7 +42,7 @@ export interface Page extends PageSummary {
 /** A page as the backend lists it. */
 interface RawPage {
   id: string;
-  type: "PAGE" | "LEGAL" | "BLOG";
+  type: "PAGE" | "LEGAL" | "ARTICLE";
   role: PageRole | null;
   tags: string[];
   hero: RawPicture | null;
@@ -58,14 +58,14 @@ interface RawPage {
   }[];
 }
 
-const KINDS = { PAGE: "page", LEGAL: "legal", BLOG: "blog" } as const;
+const KINDS = { PAGE: "page", LEGAL: "legal", ARTICLE: "article" } as const;
 
 /** The version of a policy that is not published yet. */
 const NO_VERSION = "none";
 
-/** @param page A page. @returns Whether it is an article of the blog. */
+/** @param page A page. @returns Whether it is an article. */
 export function isArticle({ kind }: Pick<PageSummary, "kind">): boolean {
-  return kind === "blog";
+  return kind === "article";
 }
 
 /** The pages that the operators published in the admin. */
@@ -94,7 +94,7 @@ export class PageLibrary {
    * Read a page.
    *
    * @param locale The language.
-   * @param slug Its address.
+   * @param slug Its address, for example `article/how-to-choose`.
    * @returns The page, or null when there is none.
    */
   async find(locale: string, slug: string): Promise<Page | null> {
@@ -140,22 +140,26 @@ export class PageLibrary {
   }
 
   /**
-   * Find where a page is, from an address it has in another language, or from the name of its
-   * role: `/terms` always leads to the terms.
+   * Find where a page is, from an address that it had, from one that it has in another language, or
+   * from the name of its role: `/terms` always leads to the terms.
    *
-   * @param locale The language of the visitor.
+   * @param locale The language of the address.
    * @param slug The address that nothing has in this language.
-   * @returns The address in this language, or null.
+   * @returns The page and the language to read it in, or null.
    */
-  async moved(locale: string, slug: string): Promise<string | null> {
-    if (isRole(slug)) return (await this.withRole(locale, slug))?.slug ?? null;
-    const [pages, { locales }] = await Promise.all([this.published(), this.config.read()]);
-    for (const page of pages) {
-      if (!page.texts.some(({ path }) => path === slug)) continue;
-      const [own] = summarize(page, locale, locales);
-      if (own) return own.slug;
-    }
-    return null;
+  async moved(locale: string, slug: string): Promise<PageSummary | null> {
+    const named = isRole(slug) ? await this.withRole(locale, slug) : null;
+    // A page can become an article, and the other way round.
+    const path = slug.replace(/^article\//, "");
+    if (named || !isPath(path)) return named;
+    const { found } = await this.backend.call<{ found: Located | null }>(
+      `/store/moduler/addresses/pages/${path}`,
+      { query: { locale }, cacheTags: [PAGES_TAG] },
+    );
+    if (!found) return null;
+    const { defaultLocale } = await this.config.read();
+    const pages = await this.list(shownIn(defaultLocale, locale, found));
+    return pages.find(({ id }) => id === found.id) ?? null;
   }
 
   /**
@@ -194,12 +198,13 @@ function summarize(page: RawPage, locale: string, locales: readonly string[]): P
   const texts = Object.fromEntries(page.texts.map((text) => [text.locale, text]));
   const text = translationFor(texts, locale);
   if (!text) return [];
+  const slugOf = (path: string) => (page.type === "ARTICLE" ? `article/${path}` : path);
   const { type, id, role, tags, hero, published_at } = page;
   return [
     {
       id,
       locale,
-      slug: text.path,
+      slug: slugOf(text.path),
       title: text.title,
       description: text.description,
       kind: KINDS[type],
@@ -207,7 +212,7 @@ function summarize(page: RawPage, locale: string, locales: readonly string[]): P
       tags,
       hero: hero && inLanguage(hero, locale),
       // The articles have a list of their own.
-      footer: type !== "BLOG",
+      footer: type !== "ARTICLE",
       version: text.version,
       publishedAt: published_at,
       updatedAt: text.updated_at,
@@ -215,7 +220,7 @@ function summarize(page: RawPage, locale: string, locales: readonly string[]): P
       paths: Object.fromEntries(
         locales.flatMap((other) => {
           const path = translationFor(texts, other)?.path;
-          return path ? [[other, path]] : [];
+          return path ? [[other, slugOf(path)]] : [];
         }),
       ),
     },
@@ -223,4 +228,17 @@ function summarize(page: RawPage, locale: string, locales: readonly string[]): P
 }
 
 /** The address of the list of articles. */
-export const BLOG = `/${BLOG_PATH}`;
+export const ARTICLES = "/article";
+
+/**
+ * Choose the language of the page that an old address leads to.
+ *
+ * @param defaultLocale The main language of the store.
+ * @param locale The language of the address.
+ * @param found What it leads to.
+ * @returns This language. An address without a language that belongs to another one dates from when
+ *   that one was the main language, so it leads to the page in that language.
+ */
+export function shownIn(defaultLocale: string, locale: string, found: Located): string {
+  return locale === defaultLocale ? found.locale : locale;
+}

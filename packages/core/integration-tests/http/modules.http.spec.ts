@@ -58,7 +58,7 @@ medusaIntegrationTestRunner({
         expect(everything).not.toContain(secret);
       }
       const manager = (await adminHeaders(getContainer(), true, "MANAGER")).config;
-      for (const path of ["modules", "setup"]) {
+      for (const path of ["modules", "setup", "themes"]) {
         expect((await api.get(`/admin/moduler/${path}`, manager)).status).toBe(403);
         expect((await api.post(`/admin/moduler/${path}`, {}, manager)).status).toBe(403);
       }
@@ -133,7 +133,7 @@ medusaIntegrationTestRunner({
 
     it("moves a country, adds a region and removes another", async () => {
       const [fr, be] = SETUP.regions;
-      const setup = { ...(await get("setup")).setup, id: undefined };
+      const { setup } = await get("setup");
       const save = (changes: object) => post("setup", { ...setup, ...changes });
       const world = { ...be, id: "world", name: "World", currency: "usd" };
       const regions = [
@@ -163,12 +163,24 @@ medusaIntegrationTestRunner({
         400,
         expect.stringContaining("fr already belongs to another region"),
       ]);
-      expect((await save({ theme: "unknown" })).status).toBe(400);
       expect((await save({ preparing: ["ja"] })).data.message).toContain("does not speak ja");
     });
 
+    it("shows another theme, and only one that it has", async () => {
+      const shown = async () => {
+        const { themes } = await get("themes");
+        return themes.filter(({ isUsed }: { isUsed: boolean }) => isUsed);
+      };
+      expect(await shown()).toEqual([expect.objectContaining({ name: "linen" })]);
+      expect((await post("themes", { name: "unknown" })).status).toBe(400);
+      expect((await post("themes", { name: "slate" })).status).toBe(204);
+      expect(await shown()).toEqual([expect.objectContaining({ name: "slate" })]);
+      const { setup } = await get("setup");
+      expect((await post("setup", { ...setup, theme: "linen" })).status).toBe(400);
+    });
+
     it("opens a language once its pages and its texts are ready", async () => {
-      const setup = { ...(await get("setup")).setup, id: undefined };
+      const { setup } = await get("setup");
       const save = (changes: object) => post("setup", { ...setup, ...changes });
       const locales = ["en", "fr", "de"];
       const early = await save({ locales });

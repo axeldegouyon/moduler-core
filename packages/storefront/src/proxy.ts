@@ -1,8 +1,8 @@
 import { findModule, labelsOf, type StorefrontConfig } from "@moduler/config";
+import { publicPath, readAddress } from "@moduler/languages/addresses";
 import { type NextRequest, NextResponse } from "next/server";
 import { LOCALE_COOKIE } from "./data/cookies.js";
 import { type BackendSource, Polled } from "./polled.js";
-import { movedTo, type RawRedirect, toAddresses } from "./redirects.js";
 import {
   permissionsPolicy,
   securityPolicy,
@@ -13,11 +13,11 @@ import {
 export interface StoreProxyOptions extends SecurityPolicyOptions, BackendSource {}
 
 /**
- * Build what runs before each page: it sends an address without a language to the one the
- * visitor chose, or else their browser's, for example `/r/anna` to `/fr/r/anna`. It sends the old
- * address of a product, a category or a page to the new one, for good. It adds the security policies
- * of the store, and the labels by which its CDN forgets a page, when it needs them. The app calls it
- * from its `proxy.ts`.
+ * Build what runs before each page. It finds the page of an address, whose words are those of its
+ * language: `/produits/tasse` is `products/tasse` in French. It sends any other way to write this
+ * address to the right one, and a visitor who opens the home page to the one in their language. It
+ * adds the security policies of the store, and the labels by which its CDN forgets a page, when it
+ * needs them. The app calls it from its `proxy.ts`.
  *
  * @param options Where the backend is, and what the security policy allows.
  * @returns The proxy. It answers 503 as long as the backend has never given the config.
@@ -26,17 +26,11 @@ export function storeProxy(options: StoreProxyOptions) {
   const config = new Polled(options, "/store/moduler/config", (answer) =>
     prepare(answer as StorefrontConfig, options),
   );
-  const addresses = new Polled(options, "/store/moduler/redirects", (answer) =>
-    toAddresses((answer as { redirects: RawRedirect[] }).redirects),
-  );
   return async (request: NextRequest): Promise<NextResponse> => {
-    // The first visitor of a quiet store can be a search engine that follows an old address: an old
-    // list would tell it that the page is gone.
-    const [store, old] = await Promise.all([config.get(), addresses.get()]);
+    const store = await config.get();
     if (!store) return unavailable();
+    const response = pageOf(store.config, request);
     const { pathname } = request.nextUrl;
-    const moved = old && movedTo(old, store.config.locales, pathname);
-    const response = moved ? movedResponse(request, moved) : localeResponse(store.config, request);
     for (const [name, value] of store.headers(pathname)) response.headers.set(name, value);
     return response;
   };
@@ -69,30 +63,41 @@ function unavailable(): NextResponse {
   });
 }
 
-/** @param request A request. @param pathname The new address. @returns The way there, for good. */
-function movedResponse(request: NextRequest, pathname: string): NextResponse {
-  const url = request.nextUrl.clone();
-  url.pathname = pathname;
-  const response = NextResponse.redirect(url, 301);
-  // Browsers would keep it for ever, and the address can be given to something else one day.
-  response.headers.set("Cache-Control", "public, max-age=3600");
+/** @param config The languages. @param request A request. @returns The page, or the way to it. */
+function pageOf(config: StorefrontConfig, request: NextRequest): NextResponse {
+  const { pathname } = request.nextUrl;
+  const { locale, path } = readAddress(config, pathname);
+  const shown = publicPath(config, locale, path);
+  if (shown !== pathname) {
+    const response = NextResponse.redirect(withPath(request, shown), 301);
+    // Browsers would keep it for ever, and the store can change its main language.
+    response.headers.set("Cache-Control", "public, max-age=3600");
+    return response;
+  }
+  const isChoice = pathname === "/" && config.locales.length > 1;
+  const wanted = isChoice ? wantedLocale(config, request) : locale;
+  const response =
+    wanted === locale
+      ? NextResponse.rewrite(withPath(request, `/${locale}${path === "/" ? "" : path}`))
+      : NextResponse.redirect(withPath(request, publicPath(config, wanted, "/")));
+  // A cache in front of the store would send every visitor to the language of the first one.
+  if (isChoice) response.headers.set("Cache-Control", "private, no-store");
   return response;
 }
 
-/** @param config The locales. @param request A request. @returns The page, or the way to it. */
-function localeResponse(config: StorefrontConfig, request: NextRequest): NextResponse {
-  const { pathname } = request.nextUrl;
-  if (config.locales.includes(pathname.split("/")[1]!)) return NextResponse.next();
+/** @param request A request. @param pathname Another address. @returns It, with the same query. */
+function withPath(request: NextRequest, pathname: string): URL {
   const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  return url;
+}
+
+/** @param config The languages. @param request A request. @returns The one its visitor prefers. */
+function wantedLocale(config: StorefrontConfig, request: NextRequest): string {
   const chosen = request.cookies.get(LOCALE_COOKIE)?.value ?? "";
-  const locale = config.locales.includes(chosen)
+  return config.locales.includes(chosen)
     ? chosen
     : pickLocale(config, request.headers.get("accept-language"));
-  url.pathname = `/${locale}${pathname === "/" ? "" : pathname}`;
-  const response = NextResponse.redirect(url);
-  // A cache in front of the store would send every visitor to the language of the first one.
-  response.headers.set("Cache-Control", "private, no-store");
-  return response;
 }
 
 /**

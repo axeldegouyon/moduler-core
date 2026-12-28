@@ -18,10 +18,10 @@ describe("pageMetadata", () => {
     expect(alternates).toEqual({
       canonical: "/fr/terms",
       languages: {
-        en: "/en/terms",
+        en: "/terms",
         fr: "/fr/terms",
         "fr-BE": "/fr-BE/terms",
-        "x-default": "/en/terms",
+        "x-default": "/terms",
       },
     });
   });
@@ -29,8 +29,8 @@ describe("pageMetadata", () => {
   it("prefers what the store wrote for search engines, and each language's own address", () => {
     const metadata = pageMetadata(config, {
       locale: "fr",
-      path: "/blog/lampe",
-      paths: { fr: "/blog/lampe", "fr-BE": "/blog/lampe" },
+      path: "/article/lampe",
+      paths: { fr: "/article/lampe", "fr-BE": "/article/lampe" },
       title: "Choisir une lampe",
       description: "En bref",
       seo: { title: "Bien choisir sa lampe", description: null },
@@ -39,14 +39,22 @@ describe("pageMetadata", () => {
     expect(metadata.description).toBe("En bref");
     expect(metadata.openGraph).toMatchObject({ title: "Bien choisir sa lampe" });
     expect(metadata.alternates!.languages).toEqual({
-      fr: "/fr/blog/lampe",
-      "fr-BE": "/fr-BE/blog/lampe",
+      fr: "/fr/article/lampe",
+      "fr-BE": "/fr-BE/article/lampe",
     });
   });
 
   it("keeps a private page out of search engines", () => {
     const page = { locale: "en", path: "/account", title: "Account", isPrivate: true };
-    expect(pageMetadata(config, page).robots).toEqual({ index: false, follow: false });
+    const hidden = { index: false, follow: false };
+    expect(pageMetadata(config, page)).toMatchObject({ robots: hidden });
+    expect(pageMetadata(config, page).alternates).toBeUndefined();
+    // Its links to the other languages still need its addresses.
+    const paths = { en: "/bundles/set", fr: "/bundles/lot" };
+    expect(pageMetadata(config, { ...page, paths })).toMatchObject({
+      robots: hidden,
+      alternates: { languages: { en: "/bundles/set", fr: "/fr/bundles/lot" } },
+    });
   });
 });
 
@@ -55,31 +63,38 @@ describe("buildSitemap", () => {
     const sitemap = await buildSitemap({
       config,
       catalog: {
-        listCategories: async () => [{ handle: "lamps" }] as never,
-        listHandles: async () => [{ handle: "lamp", updatedAt: "2026-01-01" }],
+        listCategories: async () =>
+          [{ paths: { en: "lamps", fr: "lampes", "fr-BE": "lampes" } }] as never,
+        listAddresses: async () => [
+          { paths: { en: "lamp", fr: "lampe", "fr-BE": "lampe" }, updatedAt: "2026-01-01" },
+        ],
       },
       pages: {
         list: async (locale) =>
           [
-            ...(locale === "en" ? [{ id: "page_2", kind: "blog", paths: { en: "blog/a" } }] : []),
+            ...(locale === "en"
+              ? [{ id: "page_2", kind: "article", paths: { en: "article/a" } }]
+              : []),
             { id: "page_1", kind: "page", paths: { en: "story", fr: "histoire" } },
           ] as never,
       },
     });
     expect(sitemap).toHaveLength(13);
     const at = (path: string) => sitemap.find(({ url }) => url === `http://localhost:3000${path}`);
-    expect(at("/en/blog/a")!.alternates).toEqual({
-      languages: { en: "http://localhost:3000/en/blog/a" },
+    expect(at("/article/a")!.alternates).toEqual({
+      languages: { en: "http://localhost:3000/article/a" },
     });
     expect(at("/fr/histoire")!.alternates!.languages).toEqual({
-      en: "http://localhost:3000/en/story",
+      en: "http://localhost:3000/story",
       fr: "http://localhost:3000/fr/histoire",
     });
-    expect(at("/en/blog")).toBeDefined();
-    expect(at("/fr/blog")).toBeUndefined();
-    expect(sitemap[6]).toMatchObject({
-      url: "http://localhost:3000/en/products/lamp",
+    expect(at("/article")).toBeDefined();
+    expect(at("/fr/article")).toBeUndefined();
+    expect(at("/")).toBeDefined();
+    expect(at("/fr/categories/lampes")).toBeDefined();
+    expect(at("/fr/produits/lampe")).toMatchObject({
       lastModified: "2026-01-01",
+      alternates: { languages: { en: "http://localhost:3000/products/lamp" } },
     });
   });
 });
@@ -107,8 +122,8 @@ describe("structured data", () => {
     ];
     expect(breadcrumbsData(config, "en", items)).toMatchObject({
       itemListElement: [
-        { position: 1, item: "http://localhost:3000/en" },
-        { position: 2, item: "http://localhost:3000/en/categories/lamps" },
+        { position: 1, item: "http://localhost:3000/" },
+        { position: 2, item: "http://localhost:3000/categories/lamps" },
       ],
     });
   });
@@ -125,7 +140,7 @@ describe("structured data", () => {
 describe("robots", () => {
   it("closes the pages about one visitor", () => {
     expect(buildRobots(config).rules).toMatchObject({
-      disallow: expect.arrayContaining(["/api/", "/*/checkout$"]),
+      disallow: expect.arrayContaining(["/api/", "/checkout$", "/*/checkout$"]),
     });
   });
 });

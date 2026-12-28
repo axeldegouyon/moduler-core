@@ -11,7 +11,7 @@ const optional = (max: number) =>
 
 /** A whole page, as the editor sends it. */
 export const pageSchema = z.strictObject({
-  type: z.enum(["PAGE", "LEGAL", "BLOG"]),
+  type: z.enum(["PAGE", "LEGAL", "ARTICLE"]),
   status: z.enum(["DRAFT", "PUBLISHED"]),
   role: optional(40),
   tags: z

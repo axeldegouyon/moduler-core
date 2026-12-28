@@ -1,5 +1,11 @@
 import type { InputConfigWithArrayModules } from "@medusajs/framework/types";
-import { assertEnvironment, databaseUrl, storeDomain, storeUrl } from "@moduler/config";
+import {
+  assertEnvironment,
+  catalogCacheSeconds,
+  databaseUrl,
+  storeDomain,
+  storeUrl,
+} from "@moduler/config";
 import { EMAILS_MODULE } from "../modules/emails";
 import { SETTINGS_MODULE } from "../modules/settings";
 import { SUPPLY_MODULE } from "../modules/supply";
@@ -40,7 +46,7 @@ export function modulerMedusaConfig(options: ModulerMedusaOptions): InputConfigW
   const adminUrl = env.ADMIN_URL ?? "http://localhost:9000";
   const redisUrl = env.REDIS_URL;
   const logger = new JsonLogger(env.LOG_LEVEL, undefined, onError);
-  const cacheSeconds = env.CATALOG_CACHE_SECONDS ? Number(env.CATALOG_CACHE_SECONDS) : 0;
+  const cacheSeconds = catalogCacheSeconds(env);
   const hasCache = Boolean(redisUrl) && cacheSeconds > 0;
 
   return {

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import type { FirstModule, StoreAnswers } from "../../src/services/store/setup";
@@ -13,6 +14,12 @@ export const TEST_ENV = {
   MODULER_ENCRYPTION_KEY: "test-encryption-key",
   ADMIN_URL: "http://localhost:9000",
   STORE_DOMAIN: "localhost:8000",
+};
+
+/** For the tests of the limits, which need Redis. The key is new, so that each run counts from 0. */
+export const LIMITS_ENV = {
+  LIMITS_REDIS_URL: process.env.TEST_REDIS_URL ?? "redis://localhost:6379",
+  MODULER_SIGNING_SECRET: randomUUID(),
 };
 
 /** The accounts of the test application at its payment services. */
@@ -71,14 +78,18 @@ export const getRuntime = (container: MedusaContainer) =>
 const imports = () =>
   built<typeof import("../../src/services/transfer/import")>("services/transfer/import");
 
-/** Prepare a store and fill it with a catalog. */
+/** Prepare a store and fill it with categories and products. */
 export async function seedStore(
   container: MedusaContainer,
-  catalog: unknown,
+  { categories, ...products }: { categories?: unknown },
   answers: StoreAnswers = {},
 ) {
   const { publishableKey } = await setupStore(container, answers);
-  return { publishableKey, ...(await imports().importStore(container, catalog)).products };
+  const [, report] = await imports().importStore(container, [
+    { input: { type: "category", categories } },
+    { input: { type: "product", ...products } },
+  ]);
+  return { publishableKey, ...report!.done.products! };
 }
 
 /** The settings of the sample store, which has every feature on. */
@@ -103,13 +114,25 @@ export const setupStore = (container: MedusaContainer, answers: StoreAnswers = {
     container,
     { settings: SETTINGS, setup: SETUP, modules: MODULES, ...answers },
   );
-export const importStoreFile: typeof import("../../src/services/transfer/import").importStoreFile =
-  (...args) => imports().importStoreFile(...args);
+/** Import one file, and say what was done. */
+export const importStoreFile = async (container: MedusaContainer, path: string) =>
+  (await imports().importStoreFiles(container, [{ path }]))[0]!;
+export const importStoreFiles: typeof import("../../src/services/transfer/import").importStoreFiles =
+  (...args) => imports().importStoreFiles(...args);
 export const exportStoreFile: typeof import("../../src/services/transfer/export").exportStoreFile =
   (...args) =>
     built<typeof import("../../src/services/transfer/export")>(
       "services/transfer/export",
     ).exportStoreFile(...args);
+
+/** Do what a command of the server asks, and give what it says. */
+export async function runCommand(container: MedusaContainer, command: object): Promise<string[]> {
+  const said: string[] = [];
+  await built<typeof import("../../src/services/commands/run-command")>(
+    "services/commands/run-command",
+  ).runCommand(container, command, (line) => said.push(line));
+  return said;
+}
 
 export const operators = () =>
   built<typeof import("../../src/services/store/operator")>("services/store/operator");
@@ -182,6 +205,9 @@ interface FakeStripe {
 }
 export const fakeStripe = () => (globalThis as unknown as { fakeStripe: FakeStripe }).fakeStripe;
 
+/** How many links the tests used: two links of the same second and email would be the same link. */
+let linkCount = 0;
+
 /** Sign a customer or an affiliate in through the link of their email. */
 export async function signIn(
   shopper: Shopper,
@@ -189,7 +215,11 @@ export async function signIn(
   email: string,
   actor: "customer" | "affiliate" = "customer",
 ): Promise<Shopper> {
-  const token = (await getRuntime(container)).links.sign(`${actor}-sign-in`, email, 0.01);
+  const token = (await getRuntime(container)).links.sign(
+    `${actor}-sign-in`,
+    email,
+    0.01 + ++linkCount / 86_400,
+  );
   const path = actor === "customer" ? "sign-in" : "affiliate-portal/sign-in";
   const { data } = await shopper.post(`/store/moduler/${path}/confirm`, { token });
   return shopper.as(data.token);

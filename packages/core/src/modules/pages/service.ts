@@ -5,6 +5,7 @@ import {
   MedusaError,
   MedusaService,
 } from "@medusajs/framework/utils";
+import { languageOf } from "@moduler/languages";
 import { lockKey, sql } from "../../lib/sql";
 import { Page, PageMedia, PageText } from "./models";
 
@@ -128,15 +129,16 @@ export default class PagesModuleService extends MedusaService({ Page, PageMedia,
     await this.deletePages(id, sharedContext);
   }
 
-  /** Refuse an address that another page has in the same language. */
+  /** Refuse an address that another page has in the same language, whatever the country. */
   private async assertFree(
     texts: PageInput["texts"],
     pageId: string | undefined,
     sharedContext: Context,
   ): Promise<void> {
     for (const [locale, { path }] of Object.entries(texts)) {
-      const [taken] = await this.listPageTexts({ locale, path }, {}, sharedContext);
-      if (taken && taken.page_id !== pageId) {
+      const language = languageOf(locale);
+      const same = await this.listPageTexts({ path }, {}, sharedContext);
+      if (same.some((row) => row.page_id !== pageId && languageOf(row.locale) === language)) {
         throw new MedusaError(
           MedusaError.Types.DUPLICATE_ERROR,
           `Another page (${locale}) has the address "${path}"`,

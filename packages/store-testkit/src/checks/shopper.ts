@@ -27,7 +27,7 @@ export function recordEvents(page: Page): Set<string> {
 
 /** @param page A page. Put a mug in the cart, which opens it. */
 export async function addMugToCart(page: Page): Promise<void> {
-  await page.goto("/en/products/stoneware-mug");
+  await page.goto("/products/stoneware-mug");
   await refuseTrackers(page);
   await page.getByRole("button", { name: "Add to cart" }).first().click();
   await expect(page.getByRole("dialog", { name: "Your cart" })).toBeVisible();
@@ -58,7 +58,7 @@ export async function buyMug(page: Page, email: string): Promise<string> {
   await page.getByRole("dialog").getByRole("link", { name: "Checkout" }).click();
   await fillDetails(page, email);
   await page.getByRole("button", { name: "Place a test order" }).click();
-  await expect(page).toHaveURL(/\/en\/order-confirmed$/);
+  await expect(page).toHaveURL(/\/order-confirmed$/);
   const text = await page.getByText(/Your order number is/).innerText();
   return /\d+/.exec(text)![0];
 }

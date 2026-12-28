@@ -15,7 +15,7 @@ A module is only the connector. When the service is a server that you host, such
 
 ## Turn a module on
 
-In the admin, **Configuration**, **Modules**: choose **Set up**, then type in the settings and the keys of your account. The store uses the module at once, without a deployment.
+In the admin, **Configuration**, **Modules and themes**: choose **Set up**, then type in the settings and the keys of your account. **Apply**, at the bottom of the page, does everything that you chose. The store uses the module at once, without a deployment.
 
 - A module that lacks something is saved, says what is missing, and is not used.
 - The page shows the addresses that the service must call. Copy them to its website.
@@ -25,29 +25,29 @@ In the admin, **Configuration**, **Modules**: choose **Set up**, then type in th
 On the server, two commands do the same with the account that the module has:
 
 ```sh
-./moduler on module-email-smtp    # uses it; for the emails, the campaigns and the CDN, it replaces the other
-./moduler off module-email-smtp   # stops using it, and keeps it with its account
-./moduler on module-email-none    # uses no module for the emails
+./moduler activate -m email-smtp     # uses it; for the emails, the campaigns and the CDN, it replaces the other
+./moduler deactivate -m email-smtp   # stops using it, and keeps it with its account
+./moduler activate -m email-none     # uses no module for the emails
 ```
 
 **Keys.** They are encrypted in the database with `MODULER_ENCRYPTION_KEY`, and never shown again. To change one, type the new one. An empty field keeps the one before.
 
-`.env` keeps what the server needs before it can read the database: the database itself, Redis, the addresses and the security keys.
+`local/.env` keeps what the server needs before it can read the database: the database itself, Redis, the addresses and the security keys.
 
 ## Add, update or remove a module
 
-A new store has no module. `./moduler setup`, on your computer, and `./moduler deploy`, on a server, ask which ones you want, one family after the other, and download them from npm. Change them later with these commands, one or several at a time:
+A new store has no module. `./moduler setup --store` asks which ones you want, one family after the other, and downloads them from npm. Change them later with these commands. `-m` names a module and `-t` a theme, as often as you like:
 
 ```sh
-./moduler list                                         # what the store has, with the versions
-./moduler add module-payment-paypal module-email-smtp  # installs them
-./moduler update module-payment-paypal                 # moves it to its last version
-./moduler remove module-payment-paypal                 # removes it
+./moduler list -m -t                             # what the store has, with the versions
+./moduler add -m payment-paypal -m email-smtp    # installs them
+./moduler update -m payment-paypal               # moves it to its last version
+./moduler remove -m payment-paypal               # removes it
 ```
 
-On Windows, outside of WSL, type `node moduler` instead of `./moduler`.
+On Windows, outside of WSL, type `.\moduler` instead of `./moduler`.
 
-On your computer, they also install what the modules need: start `npm run dev` again afterwards. On a server, they save the data, build the store and put it in service, once for all the names; if it does not start, the previous version comes back. An owner can do the same [from the admin](operations.md#modules-from-the-admin). Themes follow the same commands: `./moduler add theme-linen`.
+On your computer, they also install what the modules need: start `npm run dev` again afterwards. On a server, they save the data, build the store and put it in service, once for everything that is named; if it does not start, the previous version comes back. An owner can do the same [from the admin](operations.md#modules-from-the-admin).
 
 - **An update takes the last version that goes with your store.** When a later one needs a later Moduler, it says so: [update the store](operations.md#update) first.
 - **An update never erases your changes.** A module that you changed is refused: keep your copy under another name, or delete the folder and add the module again.
@@ -59,8 +59,8 @@ A removal asks whether the data goes too. By default it stays, for the day you i
 
 | Of | What is deleted |
 |---|---|
-| A module | Its account with its keys, its variables in `.env`, and for an analytics tool the events that wait for it |
-| A theme | The texts and the pictures of the shop that no other theme of the store shows, and its variables in `.env` |
+| A module | Its account with its keys, its variables in `local/.env`, and for an analytics tool the events that wait for it |
+| A theme | The texts and the pictures of the shop that no other theme of the store shows, and its variables in `local/.env` |
 
 The orders, the payments and the customers stay. Only a backup brings the rest back. When the data cannot be deleted, the package is removed all the same, and the command says that its data is still there.
 
@@ -71,10 +71,10 @@ A store whose images are [built by GitHub](operations.md#updates-from-github) re
 Someone else's theme or module comes as a `.zip` file:
 
 ```sh
-./moduler add ~/Downloads/module-email-post-1.2.0.zip
+./moduler add -m ~/Downloads/module-email-post-1.2.0.zip
 ```
 
-Or, in the admin, **Add from a file**, at the bottom of **Configuration**, **Modules**. The store checks the file, saves the data, builds, and comes back if the new version does not start, as for the others.
+Or, in the admin, **Add from a file**, in **Configuration**, **Modules and themes**. The store checks the file, saves the data, builds, and comes back if the new version does not start, as for the others.
 
 **Its code runs with all the rights of the store**, and neither npm nor Moduler checked who wrote it. Add only a file from someone you trust.
 
@@ -94,7 +94,7 @@ What you write is in the repository like the rest of your code. Delete the `.git
 
 ## Sandboxes
 
-Each family has a sandbox, `module-<family>-sandbox`: a service that is not real, to develop a store without any account. `./moduler setup` offers them, and `./moduler deploy` does not. No customer must meet it: the backend warns when a store in production uses one.
+Each family has a sandbox, `module-<family>-sandbox`: a service that is not real, to develop a store without any account. `./moduler setup --store` offers them on your computer, and not on a server. No customer must meet it: the backend warns when a store in production uses one.
 
 | Family | What its sandbox does |
 |---|---|
@@ -198,7 +198,7 @@ export default defineScript(async ({ data, query }) => {
 - `install` runs at **each** deployment, so it must change nothing the second time. `remove` runs only when someone chose to delete the data.
 - Each script is one transaction. If it fails, it changed nothing, and the deployment stops.
 
-**Variables.** Most modules need none: the admin asks for the account, and encrypts the keys. For the others, `.env.example` lists them, and their names start with the ones of the family and the module: `ANALYTICS_SAMPLE_`. An installation adds to `.env` those that it misses, an update too, and never changes one that is there. The value `<random>` becomes a random secret. The module reads them in `process.env`.
+**Variables.** Most modules need none: the admin asks for the account, and encrypts the keys. For the others, `.env.example` lists them, and their names start with the ones of the family and the module: `ANALYTICS_SAMPLE_`. An installation adds to `local/.env` those that it misses, an update too, and never changes one that is there. The value `<random>` becomes a random secret. The module reads them in `process.env`.
 
 ### Email or marketing
 
@@ -276,17 +276,17 @@ The rest is for a service that has it. The store then offers the feature, whatev
 
 A payment with `cards` also exports `confirmPayment(settings, clientSecret)`: it shows what the bank asks when a saved card is charged, and says whether the customer confirmed.
 
-A region uses every payment that is turned on, or those you choose in **Regions and theme**.
+A region uses every payment that is turned on, or those you choose in **Regions and languages**.
 
 ### CDN
 
 `server.ts` gives a class that implements `ContentDeliveryNetwork`:
 
-- `purge(pages)` receives `"all"`, or pages: `paths` such as `/en`, and `prefixes` such as `/en/products/lamp`, for everything under them. When the CDN cannot forget by prefix, forget more, never less.
+- `purge(pages)` receives `"all"`, or pages: `paths` such as `/fr`, and `prefixes` such as `/fr/produits/lampe`, for everything under them. When the CDN cannot forget by prefix, forget more, never less.
 - `"all"` means the pages of `config.identity.domain`, not those of the other sites of the account.
 - Throw `new CdnError(message, true)` when the CDN asks to wait: the store tries again, with the changes that came meanwhile. The message is logged, so put no secret in it.
 
-Then add `infra/caddy/visitors/sample.caddy`, which says how Caddy knows the address of a visitor, and set `CDN=sample` in `.env`. Believe the header of the CDN only from its own networks, or anyone could choose their address.
+Then add `infra/caddy/visitors/sample.caddy`, which says how Caddy knows the address of a visitor, and set `CDN=sample` in `local/.env`. Believe the header of the CDN only from its own networks, or anyone could choose their address.
 
 A CDN that forgets pages by label, not by address, needs `pageLabels: { header, separator }` in its definition. The storefront then writes the labels of each page in this header, and `labelsToForget(pages)` of `@moduler/config` gives those to purge. `local/modules/cdn-fastly` is an example.
 

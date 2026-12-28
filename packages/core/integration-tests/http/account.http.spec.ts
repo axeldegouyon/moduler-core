@@ -1,6 +1,8 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
 import catalog from "../app/catalog.json";
+import { Modules } from "@medusajs/framework/utils";
 import {
+  adminHeaders,
   ADDRESS,
   APP,
   eventually,
@@ -292,6 +294,43 @@ medusaIntegrationTestRunner({
         expect(fakeStripe().intents.size).toBe(before);
         expect((await renewals())[0].status).toBe("POSTPONED");
         expect(await sentEmails("subscription_postponed")).toHaveLength(1);
+      });
+
+      it("waits for a product that is withdrawn, then ends without a charge", async () => {
+        const { shopper, subscription } = await subscribe();
+        const products = getContainer().resolve(Modules.PRODUCT);
+        const [{ id }] = await products.listProducts({ handle: "sample-mug" });
+        const day = subscription.next_renewal_on;
+        const { config } = await adminHeaders(getContainer());
+        const count = async () =>
+          (await api.get(`/admin/moduler/products/${id}/subscription`, config)).data.subscribers;
+        expect(await count()).toBe(1);
+        await announce(day);
+        await products.updateProducts(id, { status: "draft" });
+        const before = fakeStripe().intents.size;
+        await runtime.renewals.run(on(day));
+        expect((await renewals())[0]).toMatchObject({ status: "PENDING", order_id: null });
+        expect(await sentEmails("subscription_postponed")).toHaveLength(0);
+
+        // It came back before the night.
+        await products.updateProducts(id, { status: "published" });
+        await runtime.subscriptions.endWithdrawn();
+        expect(await count()).toBe(1);
+
+        await products.softDeleteProducts([id]);
+        await Promise.all([
+          runtime.subscriptions.endWithdrawn(),
+          runtime.subscriptions.endWithdrawn(),
+        ]);
+        await runtime.subscriptions.endWithdrawn();
+        const { data } = await shopper.get("/store/moduler/subscriptions");
+        expect(data.subscriptions[0]).toMatchObject({ status: "CANCELLED" });
+        const emails = await sentEmails("subscription_unavailable");
+        expect(emails).toHaveLength(1);
+        expect(emails[0].data).toMatchObject({ items: [{ title: "Sample mug", quantity: 1 }] });
+        expect(await events("subscription.cancelled")).toHaveLength(1);
+        await runtime.renewals.run(on(day, 40));
+        expect(fakeStripe().intents.size).toBe(before);
       });
 
       it("delivers once more, then ends, when the store removes its interval", async () => {

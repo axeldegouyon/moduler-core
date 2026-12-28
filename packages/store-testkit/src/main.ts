@@ -12,8 +12,9 @@ Usage, from the root of the store:
   store-testkit samples     add the sample products to your own development store, if it is empty
 
 With STORE_URL, the tests run on a store that is already open and has the sample products.
-The database server is the one of DATABASE_URL, in .env or in the environment; without it, the
-one that npm run services starts.`;
+The database server is the one of DATABASE_URL, in local/.env or in the environment; without it,
+the one that npm run services starts. Redis is the one of REDIS_URL, whose database 15 is for the
+tests; without it, they run without Redis.`;
 
 const root = process.cwd();
 const [command = "test"] = process.argv.slice(2);

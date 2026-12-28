@@ -18,12 +18,13 @@ export interface PageText {
 /** The fields of a page in one language. */
 export function PageTextFields(props: {
   text: PageText;
-  prefix: string;
+  /** Its address, with `…` in the place of its path. */
+  address: string;
   pictures: Readonly<Record<string, string>>;
   onChange: (changes: Partial<PageText>) => void;
   onPicture: (item: MediaItem) => void;
 }) {
-  const { text, prefix, pictures, onChange, onPicture } = props;
+  const { text, address, pictures, onChange, onPicture } = props;
   const { t } = useText();
   return (
     <div className="flex flex-col gap-4">
@@ -38,7 +39,7 @@ export function PageTextFields(props: {
           />
         )}
       </Labelled>
-      <Labelled label={`${t("pages.path")} (${prefix}…)`} hint={t("pages.pathHint")}>
+      <Labelled label={`${t("pages.path")} (${address})`} hint={t("pages.pathHint")}>
         {(id) => (
           <Input
             id={id}

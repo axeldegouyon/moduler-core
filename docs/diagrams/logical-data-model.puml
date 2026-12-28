@@ -32,6 +32,12 @@ package "Medusa core  (referenced, owned by Medusa modules)" as MC #ECEFF1 {
     *handle : text <<unique>>
     *status : text
   }
+  entity "product_category" as category {
+    *id : identifier <<PK>>
+    --
+    *handle : text <<unique>>
+    parent_category_id : identifier <<FK>>
+  }
   entity "product_variant" as variant {
     *id : identifier <<PK>>
     --
@@ -574,7 +580,7 @@ package "Pages and search engines" as PG #F1F8E9 {
   entity "page" as page {
     *id : identifier <<PK>>
     --
-    *type : text  ' PAGE | LEGAL | BLOG
+    *type : text  ' PAGE | LEGAL | ARTICLE
     *status : text  ' DRAFT | PUBLISHED
     role : text <<unique>>  ' e.g. terms, privacy, contact
     *tags : list of text
@@ -588,7 +594,7 @@ package "Pages and search engines" as PG #F1F8E9 {
     --
     *page_id : identifier <<FK>>
     *locale : text <<unique per page>>
-    *path : text <<unique per locale>>
+    *path : text <<unique per locale>>  ' without its section
     *title : text
     *description : text
     *content : text  ' Markdown
@@ -646,23 +652,31 @@ package "Pages and search engines" as PG #F1F8E9 {
     *locale : text <<unique per picture>>
     *alt : text
   }
-  entity "seo_text" as seotext {
+  entity "product_text" as producttext {
     *id : identifier <<PK>>
     --
-    *kind : text  ' PRODUCT | CATEGORY
-    *entity_id : identifier <<FK>>
-    *locale : text <<unique per kind and entity>>
-    title : text
-    description : text
+    *product_id : identifier <<FK>>
+    *locale : text <<unique per product>>
+    *path : text <<unique per locale>>
+    seo_title : text
+    seo_description : text
+  }
+  entity "category_text" as categorytext {
+    *id : identifier <<PK>>
+    --
+    *category_id : identifier <<FK>>
+    *locale : text <<unique per category>>
+    *path : text <<unique per locale>>
+    seo_title : text
+    seo_description : text
   }
   entity "path_record" as pathrecord {
     *id : identifier <<PK>>
     --
     *kind : text  ' PRODUCT | CATEGORY | PAGE
     *entity_id : identifier <<FK>>
-    *locale : text  ' empty: the same in every language
-    *path : text <<unique per kind and locale>>
-    *is_current : boolean
+    *locale : text
+    *path : text <<unique per kind and locale>>  ' a former address
   }
 }
 
@@ -743,9 +757,12 @@ mediafile ||--o{ pagemedia : "used by"
 mediafile |o--o{ page : "main picture of"
 mediafile ||--o{ mediatext : "described in"
 mediafile ||--o{ shoppicture : "chosen as"
-page ||--o{ pathrecord : "reached at"
-product ||--o{ pathrecord : "reached at"
-product ||--o{ seotext : "found with"
+page ||--o{ pathrecord : "was at"
+product ||--o{ pathrecord : "was at"
+product ||--o{ producttext : "found with"
+category ||--o{ categorytext : "found with"
+category ||--o{ pathrecord : "was at"
+category }o--o{ product : groups
 
 legend right
   <b>Color</b>

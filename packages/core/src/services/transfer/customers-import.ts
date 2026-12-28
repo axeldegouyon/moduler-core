@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { CustomerDTO, MedusaContainer } from "@medusajs/framework/types";
 import { Modules } from "@medusajs/framework/utils";
-import type { MarketingGateway, StoreFile } from "@moduler/config";
+import type { MarketingGateway, StoreFileOf } from "@moduler/config";
 import { hashEmail } from "../../lib/crypto";
 import { SUBJECT_KEY } from "../../lib/subject";
 import type EventsModuleService from "../../modules/events/service";
 import type { Count } from "./catalog-import";
 
-type FileCustomer = StoreFile["customers"][number];
+type FileCustomer = StoreFileOf<"account">["customers"][number];
 type FileAddress = FileCustomer["addresses"][number];
 
 interface Dependencies {

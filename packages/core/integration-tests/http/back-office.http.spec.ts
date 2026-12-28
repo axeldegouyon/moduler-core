@@ -97,6 +97,7 @@ medusaIntegrationTestRunner({
         intervals_days: [30, 60],
         notice_days: 3,
         is_enabled: true,
+        subscribers: 0,
       });
       expect((await post(path, { intervals_days: [45, 14, 45] })).status).toBe(204);
       expect((await get(path)).data.intervals_days).toEqual([14, 45]);

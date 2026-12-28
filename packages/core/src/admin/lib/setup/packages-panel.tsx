@@ -1,12 +1,11 @@
-import { Button, Input, Label, Switch, Text } from "@medusajs/ui";
+import { Button, Input, Label, Switch, Text, toast } from "@medusajs/ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, useAction } from "../ui/api";
 import { DataTable, FormDrawer, Panel, Status } from "../ui/components";
-import { FileButton, toBase64 } from "../ui/files";
+import { FileButton } from "../ui/files";
 import { CheckField } from "../ui/schema-fields";
 import { useText } from "../ui/text";
-
-type PackageAction = "install" | "update" | "remove";
+import { type PackageChange, type StoreChanges, withoutPackage, withPackage } from "./changes";
 
 interface StorePackage {
   name: string;
@@ -17,11 +16,11 @@ interface StorePackage {
   /** A later version, which waits for an update of the store. */
   next: string | null;
   state: "installed" | "archive" | "own" | "available";
-  isUsed: boolean;
   canUpdate: boolean;
 }
 
-interface InstallerState {
+/** What the server says of the themes and the modules. */
+export interface PackagesState {
   isAvailable: boolean;
   isWaiting: boolean;
   checkedAt: string | null;
@@ -34,17 +33,24 @@ interface InstallerState {
   packages: StorePackage[];
 }
 
-interface ListProps {
-  packages: StorePackage[];
-  isBusy: boolean;
-  change: (action: PackageAction, names: string[], withData?: boolean) => Promise<boolean>;
+interface PackagesProps {
+  state: PackagesState;
+  changes: StoreChanges;
+  /** The folders of what the store works with once the changes are applied. */
+  used: ReadonlySet<string>;
+  isRunning: boolean;
+  /** Replace what waits. */
+  update: (changes: StoreChanges) => void;
+  /** Read again what the server says. */
+  reload: () => void;
 }
 
 const WITH_DATA = "withData";
 const EVERY_MS = 5000;
+const MAX_ARCHIVE_BYTES = 10_000_000;
 
-/** What the installer of the server does, or did last. */
-function Progress({ job, isWaiting }: Pick<InstallerState, "job" | "isWaiting">) {
+/** What the server does, or did last. */
+function Progress({ job, isWaiting }: Pick<PackagesState, "job" | "isWaiting">) {
   const { t } = useText();
   if (isWaiting)
     return (
@@ -68,7 +74,7 @@ function Progress({ job, isWaiting }: Pick<InstallerState, "job" | "isWaiting">)
 }
 
 /** @param name A package. @returns The name that the commands and the guides use. */
-const shortName = (name: string) => name.replace("@moduler/", "");
+export const shortName = (name: string) => name.replace("@moduler/", "");
 
 /** What a theme or a module is for. */
 function About({ name, description }: StorePackage) {
@@ -82,12 +88,75 @@ function About({ name, description }: StorePackage) {
   );
 }
 
-/** The themes and the modules of the store, to update or to remove. */
-function InstalledList({ packages, isBusy, change }: ListProps) {
+/** @returns What waits for a theme or a module. */
+const changeOf = ({ packages }: StoreChanges, { name }: StorePackage) =>
+  packages.find((change) => change.name === name);
+
+/** @returns Whether the server works on something: it takes one change at a time. */
+export const isBusy = (state: PackagesState | null): boolean =>
+  Boolean(state?.isWaiting) || state?.job?.status === "running";
+
+/** Forgets what waits for a theme or a module. */
+function UndoButton({ name, changes, isRunning, update }: PackagesProps & { name: string }) {
   const { t } = useText();
   return (
+    <Button
+      size="small"
+      variant="secondary"
+      disabled={isRunning}
+      onClick={() => update(withoutPackage(changes, name))}
+    >
+      {t("changes.undo")}
+    </Button>
+  );
+}
+
+/** The themes and the modules of the store, to update or to remove. */
+function InstalledList(props: PackagesProps) {
+  const { state, changes, used, isRunning, update } = props;
+  const { t } = useText();
+  const add = (change: PackageChange) => update(withPackage(changes, change));
+  const actions = (one: StorePackage) => {
+    const { name, folder, state: origin, canUpdate } = one;
+    if (changeOf(changes, one)) return <UndoButton {...props} name={name} />;
+    const canRemove = (origin === "installed" || origin === "archive") && !used.has(folder);
+    return (
+      <div className="flex flex-wrap gap-2">
+        {canUpdate && (
+          <Button
+            size="small"
+            variant="secondary"
+            disabled={isRunning}
+            onClick={() => add({ action: "update", name, folder })}
+          >
+            {t("packages.update")}
+          </Button>
+        )}
+        {canRemove && (
+          <FormDrawer
+            button={t("packages.remove")}
+            title={t("packages.removeTitle", { name: shortName(name) })}
+            description={t("packages.removeText")}
+            submit={t("changes.add")}
+            disabled={isRunning}
+            onSubmit={async (_values, form) => {
+              const withData = new FormData(form).has(WITH_DATA);
+              add({ action: "remove", name, folder, ...(withData && { withData }) });
+              return true;
+            }}
+          >
+            <CheckField name={WITH_DATA} label={t("packages.withData")} isChecked={false} />
+            <Text size="xsmall" className="text-ui-fg-subtle">
+              {t("packages.withDataHint")}
+            </Text>
+          </FormDrawer>
+        )}
+      </div>
+    );
+  };
+  return (
     <DataTable
-      rows={packages.filter(({ state }) => state !== "available")}
+      rows={state.packages.filter((one) => one.state !== "available")}
       empty={t("packages.empty")}
       rowKey={({ folder }) => folder}
       columns={[
@@ -107,57 +176,27 @@ function InstalledList({ packages, isBusy, change }: ListProps) {
         },
         {
           label: t("common.status"),
-          cell: ({ state, isUsed }) => (
-            <Status code={isUsed ? "PACKAGE_USED" : `PACKAGE_${state.toUpperCase()}`} />
-          ),
+          cell: (one) => {
+            if (changeOf(changes, one)) return <Status code="TO_APPLY" />;
+            const code = used.has(one.folder) ? "USED" : one.state.toUpperCase();
+            return <Status code={`PACKAGE_${code}`} />;
+          },
         },
-        {
-          label: t("common.actions"),
-          cell: ({ name, state, isUsed, canUpdate }) => (
-            <div className="flex flex-wrap gap-2">
-              {canUpdate && (
-                <Button
-                  size="small"
-                  variant="secondary"
-                  disabled={isBusy}
-                  onClick={() => change("update", [name])}
-                >
-                  {t("packages.update")}
-                </Button>
-              )}
-              {(state === "installed" || state === "archive") && !isUsed && (
-                <FormDrawer
-                  button={t("packages.remove")}
-                  title={t("packages.removeTitle", { name: shortName(name) })}
-                  description={t("packages.removeText")}
-                  submit={t("packages.remove")}
-                  disabled={isBusy}
-                  onSubmit={(_values, form) =>
-                    change("remove", [name], new FormData(form).has(WITH_DATA))
-                  }
-                >
-                  <CheckField name={WITH_DATA} label={t("packages.withData")} isChecked={false} />
-                  <Text size="xsmall" className="text-ui-fg-subtle">
-                    {t("packages.withDataHint")}
-                  </Text>
-                </FormDrawer>
-              )}
-            </div>
-          ),
-        },
+        { label: t("common.actions"), cell: actions },
       ]}
     />
   );
 }
 
 /** The themes and the modules that the store could have, with a search. */
-function AvailableList({ packages, isBusy, change }: ListProps) {
+function AvailableList(props: PackagesProps) {
+  const { state, changes, isRunning, update } = props;
   const { t } = useText();
   const [text, setText] = useState("");
   const words = text.toLowerCase().split(/\s+/);
-  const rows = packages.filter(({ state, name, description }) => {
-    const about = `${name} ${description}`.toLowerCase();
-    return state === "available" && words.every((word) => about.includes(word));
+  const rows = state.packages.filter((one) => {
+    const about = `${one.name} ${one.description}`.toLowerCase();
+    return one.state === "available" && words.every((word) => about.includes(word));
   });
   return (
     <>
@@ -183,12 +222,21 @@ function AvailableList({ packages, isBusy, change }: ListProps) {
           },
           {
             label: t("common.actions"),
-            cell: ({ name, latest }) =>
-              latest && (
-                <Button size="small" disabled={isBusy} onClick={() => change("install", [name])}>
+            cell: (one) => {
+              const { name, folder, latest } = one;
+              if (changeOf(changes, one)) return <UndoButton {...props} name={name} />;
+              if (!latest) return null;
+              return (
+                <Button
+                  size="small"
+                  variant="secondary"
+                  disabled={isRunning}
+                  onClick={() => update(withPackage(changes, { action: "install", name, folder }))}
+                >
                   {t("packages.install")}
                 </Button>
-              ),
+              );
+            },
           },
         ]}
       />
@@ -197,33 +245,41 @@ function AvailableList({ packages, isBusy, change }: ListProps) {
 }
 
 /**
- * The versions of the themes and the modules: updates, removals and additions, which the installer
- * of the server does.
+ * Follow what the server does with the themes and the modules.
  *
- * @param props.onChange Called once a change is in the store.
+ * @param onChange Called once a change is in the store.
+ * @returns What it says, null before the first answer, and a function that reads it again.
  */
-export function PackagesPanel({ onChange }: { onChange: () => void }) {
-  const { t, dateTime } = useText();
-  const switchId = useId();
-  const [state, setState] = useState<InstallerState | null>(null);
-  const load = useCallback(
+export function usePackages(onChange: () => void): {
+  state: PackagesState | null;
+  reload: () => Promise<void>;
+} {
+  const [state, setState] = useState<PackagesState | null>(null);
+  const reload = useCallback(
     // The store starts again during a change: what was read before stays on the screen.
-    () => api<InstallerState>("packages").then(setState, () => undefined),
+    () => api<PackagesState>("packages").then(setState, () => undefined),
     [],
   );
   useEffect(() => {
-    void load();
-    const timer = setInterval(() => void load(), EVERY_MS);
+    void reload();
+    const timer = setInterval(() => void reload(), EVERY_MS);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [reload]);
   const status = state?.job?.status;
   const before = useRef(status);
   useEffect(() => {
     if (before.current === "running" && status === "done") onChange();
     before.current = status;
   }, [status, onChange]);
-  const { isRunning, run } = useAction(() => void load());
-  if (!state) return null;
+  return { state, reload };
+}
+
+/** The versions of the themes and the modules: updates, removals and additions. */
+export function PackagesPanel(props: PackagesProps) {
+  const { state, changes, isRunning, update, reload } = props;
+  const { t, dateTime } = useText();
+  const switchId = useId();
+  const { isRunning: isAsking, run } = useAction(reload);
   if (!state.isAvailable) {
     return (
       <Panel title={t("packages.title")}>
@@ -234,21 +290,20 @@ export function PackagesPanel({ onChange }: { onChange: () => void }) {
     );
   }
   const { isWaiting, isAutomatic, checkedAt, job, packages } = state;
-  const isBusy = isRunning || isWaiting || status === "running";
+  const isWorking = isAsking || isBusy(state);
+  // These two change nothing in the store: they do not wait for the button.
   const ask = (body: object) =>
     run(() => api("packages", { method: "POST", body }), t("packages.asked"));
-  const change: ListProps["change"] = (action, names, withData) =>
-    ask({ action, names, ...(withData && { withData }) });
-  const upload = ([file]: File[]) =>
-    run(
-      async () =>
-        api("packages/archive", {
-          method: "POST",
-          body: { name: file!.name.slice(-120), content: await toBase64(file!) },
-        }),
-      t("packages.asked"),
-    );
-  const updates = packages.filter(({ canUpdate }) => canUpdate).map(({ name }) => name);
+  const addArchives = async (files: File[]) => {
+    const isSmall = files.every(({ size }) => size <= MAX_ARCHIVE_BYTES);
+    if (isSmall) update({ ...changes, archives: [...changes.archives, ...files] });
+    else toast.error(t("packages.tooLarge"));
+  };
+  const updates = packages.filter((one) => one.canUpdate && !changeOf(changes, one));
+  const updateAll = () => {
+    const all = updates.map(({ name, folder }) => ({ action: "update", name, folder }) as const);
+    update(all.reduce(withPackage, changes));
+  };
   return (
     <>
       <Panel
@@ -261,44 +316,39 @@ export function PackagesPanel({ onChange }: { onChange: () => void }) {
             <Button
               size="small"
               variant="secondary"
-              disabled={isBusy}
+              disabled={isWorking}
               onClick={() => ask({ action: "check" })}
             >
               {t("packages.check")}
             </Button>
             {updates.length > 1 && (
-              <Button size="small" disabled={isBusy} onClick={() => change("update", updates)}>
+              <Button size="small" variant="secondary" disabled={isRunning} onClick={updateAll}>
                 {t("packages.updateAll")}
               </Button>
             )}
           </>
         }
       >
-        <div className="flex flex-col gap-3 px-6 py-4">
-          <Text size="small" className="text-ui-fg-subtle">
-            {t("packages.intro")}
-          </Text>
-          <div className="flex items-start gap-3">
-            <Switch
-              id={switchId}
-              size="small"
-              checked={isAutomatic}
-              disabled={isBusy}
-              aria-describedby={`${switchId}-hint`}
-              onCheckedChange={(isOn) => ask({ action: "automatic", isOn })}
-            />
-            <div>
-              <Label htmlFor={switchId} size="small">
-                {t("packages.automatic")}
-              </Label>
-              <Text id={`${switchId}-hint`} size="xsmall" className="text-ui-fg-subtle">
-                {t("packages.automaticHint")}
-              </Text>
-            </div>
+        <div className="flex items-start gap-3 px-6 py-4">
+          <Switch
+            id={switchId}
+            size="small"
+            checked={isAutomatic}
+            disabled={isWorking}
+            aria-describedby={`${switchId}-hint`}
+            onCheckedChange={(isOn) => ask({ action: "automatic", isOn })}
+          />
+          <div>
+            <Label htmlFor={switchId} size="small">
+              {t("packages.automatic")}
+            </Label>
+            <Text id={`${switchId}-hint`} size="xsmall" className="text-ui-fg-subtle">
+              {t("packages.automaticHint")}
+            </Text>
           </div>
         </div>
         <Progress job={job} isWaiting={isWaiting} />
-        <InstalledList {...{ packages, isBusy, change }} />
+        <InstalledList {...props} />
       </Panel>
       <Panel
         title={t("packages.addTitle")}
@@ -306,15 +356,16 @@ export function PackagesPanel({ onChange }: { onChange: () => void }) {
           <FileButton
             button={t("packages.archive")}
             accept=".zip,application/zip"
-            disabled={isBusy}
-            onFiles={upload}
+            isMultiple
+            disabled={isRunning}
+            onFiles={addArchives}
           />
         }
       >
         <Text size="small" className="px-6 py-4 text-ui-fg-subtle">
           {t("packages.archiveHint")}
         </Text>
-        <AvailableList {...{ packages, isBusy, change }} />
+        <AvailableList {...props} />
       </Panel>
     </>
   );

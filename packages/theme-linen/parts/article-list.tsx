@@ -1,10 +1,10 @@
 import { Picture } from "@moduler/storefront";
-import type { BlogProps } from "@moduler/storefront/theme";
+import type { ArticlesProps } from "@moduler/storefront/theme";
 import Link from "next/link";
 import type { LinenText } from "../content/index.ts";
 
 /** Articles with their picture, their title and what they are about. */
-export function ArticleList(props: BlogProps<LinenText> & { headingLevel: 2 | 3 }) {
+export function ArticleList(props: ArticlesProps<LinenText> & { headingLevel: 2 | 3 }) {
   const { context, articles, headingLevel } = props;
   const Heading = `h${headingLevel}` as const;
   return (

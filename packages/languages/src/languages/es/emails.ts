@@ -143,6 +143,14 @@ export const es: EmailCopies = {
     text: ["Hola, {first_name}:", "Tu suscripción está cancelada. No haremos ningún otro cobro."],
     action: "Ver mi suscripción",
   },
+  subscription_unavailable: {
+    subject: "Tu suscripción ha terminado",
+    text: [
+      "Hola, {first_name}:",
+      "Ya no vendemos el producto de abajo, así que tu suscripción ha terminado. No haremos ningún otro cobro.",
+    ],
+    action: "Ver mi suscripción",
+  },
   contact_message: {
     subject: "Mensaje de {name}",
     text: ["{name} ({reply_to}) ha escrito desde el formulario de contacto:", "{message}"],

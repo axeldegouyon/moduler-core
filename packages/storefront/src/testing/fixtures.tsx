@@ -180,6 +180,8 @@ const price = { amount: 20, currency: "eur", compareAt: 25, lowestPrior: 19 };
 export const product: Product = {
   id: "prod_1",
   handle: "wooden-lamp",
+  path: "wooden-lamp",
+  paths: { en: "wooden-lamp", fr: "lampe-en-bois", "fr-BE": "lampe-en-bois" },
   title: "Wooden lamp",
   subtitle: "Warm light for small rooms",
   description: "A lamp made of oak.",
@@ -188,7 +190,7 @@ export const product: Product = {
   price,
   hasSeveralPrices: true,
   inStock: true,
-  categories: [{ id: "cat_1", handle: "lamps", name: "Lamps" }],
+  categories: [{ id: "cat_1", handle: "lamps", name: "Lamps", path: "lamps" }],
   options: [{ title: "Size", values: ["Small", "Large"] }],
   variants: [
     {
@@ -255,7 +257,7 @@ export const cart: Cart = {
       id: "item_1",
       variant_id: "variant_small",
       product_id: "prod_1",
-      product_handle: "wooden-lamp",
+      product_path: "wooden-lamp",
       title: "Wooden lamp",
       variant_title: "Small",
       image: IMAGE,

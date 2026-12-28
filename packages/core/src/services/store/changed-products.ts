@@ -1,5 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
+import type { LocalPath } from "../../modules/redirects/service";
+import type { Addresses } from "../addresses/addresses";
 
 /** Above this, refreshing the whole catalog costs less than naming what changed. */
 const MAX_PRODUCTS = 50;
@@ -12,9 +14,10 @@ export interface CatalogChange {
 
 /** What the storefront needs, to refresh the pages of some products only. */
 export interface ChangedProducts {
-  products: { id: string; handle: string }[];
-  /** The ids of their categories. */
-  categories: string[];
+  /** The products, with their addresses, old ones included. */
+  products: { id: string; handle: string; paths: LocalPath[] }[];
+  /** Their categories. */
+  categories: { id: string; paths: LocalPath[] }[];
 }
 
 /**
@@ -22,12 +25,14 @@ export interface ChangedProducts {
  * stock: the page of a bundle names what it contains.
  *
  * @param container Medusa's container.
+ * @param addresses Knows where the products are.
  * @param change The products and the variants that changed.
  * @returns The products, or null when there are too many or one of them is unknown: any page may
  *   then be out of date.
  */
 export async function findChangedProducts(
   container: MedusaContainer,
+  addresses: Pick<Addresses, "everyPathOf">,
   { productIds = [], variantIds = [] }: CatalogChange,
 ): Promise<ChangedProducts | null> {
   const catalog = container.resolve(Modules.PRODUCT);
@@ -47,11 +52,18 @@ export async function findChangedProducts(
     { ...all, select: ["id", "handle"], relations: ["categories"] },
   );
   if (products.length < ids.length) return null;
+  const categories = [
+    ...new Map(
+      products.flatMap((product) => (product.categories ?? []).map((row) => [row.id, row])),
+    ).values(),
+  ];
+  const [productPaths, categoryPaths] = await Promise.all([
+    addresses.everyPathOf("PRODUCT", products),
+    addresses.everyPathOf("CATEGORY", categories),
+  ]);
   return {
-    products: products.map(({ id, handle }) => ({ id, handle })),
-    categories: [
-      ...new Set(products.flatMap(({ categories }) => (categories ?? []).map(({ id }) => id))),
-    ],
+    products: products.map(({ id, handle }) => ({ id, handle, paths: productPaths[id]! })),
+    categories: categories.map(({ id }) => ({ id, paths: categoryPaths[id]! })),
   };
 }
 

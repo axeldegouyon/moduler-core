@@ -75,7 +75,7 @@ export default class AccountsModuleService extends MedusaService({
    *
    * @param id The account.
    * @param changes The new values.
-   * @param operatorId Who changes it.
+   * @param operatorId Who changes it; null for a command of the server.
    * @param sharedContext Medusa's transaction context.
    * @returns The account before.
    * @throws {MedusaError} If it would leave the store without an owner.
@@ -84,7 +84,7 @@ export default class AccountsModuleService extends MedusaService({
   async change(
     id: string,
     changes: { email?: string; role?: OperatorRole; phone?: string | null },
-    operatorId: string,
+    operatorId: string | null,
     @MedusaContext() sharedContext: Context = {},
   ): Promise<OperatorAccountRecord> {
     await lockKey(sharedContext, LOCK);

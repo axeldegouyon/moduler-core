@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { publicPath, readAddress } from "@moduler/languages/addresses";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { storeApi } from "../client/api.js";
@@ -173,7 +173,7 @@ export function LocaleSwitcher() {
   const { config, locale, t } = useStore();
   const pathname = usePathname();
   if (config.locales.length < 2) return null;
-  const rest = pathname.split("/").slice(2).join("/");
+  const { path } = readAddress(config, pathname);
   return (
     <nav className="mk-locales" aria-label={t("common.language")}>
       <ul>
@@ -182,21 +182,37 @@ export function LocaleSwitcher() {
           const name = new Intl.DisplayNames([other], { type: "language" }).of(language!);
           return (
             <li key={other}>
-              <Link
-                href={`/${other}/${rest}`}
+              <a
+                href={publicPath(config, other, path)}
                 hrefLang={other}
                 lang={other}
-                prefetch={false}
                 aria-current={other === locale ? "true" : undefined}
-                onClick={() => writeCookie(LOCALE_COOKIE, other, 365)}
+                onClick={({ currentTarget }) => {
+                  writeCookie(LOCALE_COOKIE, other, 365);
+                  currentTarget.href = addressIn(other) ?? currentTarget.href;
+                }}
               >
                 {name}
                 {country && ` (${countryName(country, other)})`}
-              </Link>
+              </a>
             </li>
           );
         })}
       </ul>
     </nav>
   );
+}
+
+/**
+ * Read where the page says it is in another language: a product has an address in each one.
+ *
+ * @param locale The other language.
+ * @returns The address; null for a page that is the same in every language, such as the cart.
+ */
+function addressIn(locale: string): string | null {
+  const link = document.querySelector<HTMLLinkElement>(
+    `link[rel="alternate"][hreflang="${locale}"]`,
+  );
+  // Without its origin, which is another one behind a preview address.
+  return link && new URL(link.href).pathname;
 }

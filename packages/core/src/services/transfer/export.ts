@@ -4,24 +4,26 @@ import type { MedusaContainer } from "@medusajs/framework/types";
 import {
   type StoreFile,
   type StoreFileInput,
-  type StoreFileKind,
+  type StoreFileType,
   storeFileSchema,
 } from "@moduler/config";
-import { getRuntime } from "../../runtime";
-import { exportCatalog } from "./catalog-export";
+import { getRuntime, type Runtime } from "../../runtime";
+import { CatalogExport } from "./catalog-export";
 import { exportCustomers } from "./customers-export";
+import { OperatorsTransfer } from "./operators";
 import { exportPages } from "./pages-export";
 import { PictureFiles } from "./picture-files";
 
 /** What an export wrote. */
-interface ExportReport {
-  /** The counts of what is in the file, by kind. */
-  written: Record<"products" | "pages" | "customers", number>;
+export interface ExportReport {
+  type: StoreFileType;
+  /** How many are in the file, by list. */
+  written: Record<string, number>;
   /** What is not in the file, and why, one line each. */
   leftOut: string[];
 }
 
-/** The lists of a file, and what an operator recognizes in their items. */
+/** The lists of the files, and what an operator recognizes in their items. */
 const NAMES = {
   attributes: "key",
   categories: "handle",
@@ -29,24 +31,24 @@ const NAMES = {
   pictures: "file",
   pages: "texts",
   customers: "email",
+  operators: "email",
 } as const;
 
 /**
- * Write the products, the pages and the customers of the store to a file, with the pictures in a
- * folder next to it.
+ * Write the products, the categories, the pages or the accounts of the store to a file, with the
+ * pictures in a folder next to it.
  *
  * @param container Medusa's container.
- * @param path The path of the JSON file, which must not exist.
- * @param kind What to write; everything by default.
+ * @param file The path of the JSON file, which must not exist, and what it holds.
  * @returns What was written.
  * @throws If the file cannot be written.
  */
 export async function exportStoreFile(
   container: MedusaContainer,
-  path: string,
-  kind?: StoreFileKind,
+  file: { path: string; type: StoreFileType },
 ): Promise<ExportReport> {
-  const target = resolve(path);
+  const { type } = file;
+  const target = resolve(file.path);
   const runtime = await getRuntime(container);
   const { S3_BUCKET, S3_FILE_URL } = process.env;
   const pictures = new PictureFiles(
@@ -56,28 +58,42 @@ export async function exportStoreFile(
     S3_BUCKET ? S3_FILE_URL : undefined,
   );
   const leftOut: string[] = [];
-  const isWanted = (one: StoreFileKind) => !kind || kind === one;
-  const media = { store: runtime.pageStore, media: runtime.mediaStore, pictures };
-  const content = keepValid(
-    {
-      ...(isWanted("product") &&
-        (await exportCatalog({ container, supply: runtime.supply, pictures }, leftOut))),
-      ...(isWanted("page") && (await exportPages(media, leftOut))),
-      ...(isWanted("customer") && { customers: await exportCustomers(container) }),
-    },
-    leftOut,
-  );
+  const content = keepValid(await read(container, { type, runtime, pictures, leftOut }), leftOut);
   leftOut.push(...pictures.missing.map((name) => `The picture ${name} could not be read`));
   await mkdir(dirname(target), { recursive: true });
-  // It holds the names and the addresses of people, so only its owner may read it.
+  // It can hold the names and the addresses of people, so only its owner may read it.
   await writeFile(target, `${JSON.stringify(content, null, 2)}\n`, { flag: "wx", mode: 0o600 });
-  const { products, pages, customers } = content;
-  const written = { products: products.length, pages: pages.length, customers: customers.length };
-  runtime.logger.info(
-    `${products.length} products, ${pages.length} pages, ${customers.length} customers`,
+  const lists = Object.entries(content).filter(([name]) => name in NAMES);
+  const written = Object.fromEntries(
+    lists.map(([name, list]) => [name, (list as unknown[]).length]),
   );
-  for (const line of leftOut) runtime.logger.warn(line);
-  return { written, leftOut };
+  return { type, written, leftOut };
+}
+
+interface Reading {
+  type: StoreFileType;
+  runtime: Runtime;
+  pictures: PictureFiles;
+  /** Receives what cannot be given, and why. */
+  leftOut: string[];
+}
+
+/** @returns What the store has of a type, as a file writes it. */
+async function read(
+  container: MedusaContainer,
+  { type, runtime, pictures, leftOut }: Reading,
+): Promise<StoreFileInput> {
+  if (type === "account") {
+    const operators = new OperatorsTransfer({ container, store: runtime.accountStore });
+    const customers = await exportCustomers(container);
+    return { type, customers, operators: await operators.export(leftOut) };
+  }
+  if (type === "page") {
+    const { pageStore: store, mediaStore: media } = runtime;
+    return exportPages({ store, media, pictures }, leftOut);
+  }
+  const catalog = new CatalogExport({ container, supply: runtime.supply, pictures }, leftOut);
+  return type === "product" ? catalog.products() : catalog.categories();
 }
 
 /**
@@ -89,26 +105,28 @@ export async function exportStoreFile(
  * @returns A file that can be imported.
  * @throws If something else than an item is not valid.
  */
-export function keepValid(input: StoreFileInput, leftOut: string[]): StoreFile {
-  const file = { ...input };
+export function keepValid<Input extends StoreFileInput>(
+  input: Input,
+  leftOut: string[],
+): Extract<StoreFile, { type: Input["type"] }> {
+  const file: Record<string, unknown> = { ...input };
   for (;;) {
     const parsed = storeFileSchema.safeParse(file);
-    if (parsed.success) return parsed.data;
+    if (parsed.success) return parsed.data as Extract<StoreFile, { type: Input["type"] }>;
     const refused = new Map<string, string>();
     for (const { path, message } of parsed.error.issues) {
-      const [kind, index, ...rest] = path;
-      if (!(String(kind) in NAMES) || typeof index !== "number") throw parsed.error;
-      const key = `${String(kind)} ${index}`;
+      const [list, index, ...rest] = path;
+      if (!(String(list) in NAMES) || typeof index !== "number") throw parsed.error;
+      const key = `${String(list)} ${index}`;
       if (!refused.has(key)) refused.set(key, `${rest.join(".")} ${message}`.trim());
     }
-    for (const kind of Object.keys(NAMES) as (keyof typeof NAMES)[]) {
-      const items = (file[kind] ?? []) as Record<string, unknown>[];
-      const isKept = (_item: unknown, index: number) => !refused.has(`${kind} ${index}`);
+    for (const list of Object.keys(NAMES) as (keyof typeof NAMES)[]) {
+      const items = (file[list] ?? []) as Record<string, unknown>[];
       items.forEach((item, index) => {
-        const reason = refused.get(`${kind} ${index}`);
-        if (reason) leftOut.push(`Left out of ${kind}: ${nameOf(item[NAMES[kind]])} (${reason})`);
+        const reason = refused.get(`${list} ${index}`);
+        if (reason) leftOut.push(`Left out of ${list}: ${nameOf(item[NAMES[list]])} (${reason})`);
       });
-      Object.assign(file, { [kind]: items.filter(isKept) });
+      if (list in file) file[list] = items.filter((_, index) => !refused.has(`${list} ${index}`));
     }
   }
 }

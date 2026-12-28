@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { type Translate, translator } from "@moduler/languages";
+import { publicPath } from "@moduler/languages/addresses";
 import type { MessageKey, Messages } from "@moduler/languages/interface";
 import { type PublicConfig, regionOf } from "../data/public-config.js";
 import type { Cart } from "../data/types.js";
@@ -93,7 +94,7 @@ export function StoreProvider(props: {
       t: translator<MessageKey>(messages, locale),
       money: (amount, currency = region.currency) => formatPrice(amount, currency, locale),
       date: (day, withYear) => formatDate(day, locale, withYear),
-      href: (path) => `/${locale}${path === "/" ? "" : path}`,
+      href: (path) => publicPath(config, locale, path),
       loadModule,
       policyVersion,
     };

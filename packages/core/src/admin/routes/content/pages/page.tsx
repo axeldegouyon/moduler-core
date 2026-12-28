@@ -1,10 +1,10 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk";
 import { Button, Text } from "@medusajs/ui";
 import { Link } from "react-router-dom";
-import { useApi } from "../../../lib/ui/api";
+import { api, useAction, useApi } from "../../../lib/ui/api";
 import { LOG_PAGE, LogSearch, useLogSearch } from "../../../lib/ui/log-search";
 import { useText } from "../../../lib/ui/text";
-import { DataTable, Pager, Panel, Ready, Status } from "../../../lib/ui/components";
+import { DataTable, Pager, Panel, PublishSwitch, Ready } from "../../../lib/ui/components";
 
 interface PageRow {
   id: string;
@@ -60,6 +60,16 @@ export default function PagesPage() {
   const loaded = useApi<{ pages: PageRow[]; count: number; missing: MissingPage[] }>(
     `pages?${query}`,
   );
+  const { isRunning, run } = useAction(loaded.reload);
+  const turn = ({ id }: PageRow, isOn: boolean) =>
+    run(
+      () =>
+        api(`pages/${id}/status`, {
+          method: "POST",
+          body: { status: isOn ? "PUBLISHED" : "DRAFT" },
+        }),
+      t(isOn ? "publish.on" : "publish.off"),
+    );
   return (
     <Panel
       title={t("menu.pages")}
@@ -72,7 +82,7 @@ export default function PagesPage() {
       <LogSearch
         label={t("pages.title")}
         choice={t("pages.type")}
-        outcomes={["BLOG", "LEGAL", "PAGE"]}
+        outcomes={["ARTICLE", "LEGAL", "PAGE"]}
         hasDays={false}
         onSearch={search}
       />
@@ -93,7 +103,17 @@ export default function PagesPage() {
                   ),
                 },
                 { label: t("pages.type"), cell: (row) => words(row.type) },
-                { label: t("common.status"), cell: (row) => <Status code={row.status} /> },
+                {
+                  label: t("common.status"),
+                  cell: (row) => (
+                    <PublishSwitch
+                      label={row.title}
+                      isOn={row.status === "PUBLISHED"}
+                      disabled={isRunning}
+                      onChange={(isOn) => void turn(row, isOn)}
+                    />
+                  ),
+                },
                 { label: t("pages.role"), cell: (row) => (row.role ? words(row.role) : "–") },
                 { label: t("pages.languages"), cell: (row) => row.locales.join(", ") },
                 { label: t("common.updated"), cell: (row) => dateTime(row.updated_at) },

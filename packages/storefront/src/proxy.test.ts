@@ -15,10 +15,8 @@ import {
 const SOURCE = { backendUrl: "http://backend.test", publishableKey: "pk_1" };
 
 /** Answer as the backend does. @returns The recorded calls. */
-function backendWith(over: Overrides = {}, redirects: object[] = []) {
-  const read = vi.fn(async (url: string) =>
-    Response.json(url.endsWith("/config") ? storeConfig(over) : { redirects }),
-  );
+function backendWith(over: Overrides = {}) {
+  const read = vi.fn(async (_url: string) => Response.json(storeConfig(over)));
   vi.stubGlobal("fetch", read);
   return read;
 }
@@ -32,9 +30,16 @@ function visit(path: string, over: Overrides = {}, cookie = "") {
   return storeProxy(SOURCE)(request);
 }
 
+/** @returns The status of the answer, and the page that is shown or the address to go to. */
+async function open(path: string, over?: Overrides, cookie?: string) {
+  const { status, headers } = await visit(path, over, cookie);
+  const target = headers.get("location") ?? headers.get("x-middleware-rewrite");
+  return [status, target?.replace("http://localhost:3000", "")];
+}
+
 /** @returns The sources one directive allows. */
 async function allowed(directive: string, over?: Overrides) {
-  const policy = (await visit("/en", over)).headers.get("content-security-policy")!;
+  const policy = (await visit("/cart", over)).headers.get("content-security-policy")!;
   const rule = policy.split("; ").find((entry) => entry.startsWith(`${directive} `))!;
   return rule.split(" ").slice(1);
 }
@@ -45,39 +50,59 @@ afterEach(() => {
 });
 
 describe("storeProxy", () => {
-  it("adds the language an address lacks", async () => {
-    expect((await visit("/r/anna?x=1")).headers.get("location")).toBe(
-      "http://localhost:3000/fr/r/anna?x=1",
-    );
-    expect((await visit("/en/r/anna")).headers.get("location")).toBeNull();
+  it("finds the page of an address, in the words of its language", async () => {
+    expect(await open("/products/lamp?x=1")).toEqual([200, "/en/products/lamp?x=1"]);
+    expect(await open("/fr/produits/lampe")).toEqual([200, "/fr/products/lampe"]);
+    expect(await open("/fr-BE")).toEqual([200, "/fr-BE"]);
+    expect(await open("/r/anna")).toEqual([200, "/en/r/anna"]);
   });
 
-  it("lets no cache send every visitor to the language of the first one", async () => {
-    expect((await visit("/")).headers.get("cache-control")).toBe("private, no-store");
-    expect((await visit("/en")).headers.get("cache-control")).toBeNull();
+  it("sends any other way to write an address to the right one, for an hour", async () => {
+    expect(await open("/en/products/lamp?utm=1")).toEqual([301, "/products/lamp?utm=1"]);
+    expect(await open("/fr/products/lampe")).toEqual([301, "/fr/produits/lampe"]);
+    // French was the main language.
+    expect(await open("/produits/lampe")).toEqual([301, "/fr/produits/lampe"]);
+    expect((await visit("/en")).headers.get("cache-control")).toBe("public, max-age=3600");
+  });
+
+  it("never sends a visitor to another site", async () => {
+    for (const path of ["//evil.test", "/fr//evil.test", "/en//evil.test/products"]) {
+      const [, target] = await open(path);
+      expect(target).not.toMatch(/^(\/\/|http)/);
+    }
+  });
+
+  it("opens the home page in the language of the visitor, and no other page", async () => {
+    expect(await open("/")).toEqual([307, "/fr"]);
+    expect(await open("/cart")).toEqual([200, "/en/cart"]);
+    expect(await open("/", {}, "moduler_locale=en")).toEqual([200, "/en"]);
+    expect(await open("/", {}, "moduler_locale=xx")).toEqual([307, "/fr"]);
+  });
+
+  it("lets no cache keep the home page that depends on the visitor", async () => {
+    const kept = async (path: string, over?: Overrides, cookie?: string) =>
+      (await visit(path, over, cookie)).headers.get("cache-control");
+    expect(await kept("/")).toBe("private, no-store");
+    expect(await kept("/", {}, "moduler_locale=en")).toBe("private, no-store");
+    expect(await kept("/fr")).toBeNull();
+    const [region] = storeConfig().regions;
+    expect(await kept("/", { setup: { locales: ["en"], regions: [region!] } })).toBeNull();
   });
 
   it("labels the pages for a CDN that forgets by label, and for no other", async () => {
     const modules = [{ module: labels }];
-    const page = await visit("/en/products/lamp?color=red", { modules });
+    const page = await visit("/fr/produits/lampe?color=red", { modules });
     expect(page.headers.get("x-labels")).toBe(
-      "/,=/en/products/lamp,/en,/en/products,/en/products/lamp",
+      "/,=/fr/produits/lampe,/fr,/fr/produits,/fr/produits/lampe",
     );
-    expect((await visit("/en")).headers.get("x-labels")).toBeNull();
-  });
-
-  it("prefers the language the visitor chose, when the store still has it", async () => {
-    const home = async (cookie: string) =>
-      (await visit("/", {}, cookie)).headers.get("location")!.split("/").at(-1);
-    expect(await home("moduler_locale=en")).toBe("en");
-    expect(await home("moduler_locale=xx")).toBe("fr");
+    expect((await visit("/fr")).headers.get("x-labels")).toBeNull();
   });
 
   it("allows only the third parties of the modules that are on", async () => {
     const scripts = await allowed("script-src");
     expect(scripts).toContain("https://bank.example.test");
     expect(scripts.join(" ")).not.toMatch(/ads\.example|unsafe-eval/);
-    expect((await visit("/en")).headers.get("permissions-policy")).toBe(
+    expect((await visit("/cart")).headers.get("permissions-policy")).toBe(
       'camera=(), microphone=(), geolocation=(), payment=(self "https://bank.example.test")',
     );
     expect(await allowed("frame-ancestors")).toEqual(["'none'"]);
@@ -100,83 +125,33 @@ describe("storeProxy", () => {
 
   it("requires HTTPS everywhere but on the developer's machine", async () => {
     const online = { domain: "shop.example" };
-    expect((await visit("/en", online)).headers.get("strict-transport-security")).toContain(
+    expect((await visit("/cart", online)).headers.get("strict-transport-security")).toContain(
       "max-age",
     );
-    expect((await visit("/en")).headers.has("strict-transport-security")).toBe(false);
+    expect((await visit("/cart")).headers.has("strict-transport-security")).toBe(false);
   });
 
   it("asks to come back while the backend has never answered, then opens", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
     const run = storeProxy(SOURCE);
-    const open = () => run(new NextRequest("http://localhost:3000/en"));
+    const open = () => run(new NextRequest("http://localhost:3000/cart"));
     const answer = await open();
     expect([answer.status, answer.headers.get("retry-after")]).toEqual([503, "10"]);
     backendWith();
     expect((await open()).status).toBe(200);
   });
 
-  describe("with old addresses", () => {
-    const proxy = () => {
-      const run = storeProxy(SOURCE);
-      return async (path: string) => {
-        const answer = await run(new NextRequest(`http://localhost:3000${path}`));
-        return [answer.status, answer.headers.get("location")?.replace(/^.*3000/, "")];
-      };
-    };
-    const LIST = [
-      { kind: "PRODUCT", locale: "", from: "lamp", to: "oak-lamp" },
-      { kind: "CATEGORY", locale: "", from: "lights", to: "lamps" },
-      { kind: "PAGE", locale: "fr", from: "blog/lampe", to: "blog/choisir-une-lampe" },
-    ];
-
-    it("sends each one to the new one for good, with what follows it", async () => {
-      const read = backendWith({}, LIST);
-      const open = proxy();
-      expect(await open("/en/products/lamp?utm=1")).toEqual([301, "/en/products/oak-lamp?utm=1"]);
-      expect(await open("/fr/bundles/lamp")).toEqual([301, "/fr/bundles/oak-lamp"]);
-      expect(await open("/en/categories/lights/page/2")).toEqual([
-        301,
-        "/en/categories/lamps/page/2",
-      ]);
-      // A country uses the pages of its language, and another language has its own addresses.
-      expect(await open("/fr-BE/blog/lampe")).toEqual([301, "/fr-BE/blog/choisir-une-lampe"]);
-      expect(await open("/en/blog/lampe")).toEqual([200, undefined]);
-      expect(await open("/en/products/oak-lamp")).toEqual([200, undefined]);
-      expect(read).toHaveBeenCalledTimes(2);
-    });
-
-    it("keeps the last list while the backend does not answer", async () => {
-      vi.useFakeTimers();
-      backendWith({}, LIST);
-      const open = proxy();
-      await open("/en");
-      const failing = vi.fn().mockRejectedValue(new Error("down"));
-      vi.stubGlobal("fetch", failing);
-      vi.advanceTimersByTime(11_000);
-      await open("/en");
-      await vi.waitFor(() => expect(failing).toHaveBeenCalledTimes(2));
-      expect(await open("/en/products/lamp")).toEqual([301, "/en/products/oak-lamp"]);
-    });
-
-    it("reads the list again before it answers, when nobody came for a while", async () => {
-      vi.useFakeTimers();
-      backendWith();
-      const open = proxy();
-      await open("/en");
-      backendWith({}, LIST);
-      vi.advanceTimersByTime(61_000);
-      expect(await open("/en/products/lamp")).toEqual([301, "/en/products/oak-lamp"]);
-    });
-
-    it("opens the pages when the list never came", async () => {
-      const read = backendWith();
-      read.mockImplementation(async (url) =>
-        url.endsWith("/config")
-          ? Response.json(storeConfig())
-          : new Response(null, { status: 500 }),
-      );
-      expect(await proxy()("/en/products/lamp")).toEqual([200, undefined]);
-    });
+  it("keeps the last config while the backend does not answer", async () => {
+    vi.useFakeTimers();
+    backendWith();
+    const run = storeProxy(SOURCE);
+    const status = async () => (await run(new NextRequest("http://localhost:3000/cart"))).status;
+    expect(await status()).toBe(200);
+    const failing = vi.fn().mockRejectedValue(new Error("down"));
+    vi.stubGlobal("fetch", failing);
+    vi.advanceTimersByTime(11_000);
+    expect(await status()).toBe(200);
+    await vi.waitFor(() => expect(failing).toHaveBeenCalledTimes(1));
+    expect(await status()).toBe(200);
   });
 });

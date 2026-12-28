@@ -47,6 +47,8 @@ const api = new StoreApi({
   backend,
   catalog: {
     regionId: async (locale) => `reg_${locale}`,
+    listPaths: async (ids) =>
+      Object.fromEntries(ids.map((id) => [id, { en: "lamp", fr: "lampe" }])),
     readStock: async (id) => {
       if (id === "prod_draft") throw new BackendError(404, "Unknown product");
       return { variant_1: id === "prod_1" };
@@ -356,7 +358,10 @@ describe("revalidation", () => {
 
 describe("a change of some products", () => {
   const SECRET = { origin: "", "x-moduler-revalidate": "a-secret" };
-  const CHANGE = { products: [{ id: "prod_1", handle: "lamp" }], categories: ["cat_1"] };
+  const CHANGE = {
+    products: [{ id: "prod_1", handle: "lamp", paths: [{ locale: "fr", path: "lampe" }] }],
+    categories: [{ id: "cat_1", paths: [{ locale: "fr", path: "lampes" }] }],
+  };
   const expired = () => revalidateTag.mock.calls.map(([tag]) => tag as string);
   beforeEach(() => revalidateTag.mockClear());
 
@@ -366,6 +371,7 @@ describe("a change of some products", () => {
       "catalog:lists",
       "product:prod_1",
       "product:lamp",
+      "product:lampe",
       "category:cat_1",
     ]);
     expect(revalidateTag).toHaveBeenLastCalledWith("category:cat_1", "max");
@@ -374,7 +380,7 @@ describe("a change of some products", () => {
   it.each([
     ["nothing", undefined],
     ["no product", { products: [], categories: [] }],
-    ["a product without a handle", { products: [{ id: "prod_1" }], categories: [] }],
+    ["a product without its paths", { products: [{ id: "a", handle: "a" }], categories: [] }],
     ["something else", { products: "prod_1", categories: ["cat_1"] }],
     ["what is not JSON", "{"],
   ])("refreshes the whole catalog when the backend names %s", async (_name, body) => {
@@ -399,7 +405,7 @@ describe("a change of some products", () => {
       );
     await post("revalidate?what=catalog", CHANGE);
     expect(revalidateTag).toHaveBeenLastCalledWith("category:cat_1", { expire: 0 });
-    expect(purge).toHaveBeenLastCalledWith(["lamp"]);
+    expect(purge).toHaveBeenLastCalledWith(CHANGE);
     await post("revalidate?what=settings");
     expect(purge).toHaveBeenLastCalledWith(undefined);
     await post("prepare");

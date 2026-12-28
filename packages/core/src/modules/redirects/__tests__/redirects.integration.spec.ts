@@ -10,36 +10,31 @@ moduleIntegrationTestRunner<RedirectsModuleService>({
   resolve: `${__dirname}/..`,
   moduleModels: Object.values(models),
   testSuite: ({ service }) => {
-    const at = (entityId: string, path: string, locale?: string) => ({ entityId, path, locale });
-    const redirects = async () =>
-      (await service.listRedirects()).map(({ entity_id, locale, from, to }) =>
-        [entity_id, locale, `${from} > ${to}`].filter(Boolean).join(" "),
-      );
+    const en = (path: string) => ({ locale: "en", path });
 
-    it("keeps the old address of each record that moved, in one go", async () => {
-      await service.record("PRODUCT", [at("a", "one"), at("b", "two"), at("c", "three")]);
-      expect(await redirects()).toEqual([]);
-      const moved = [at("a", "uno"), at("b", "two"), at("c", "tres")];
-      await service.record("PRODUCT", moved);
-      await service.record("PRODUCT", moved);
-      expect(await redirects()).toEqual(["a one > uno", "c three > tres"]);
+    it("finds what had an address, in the language in which it was its own", async () => {
+      await service.remember("PRODUCT", "a", [en("one"), { locale: "fr", path: "un" }, en("two")]);
+      expect(await service.find("PRODUCT", "one")).toEqual([{ id: "a", locale: "en" }]);
+      expect(await service.find("PRODUCT", "un")).toEqual([{ id: "a", locale: "fr" }]);
+      expect(await service.find("PAGE", "one")).toEqual([]);
     });
 
-    it("lets two records swap their addresses", async () => {
-      await service.record("PRODUCT", [at("a", "one"), at("b", "two")]);
-      await service.record("PRODUCT", [at("a", "two"), at("b", "one")]);
-      expect(await redirects()).toEqual([]);
+    it("gives an address to the last record that had it", async () => {
+      await service.remember("PRODUCT", "a", [en("one")]);
+      await service.remember("PRODUCT", "b", [en("one")]);
+      await service.remember("PRODUCT", "b", [en("one")]);
+      expect(await service.find("PRODUCT", "one")).toEqual([{ id: "b", locale: "en" }]);
+      expect(await service.listPathRecords()).toHaveLength(1);
     });
 
-    it("moves one language without the others", async () => {
-      await service.record("PAGE", [at("p", "returns", "en"), at("p", "retours", "fr")]);
-      await service.record("PAGE", [at("p", "send-back", "en")]);
-      expect(await redirects()).toEqual(["p en returns > send-back"]);
-    });
-
-    it("keeps one record per address, even when it is given twice", async () => {
-      await service.record("CATEGORY", [at("a", "same"), at("b", "same")]);
-      expect(await service.listPathRecords({ path: "same" })).toHaveLength(1);
+    it("forgets the addresses of what is gone, and of nothing else", async () => {
+      await service.remember("PAGE", "a", [en("one")]);
+      await service.remember("PAGE", "b", [en("two")]);
+      await service.forget("PAGE", ["a"]);
+      await service.forget("PAGE", []);
+      expect(await service.find("PAGE", "one")).toEqual([]);
+      expect(await service.find("PAGE", "two")).toHaveLength(1);
+      await service.remember("PAGE", "c", []);
     });
   },
 });

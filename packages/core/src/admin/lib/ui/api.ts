@@ -4,9 +4,9 @@ import { getI18n } from "react-i18next";
 import { textsIn } from "./text";
 
 /**
- * Call a Moduler admin route with the operator's session.
+ * Call an admin route with the operator's session.
  *
- * @param path What follows `/admin/moduler/`.
+ * @param path What follows `/admin/moduler/`, or the whole path of a route of Medusa.
  * @param options The method, `GET` by default, and the JSON body.
  * @returns The answer, or null when there is none.
  * @throws {Error} If the request is refused; the message can be shown to the operator.
@@ -16,7 +16,7 @@ export async function api<T>(
   options: { method?: "GET" | "POST" | "DELETE"; body?: unknown } = {},
 ): Promise<T> {
   const { method = "GET", body } = options;
-  const response = await fetch(`/admin/moduler/${path}`, {
+  const response = await fetch(path.startsWith("/") ? path : `/admin/moduler/${path}`, {
     method,
     credentials: "include",
     headers: body === undefined ? {} : { "content-type": "application/json" },
@@ -39,9 +39,9 @@ export interface Loaded<T> {
 }
 
 /**
- * Load a Moduler admin route, again whenever its path changes.
+ * Load an admin route, again whenever its path changes.
  *
- * @param path What follows `/admin/moduler/`.
+ * @param path What follows `/admin/moduler/`, or the whole path of a route of Medusa.
  * @returns The answer, the error if any, and a function that loads again.
  */
 export function useApi<T>(path: string): Loaded<T> {

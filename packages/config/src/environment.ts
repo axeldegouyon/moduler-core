@@ -11,6 +11,9 @@ const REQUIRED = [
   "MODULER_ENCRYPTION_KEY",
 ] as const;
 
+/** How long the backend keeps an answer about the catalog when nothing says that it changed. */
+const CATALOG_CACHE_SECONDS = 300;
+
 /** Raised at the start when the environment of a store is incomplete. */
 export class EnvironmentError extends Error {
   /** One line per variable. */
@@ -25,13 +28,15 @@ export class EnvironmentError extends Error {
 }
 
 /**
- * Check that a store has what it needs to start.
+ * Check that a store has what it needs to start. On a server, that includes Redis: the backend and
+ * its worker are two programs there, which only talk to each other through it.
  *
  * @param env The environment.
  * @throws {EnvironmentError} If a variable is missing or empty; the message names each one.
  */
 export function assertEnvironment(env: Env): void {
-  const missing = REQUIRED.filter((name) => !env[name]?.trim());
+  const required = env.NODE_ENV === "production" ? [...REQUIRED, "REDIS_URL"] : REQUIRED;
+  const missing = required.filter((name) => !env[name]?.trim());
   if (missing.length > 0) {
     throw new EnvironmentError(missing.map((name) => `${name}: is not set`));
   }
@@ -50,6 +55,22 @@ export function storeDomain(env: Env): string {
     throw new EnvironmentError(["STORE_DOMAIN: must be a host name without protocol"]);
   }
   return domain;
+}
+
+/**
+ * Read how long the backend keeps its answers about products, categories and regions.
+ *
+ * @param env The environment.
+ * @returns The seconds of `CATALOG_CACHE_SECONDS`, five minutes when it is empty. 0 keeps none.
+ * @throws {EnvironmentError} If it is not a number of seconds.
+ */
+export function catalogCacheSeconds(env: Env): number {
+  const text = env.CATALOG_CACHE_SECONDS?.trim();
+  if (!text) return CATALOG_CACHE_SECONDS;
+  if (!/^\d{1,9}$/.test(text)) {
+    throw new EnvironmentError(["CATALOG_CACHE_SECONDS: must be a number of seconds"]);
+  }
+  return Number(text);
 }
 
 /**

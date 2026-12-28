@@ -24,8 +24,8 @@ export function StandardProduct(props: ProductProps<LinenText>) {
     <>
       <Breadcrumbs
         items={[
-          ...(category ? [{ name: category.name, path: `/categories/${category.handle}` }] : []),
-          { name: product.title, path: `/products/${product.handle}` },
+          ...(category ? [{ name: category.name, path: `/categories/${category.path}` }] : []),
+          { name: product.title, path: `/products/${product.path}` },
         ]}
       />
       <ProductProvider product={product}>

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 
 /**
- * Read a `.env` file.
+ * Read a file of variables.
  *
  * @param file The file.
  * @returns Its variables; none when it does not exist.

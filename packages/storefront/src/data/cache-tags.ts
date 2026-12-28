@@ -7,17 +7,23 @@ export const SETTINGS_TAG = "settings";
 /** The pages that the operators write in the admin. */
 export const PAGES_TAG = "pages";
 
-/** @param key The id or the handle of a product. @returns The tag of what shows it by its name. */
+/** @param key The id, the handle or a path of a product. @returns The tag of what shows it. */
 export const productTag = (key: string): string => `product:${key}`;
 
 /** @param id A category. @returns The tag of the suggestions that come from it. */
 export const categoryTag = (id: string): string => `category:${id}`;
 
+/** The last part of an address, now or in the past, with its language. */
+export interface LocalPath {
+  locale: string;
+  path: string;
+}
+
 /** What the backend says when only some products changed. */
 export interface CatalogChange {
-  products: { id: string; handle: string }[];
-  /** The ids of their categories. */
-  categories: string[];
+  products: { id: string; handle: string; paths: LocalPath[] }[];
+  /** Their categories. */
+  categories: { id: string; paths: LocalPath[] }[];
 }
 
 /**
@@ -30,8 +36,8 @@ export function readChange(body: Readonly<Record<string, unknown>>): CatalogChan
   const { products, categories } = body;
   if (!Array.isArray(products) || products.length === 0 || !Array.isArray(categories)) return null;
   const isComplete =
-    products.every((product) => isText(product?.id) && isText(product?.handle)) &&
-    categories.every(isText);
+    products.every((product) => isText(product?.handle)) &&
+    [...products, ...categories].every((item) => isText(item?.id) && arePaths(item.paths));
   return isComplete ? { products, categories } : null;
 }
 
@@ -39,9 +45,18 @@ export function readChange(body: Readonly<Record<string, unknown>>): CatalogChan
 export function tagsOf({ products, categories }: CatalogChange): string[] {
   return [
     LISTS_TAG,
-    ...products.flatMap(({ id, handle }) => [productTag(id), productTag(handle)]),
-    ...categories.map(categoryTag),
+    ...new Set(
+      products
+        .flatMap(({ id, handle, paths }) => [id, handle, ...paths.map(({ path }) => path)])
+        .map(productTag),
+    ),
+    ...categories.map(({ id }) => categoryTag(id)),
   ];
+}
+
+/** @param value A value. @returns Whether it is a list of paths. */
+function arePaths(value: unknown): value is LocalPath[] {
+  return Array.isArray(value) && value.every((one) => isText(one?.locale) && isText(one?.path));
 }
 
 /** @param value A value. @returns Whether it is a text that is not empty. */

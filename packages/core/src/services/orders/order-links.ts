@@ -1,4 +1,5 @@
 import { type StoreConfig, storeUrl } from "@moduler/config";
+import { publicPath } from "@moduler/languages/addresses";
 import { signToken, type TokenPurpose, verifyToken } from "../../lib/crypto";
 
 const DAY_MS = 86_400_000;
@@ -7,7 +8,7 @@ const DAY_MS = 86_400_000;
 export class SignedLinks {
   /** @param config The store config. @param secret The signing secret. */
   constructor(
-    private readonly config: Pick<StoreConfig, "identity" | "links">,
+    private readonly config: Pick<StoreConfig, "identity" | "links" | "defaultLocale">,
     private readonly secret: string,
   ) {}
 
@@ -17,10 +18,21 @@ export class SignedLinks {
   }
 
   /**
+   * Write the whole address of a storefront page.
+   *
+   * @param locale The locale of the page.
+   * @param path The page, for example `cart`.
+   * @returns The address.
+   */
+  address(locale: string, path: string): string {
+    return `${this.storeUrl}${publicPath(this.config, locale, `/${path}`)}`;
+  }
+
+  /**
    * Build a link to a storefront page.
    *
    * @param locale The locale of the page.
-   * @param path The page, without its locale.
+   * @param path The page, for example `cart`.
    * @param purpose What the token allows.
    * @param subject What the token is about.
    * @param days How long the link works; as long as the links about an order by default.
@@ -35,7 +47,7 @@ export class SignedLinks {
   ): string {
     const token = this.sign(purpose, subject, days);
     // The fragment never reaches a server log or a referrer header.
-    return `${this.storeUrl}/${locale}/${path}#token=${token}`;
+    return `${this.address(locale, path)}#token=${token}`;
   }
 
   /**

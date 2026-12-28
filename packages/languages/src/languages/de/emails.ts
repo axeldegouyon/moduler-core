@@ -146,6 +146,14 @@ export const de: EmailCopies = {
     ],
     action: "Abonnement ansehen",
   },
+  subscription_unavailable: {
+    subject: "Ihr Abonnement ist beendet",
+    text: [
+      "Guten Tag {first_name},",
+      "wir verkaufen das folgende Produkt nicht mehr, daher ist Ihr Abonnement beendet. Es wird nichts mehr abgebucht.",
+    ],
+    action: "Abonnement ansehen",
+  },
   contact_message: {
     subject: "Nachricht von {name}",
     text: ["{name} ({reply_to}) hat über das Kontaktformular geschrieben:", "{message}"],

@@ -13,8 +13,8 @@ export const es: LinenTexts = {
   "home.capture":
     "Recibe nuestra guía de cuidados por correo electrónico al unirte a nuestra lista",
 
-  "blog.title": "Blog",
-  "blog.description": "Ideas, consejos y novedades de la tienda.",
+  "articles.title": "Artículos",
+  "articles.description": "Ideas, consejos y novedades de la tienda.",
 
   "product.benefitsTitle": "Por qué te gustará",
   "product.benefit1": "Hecho para durar",

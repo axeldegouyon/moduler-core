@@ -27,24 +27,27 @@ export default async function addSamples({ container }: ExecArgs): Promise<void>
   // The core of the store, and not another copy: it holds the services that Medusa started.
   const load = createRequire(join(process.cwd(), "package.json"));
   const { getRuntime } = load("@moduler/core/runtime") as typeof Runtime;
-  const { importStoreFile } = load("@moduler/core/services/transfer/import") as typeof Import;
+  const { importStoreFiles } = load("@moduler/core/services/transfer/import") as typeof Import;
 
   const [known] = await container.resolve("product").listProducts({}, { take: 1, select: ["id"] });
   if (known) throw new Error("This store has products: the samples only go in an empty one");
-  const { products } = await importStoreFile(container, join(SAMPLES, "store.json"));
+  const files = ["categories", "products"].map((name) => ({ path: join(SAMPLES, `${name}.json`) }));
+  const [, report] = await importStoreFiles(container, files);
   const { settings, pages, pageStore } = await getRuntime(container);
   await settings.change(SETTINGS, "samples");
-  await publishDrafts(pages, pageStore);
+  // The pages that a new store starts from, as an operator does once they are complete.
+  const drafts = await pageStore.listPages({ status: "DRAFT" });
+  for (const { id } of drafts) await pages.turn(id, "PUBLISHED", "samples");
   await pages.save(
     {
-      type: "BLOG",
+      type: "ARTICLE",
       status: "PUBLISHED",
       role: null,
       tags: ["care"],
       hero_media_id: null,
       texts: {
         en: {
-          path: "blog/choose-a-mug",
+          path: "choose-a-mug",
           title: "How to choose a mug you will keep",
           description: "Size, material and handle: three questions to choose well.",
           content: readFileSync(join(SAMPLES, "article.md"), "utf8"),
@@ -55,32 +58,5 @@ export default async function addSamples({ container }: ExecArgs): Promise<void>
     },
     "samples",
   );
-  container.resolve("logger").info(`Sample products: ${products.created}`);
-}
-
-/**
- * Publish the pages that a new store starts from, as an operator does once they are complete.
- *
- * @param pages What saves them.
- * @param store Where they are.
- */
-async function publishDrafts(
-  pages: Runtime.Runtime["pages"],
-  store: Runtime.Runtime["pageStore"],
-): Promise<void> {
-  const drafts = await store.listPages({ status: "DRAFT" }, { relations: ["texts"] });
-  for (const { id, updated_at, texts, type, role, tags, hero_media_id } of drafts) {
-    await pages.save(
-      {
-        type,
-        role,
-        tags,
-        hero_media_id,
-        status: "PUBLISHED",
-        texts: Object.fromEntries(texts.map(({ locale, ...text }) => [locale, text])),
-      },
-      "samples",
-      { id, updatedAt: updated_at.toISOString() },
-    );
-  }
+  container.resolve("logger").info(`Sample products: ${report!.done.products!.created}`);
 }

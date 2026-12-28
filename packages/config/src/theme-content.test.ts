@@ -9,8 +9,8 @@ import {
 const base = {
   "home.title": "Lamps",
   "home.description": "All lamps",
-  "blog.title": "Blog",
-  "blog.description": "News",
+  "articles.title": "Articles",
+  "articles.description": "News",
   "product.back": "Back in {days} days",
 };
 const content = (texts: object): ThemeContent => ({

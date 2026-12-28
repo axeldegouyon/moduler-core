@@ -2,6 +2,14 @@ import type { MedusaContainer } from "@medusajs/framework/types";
 import { MedusaError, Modules } from "@medusajs/framework/utils";
 import { createUsersWorkflow } from "@medusajs/medusa/core-flows";
 import { getRuntime } from "../../runtime";
+import { PASSWORD_PROVIDER } from "../accounts/accounts";
+
+/** @param container Medusa's container. @returns Whether somebody can open the whole admin. */
+export async function hasOwner(container: MedusaContainer): Promise<boolean> {
+  const { accountStore } = await getRuntime(container);
+  const [owner] = await accountStore.listOperatorAccounts({ role: "OWNER" }, { take: 1 });
+  return Boolean(owner);
+}
 
 /**
  * Create the owner of a store, who signs in with a password. An account that exists is left as it
@@ -28,13 +36,14 @@ export async function createOperator(
   const auth = container.resolve(Modules.AUTH);
   const [known] = await users.listUsers({ email });
   if (known) {
-    const [owner] = await accountStore.listOperatorAccounts({ role: "OWNER" }, { take: 1 });
-    if (!owner) await accountStore.makeOwners([known]);
+    if (!(await hasOwner(container))) await accountStore.makeOwners([known]);
     return false;
   }
 
   const { result } = await createUsersWorkflow(container).run({ input: { users: [{ email }] } });
-  const { authIdentity, error } = await auth.register("emailpass", { body: { email, password } });
+  const { authIdentity, error } = await auth.register(PASSWORD_PROVIDER, {
+    body: { email, password },
+  });
   if (!authIdentity) {
     await users.deleteUsers(result.map(({ id }) => id));
     throw new MedusaError(MedusaError.Types.INVALID_DATA, error ?? "The account was refused");

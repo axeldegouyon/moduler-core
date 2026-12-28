@@ -38,7 +38,7 @@ type Handler = (call: Call) => Promise<unknown>;
 export interface StoreApiOptions {
   config: Pick<LiveConfig, "read">;
   backend: Backend;
-  catalog: Pick<Catalog, "readStock" | "regionId">;
+  catalog: Pick<Catalog, "listPaths" | "readStock" | "regionId">;
   /**
    * The secret the backend sends when the catalog, a page or a setting changes, and a deployment
    * when it ends.
@@ -167,7 +167,7 @@ export class StoreApi {
     const raw = await this.currentCart(call);
     if (!raw) return { cart: null };
     const regionId = await this.options.catalog.regionId(call.locale);
-    if (raw.region_id === regionId) return { cart: await this.view(raw) };
+    if (raw.region_id === regionId) return { cart: await this.view(call, raw) };
     return { cart: await this.updateCart(call, raw.id, { region_id: regionId }) };
   }
 
@@ -192,7 +192,7 @@ export class StoreApi {
     }
     await this.attribute(call, cart.id);
     await this.applyWaitingCode(call, cart.id);
-    return { cart: await this.view((await this.fetchCart(call, cart.id))!) };
+    return { cart: await this.view(call, (await this.fetchCart(call, cart.id))!) };
   }
 
   /** Change the quantity of an item; zero removes it. */
@@ -202,7 +202,7 @@ export class StoreApi {
     const path = `/store/carts/${id}/line-items/${call.params.id}`;
     if (quantity > 0) await call.backend(path, { method: "POST", body: { quantity } });
     else await call.backend(path, { method: "DELETE" });
-    return { cart: await this.view((await this.fetchCart(call, id))!) };
+    return { cart: await this.view(call, (await this.fetchCart(call, id))!) };
   }
 
   /** Apply a code, or remove it when it is empty; without a product yet, it waits for one. */
@@ -211,11 +211,11 @@ export class StoreApi {
     const current = await this.currentCart(call);
     if (!current?.items?.length) {
       call.cookies.set("code", typeof code === "string" && code ? code.slice(0, 64) : null);
-      return { cart: current && (await this.view(current)), reason: null };
+      return { cart: current && (await this.view(call, current)), reason: null };
     }
     call.cookies.set("code", null);
     const reason = await this.sendCode(call, current.id, code);
-    return { cart: await this.view((await this.fetchCart(call, current.id))!), reason };
+    return { cart: await this.view(call, (await this.fetchCart(call, current.id))!), reason };
   }
 
   /** Apply the code that waited for a first product; one that does not suit it keeps waiting. */
@@ -277,7 +277,7 @@ export class StoreApi {
       method: "POST",
       body: { option_id: call.body.option_id },
     });
-    return { cart: await this.view((await this.fetchCart(call, id))!) };
+    return { cart: await this.view(call, (await this.fetchCart(call, id))!) };
   }
 
   /** Open a payment with a provider, for the current total of the cart. */
@@ -440,7 +440,7 @@ export class StoreApi {
         missing += 1;
       }
     }
-    return { cart: await this.view((await this.fetchCart(call, cart.id))!), missing };
+    return { cart: await this.view(call, (await this.fetchCart(call, cart.id))!), missing };
   }
 
   /** Record a browsing event, only if the visitor accepted a tool that uses it. */
@@ -485,7 +485,7 @@ export class StoreApi {
       for (const tag of change ? tagsOf(change) : [CATALOG_TAG]) revalidateTag(tag, profile);
     }
     // Next expires the pages at the end of the request: before, the CDN could take an old one.
-    after(() => edge.purge(change?.products.map(({ handle }) => handle)));
+    after(() => edge.purge(change ?? undefined));
     return answer(204);
   }
 
@@ -582,13 +582,21 @@ export class StoreApi {
       query: { fields: CART_FIELDS },
       body: { ...body, locale: call.locale },
     });
-    return this.view(cart);
+    return this.view(call, cart);
   }
 
-  /** @param cart A raw cart. @returns What the pages show. */
-  private async view(cart: RawCart): Promise<Cart> {
-    const { shipping } = await this.options.config.read();
-    return toCart(cart, shipping.freeOver as Record<string, number>);
+  /** @param call The request. @param cart A raw cart. @returns What the pages show. */
+  private async view({ locale }: Call, cart: RawCart): Promise<Cart> {
+    const { config, catalog } = this.options;
+    const [{ shipping }, paths] = await Promise.all([
+      config.read(),
+      catalog.listPaths(cart.items.map(({ product_id }) => product_id)),
+    ]);
+    return toCart(
+      cart,
+      shipping.freeOver as Record<string, number>,
+      Object.fromEntries(Object.entries(paths).map(([id, own]) => [id, own[locale]!])),
+    );
   }
 
   /** @returns The session's token. @throws {BackendError} If nobody is signed in. */

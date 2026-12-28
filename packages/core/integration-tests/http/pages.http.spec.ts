@@ -41,7 +41,7 @@ medusaIntegrationTestRunner({
       ...over,
     });
     const page = (over: object = {}) => ({
-      type: "BLOG",
+      type: "ARTICLE",
       status: "PUBLISHED",
       tags: ["care"],
       texts: { en: text("Care for a mug") },
@@ -57,85 +57,143 @@ medusaIntegrationTestRunner({
       return admin("moduler/media", { name, content: file.toString("base64") });
     };
 
+    /** @returns The id that an address leads to and the language it is in, or null. */
+    const at = async (address: string, locale = "en") => {
+      const { found } = (await store(`addresses/${address}?locale=${locale}`)).data;
+      return found && `${found.id} ${found.locale}`;
+    };
+    const pathsOf = async (id: string) => (await store(`products/${id}`)).data.paths;
+    const productSeo = (id = productId) => `moduler/seo/products/${id}`;
+    const inLanguage = (locale: string, title: string) =>
+      admin("translations/batch", {
+        create: [
+          {
+            reference: "product",
+            reference_id: productId,
+            locale_code: locale,
+            translations: { title },
+          },
+        ],
+      });
+
     describe("addresses", () => {
-      const redirects = async () => (await store("redirects")).data.redirects;
+      it("belong to each language, and are made from the name", async () => {
+        expect(await pathsOf(productId)).toEqual({ en: "sample-mug", fr: "tasse-d-exemple" });
+        expect(await at("products/tasse-d-exemple", "fr")).toBe(`${productId} fr`);
+        expect(await at("products/tasse-d-exemple", "fr-BE")).toBe(`${productId} fr-BE`);
+        expect(await at("products/tasse-d-exemple", "en")).toBe(`${productId} fr`);
+        expect(await at("categories/tasse-d-exemple")).toBeNull();
+        expect(await at("products/..%2F..%2Fadmin")).toBeNull();
+        expect((await store("addresses/orders/tasse")).status).toBe(404);
+        const { paths } = (await store(`products/paths?ids=${productId},prod_none`)).data;
+        expect(paths).toEqual({ [productId]: { en: "sample-mug", fr: "tasse-d-exemple" } });
+      });
 
-      it("leads each old address of a product and a category to the current one", async () => {
-        const { addressBook } = await getRuntime(getContainer());
-        await addressBook.record("PRODUCT");
-        await admin(`products/${productId}`, { handle: "cup" });
-        await eventually(async () => (await redirects()).length === 1);
-        await admin(`products/${productId}`, { handle: "goblet" });
-        await eventually(async () => (await redirects()).length === 2);
-        expect(await redirects()).toEqual([
-          { kind: "PRODUCT", locale: "", from: "cup", to: "goblet" },
-          { kind: "PRODUCT", locale: "", from: "sample-mug", to: "goblet" },
-        ]);
-        // Back to its first address: it leads nowhere else any more.
-        await admin(`products/${productId}`, { handle: "sample-mug" });
-        await eventually(async () =>
-          (await redirects()).every(({ to }: any) => to === "sample-mug"),
+      it("lead to the new one once they are changed, and to nothing else", async () => {
+        const save = (path: string) =>
+          admin(productSeo(), { texts: { en: { path }, fr: { path: "tasse" } } });
+        expect((await save("cup")).status).toBe(204);
+        expect((await save("goblet")).status).toBe(204);
+        for (const old of ["sample-mug", "cup", "goblet"]) {
+          expect(await at(`products/${old}`)).toBe(`${productId} en`);
+        }
+        expect(await at("products/tasse-d-exemple", "fr")).toBe(`${productId} fr`);
+        expect(await pathsOf(productId)).toEqual({ en: "goblet", fr: "tasse" });
+        // Another product takes an old address: it is its own from now on.
+        const [bowl] = (await getContainer()
+          .resolve(Modules.PRODUCT)
+          .listProducts({ handle: "sample-bowl" })) as [{ id: string }];
+        await admin(productSeo(bowl.id), { texts: { en: { path: "cup" } } });
+        expect(await at("products/cup")).toBe(`${bowl.id} en`);
+        // An empty address is made from the name again.
+        await admin(productSeo(), { texts: { en: {}, fr: {} } });
+        expect(await pathsOf(productId)).toEqual({ en: "sample-mug", fr: "tasse-d-exemple" });
+      });
+
+      it("are refused when they are taken or are no address", async () => {
+        const save = (path: string, locale = "en") =>
+          admin(productSeo(), { texts: { [locale]: { path } } });
+        const taken = await save("sample-bowl");
+        expect(taken.status).toBe(422);
+        expect(taken.data.message).toContain("sample-bowl");
+        for (const path of ["../x", "A b", "x/y", "-"]) {
+          expect((await save(path)).status).toBe(400);
+        }
+        expect(await pathsOf(productId)).toEqual({ en: "sample-mug", fr: "tasse-d-exemple" });
+      });
+
+      it("keep a draft to themselves, and wait for its name", async () => {
+        await admin(`products/${productId}`, { status: "draft" });
+        expect(await at("products/sample-mug")).toBeNull();
+        // As one that has never been published.
+        const { catalogTexts, addresses } = await getRuntime(getContainer());
+        await catalogTexts.forget("PRODUCT", [productId]);
+        await addresses.complete("PRODUCT");
+        expect(await catalogTexts.read("PRODUCT", [productId])).toEqual({});
+        await admin(`products/${productId}`, { status: "published", handle: "blue-cup" });
+        await eventually(async () => (await at("products/blue-cup")) !== null);
+      });
+
+      it("are given to a language that is prepared, and forgotten with what is deleted", async () => {
+        await inLanguage("de", "Große Tasse");
+        const owner = await adminHeaders(getContainer());
+        const { data } = await api.get("/admin/moduler/setup", owner.config);
+        const prepared = await api.post(
+          "/admin/moduler/setup",
+          { ...data.setup, preparing: ["de"] },
+          owner.config,
         );
-        expect(await redirects()).toHaveLength(2);
-
-        const { data } = await admin("product-categories");
-        const [category] = data.product_categories;
-        await addressBook.record("CATEGORY");
-        await admin(`product-categories/${category.id}`, { handle: "new-shelf" });
-        await eventually(async () => (await redirects()).length === 3);
-        expect((await redirects())[0]).toMatchObject({ kind: "CATEGORY", to: "new-shelf" });
-      });
-
-      it("keeps the address of a draft to itself", async () => {
-        const { addressBook } = await getRuntime(getContainer());
-        await addressBook.record("PRODUCT");
-        await admin(`products/${productId}`, { status: "draft", handle: "secret-launch" });
-        const { redirectStore } = await getRuntime(getContainer());
-        await eventually(async () => (await redirectStore.listRedirects()).length === 1);
-        expect(await redirects()).toEqual([]);
-      });
-
-      it("gives an old address to what takes it, and forgets what is deleted", async () => {
-        const { redirectStore } = await getRuntime(getContainer());
-        await redirectStore.record("PAGE", [{ entityId: "a", locale: "en", path: "one" }]);
-        await redirectStore.record("PAGE", [{ entityId: "a", locale: "en", path: "two" }]);
-        await redirectStore.record("PAGE", [{ entityId: "a", locale: "fr", path: "one" }]);
-        expect(await redirectStore.listRedirects()).toMatchObject([{ from: "one", to: "two" }]);
-        await redirectStore.record("PAGE", [{ entityId: "b", locale: "en", path: "one" }]);
-        expect(await redirectStore.listRedirects()).toEqual([]);
-        await redirectStore.record("PAGE", [{ entityId: "b", locale: "en", path: "three" }]);
-        await redirectStore.forget("PAGE", ["b"]);
-        expect(await redirectStore.listRedirects()).toEqual([]);
+        expect(prepared.status).toBe(204);
+        await eventually(async () => (await at("products/grosse-tasse", "de")) !== null);
+        await api.delete(`/admin/products/${productId}`, owner.config);
+        await eventually(async () => {
+          const { redirectStore, catalogTexts } = await getRuntime(getContainer());
+          const old = await redirectStore.find("PRODUCT", "sample-mug");
+          return (
+            old.length === 0 && (await catalogTexts.find("PRODUCT", "sample-mug")).length === 0
+          );
+        });
       });
     });
 
     describe("texts for search engines", () => {
-      it("gives them in the language of the page, and in its base language", async () => {
-        const path = `moduler/seo/products/${productId}`;
+      const own = (title: string | null, description: string | null = null) => ({
+        title,
+        description,
+      });
+
+      it("give them in the language of the page, and in its base language", async () => {
         const texts = { en: { title: "Mugs that last", description: "" }, fr: { title: "Mugs" } };
-        expect((await admin(path, { texts })).status).toBe(204);
-        expect((await admin(path)).data.texts).toEqual({
-          en: { title: "Mugs that last", description: null },
-          fr: { title: "Mugs", description: null },
+        expect((await admin(productSeo(), { texts })).status).toBe(204);
+        expect((await admin(productSeo())).data).toMatchObject({
+          default_locale: "en",
+          texts: {
+            en: { path: "sample-mug", ...own("Mugs that last") },
+            fr: { path: "tasse-d-exemple", ...own("Mugs") },
+          },
         });
         const seo = async (locale: string) =>
           (await store(`products/${productId}?locale=${locale}`)).data.seo;
-        expect(await seo("en")).toEqual({ title: "Mugs that last", description: null });
-        expect(await seo("fr-BE")).toMatchObject({ title: "Mugs" });
-        await admin(path, { texts: {} });
+        expect(await seo("en")).toEqual(own("Mugs that last"));
+        expect(await seo("fr-BE")).toEqual(own("Mugs"));
+        await admin(productSeo(), { texts: { en: {} } });
         expect(await seo("en")).toBeNull();
       });
 
-      it("refuses an unknown language or product, and gives those of the categories", async () => {
+      it("refuse an unknown language or product, and give those of the categories", async () => {
         const texts = { en: { title: "Shelf", description: "All of it" } };
-        expect((await admin("moduler/seo/products/prod_none", { texts })).status).toBe(404);
+        expect((await admin(productSeo("prod_none"), { texts })).status).toBe(404);
         expect((await admin(`moduler/seo/orders/${productId}`, { texts })).status).toBe(404);
-        const wrong = await admin(`moduler/seo/products/${productId}`, { texts: { xx: {} } });
-        expect(wrong.status).toBe(400);
+        expect((await admin(productSeo(), { texts: { xx: {} } })).status).toBe(400);
         const { data } = await admin("product-categories");
         const [{ id }] = data.product_categories;
         await admin(`moduler/seo/categories/${id}`, { texts });
-        expect((await store("seo/categories?locale=en")).data.seo).toEqual({ [id]: texts.en });
+        const { categories } = (await store("categories")).data;
+        expect(Object.keys(categories)).toHaveLength(data.product_categories.length);
+        expect(categories[id]).toEqual({
+          paths: { en: expect.any(String), fr: expect.any(String) },
+          seo: { en: own("Shelf", "All of it") },
+        });
       });
     });
 
@@ -225,7 +283,7 @@ medusaIntegrationTestRunner({
         await api.delete(`/admin/moduler/pages/${returns}`, manager.config);
         await admin(
           "moduler/pages",
-          page({ type: "PAGE", texts: { en: text("Back", { path: "returns" }) } }),
+          page({ type: "PAGE", texts: { en: text("Back", { path: "returns-and-refunds" }) } }),
         );
         await setupStore(getContainer());
         const { pages } = await list();
@@ -296,11 +354,11 @@ medusaIntegrationTestRunner({
         );
         const { pages } = (await store("pages")).data;
         expect(pages).toMatchObject([
-          { type: "BLOG", tags: ["care"], role: null, hero: null, texts: expect.any(Array) },
+          { type: "ARTICLE", tags: ["care"], role: null, hero: null, texts: expect.any(Array) },
         ]);
         expect(
           Object.fromEntries(pages[0].texts.map((row: any) => [row.locale, row.path])),
-        ).toEqual({ en: "blog/care-for-a-mug", fr: "blog/entretenir-une-tasse" });
+        ).toEqual({ en: "care-for-a-mug", fr: "entretenir-une-tasse" });
         const english = pages[0].texts.find((row: any) => row.locale === "en");
         expect(english.seo).toEqual({ title: "Mug care", description: null });
         const content = await store(`pages/${data.page.id}/content?locale=fr`);
@@ -313,15 +371,38 @@ medusaIntegrationTestRunner({
         expect((await store(`pages/${data.page.id}/content?locale=en`)).status).toBe(404);
       });
 
+      it("is turned on and off from the list, except when the store needs it", async () => {
+        const { data } = await admin("moduler/pages", page({ status: "DRAFT" }));
+        const turn = (status: string, id = data.page.id) =>
+          admin(`moduler/pages/${id}/status`, { status });
+        const shown = async () => (await store("pages")).data.pages.map(({ id }: any) => id);
+        expect((await turn("PUBLISHED")).status).toBe(204);
+        expect(await shown()).toEqual([data.page.id]);
+        // Nothing else changed, and a second time does nothing.
+        expect((await turn("PUBLISHED")).status).toBe(204);
+        const { page: after } = (await admin(`moduler/pages/${data.page.id}`)).data;
+        expect(after).toMatchObject({ tags: ["care"], texts: [{ version: 1 }] });
+        expect((await turn("DRAFT")).status).toBe(204);
+        expect(await shown()).toEqual([]);
+
+        expect((await turn("GONE")).status).toBe(400);
+        expect((await turn("DRAFT", "page_none")).status).toBe(404);
+        const terms = page({ type: "LEGAL", role: "terms", texts: { en: text("Our terms") } });
+        const needed = (await admin("moduler/pages", terms)).data.page.id;
+        const refused = await turn("DRAFT", needed);
+        expect(refused.status).toBe(400);
+        expect(refused.data.message).toContain("The store needs this page");
+        expect(await shown()).toEqual([needed]);
+      });
+
       it("leads the old address of a page to the new one, in its language", async () => {
         const { data } = await admin("moduler/pages", page({ type: "PAGE" }));
         const { id, updated_at } = data.page;
         const texts = { en: text("Care for a mug", { path: "mug-care" }) };
         const saved = await admin(`moduler/pages/${id}`, page({ type: "PAGE", texts, updated_at }));
         expect(saved.status).toBe(200);
-        expect((await store("redirects")).data.redirects).toEqual([
-          { kind: "PAGE", locale: "en", from: "care-for-a-mug", to: "mug-care" },
-        ]);
+        expect(await at("pages/care-for-a-mug")).toBe(`${id} en`);
+        expect(await at("pages/mug-care")).toBe(`${id} en`);
         // Someone who opened the page before that change does not undo it.
         const late = await admin(`moduler/pages/${id}`, page({ type: "PAGE", updated_at }));
         expect(late.status).toBe(409);
@@ -370,6 +451,8 @@ medusaIntegrationTestRunner({
 
       it.each([
         ["an address of the store", { type: "PAGE", texts: { en: text("Cart") } }, "cart"],
+        ["a language as an address", { type: "PAGE", texts: { en: text("De") } }, "de"],
+        ["the name of a section", { type: "PAGE", texts: { en: text("Produits") } }, "produits"],
         ["an address that leaves the site", { texts: { en: text("A", { path: "../x" }) } }, "../x"],
         ["a title without plain letters", { texts: { en: text("茶碗") } }, "address"],
         ["an unknown language", { texts: { xx: text("A") } }, "xx"],
@@ -390,7 +473,7 @@ medusaIntegrationTestRunner({
         await admin("moduler/pages", page());
         const answer = await admin("moduler/pages", page());
         expect(answer.status).toBe(422);
-        expect(answer.data.message).toContain("blog/care-for-a-mug");
+        expect(answer.data.message).toContain("care-for-a-mug");
       });
 
       it("is closed to support", async () => {

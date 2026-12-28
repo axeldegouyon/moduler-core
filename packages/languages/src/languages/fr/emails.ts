@@ -146,6 +146,14 @@ export const fr: EmailCopies = {
     ],
     action: "Voir mon abonnement",
   },
+  subscription_unavailable: {
+    subject: "Votre abonnement a pris fin",
+    text: [
+      "Bonjour {first_name},",
+      "Nous ne vendons plus le produit ci-dessous : votre abonnement a donc pris fin. Aucun autre paiement ne sera prélevé.",
+    ],
+    action: "Voir mon abonnement",
+  },
   contact_message: {
     subject: "Message de {name}",
     text: ["{name} ({reply_to}) a écrit avec le formulaire de contact :", "{message}"],

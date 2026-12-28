@@ -241,7 +241,8 @@ export class SubscriptionRenewals {
   }
 
   /**
-   * Postpone a renewal that cannot be delivered, without charging anything.
+   * Postpone a renewal that cannot be delivered, without charging anything. One whose product was
+   * withdrawn only waits: the nightly job ends it, unless the product comes back before.
    *
    * @param renewal The renewal.
    * @param work What to try.
@@ -251,6 +252,8 @@ export class SubscriptionRenewals {
       await work();
     } catch (error) {
       if (!isUnavailable(error)) throw error;
+      const { variant_id } = renewal.subscription;
+      if ((await this.deps.subscriptions.withdrawn([variant_id])).length > 0) return;
       const next = await this.deps.store.postponeRenewal(
         renewal.id,
         this.deps.config.subscriptions.postponeDays,

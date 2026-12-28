@@ -1,8 +1,7 @@
 import { MedusaError } from "@medusajs/framework/utils";
 import {
-  BLOG_PATH,
   editedLocales,
-  isPagePath,
+  isPath,
   mediaInPage,
   PAGE_ROLES,
   pathFromTitle,
@@ -11,6 +10,7 @@ import {
   translationFor,
   unknownPageSettings,
 } from "@moduler/config";
+import { isPagePath } from "@moduler/languages/addresses";
 import type PagesModuleService from "../../modules/pages/service";
 import type { PageInput, PageRecord, PageTextInput } from "../../modules/pages/service";
 import type RedirectsModuleService from "../../modules/redirects/service";
@@ -77,16 +77,41 @@ export class Pages {
       ]),
     );
     const mediaIds = await this.picturesOf(draft);
-    const id = await store.savePage({ ...draft, texts, mediaIds }, operatorId, known);
-    const page = await store.retrievePage(id, { relations: ["texts"] });
-    if (page.status === "PUBLISHED") {
-      await redirects.record(
-        "PAGE",
-        page.texts.map(({ locale, path }) => ({ entityId: page.id, locale, path })),
-      );
+    if (known) {
+      const { texts: before } = await store.retrievePage(known.id, EVERY);
+      const left = before.filter(({ locale, path }) => texts[locale]?.path !== path);
+      // First: an address that is still the current one leads nowhere else, whatever is remembered.
+      await redirects.remember("PAGE", known.id, left);
     }
+    const id = await store.savePage({ ...draft, texts, mediaIds }, operatorId, known);
     await storefrontCache.expirePages();
-    return page;
+    return store.retrievePage(id, EVERY);
+  }
+
+  /**
+   * Publish a page, or turn it back into a draft. Nothing else of it changes.
+   *
+   * @param id The page.
+   * @param status What it becomes.
+   * @param operatorId Who asks.
+   * @throws {MedusaError} If the page cannot be shown as it is, or the store needs it.
+   */
+  async turn(id: string, status: PageRecord["status"], operatorId: string): Promise<void> {
+    const page = await this.deps.store.retrievePage(id, EVERY);
+    if (page.status === status) return;
+    const { type, role, tags, hero_media_id, updated_at } = page;
+    const texts = Object.fromEntries(
+      page.texts.map(
+        ({ locale, path, title, description, content, seo_title, seo_description }) => [
+          locale,
+          { path, title, description, content, seo_title, seo_description },
+        ],
+      ),
+    );
+    await this.save({ type, role, tags, hero_media_id, status, texts }, operatorId, {
+      id,
+      updatedAt: updated_at.toISOString(),
+    });
   }
 
   /**
@@ -204,28 +229,32 @@ export class Pages {
 /**
  * Get the address of a page, from its title when the operator chose none.
  *
- * @param type The type of the page: articles are under `/blog`.
+ * @param type The type of the page: articles have a section of their own.
  * @param locale Its language, for the message.
  * @param text Its texts.
- * @returns The address without the language.
+ * @returns The last part of the address.
  * @throws {MedusaError} If it cannot be one.
  */
 function addressOf(type: PageInput["type"], locale: string, text: PageTextInput): string {
-  const prefix = type === "BLOG" ? `${BLOG_PATH}/` : "";
-  const chosen = text.path.replace(new RegExp(`^/?(${BLOG_PATH}/)?`), "");
-  const path = chosen || pathFromTitle(text.title);
+  const path = text.path.replace(/^\//, "") || pathFromTitle(text.title);
   if (!path) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
       `Write the address of the page (${locale}): its title has no plain letters`,
     );
   }
-  if (!isPagePath(path)) {
+  if (!isPath(path)) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
-      `"${path}" (${locale}) cannot be an address: use small letters, digits and hyphens, and ` +
-        "a word that the store does not use itself",
+      `"${path}" (${locale}) cannot be an address: use small letters, digits and hyphens`,
     );
   }
-  return `${prefix}${path}`;
+  // Only what is no article lives beside the addresses of the store.
+  if (type !== "ARTICLE" && !isPagePath(path)) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `The store uses "${path}" (${locale}) itself: choose another address`,
+    );
+  }
+  return path;
 }

@@ -16,11 +16,16 @@ export interface Seo {
 
 export interface CategoryLink {
   id: string;
+  /** Its name in the files of the store and in the texts of the pages. */
   handle: string;
   name: string;
+  /** The last part of its address in the language of the page: `/categories/<path>`. */
+  path: string;
 }
 
 export interface Category extends CategoryLink {
+  /** The last part of its address in each language. */
+  paths: Readonly<Record<string, string>>;
   description: string;
   parent: CategoryLink | null;
   children: CategoryLink[];
@@ -34,7 +39,10 @@ export interface CategoryDetails extends Category {
 /** A product in a list. */
 export interface ProductSummary {
   id: string;
+  /** Its name in the files of the store. */
   handle: string;
+  /** The last part of its address in the language of the page: `/products/<path>`. */
+  path: string;
   title: string;
   subtitle: string;
   image: string | null;
@@ -83,6 +91,8 @@ export interface ProductSafety {
 }
 
 export interface Product extends ProductSummary {
+  /** The last part of its address in each language. */
+  paths: Readonly<Record<string, string>>;
   description: string;
   images: string[];
   categories: CategoryLink[];
@@ -118,7 +128,8 @@ export interface CartItem {
   id: string;
   variant_id: string;
   product_id: string;
-  product_handle: string;
+  /** The last part of the address of the product. */
+  product_path: string;
   title: string;
   variant_title: string;
   image: string | null;

@@ -5,9 +5,9 @@
 | Guide | Content |
 | --- | --- |
 | [Open a store](guides/open-a-store.md) | From the template to a store of your brand that takes payments |
-| [Change the settings](guides/settings.md) | Where each setting is: the admin, and what stays in `.env` |
-| [Pages, blog and pictures](guides/pages.md) | The page editor, legal pages, the texts of the shop, the media library, search engines, old addresses |
-| [Import and export](guides/import-export.md) | Products, pages and customers, to a file and from a file |
+| [Change the settings](guides/settings.md) | Where each setting is: the admin, and what stays in `local/.env` |
+| [Pages, articles and pictures](guides/pages.md) | The page editor, legal pages, the texts of the shop, the media library, addresses and search engines |
+| [Import and export](guides/import-export.md) | Categories, products, pages and accounts, to a file and from a file |
 | [Themes](guides/themes.md) | Choose, change, update and write a theme: what it receives and what it must provide |
 | [Languages](guides/languages.md) | Choose, change and add languages |
 | [Ship the orders](guides/supplier-adapter.md) | Ship yourself or through a supplier, statuses, orders by hand, a supplier of your own |
@@ -15,7 +15,7 @@
 | [Emails and campaigns](guides/emails.md) | Words and design of the emails, SMTP, campaigns with your Dittofeed |
 | [Analytics and advertising](guides/analytics.md) | Umami, replays, Meta, Google Ads, outgoing webhooks |
 | [Modules](guides/modules.md) | Payments, emails, analytics, CDN and suppliers: turn on, install, update, remove, write and share your own |
-| [Run a store](guides/operations.md) | Server, updates, installation from the admin, backups, monitoring, accounts and roles, logs, how long data is kept |
+| [Run a store](guides/operations.md) | Server, updates, changes that the admin asks for, backups, monitoring, accounts and roles, logs, how long data is kept |
 
 ## References
 

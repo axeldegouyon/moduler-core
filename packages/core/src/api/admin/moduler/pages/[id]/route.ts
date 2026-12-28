@@ -20,6 +20,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
     page,
     media: await mediaLibrary.pictures(page.media.map(({ media_id }) => media_id)),
     locales: editedLocales(config),
+    default_locale: config.defaultLocale,
     roles: PAGE_ROLES,
     store_url: links.storeUrl,
   });

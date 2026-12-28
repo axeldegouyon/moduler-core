@@ -1,13 +1,12 @@
 import type { CustomerAddressDTO, CustomerDTO, MedusaContainer } from "@medusajs/framework/types";
 import { Modules } from "@medusajs/framework/utils";
-import type { StoreFileInput } from "@moduler/config";
+import type { StoreFileInputOf } from "@moduler/config";
+import { ERASED } from "../../lib/subject";
 
-type FileCustomer = NonNullable<StoreFileInput["customers"]>[number];
+type FileCustomer = NonNullable<StoreFileInputOf<"account">["customers"]>[number];
 type FileAddress = NonNullable<FileCustomer["addresses"]>[number];
 
 const PAGE = 500;
-/** The end of the emails that replace those of people whose data was erased. */
-const ERASED = "@erased.invalid";
 
 /**
  * Read the customers. Someone who bought as a guest before they had an account is there once.

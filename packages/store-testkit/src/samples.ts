@@ -3,6 +3,8 @@ import { commandOf, run } from "./run.js";
 
 /** What Medusa runs, inside the backend of the store. */
 export const SAMPLES_SCRIPT = join(import.meta.dirname, "backend", "add-samples.js");
+/** Opens the store of the tests, once Medusa runs it. */
+export const OPENING_SCRIPT = join(import.meta.dirname, "backend", "open-store.js");
 
 /**
  * Add the sample products to the store of the developer. A store that sells something is refused.

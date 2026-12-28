@@ -4,8 +4,11 @@ import { PageWarmer } from "./page-warmer.js";
 
 const EUROPE = storeConfig().regions[0]!;
 const catalog = {
-  listCategories: async () => [{ handle: "lamps" }] as never,
-  listBestSellers: async () => ["oak", "ash"],
+  listCategories: async () => [{ paths: { en: "lamps", fr: "lampes" } }] as never,
+  listBestSellers: async () => [
+    { en: "oak", fr: "chene" },
+    { en: "ash", fr: "frene" },
+  ],
 };
 const config = liveConfig({ setup: { locales: ["en", "fr"], regions: [EUROPE] } });
 const page = () => Promise.resolve(new Response("<html>"));
@@ -24,10 +27,10 @@ describe("PageWarmer", () => {
     const warmer = new PageWarmer(catalog, config, "http://self", http as never);
     expect(await warmer.run()).toEqual({ opened: 8, failed: 0, skipped: 0 });
     expect(opened).toEqual(
-      ["", "/categories/lamps", "/products/oak", "/products/ash"].flatMap((path) => [
-        `http://self/en${path}`,
-        `http://self/fr${path}`,
-      ]),
+      [
+        ...["/", "/fr", "/categories/lamps", "/fr/categories/lampes"],
+        ...["/products/oak", "/fr/produits/chene", "/products/ash", "/fr/produits/frene"],
+      ].map((path) => `http://self${path}`),
     );
     expect(most).toBeLessThanOrEqual(4);
   });

@@ -97,7 +97,7 @@ describe("Checkout", () => {
       option_id: "so_std",
     });
     await userEvent.click(await screen.findByRole("button", { name: "Place a test order" }));
-    await waitFor(() => expect(useRouter().replace).toHaveBeenCalledWith("/en/order-confirmed"));
+    await waitFor(() => expect(useRouter().replace).toHaveBeenCalledWith("/order-confirmed"));
     expect(tracked.mock.calls.flat()).toMatchObject([
       { name: "checkout.started", properties: { value: 40, currency: "eur" } },
       {
@@ -141,7 +141,7 @@ describe("Checkout", () => {
   it("offers to pay again when the bank refused", async () => {
     await open({ "POST checkout/complete": { order: null, first: false } }, <CheckoutReturn />);
     expect((await screen.findByRole("alert")).textContent).toMatch("nothing was charged");
-    expect(screen.getByRole("link").getAttribute("href")).toBe("/en/checkout");
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/checkout");
   });
 
   it("waits while the store is already placing the order", async () => {
@@ -289,7 +289,7 @@ describe("the cart", () => {
   });
 
   it("opens the cart of a reminder and removes its token from the address", async () => {
-    window.history.replaceState(null, "", "/en/cart#token=abc");
+    window.history.replaceState(null, "", "/cart#token=abc");
     const { calls } = await open({ "POST cart/resume": { cart } }, <CartPage />);
     expect(screen.getByText("We have brought your cart back.")).toBeDefined();
     expect(calls.find((call) => call.route === "POST cart/resume")!.body).toEqual({ token: "abc" });

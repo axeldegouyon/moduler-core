@@ -146,6 +146,14 @@ export const en: EmailCopies = {
     ],
     action: "See my subscription",
   },
+  subscription_unavailable: {
+    subject: "Your subscription has ended",
+    text: [
+      "Hello {first_name},",
+      "We no longer sell the product below, so your subscription to it has ended. Nothing more is charged.",
+    ],
+    action: "See my subscription",
+  },
   contact_message: {
     subject: "Message from {name}",
     text: ["{name} ({reply_to}) wrote through the contact form:", "{message}"],

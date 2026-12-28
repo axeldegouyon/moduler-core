@@ -1,5 +1,5 @@
 import { MedusaError } from "@medusajs/framework/utils";
-import type { StoreFile } from "@moduler/config";
+import type { StoreFileOf } from "@moduler/config";
 import type MediaModuleService from "../../modules/media/service";
 import type PagesModuleService from "../../modules/pages/service";
 import type { PageRecord, PageTextInput } from "../../modules/pages/service";
@@ -8,7 +8,8 @@ import type { Pages } from "../pages/pages";
 import type { Count } from "./catalog-import";
 import { readPicture } from "./picture-files";
 
-type FilePage = StoreFile["pages"][number];
+type PageLists = StoreFileOf<"page">;
+type FilePage = PageLists["pages"][number];
 
 /** Who the pages and the pictures are from, in place of an operator. */
 const AUTHOR = "import";
@@ -30,7 +31,7 @@ export class PagesImport {
   constructor(private readonly deps: Dependencies) {}
 
   /** @param file A file. @throws {MedusaError} If a page is in a language that the store lacks. */
-  check({ pages }: Pick<StoreFile, "pages">): void {
+  check({ pages }: Pick<PageLists, "pages">): void {
     const used = new Set(pages.flatMap(({ texts }) => Object.keys(texts)));
     const unknown = [...used].filter((locale) => !this.deps.locales.includes(locale));
     if (unknown.length === 0) return;
@@ -49,7 +50,7 @@ export class PagesImport {
    * @returns How many pages were created and updated.
    * @throws {MedusaError} If a picture is missing, or a page cannot be saved.
    */
-  async run(file: Pick<StoreFile, "pages" | "pictures">, leftOut: string[]): Promise<Count> {
+  async run(file: PageLists, leftOut: string[]): Promise<Count> {
     await this.importPictures(file.pictures);
     const count: Count = { created: 0, updated: 0 };
     if (file.pages.length === 0) return count;
@@ -101,7 +102,7 @@ export class PagesImport {
   }
 
   /** Add the pictures that the library does not have yet, under the ids that the pages use. */
-  private async importPictures(pictures: StoreFile["pictures"]): Promise<void> {
+  private async importPictures(pictures: PageLists["pictures"]): Promise<void> {
     const { media, library, folder } = this.deps;
     if (pictures.length === 0) return;
     const rows = await media.listMediaFiles(

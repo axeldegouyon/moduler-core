@@ -27,7 +27,7 @@ interface Dependencies {
   gateways: ReadonlyMap<string, PayoutGateway>;
   emails: Pick<Emails, "send">;
   alerts: Pick<OperatorAlerts, "raise">;
-  links: Pick<SignedLinks, "storeUrl">;
+  links: Pick<SignedLinks, "address">;
   logger: { error(message: string, context?: object): void };
   config: Pick<StoreConfig, "affiliates" | "identity" | "defaultLocale">;
 }
@@ -188,7 +188,7 @@ export class AffiliatePayouts {
         email: affiliate.contact_email,
         account: given ?? (sameProvider ? affiliate.payout_account : null),
       },
-      `${links.storeUrl}/${locale}/affiliates`,
+      links.address(locale, "affiliates"),
     );
     const changed = !sameProvider || affiliate.payout_account !== account;
     await affiliates.updateAffiliates({
@@ -239,7 +239,7 @@ export class AffiliatePayouts {
       data: {
         store_name: config.identity.name,
         first_name: affiliate.display_name,
-        portal_url: `${links.storeUrl}/${config.defaultLocale}/affiliates`,
+        portal_url: links.address(config.defaultLocale, "affiliates"),
       },
     });
   }

@@ -55,7 +55,7 @@ medusaIntegrationTestRunner({
       expect(french).toContain("Subject: Votre commande 7");
 
       const { emails } = (await api.get(path, config)).data;
-      expect(emails).toHaveLength(22);
+      expect(emails).toHaveLength(23);
       expect(emails[0]).toMatchObject({ template: "order_placed", changed: ["en"] });
       expect(emails[0].subject).toBe(words.subject);
     });

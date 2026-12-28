@@ -1,41 +1,47 @@
-const WINDOW_MS = 60_000;
-const MAX_KEYS = 50_000;
+/** Counts requests in windows of one minute. */
+export interface RequestCounter {
+  /**
+   * Count a request.
+   *
+   * @param key Who makes the request, and which limit it uses.
+   * @returns How many this key made in its minute, this one included.
+   */
+  count(key: string): Promise<number>;
+}
 
 /**
- * Counts requests per key in one-minute windows. Counters live in this process: a store
- * runs one API server, and several would each allow the full number.
+ * Tells who makes too many requests. While the counts do not answer, every request passes: a store
+ * that sells without this limit is better than one that is closed.
  */
 export class RateLimiter {
-  readonly #windows = new Map<string, { startedAt: number; count: number }>();
+  #isCounting = true;
+
+  /**
+   * @param counter What counts; without it, in development, there is no limit.
+   * @param onFailure Told once why it stopped answering, until it answers again.
+   */
+  constructor(
+    private readonly counter?: RequestCounter,
+    private readonly onFailure: (error: Error) => void = () => undefined,
+  ) {}
 
   /**
    * Count a request.
    *
    * @param key Who makes the request, and which limit it uses.
    * @param limit How many requests a minute are accepted.
-   * @param now The current time.
    * @returns False when the limit is exceeded.
    */
-  accept(key: string, limit: number, now: number = Date.now()): boolean {
-    const window = this.#windows.get(key);
-    if (!window || now - window.startedAt >= WINDOW_MS) {
-      if (this.#windows.size >= MAX_KEYS) this.#discardExpired(now);
-      this.#windows.set(key, { startedAt: now, count: 1 });
-      return limit >= 1;
+  async accept(key: string, limit: number): Promise<boolean> {
+    if (!this.counter) return true;
+    try {
+      const count = await this.counter.count(key);
+      this.#isCounting = true;
+      return count <= limit;
+    } catch (error) {
+      if (this.#isCounting) this.onFailure(error as Error);
+      this.#isCounting = false;
+      return true;
     }
-    window.count += 1;
-    return window.count <= limit;
-  }
-
-  /**
-   * Free the memory of past windows, or of every window during a flood of new addresses.
-   *
-   * @param now The current time.
-   */
-  #discardExpired(now: number): void {
-    for (const [key, window] of this.#windows) {
-      if (now - window.startedAt >= WINDOW_MS) this.#windows.delete(key);
-    }
-    if (this.#windows.size >= MAX_KEYS) this.#windows.clear();
   }
 }

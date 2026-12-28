@@ -7,7 +7,7 @@ export type { ContractCase } from "@moduler/config/contract";
 /** What the tests of a CDN provide so that the contract can exercise it. */
 export interface CdnHarness {
   cdn: ContentDeliveryNetwork;
-  /** @param path A page, such as `/en`. @returns Whether the CDN was told to forget it. */
+  /** @param path A page, such as `/fr`. @returns Whether the CDN was told to forget it. */
   hasForgotten(path: string): boolean;
   /**
    * Make the CDN fail from now on.
@@ -19,7 +19,7 @@ export interface CdnHarness {
   secrets: readonly string[];
 }
 
-const PAGES: OutdatedPages = { paths: ["/en"], prefixes: ["/en/products/lamp", "/en/categories"] };
+const PAGES: OutdatedPages = { paths: ["/", "/fr"], prefixes: ["/products/lamp", "/categories"] };
 
 /**
  * List the checks every `ContentDeliveryNetwork` must pass, for any test runner:
@@ -42,20 +42,20 @@ export function cdnContract(createHarness: () => CdnHarness | Promise<CdnHarness
   return [
     contract("forgets the pages it is given, and everything under a prefix", async (harness) => {
       await harness.cdn.purge(PAGES);
-      for (const path of ["/en", "/en/products/lamp", "/en/products/lamp/reviews"]) {
+      for (const path of ["/", "/fr", "/products/lamp", "/products/lamp/reviews"]) {
         assert.ok(harness.hasForgotten(path), `${path} is still there`);
       }
     }),
 
     contract("forgets the whole store", async (harness) => {
       await harness.cdn.purge("all");
-      for (const path of ["/en", "/fr/products/lamp", "/fr/blog/a/b/c"]) {
+      for (const path of ["/", "/fr/produits/lampe", "/fr/article/a/b/c"]) {
         assert.ok(harness.hasForgotten(path), `${path} is still there`);
       }
     }),
 
     contract("forgets more pages than one request can name", async (harness) => {
-      const prefixes = Array.from({ length: 1_500 }, (_, index) => `/en/products/item-${index}`);
+      const prefixes = Array.from({ length: 1_500 }, (_, index) => `/products/item-${index}`);
       await harness.cdn.purge({ paths: [], prefixes });
       for (const path of [prefixes[0]!, prefixes[700]!, prefixes[1_499]!]) {
         assert.ok(harness.hasForgotten(path), `${path} is still there`);

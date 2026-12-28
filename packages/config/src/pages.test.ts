@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   fillPageSettings,
-  isPagePath,
+  isPath,
   mediaInPage,
   partsOfPage,
   pathFromTitle,
@@ -27,11 +27,11 @@ describe("pathFromTitle", () => {
   });
 });
 
-describe("isPagePath", () => {
-  it("refuses the store's own addresses and what is not a plain path", () => {
-    expect(isPagePath("our-story")).toBe(true);
-    for (const path of ["", "blog", "cart", "products", "../x", "a b", "A", "-a", "a/b", "a--b"]) {
-      expect(isPagePath(path)).toBe(false);
+describe("isPath", () => {
+  it("refuses what is not one plain word, or several with hyphens", () => {
+    expect(isPath("our-story")).toBe(true);
+    for (const path of ["", "../x", "a b", "A", "-a", "a/b", "a--b", "x".repeat(81)]) {
+      expect(isPath(path)).toBe(false);
     }
   });
 });

@@ -1,54 +1,56 @@
 # Import and export
 
-Two commands move the products, the pages and the customers of a store between the store and a file:
+Two commands move the content of a store between the store and files, one file for each type:
 
 ```sh
-./moduler export local/shop.json              # writes a new file, with its pictures in local/shop-pictures/
-./moduler import local/shop.json              # adds what the file holds, or updates it
-./moduler import product ~/Downloads/new.json # takes the products of the file, and nothing else
+./moduler export --product products.json --category categories.json   # writes new files, with their pictures
+./moduler import --category categories.json --product products.json   # adds what the files hold, or updates it
+./moduler export -a accounts.json                                    # the short flags do the same
 ```
 
-They work on your computer and on a server. On a server, the store must run. The file can be anywhere, and its name ends with `.json`.
+They work on your computer and on a server. On a server, the store must run. A file can be anywhere, and its name ends with `.json`.
 
-| Kind, before the file | What moves |
-|---|---|
-| `product` | The products, with their categories, their attributes and the words they share |
-| `page` | The pages and their pictures |
-| `customer` | The customers |
-| Nothing | Everything |
+| Flag | Type of the file | What moves |
+|---|---|---|
+| `-c`, `--category` | `category` | The categories, with their places |
+| `-p`, `--product` | `product` | The products, with their pictures, their attributes and the words they share |
+| `-g`, `--page` | `page` | The pages and their pictures |
+| `-a`, `--account` | `account` | The customers and the operators |
 
-With a kind, an import does not even check the rest of the file, and refuses a file that holds nothing of this kind.
+Each file says its type, and the command refuses a file of another type. The files that come together are checked together, and written in the order that they need.
 
 Inside the store, Git ignores what you put at the root of `local/`, and it never enters the images.
 
-**A file with customers holds personal data**: names, emails and addresses. Only you can read it on the server. Delete it when you no longer need it: a customer who asks for their data to be erased is still in it.
+**A file with accounts holds personal data and secrets**: names, emails, addresses, and the passwords, hashed. Only you can read it on the server. Delete it when you no longer need it: a customer who asks for their data to be erased is still in it.
 
 ## What moves
 
-| In the file | Found again by | Content |
+| Type | Found again by | Content |
 |---|---|---|
-| `products`, with `categories`, `attributes` and `words` | Handle; SKU for a variant | Texts in every language, pictures, options, bundles, prices, prices by quantity, stock, weight, supplier SKU and cost, subscriptions, safety information, claims, search engines |
-| `pages`, with `pictures` | Its use, such as `terms`, or its address | Drafts and published pages, in every language |
-| `customers` | Email | Name, company, phone, language, addresses, agreement to receive offers |
+| `category`: `categories` | Handle | Texts in every language, place, whether visitors see it |
+| `product`: `products`, with `attributes` and `words` | Handle; SKU for a variant | Texts in every language, pictures, categories, options, bundles, prices, prices by quantity, stock, weight, supplier SKU and cost, subscriptions, safety information, claims, search engines |
+| `page`: `pages`, with `pictures` | Its use, such as `terms`, or its address | Drafts and published pages, in every language |
+| `account`: `customers`, `operators` | Email | Name, phone, hashed password. For a customer: company, language, addresses, agreement to receive offers. For an operator: role |
 
-Each part is optional: a file can hold customers only.
-
-These stay in the store: orders, reviews, subscriptions, admin accounts, settings, keys of the modules, collections, tags, sales, and prices of one region or group. Only a [backup](operations.md#backups) holds them.
+These stay in the store: orders, reviews, subscriptions, affiliates, settings, keys of the modules, collections, tags, sales, and prices of one region or group. Only a [backup](operations.md#backups) holds them.
 
 | | Import and export | [Backup](operations.md#backups) |
 |---|---|---|
-| What it holds | Products, pages, customers | The whole store |
+| What it holds | Categories, products, pages, accounts | The whole store |
 | Into a store that has data | Adds and updates | Replaces everything |
 | Use | Start a store from another one, prepare products in a file, keep a readable copy | Repair a store, or move it to another server |
 
 ## Rules of an import
 
 - **Nothing is deleted.** What the file does not name stays as it is. Importing a file twice changes nothing the second time.
-- **The whole file is checked first.** A mistake is named with its place, and nothing is written. If something fails later, such as a missing picture, correct it and import again.
+- **The files are checked first.** A mistake is named with its place, and nothing is written. If something fails later, such as a missing picture, correct it and import again.
+- **A published product** needs its safety information, as in the admin. Without it, the product stays a draft and the command stops: write it, or `"published": false`.
 - **Products** become what the file says: an import replaces what was changed in the admin. The stock, the supplier's cost and what search engines show are the exceptions: the first two are only set for a new variant, the third only when the file has it.
+- **A product whose category is missing** comes without it, and the command says so. Import the categories first, or together.
 - **Claims** wait for an approval in the admin, also those that were approved in the other store.
 - **Pages** must be in a language of the store. A draft never replaces a published page.
-- **Customers** never get an email about it, and need no password: they sign in with a link, as usual, and find their addresses.
+- **Customers** never get an email about it. They keep their password, or sign in with a link, and find their addresses.
+- **Operators** keep their password, and set up a second factor again. The role of one that the store has already never changes: a file cannot give more rights to somebody.
 - **The agreement to receive offers** is only set for a new customer. One who unsubscribed stays so. Import only people who agreed, and keep the proof: `marketing` can say when, and to which version of your policy.
 - **Someone whose data this store erased**, at their request, is not created again.
 
@@ -56,15 +58,26 @@ An export leaves out what an import would refuse, such as a product without a pr
 
 ## Write a file by hand
 
+Each file starts with its type. The categories:
+
 ```json
 {
+  "type": "category",
   "categories": [
     {
       "handle": "mugs",
       "name": "Mugs",
       "translations": { "fr": { "name": "Tasses" } }
     }
-  ],
+  ]
+}
+```
+
+The products:
+
+```json
+{
+  "type": "product",
   "products": [
     {
       "handle": "stoneware-mug",
@@ -75,10 +88,26 @@ An export leaves out what an import would refuse, such as a product without a pr
       "variants": [{ "sku": "MUG-1", "title": "Slate", "weightG": 350, "prices": { "eur": 18 } }],
       "translations": { "fr": { "title": "Tasse en grès", "description": "Contient 300 ml." } }
     }
-  ],
+  ]
+}
+```
+
+The pages:
+
+```json
+{
+  "type": "page",
   "pages": [
     { "texts": { "en": { "path": "our-story", "title": "Our story", "content": "We make mugs." } } }
-  ],
+  ]
+}
+```
+
+The accounts:
+
+```json
+{
+  "type": "account",
   "customers": [
     {
       "email": "ada@example.com",
@@ -92,8 +121,28 @@ An export leaves out what an import would refuse, such as a product without a pr
 ```
 
 - The path of a picture starts at the folder of the file, and stays inside it. An address, such as `https://example.com/mug.webp`, is kept as it is.
+- The operators of a file come from an export, because each one needs `passwordHash`. Invite a new one in the admin.
 - `published` is `true` unless you write `false`, for a product, a category or a page.
 - A page shows a picture of `pictures` by its `id`: `"hero": "team"`, or `![](media:team)` in its text.
 - `subscriptionIntervalsDays`, such as `[14, 30]`, offers a product [by subscription](open-a-store.md#sell-by-subscription).
 
-The [sample products](../../packages/store-testkit/demo/store.json) show the other fields: options, bundles, prices by quantity, safety information. An export of your own store shows them all.
+The [sample products](../../packages/store-testkit/demo/products.json) show the other fields: options, bundles, prices by quantity, safety information. An export of your own store shows them all.
+
+## Remove content
+
+```sh
+./moduler list --product            # what the store has: each line starts with its id
+./moduler deactivate -p blue-mug    # hides a product and keeps it; -g for a page
+./moduler remove -p blue-mug        # deletes it
+./moduler remove -c cups -g our-story -a ada@example.com
+```
+
+`remove` and `deactivate` take an id, or the end of an address, or the email of an account.
+
+| What is removed | What happens |
+|---|---|
+| A product | The [subscriptions](open-a-store.md#sell-by-subscription) to it end, and their customers get an email. The orders keep their lines |
+| A page | A page that the law needs, such as the terms, cannot go while it is published |
+| A category | Its products stay without it, and what is under it goes up one level. The command names the pages that show it |
+| A customer | They cannot sign in any more, and their subscriptions end. The orders stay. `--privacy` also erases what names them in the rest of the store, apart from what the law keeps |
+| An operator | They cannot sign in any more. The last owner stays |

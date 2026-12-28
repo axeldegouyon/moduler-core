@@ -3,24 +3,25 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { translationFor } from "@moduler/config";
 import { localeOf } from "../../../../../lib/http";
 import { getRuntime } from "../../../../../runtime";
+import { seoOf } from "../../../../../services/addresses/seo";
 import { readOffers } from "../../../../../services/store/product-offers";
 
-/** Give what Moduler adds to a product: safety, approved claims, rating and texts for search engines. */
+/** Give what Moduler adds to a product: addresses, safety, claims, rating, texts for search engines. */
 export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {
-  const { productInfo, reviews, seoStore, config } = await getRuntime(req.scope);
+  const { productInfo, reviews, addresses, catalogTexts, config } = await getRuntime(req.scope);
   const locale = localeOf(req) ?? config.defaultLocale;
-  const { id } = req.params;
+  const id = req.params.id!;
   const currency = config.regions.some((region) => region.currency === req.query.currency)
     ? (req.query.currency as string)
     : config.regions[0].currency;
   const { data: variants } = await req.scope.resolve(ContainerRegistrationKeys.QUERY).graph({
     entity: "variant",
-    fields: ["id"],
+    fields: ["id", "product.handle"],
     // A draft must not be readable by anyone who guesses or remembers its id.
     filters: { product: { id, status: "published" } } as never,
   });
   if (variants.length === 0) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Unknown product");
-  const [[safety], claims, published, priorPrices, offers, seo] = await Promise.all([
+  const [[safety], claims, published, priorPrices, offers, texts, paths] = await Promise.all([
     productInfo.listProductSafetyInfos({ product_id: id }),
     productInfo.listPublicClaims(id, locale),
     config.flags.reviews
@@ -36,7 +37,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
       currency,
       locale,
     ),
-    seoStore.read("PRODUCT", locale, [id!]),
+    catalogTexts.read("PRODUCT", [id]),
+    addresses.pathsOf("PRODUCT", [{ id, handle: variants[0]!.product!.handle }]),
   ]);
   const warnings = (safety?.warnings ?? {}) as Record<string, string>;
   res.json({
@@ -54,7 +56,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
     // By variant on sale: the lowest price of the 30 days before the sale (Omnibus).
     lowest_prior_prices: priorPrices,
     offers,
-    seo: seo[id!] ?? null,
+    seo: translationFor(seoOf(texts[id]), locale) ?? null,
+    // In each language of the store.
+    paths: paths[id],
     rating: { count: published.count, average: published.average },
   });
 }

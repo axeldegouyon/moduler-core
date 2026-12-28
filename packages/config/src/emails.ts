@@ -20,6 +20,7 @@ export const EMAIL_TEMPLATES = [
   "subscription_paused",
   "subscription_postponed",
   "subscription_cancelled",
+  "subscription_unavailable",
   "contact_message",
   "operator_alert",
   "operator_password_reset",
@@ -160,6 +161,7 @@ export const EMAIL_MODELS: Readonly<Record<EmailTemplate, EmailModel>> = {
     values: { first_name: firstName, renewal_on: renewalDate },
   },
   subscription_cancelled: { ...subscription, values: { first_name: firstName } },
+  subscription_unavailable: { ...subscription, values: { first_name: firstName } },
   contact_message: {
     group: "operators",
     replyTo: "reply_to",

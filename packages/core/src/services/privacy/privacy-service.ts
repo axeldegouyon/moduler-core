@@ -2,7 +2,7 @@ import type { MarketingGateway, StoreConfig } from "@moduler/config";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import { hashEmail } from "../../lib/crypto";
-import { SUBJECT_KEY } from "../../lib/subject";
+import { ERASED, SUBJECT_KEY } from "../../lib/subject";
 import type AffiliatesModuleService from "../../modules/affiliates/service";
 import type EventsModuleService from "../../modules/events/service";
 import type InvoicesModuleService from "../../modules/invoices/service";
@@ -222,6 +222,23 @@ export class PrivacyService {
   }
 
   /**
+   * Erase the data of someone who asked for it outside of the store, such as by letter. An import
+   * then leaves them out, as it does for those who asked in the store.
+   *
+   * @param email The person's email.
+   */
+  async eraseNow(email: string): Promise<void> {
+    const { events, signingSecret } = this.deps;
+    const requested_at = new Date();
+    await this.erase(email);
+    await events.createPrivacyRequests({
+      email_hash: hashEmail(email, signingSecret),
+      kind: "ERASE",
+      ...{ requested_at, verified_at: requested_at, completed_at: new Date() },
+    });
+  }
+
+  /**
    * Find everything that belongs to an email.
    *
    * @param email The email.
@@ -273,7 +290,7 @@ export class PrivacyService {
       const addressIds = (customer.addresses ?? []).map((address) => address.id);
       if (addressIds.length > 0) await service.deleteCustomerAddresses(addressIds);
       await service.updateCustomers(customer.id, {
-        email: `${customer.id}@erased.invalid`,
+        email: `${customer.id}${ERASED}`,
         first_name: null,
         last_name: null,
         company_name: null,

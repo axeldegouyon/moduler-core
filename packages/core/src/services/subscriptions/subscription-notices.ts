@@ -71,10 +71,10 @@ export class SubscriptionNotices {
   }
 
   /**
-   * Name products.
+   * Name products, those that were deleted included.
    *
    * @param variantIds Variants.
-   * @param locale The language of the names.
+   * @param locale The language of the names. A deleted product has its own title only.
    * @returns The title of the product of each variant.
    */
   async titlesOf(variantIds: string[], locale: string): Promise<ReadonlyMap<string, string>> {
@@ -87,7 +87,14 @@ export class SubscriptionNotices {
       },
       { locale },
     );
-    return new Map(data.map((variant) => [variant.id, variant.product?.title ?? ""]));
+    const titles = new Map(data.map((variant) => [variant.id, variant.product?.title ?? ""]));
+    const deleted = variantIds.filter((id) => !titles.has(id));
+    if (deleted.length === 0) return titles;
+    const variants = await this.container
+      .resolve(Modules.PRODUCT)
+      .listProductVariants({ id: deleted }, { relations: ["product"], withDeleted: true });
+    for (const { id, product } of variants) titles.set(id, product?.title ?? "");
+    return titles;
   }
 
   /**

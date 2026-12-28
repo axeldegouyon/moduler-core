@@ -5,13 +5,13 @@ import type { LinenText } from "../content/index.ts";
 /** One page of the products of a category. */
 export function StandardCategory(props: CategoryProps<LinenText>) {
   const { category, products, page, pageCount } = props;
-  const path = `/categories/${category.handle}`;
+  const path = `/categories/${category.path}`;
   const { parent } = category;
   return (
     <>
       <Breadcrumbs
         items={[
-          ...(parent ? [{ name: parent.name, path: `/categories/${parent.handle}` }] : []),
+          ...(parent ? [{ name: parent.name, path: `/categories/${parent.path}` }] : []),
           { name: category.name, path },
         ]}
       />

@@ -31,7 +31,7 @@ export function ProductCard(props: {
         )}
       </div>
       <Heading className="mk-card-title">
-        <Link href={href(`/products/${product.handle}`)}>{product.title}</Link>
+        <Link href={href(`/products/${product.path}`)}>{product.title}</Link>
       </Heading>
       {product.subtitle && <p className="mk-card-subtitle">{product.subtitle}</p>}
       <Price price={product.price} isFrom={product.hasSeveralPrices} />

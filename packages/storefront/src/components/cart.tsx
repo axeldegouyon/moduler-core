@@ -122,7 +122,7 @@ function CartLine({ item, currency }: { item: CartItem; currency: string }) {
     <li className="mk-line">
       {item.image && <Picture src={item.image} alt="" width={96} height={96} />}
       <div>
-        <Link href={href(`/products/${item.product_handle}`)}>{title}</Link>
+        <Link href={href(`/products/${item.product_path}`)}>{title}</Link>
         {item.variant_title && item.variant_title !== title && <p>{item.variant_title}</p>}
         {item.interval_days && <p>{t("cart.subscription", { days: item.interval_days })}</p>}
         <div className="mk-quantity">

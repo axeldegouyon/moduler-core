@@ -7,7 +7,7 @@ import { pageSchema } from "./schema";
 
 const listSchema = z.object({
   text: z.string().trim().max(200).optional(),
-  outcome: z.enum(["PAGE", "LEGAL", "BLOG"]).optional(),
+  outcome: z.enum(["PAGE", "LEGAL", "ARTICLE"]).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -32,6 +32,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
     })),
     count,
     locales: editedLocales(config),
+    default_locale: config.defaultLocale,
     roles: PAGE_ROLES,
     missing: await library.missing(),
   });

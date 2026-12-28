@@ -22,6 +22,23 @@ export function useLogSearch() {
   };
 }
 
+/** One field that searches a list. */
+export function SearchField(props: { label: string; onSearch: (text: string) => void }) {
+  const { t } = useText();
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    props.onSearch(formValues(event.currentTarget).text ?? "");
+  };
+  return (
+    <form onSubmit={submit} className="flex items-center gap-3 px-6 py-4" role="search">
+      <Input name="text" type="search" size="small" maxLength={200} aria-label={props.label} />
+      <Button type="submit" size="small" variant="secondary">
+        {t("common.search")}
+      </Button>
+    </form>
+  );
+}
+
 /** The fields that search a log: a text, an outcome and two days. */
 export function LogSearch(props: {
   label: string;

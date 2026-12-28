@@ -1,8 +1,9 @@
 import { decimalsOf, type StorefrontConfig, storeUrl } from "@moduler/config";
+import { publicPath } from "@moduler/languages/addresses";
 import type { Metadata, MetadataRoute } from "next";
 import type { Catalog } from "../data/catalog.js";
 import type { Product, Seo } from "../data/types.js";
-import { BLOG, isArticle, type Page, type PageLibrary } from "../pages/page-library.js";
+import { ARTICLES, isArticle, type Page, type PageLibrary } from "../pages/page-library.js";
 
 /** Pages about one visitor, which search engines must not list. */
 const PRIVATE_PATHS = [
@@ -22,7 +23,7 @@ const PRIVATE_PATHS = [
  * Describe a page for search engines, with its versions in the other languages.
  *
  * @param config The store config.
- * @param page Its locale, its path without the locale, and what it is about.
+ * @param page Its locale, its path as the code writes it, and what it is about.
  * @returns Next's metadata.
  */
 export function pageMetadata(
@@ -43,24 +44,27 @@ export function pageMetadata(
   const { locale, image, isPrivate, seo } = page;
   const title = seo?.title ?? page.title;
   const description = seo?.description ?? page.description;
-  const addressIn = (other: string, path: string) => `/${other}${path === "/" ? "" : path}`;
   const paths = page.paths ?? Object.fromEntries(config.locales.map((other) => [other, page.path]));
-  const url = addressIn(locale, page.path);
-  const main = paths[config.defaultLocale];
+  const url = publicPath(config, locale, page.path);
+  const languages = Object.fromEntries(
+    Object.entries(paths).map(([other, path]) => [other, publicPath(config, other, path)]),
+  );
+  const main = languages[config.defaultLocale];
   return {
     metadataBase: new URL(storeUrl(config)),
     // The name of the store follows the title of a page, but not one written for search engines.
     title: seo?.title ? { absolute: title } : title,
     ...(description && { description }),
     ...(isPrivate
-      ? { robots: { index: false, follow: false } }
+      ? {
+          robots: { index: false, follow: false },
+          // For the links to the other languages, when the page has another address there.
+          ...(page.paths && { alternates: { languages } }),
+        }
       : {
           alternates: {
             canonical: url,
-            languages: Object.fromEntries([
-              ...Object.entries(paths).map(([other, path]) => [other, addressIn(other, path)]),
-              ...(main !== undefined ? [["x-default", addressIn(config.defaultLocale, main)]] : []),
-            ]),
+            languages: { ...languages, ...(main && { "x-default": main }) },
           },
           openGraph: {
             title,
@@ -76,7 +80,7 @@ export function pageMetadata(
 }
 
 interface SitemapEntry {
-  /** The path without the locale, in each locale that has the page. */
+  /** The path as the code writes it, in each locale that has the page. */
   paths: Readonly<Record<string, string>>;
   updatedAt?: string | null;
 }
@@ -89,17 +93,17 @@ interface SitemapEntry {
  */
 export async function buildSitemap(options: {
   config: StorefrontConfig;
-  catalog: Pick<Catalog, "listCategories" | "listHandles">;
+  catalog: Pick<Catalog, "listCategories" | "listAddresses">;
   pages: Pick<PageLibrary, "list">;
 }): Promise<MetadataRoute.Sitemap> {
   const { config, catalog, pages } = options;
   const base = storeUrl(config);
   const [categories, products] = await Promise.all([
     catalog.listCategories(config.defaultLocale),
-    catalog.listHandles(),
+    catalog.listAddresses(),
   ]);
-  const everywhere = (path: string) =>
-    Object.fromEntries(config.locales.map((locale) => [locale, path]));
+  const everywhere = (pathIn: (locale: string) => string) =>
+    Object.fromEntries(config.locales.map((locale) => [locale, pathIn(locale)]));
   const lists = await Promise.all(config.locales.map((locale) => pages.list(locale)));
   const content = new Map<string, SitemapEntry>();
   for (const { id, paths, updatedAt } of lists.flat()) {
@@ -110,24 +114,29 @@ export async function buildSitemap(options: {
       updatedAt,
     });
   }
-  const blog = Object.fromEntries(
+  const articles = Object.fromEntries(
     config.locales.flatMap((locale, index) =>
-      lists[index]!.some(isArticle) ? [[locale, BLOG]] : [],
+      lists[index]!.some(isArticle) ? [[locale, ARTICLES]] : [],
     ),
   );
   const entries: SitemapEntry[] = [
-    { paths: everywhere("") },
-    ...categories.map(({ handle }) => ({ paths: everywhere(`/categories/${handle}`) })),
-    ...products.map(({ handle, updatedAt }) => ({
-      paths: everywhere(`/products/${handle}`),
+    { paths: everywhere(() => "/") },
+    ...categories.map(({ paths }) => ({
+      paths: everywhere((locale) => `/categories/${paths[locale]}`),
+    })),
+    ...products.map(({ paths, updatedAt }) => ({
+      paths: everywhere((locale) => `/products/${paths[locale]}`),
       updatedAt,
     })),
-    { paths: blog },
+    { paths: articles },
     ...content.values(),
   ];
   return entries.flatMap(({ paths, updatedAt }) => {
     const languages = Object.fromEntries(
-      Object.entries(paths).map(([locale, path]) => [locale, `${base}/${locale}${path}`]),
+      Object.entries(paths).map(([locale, path]) => [
+        locale,
+        `${base}${publicPath(config, locale, path)}`,
+      ]),
     );
     return Object.values(languages).map((url) => ({
       url,
@@ -143,7 +152,7 @@ export function buildRobots(config: StorefrontConfig): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/api/", ...PRIVATE_PATHS.map((path) => `/*/${path}$`)],
+      disallow: ["/api/", ...PRIVATE_PATHS.flatMap((path) => [`/${path}$`, `/*/${path}$`])],
     },
     sitemap: `${storeUrl(config)}/sitemap.xml`,
   };
@@ -158,7 +167,7 @@ export function buildRobots(config: StorefrontConfig): MetadataRoute.Robots {
  * @returns The data of a `JsonLd`.
  */
 export function productData(config: StorefrontConfig, product: Product, locale: string): object {
-  const url = `${storeUrl(config)}/${locale}/products/${product.handle}`;
+  const url = `${storeUrl(config)}${publicPath(config, locale, `/products/${product.path}`)}`;
   const { count, average } = product.rating;
   return {
     "@context": "https://schema.org",
@@ -207,7 +216,7 @@ export function articleData(config: StorefrontConfig, page: Page): object {
     datePublished: publishedAt,
     dateModified: updatedAt,
     inLanguage: locale,
-    url: `${storeUrl(config)}/${locale}/${slug}`,
+    url: `${storeUrl(config)}${publicPath(config, locale, `/${slug}`)}`,
     author: { "@type": "Organization", name: config.identity.name },
   };
 }
@@ -232,7 +241,7 @@ export function breadcrumbsData(
       "@type": "ListItem",
       position: index + 1,
       name,
-      item: `${storeUrl(config)}/${locale}${path === "/" ? "" : path}`,
+      item: `${storeUrl(config)}${publicPath(config, locale, path)}`,
     })),
   };
 }

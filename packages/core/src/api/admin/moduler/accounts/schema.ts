@@ -1,8 +1,9 @@
 import { z } from "@medusajs/framework/zod";
+import { OPERATOR_ROLES } from "@moduler/config";
 import { emailText } from "../../../../lib/http";
 
 const name = z.string().trim().max(100);
-export const role = z.enum(["OWNER", "MANAGER", "SUPPORT"]);
+export const role = z.enum(OPERATOR_ROLES);
 /** As people write it: digits, spaces and the usual signs. */
 export const phone = z
   .string()

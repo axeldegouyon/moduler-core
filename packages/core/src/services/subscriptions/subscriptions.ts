@@ -69,6 +69,7 @@ interface Dependencies {
   events: Pick<EventPublisher, "publish">;
   notices: SubscriptionNotices;
   config: Pick<StoreConfig, "subscriptions" | "flags" | "defaultLocale" | "identity">;
+  logger: { error(message: string, context?: object): void };
 }
 
 /** Everything a customer does with a subscription. Charging it is done by the renewals. */
@@ -408,6 +409,61 @@ export class Subscriptions {
       subscription,
       `${subscription.id}:cancel`,
     );
+  }
+
+  /**
+   * End the subscriptions to the products that the store withdrew, without a charge, and tell
+   * their customers. One that fails is tried again the next time.
+   */
+  async endWithdrawn(): Promise<void> {
+    const { store, notices, logger } = this.deps;
+    const withdrawn = await this.withdrawn(await store.subscribedVariants());
+    if (withdrawn.length === 0) return;
+    const subscriptions = await store.listSubscriptions({
+      variant_id: withdrawn,
+      status: ["ACTIVE", "PAUSED"],
+    });
+    for (const subscription of subscriptions) {
+      try {
+        // First: once it is cancelled, nothing would send an email that failed.
+        await notices.send("subscription_unavailable", subscription, subscription.id);
+        const cancelled = await store.cancelSubscription(subscription.id);
+        if (cancelled) await this.publish(subscription, "subscription.cancelled");
+      } catch (error) {
+        logger.error("A subscription could not be ended", error as Error);
+      }
+    }
+  }
+
+  /** @param productId A product. @returns How many subscriptions deliver it, paused ones included. */
+  async subscribersOf(productId: string): Promise<number> {
+    const { container, store } = this.deps;
+    const variants = await container
+      .resolve(Modules.PRODUCT)
+      .listProductVariants({ product_id: productId }, { select: ["id"] });
+    const [, count] = await store.listAndCountSubscriptions(
+      { variant_id: variants.map(({ id }) => id), status: ["ACTIVE", "PAUSED"] },
+      { take: 1 },
+    );
+    return count;
+  }
+
+  /**
+   * Find what the store withdrew: what it deleted, or turned back into a draft.
+   *
+   * @param variantIds Variants.
+   * @returns Those that are not sold any more.
+   */
+  async withdrawn(variantIds: readonly string[]): Promise<string[]> {
+    if (variantIds.length === 0) return [];
+    const { data } = await this.deps.container.resolve(ContainerRegistrationKeys.QUERY).graph({
+      entity: "variant",
+      fields: ["id", "product.status"],
+      filters: { id: [...variantIds] },
+    });
+    const sold = data.filter(({ product }) => product?.status === "published");
+    const known = new Set(sold.map(({ id }) => id));
+    return variantIds.filter((id) => !known.has(id));
   }
 
   /**

@@ -1,5 +1,6 @@
 import type { BrowserEventName, EventProperties } from "./events.js";
 
+export { isPath, pathFromTitle } from "./path.js";
 export { decimalsOf, roundMoney, subscriptionPrice } from "./price.js";
 
 /** A visitor's choice, kept in a cookie so that the server can read it too. */

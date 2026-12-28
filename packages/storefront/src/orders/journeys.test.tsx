@@ -61,7 +61,7 @@ describe("OrderStatusPage", () => {
     expect(screen.getByRole("link", { name: "Track with Post: T1" })).toBeDefined();
     expect(
       screen.getByRole("link", { name: "Withdraw from contract here" }).getAttribute("href"),
-    ).toBe("/en/withdrawal#token=w");
+    ).toBe("/withdrawal#token=w");
   });
 
   it("finds an order by its number and email, and says the same whatever is wrong", async () => {
@@ -113,7 +113,7 @@ describe("WithdrawalPage", () => {
     const closed = { "POST withdrawals/lookup": { withdrawal: { ...form, open: false } } };
     await open(<WithdrawalPage contactPath="/contact" />, closed, "abc");
     expect(screen.getByText(/has ended/)).toBeDefined();
-    expect(screen.getByRole("link").getAttribute("href")).toBe("/en/contact");
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/contact");
   });
 });
 
@@ -365,7 +365,7 @@ describe("forms", () => {
   });
 
   it("is absent from the checkout", async () => {
-    window.history.replaceState(null, "", "/en/checkout");
+    window.history.replaceState(null, "", "/checkout");
     await open(<EmailCapture benefit="10 % off" source="home" />);
     expect(screen.queryByLabelText("Your email")).toBeNull();
   });

@@ -46,9 +46,14 @@ const INTERVAL_KEY = "subscription_interval_days";
  *
  * @param raw The cart.
  * @param freeOver The store's free delivery thresholds, by currency.
+ * @param paths The last part of the address of each product, by id.
  * @returns The cart, with its items in the order they were added.
  */
-export function toCart(raw: RawCart, freeOver: Readonly<Record<string, number>>): Cart {
+export function toCart(
+  raw: RawCart,
+  freeOver: Readonly<Record<string, number>>,
+  paths: Readonly<Record<string, string>>,
+): Cart {
   const threshold = freeOver[raw.currency_code];
   const address = raw.shipping_address;
   return {
@@ -72,7 +77,8 @@ export function toCart(raw: RawCart, freeOver: Readonly<Record<string, number>>)
         id: item.id,
         variant_id: item.variant_id,
         product_id: item.product_id,
-        product_handle: item.product_handle,
+        // A product that left the store since has no address.
+        product_path: paths[item.product_id] ?? item.product_handle,
         title: item.product_title,
         variant_title: item.variant_title ?? "",
         image: item.thumbnail,

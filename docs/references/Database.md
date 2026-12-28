@@ -112,8 +112,9 @@ The intervals a product offers are in the metadata of Medusa's product, `subscri
 | `email_text` | The words of an email in one language, when an operator changed them |
 | `media_file` | A picture of the library; the file is in the file storage |
 | `media_text` | What the picture shows, in one language |
-| `seo_text` | What search engines show of a product or a category, in one language |
-| `path_record` | An address that a product, a category or a page has or had |
+| `product_text` | The address of a product in one language, and what search engines show of it |
+| `category_text` | The same for a category |
+| `path_record` | An address that a product, a category or a page had, and that leads to its new one |
 
 ### Reporting
 
@@ -199,7 +200,8 @@ Medusa also keeps the content of a checkout for 3 days in `workflow_execution`, 
 | `payment_dispute` is unique per provider and reference, and an older message changes nothing | Webhooks can come twice or out of order |
 | `commission_entry.is_held` is separate from `status` | A commission takes its course again when the dispute is won |
 | `page.role` is unique | One page at most is the terms of sale |
-| `page_text` is unique per language and path, and `path_record` per kind, language and path | An address leads to one thing |
+| `page_text`, `product_text` and `category_text` are unique per language and path, and `path_record` per kind, language and path | An address leads to one thing. Each kind has its own section in the addresses, so two kinds never meet; a page, which has none, cannot take the name of a section, a language or a route of the store |
+| `path_record` holds the former addresses only | The current one has one place: the text of its language |
 | `shop_text` is unique per name and language, and holds only what an operator changed | The corrections of the theme reach the texts nobody changed |
 | `page_media` follows the text of the page | A picture in use cannot be deleted |
 | Every monetary amount has a `currency_code`, except in `commission_entry` where one code covers all amounts of the row | An amount is never read in the wrong currency |

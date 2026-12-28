@@ -42,7 +42,8 @@ interface AccountChanges {
   role?: OperatorRole;
 }
 
-const PROVIDER = "emailpass";
+/** What signs an operator in, with an email and a password. */
+export const PASSWORD_PROVIDER = "emailpass";
 
 /** Adds, changes and removes the people who use the admin. */
 export class Accounts {
@@ -204,13 +205,13 @@ export class Accounts {
    * Remove an account, or an invitation. Its sessions stop working at once.
    *
    * @param id The account.
-   * @param operatorId Who removes it.
+   * @param operatorId Who removes it; null for a command of the server.
    * @throws {MedusaError} If it is the operator's own, or the last owner.
    */
-  async remove(id: string, operatorId: string): Promise<void> {
+  async remove(id: string, operatorId: string | null): Promise<void> {
     const { store, container } = this.deps;
     const account = await store.retrieveOperatorAccount(id);
-    if (account.user_id === operatorId) {
+    if (operatorId && account.user_id === operatorId) {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "You cannot remove your own account");
     }
     await store.remove(id);
@@ -250,7 +251,10 @@ export class Accounts {
   /** @param from The email used to sign in. @param to The one that replaces it. */
   private async renameSignIn(from: string, to: string): Promise<void> {
     const auth = this.deps.container.resolve(Modules.AUTH);
-    const [identity] = await auth.listProviderIdentities({ entity_id: from, provider: PROVIDER });
+    const [identity] = await auth.listProviderIdentities({
+      entity_id: from,
+      provider: PASSWORD_PROVIDER,
+    });
     if (identity) await auth.updateProviderIdentities({ id: identity.id, entity_id: to } as never);
   }
 

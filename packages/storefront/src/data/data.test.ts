@@ -44,11 +44,12 @@ const RAW: RawCart = {
 
 describe("toCart", () => {
   it("keeps the order of the items, the visitor's code and what free delivery needs", () => {
-    const cart = toCart(RAW, { eur: 50 });
+    const cart = toCart(RAW, { eur: 50 }, { [RAW.items[0]!.product_id]: "oak-lamp" });
     expect(cart.items.map((item) => [item.id, item.interval_days])).toEqual([
       ["a", 30],
       ["b", null],
     ]);
+    expect(cart.items[0]!.product_path).toBe("oak-lamp");
     expect(cart).toMatchObject({
       code: "TEN",
       free_shipping_missing: 9.9,
@@ -58,8 +59,11 @@ describe("toCart", () => {
   });
 
   it("says nothing about free delivery without a threshold, and zero when it is reached", () => {
-    expect(toCart(RAW, {}).free_shipping_missing).toBeNull();
-    expect(toCart(RAW, { eur: 30 }).free_shipping_missing).toBe(0);
+    const cart = toCart(RAW, {}, {});
+    expect(cart.free_shipping_missing).toBeNull();
+    // The product left the store.
+    expect(cart.items[0]!.product_path).toBe("lamp");
+    expect(toCart(RAW, { eur: 30 }, {}).free_shipping_missing).toBe(0);
   });
 });
 

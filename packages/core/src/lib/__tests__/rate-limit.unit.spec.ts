@@ -1,18 +1,31 @@
-import { RateLimiter } from "../rate-limit";
+import { RateLimiter, type RequestCounter } from "../rate-limit";
 
 describe("RateLimiter", () => {
-  it("refuses requests over the limit until the next minute, per key", () => {
-    const limiter = new RateLimiter();
-    const accepted = [1, 2, 3].map(() => limiter.accept("a", 2, 1000));
+  const counter: jest.Mocked<RequestCounter> = { count: jest.fn() };
+  beforeEach(() => counter.count.mockReset());
+
+  it("refuses the requests over the limit", async () => {
+    const limiter = new RateLimiter(counter);
+    for (const count of [1, 2, 3]) counter.count.mockResolvedValueOnce(count);
+    const accepted = [];
+    for (let request = 0; request < 3; request++) accepted.push(await limiter.accept("a", 2));
     expect(accepted).toEqual([true, true, false]);
-    expect(limiter.accept("b", 2, 1000)).toBe(true);
-    expect(limiter.accept("a", 2, 61_000)).toBe(true);
+    expect(counter.count).toHaveBeenCalledWith("a");
   });
 
-  it("keeps a bounded number of keys", () => {
-    const limiter = new RateLimiter();
-    for (let key = 0; key < 50_001; key++) limiter.accept(String(key), 1, 1000);
-    expect(limiter.accept("50000", 1, 1000)).toBe(false);
-    expect(limiter.accept("0", 1, 1000)).toBe(true);
+  it("lets every request pass while the counts are away, and says it once", async () => {
+    const failures: string[] = [];
+    const limiter = new RateLimiter(counter, ({ message }) => failures.push(message));
+    counter.count.mockRejectedValue(new Error("away"));
+    expect([await limiter.accept("a", 0), await limiter.accept("a", 0)]).toEqual([true, true]);
+    expect(failures).toEqual(["away"]);
+    counter.count.mockResolvedValueOnce(3);
+    expect(await limiter.accept("a", 2)).toBe(false);
+    await limiter.accept("a", 2);
+    expect(failures).toEqual(["away", "away"]);
+  });
+
+  it("has no limit without anything that counts", async () => {
+    expect(await new RateLimiter().accept("a", 0)).toBe(true);
   });
 });

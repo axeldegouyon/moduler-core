@@ -7,7 +7,7 @@ import { getRuntime } from "../../runtime";
 import { addSamplePages } from "../pages/sample-pages";
 import { StoreSetup } from "./store-setup";
 
-interface StoreTargets {
+export interface StoreTargets {
   /** The key that identifies the storefront; it is public by design. */
   publishableKey: string;
   salesChannelId: string;
@@ -28,10 +28,9 @@ export interface StoreAnswers extends Pick<FirstState, "setup"> {
 
 /**
  * Prepare the store: write the settings and the drafts of the pages that the database does not
- * have yet, run the scripts of its themes and modules, choose its first supplier, then give Medusa what the operators decided: regions, taxes, languages,
- * shipping options and the storefront's key.
- * It runs at every deployment, changes nothing when nothing changed, and never
- * touches a product.
+ * have yet, run the scripts of its themes and modules, choose its first supplier, then give Medusa
+ * what the operators decided: regions, taxes, languages, shipping options and the storefront's key.
+ * It runs at every deployment, changes nothing when nothing changed, and never touches a product.
  *
  * @param container Medusa's container.
  * @param answers What the operator said when they opened the store. What is already in the

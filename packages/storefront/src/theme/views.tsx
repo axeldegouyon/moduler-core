@@ -1,14 +1,16 @@
 import { paymentMethodsOf } from "../data/public-config.js";
 import type { RequiredText, ThemeContent } from "@moduler/config";
+import { publicPath } from "@moduler/languages/addresses";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { permanentRedirect } from "next/navigation";
 import type { ReactNode } from "react";
 import type { Storefront } from "../server.js";
-import { BLOG, isArticle, type PageSummary } from "../pages/page-library.js";
+import type { Located } from "../data/catalog.js";
+import { ARTICLES, isArticle, type PageSummary, shownIn } from "../pages/page-library.js";
 import { PageContent } from "../pages/page-content.js";
 import { articleData, breadcrumbsData, pageMetadata, productData } from "../seo/seo.js";
 import type {
-  BlogProps,
+  ArticlesProps,
   CategoryProps,
   ContentProps,
   HomeProps,
@@ -51,7 +53,6 @@ export async function readContext<Key extends string>(
     store.catalog.listCategories(locale),
     store.pages.list(locale),
   ]);
-  const href = (path: string) => `/${locale}${path === "/" ? "" : path}`;
   return {
     ...shop,
     locale,
@@ -59,7 +60,7 @@ export async function readContext<Key extends string>(
     config,
     categories,
     pages,
-    href,
+    href: (path) => publicPath(config, locale, path),
   };
 }
 
@@ -85,36 +86,39 @@ export async function homeView<Key extends string>(
 }
 
 /**
- * Prepare the page of a product.
+ * Prepare the page of a product. A visitor who used an old address is sent to the new one.
  *
  * @param store The storefront.
  * @param context What the theme receives.
- * @param handle The product.
+ * @param path The last part of the address.
  * @returns The page, or null when there is no such product.
  */
 export async function productView<Key extends string>(
   store: Store,
   context: ThemeContext<Key>,
-  handle: string,
+  path: string,
 ): Promise<View<ProductProps<Key>> | null> {
   const { locale, config } = context;
   const { catalog } = store;
-  const product = await catalog.getProduct(handle, locale);
+  const found = await catalog.locate("products", path, locale);
+  const product = found && (await catalog.getProduct(found.id, locale));
   if (!product) return null;
+  leaveOldAddress(context, { path, found, paths: product.paths }, (own) => `/products/${own}`);
   const components = product.variants[0]?.components ?? [];
   const bundleHandle = product.attributes.bundle;
   const [reviews, related, bundle, parts] = await Promise.all([
     config.flags.reviews ? catalog.listReviews(product.id) : null,
     catalog.listRelated(product, locale),
-    typeof bundleHandle === "string" ? catalog.getProduct(bundleHandle, locale) : null,
+    typeof bundleHandle === "string" ? catalog.getProductByHandle(bundleHandle, locale) : null,
     catalog.listProducts(locale, { ids: components.map((part) => part.product_id) }),
   ]);
-  const path = `/products/${product.handle}`;
+  const address = `/products/${product.path}`;
   return {
     props: { context, product, reviews, related, bundle, parts: parts.products },
     metadata: pageMetadata(config, {
       locale,
-      path,
+      path: address,
+      paths: pathsIn("products", product.paths),
       title: product.title,
       description: product.subtitle || product.description,
       seo: product.seo,
@@ -122,7 +126,10 @@ export async function productView<Key extends string>(
     }),
     data: [
       productData(config, product, locale),
-      breadcrumbs(context, [...trailOf(product.categories[0]), { name: product.title, path }]),
+      breadcrumbs(context, [
+        ...trailOf(product.categories[0]),
+        { name: product.title, path: address },
+      ]),
     ],
   };
 }
@@ -132,19 +139,21 @@ export async function productView<Key extends string>(
  *
  * @param store The storefront.
  * @param context What the theme receives.
- * @param handle The bundle.
+ * @param path The last part of its address, which is also the one of its product page.
  * @returns The page, or null when there is no such bundle.
  */
 export async function landingView<Key extends string>(
   store: Store,
   context: ThemeContext<Key>,
-  handle: string,
+  path: string,
 ): Promise<View<LandingProps<Key>> | null> {
   const { locale, config } = context;
   const { catalog } = store;
-  const bundle = await catalog.getProduct(handle, locale);
+  const found = await catalog.locate("products", path, locale);
+  const bundle = found && (await catalog.getProduct(found.id, locale));
   const [first, ...others] = bundle?.variants[0]?.components ?? [];
   if (!bundle || !first) return null;
+  leaveOldAddress(context, { path, found, paths: bundle.paths }, (own) => `/bundles/${own}`);
   const [{ products }, reviews] = await Promise.all([
     catalog.listProducts(locale, { ids: [first, ...others].map((part) => part.product_id) }),
     config.flags.reviews ? catalog.listReviews(first.product_id) : null,
@@ -154,7 +163,8 @@ export async function landingView<Key extends string>(
     // The product page is the one search engines list; this one is for people who know the store.
     metadata: pageMetadata(config, {
       locale,
-      path: `/bundles/${bundle.handle}`,
+      path: `/bundles/${bundle.path}`,
+      paths: pathsIn("bundles", bundle.paths),
       title: bundle.title,
       description: bundle.subtitle,
       isPrivate: true,
@@ -164,42 +174,54 @@ export async function landingView<Key extends string>(
 }
 
 /**
- * Prepare a page of the products of a category.
+ * Prepare a page of the products of a category. A visitor who used an old address is sent to the
+ * new one.
  *
  * @param store The storefront.
  * @param context What the theme receives.
- * @param handle The category.
+ * @param path The last part of the address of the category.
  * @param page Which page of its products; the first one by default.
  * @returns The page, or null when there is no such category or page.
  */
 export async function categoryView<Key extends string>(
   store: Store,
   context: ThemeContext<Key>,
-  handle: string,
+  path: string,
   page = 1,
 ): Promise<View<CategoryProps<Key>> | null> {
   const { locale, config } = context;
-  const category = await store.catalog.getCategory(handle, locale);
+  const { catalog } = store;
+  const found = await catalog.locate("categories", path, locale);
+  const category = found && (await catalog.getCategory(found.id, locale));
   if (!category || !Number.isInteger(page) || page < 1) return null;
-  const { products, count } = await store.catalog.listProducts(locale, {
+  const suffix = page === 1 ? "" : `/page/${page}`;
+  leaveOldAddress(
+    context,
+    { path, found, paths: category.paths },
+    (own) => `/categories/${own}${suffix}`,
+  );
+  const { products, count } = await catalog.listProducts(locale, {
     categoryId: category.id,
     limit: CATEGORY_PRODUCTS,
     offset: (page - 1) * CATEGORY_PRODUCTS,
   });
   const pageCount = Math.max(1, Math.ceil(count / CATEGORY_PRODUCTS));
   if (page > pageCount) return null;
-  const path = `/categories/${category.handle}`;
+  const address = `/categories/${category.path}`;
   return {
     props: { context, category, products, page, pageCount },
     metadata: pageMetadata(config, {
       locale,
-      path: page === 1 ? path : `${path}/page/${page}`,
+      path: `${address}${suffix}`,
+      paths: pathsIn("categories", category.paths, suffix),
       title: page === 1 ? category.name : `${category.name} (${page})`,
       description: category.description,
       // The next pages would all have the same title.
       seo: page === 1 ? category.seo : null,
     }),
-    data: [breadcrumbs(context, [...trailOf(category.parent), { name: category.name, path }])],
+    data: [
+      breadcrumbs(context, [...trailOf(category.parent), { name: category.name, path: address }]),
+    ],
   };
 }
 
@@ -210,34 +232,34 @@ export async function categoryView<Key extends string>(
  * @param context What the theme receives.
  * @returns The page, or null when there is no article in this language.
  */
-export async function blogView<Key extends string>(
+export async function articlesView<Key extends string>(
   store: Store,
   context: ThemeContext<Key>,
-): Promise<View<BlogProps<Key>> | null> {
+): Promise<View<ArticlesProps<Key>> | null> {
   const { locale, config, pages } = context;
   const articles = pages.filter(isArticle);
   if (articles.length === 0) return null;
   const lists = await Promise.all(
     config.locales.map(async (other) => [other, await store.pages.list(other)] as const),
   );
-  const { title, description } = searchTexts(context, "blog");
+  const { title, description } = searchTexts(context, "articles");
   const paths = Object.fromEntries(
-    lists.flatMap(([other, list]) => (list.some(isArticle) ? [[other, BLOG]] : [])),
+    lists.flatMap(([other, list]) => (list.some(isArticle) ? [[other, ARTICLES]] : [])),
   );
   return {
     props: { context, articles },
-    metadata: pageMetadata(config, { locale, path: BLOG, paths, title, description }),
-    data: [breadcrumbs(context, [{ name: title, path: BLOG }])],
+    metadata: pageMetadata(config, { locale, path: ARTICLES, paths, title, description }),
+    data: [breadcrumbs(context, [{ name: title, path: ARTICLES }])],
   };
 }
 
 /**
- * Prepare a legal page, an article or any other page. A visitor who comes from another language,
- * or from an address such as `/terms`, is sent to the right one.
+ * Prepare a legal page, an article or any other page. A visitor who used an old address, or one
+ * such as `/terms`, is sent to the right one.
  *
  * @param store The storefront.
  * @param context What the theme receives.
- * @param slug Its address, without the language.
+ * @param slug Its address as the code writes it, for example `article/choose-a-mug`.
  * @returns The page, or null when there is none.
  */
 export async function contentView<Key extends string>(
@@ -245,12 +267,12 @@ export async function contentView<Key extends string>(
   context: ThemeContext<Key>,
   slug: string,
 ): Promise<View<ContentProps<Key>> | null> {
-  const { locale, config, pages, href } = context;
+  const { locale, config, pages } = context;
   const { catalog } = store;
   const page = await store.pages.find(locale, slug);
   if (!page) {
     const moved = await store.pages.moved(locale, slug);
-    if (moved && moved !== slug) redirect(href(`/${moved}`));
+    if (moved) permanentRedirect(publicPath(config, moved.locale, `/${moved.slug}`));
     return null;
   }
   const children: ReactNode = <PageContent page={page} catalog={catalog} config={config} />;
@@ -290,15 +312,41 @@ function suggest(page: PageSummary, pages: readonly PageSummary[]): PageSummary[
 }
 
 /** @param context What the theme receives. @param page A page. @returns Its title and its summary. */
-function searchTexts<Key extends string>(context: ThemeContext<Key>, page: "home" | "blog") {
+function searchTexts<Key extends string>(context: ThemeContext<Key>, page: "home" | "articles") {
   // The compiler cannot tell that every theme has these texts, whatever its own are.
   const t = context.t as (key: RequiredText) => string;
   return { title: t(`${page}.title`), description: t(`${page}.description`) };
 }
 
 /** @param category A category, if any. @returns Its step in the breadcrumbs. */
-function trailOf(category: { name: string; handle: string } | null | undefined) {
-  return category ? [{ name: category.name, path: `/categories/${category.handle}` }] : [];
+function trailOf(category: { name: string; path: string } | null | undefined) {
+  return category ? [{ name: category.name, path: `/categories/${category.path}` }] : [];
+}
+
+/** @param section A part of the store. @param paths Its paths. @returns The addresses there. */
+function pathsIn(section: string, paths: Readonly<Record<string, string>>, suffix = "") {
+  return Object.fromEntries(
+    Object.entries(paths).map(([locale, path]) => [locale, `/${section}/${path}${suffix}`]),
+  );
+}
+
+/**
+ * Send a visitor to the address of what they asked for, when they used another one.
+ *
+ * @param context What the theme receives.
+ * @param asked The path of the address, what it leads to, and where that is in each language.
+ * @param addressOf Writes the address of a path.
+ */
+function leaveOldAddress(
+  { config, locale }: ThemeContext,
+  asked: { path: string; found: Located; paths: Readonly<Record<string, string>> },
+  addressOf: (path: string) => string,
+): void {
+  const { path, found, paths } = asked;
+  const target = shownIn(config.defaultLocale, locale, found);
+  const own = paths[target];
+  if (!own || (own === path && target === locale)) return;
+  permanentRedirect(publicPath(config, target, addressOf(own)));
 }
 
 /** @param context What the theme receives. @param trail The steps after the home page. */
