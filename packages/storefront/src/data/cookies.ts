@@ -1,7 +1,7 @@
 const DAY_S = 86_400;
 
 /** Cookies the storefront needs to work; none is readable by scripts. */
-export const COOKIES = {
+const COOKIES = {
   cart: { name: "moduler_cart", maxAge: 30 * DAY_S },
   customer: { name: "moduler_customer", maxAge: 30 * DAY_S },
   affiliate: { name: "moduler_affiliate", maxAge: DAY_S },

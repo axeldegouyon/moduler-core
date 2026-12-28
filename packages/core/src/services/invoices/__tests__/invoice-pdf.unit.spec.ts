@@ -18,7 +18,7 @@ const invoice = (over: object = {}) =>
     reason: "ORDER",
     currency_code: "eur",
     total: 1439.55,
-    vat_lines: vatByRate(items).map(({ rate, net, vat }) => ({
+    vat_lines: vatByRate(items, "eur").map(({ rate, net, vat }) => ({
       rate,
       net_amount: net,
       vat_amount: vat,
@@ -59,8 +59,8 @@ describe("renderInvoicePdf", () => {
 
 describe("netPrices", () => {
   it("adds up to the total at each rate", () => {
-    const nets = netPrices(items);
-    for (const { rate, net } of vatByRate(items)) {
+    const nets = netPrices(items, "eur");
+    for (const { rate, net } of vatByRate(items, "eur")) {
       const sum = nets.reduce((all, value, i) => (items[i]!.rate === rate ? all + value : all), 0);
       expect(sum).toBeCloseTo(net, 6);
     }

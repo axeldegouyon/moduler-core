@@ -56,6 +56,7 @@ export const de: AdminTexts = {
   "code.SKIPPED_NO_EMAIL": "Nicht gesendet: keine E-Mail-Adresse",
   "code.SUBMITTED": "An den Lieferanten gesendet",
   "code.IN_MANUAL_QUEUE": "Von Hand aufzugeben",
+  "code.MANUAL": "Von Hand",
   "code.RECEIVED": "Eingegangen",
   "code.PREPARING": "In Vorbereitung",
   "code.SHIPPED": "Versandt",
@@ -127,8 +128,7 @@ export const de: AdminTexts = {
   "code.sandbox": "Test",
   "code.accept": "Angenommen",
   "code.decline": "Abgelehnt",
-  "code.PAYPAL": "PayPal",
-  "code.STRIPE": "Stripe",
+  "code.contest": "Angenommen, dann vom Kunden angefochten",
 
   "menu.toShip": "Zu versenden",
   "menu.content": "Inhalte",
@@ -297,7 +297,8 @@ export const de: AdminTexts = {
   "settings.on": "An",
   "settings.off": "Aus",
   "settings.turnOff": "Ausschalten",
-  "settings.needsStripe": "Benötigt Stripe: Schalten Sie es zuerst in den Modulen ein.",
+  "settings.needsCards":
+    "Benötigt eine Zahlungsart, die Karten speichert, zum Beispiel Stripe: Schalten Sie sie zuerst in den Modulen ein.",
   "settings.subscriptionsOffTitle": "Abonnements ausschalten?",
   "settings.subscriptionsOff":
     "Jeder Abonnent erhält eine letzte, per E-Mail angekündigte Lieferung, dann endet das Abonnement.",
@@ -331,6 +332,8 @@ export const de: AdminTexts = {
 
   "setting.identity.name": "Name des Shops",
   "setting.identity.supportEmail": "E-Mail des Kundendienstes",
+  "setting.identity.timeZone":
+    "Zeitzone des Shops, zum Beispiel Europe/Paris: Sie bestimmt den Tag der Berichte, Rechnungen und Verlängerungen",
   "setting.identity.legalEntity.name": "Name des Unternehmens",
   "setting.identity.legalEntity.address": "Adresse des Unternehmens",
   "setting.identity.legalEntity.country": "Land des Unternehmens (zwei Buchstaben)",
@@ -348,7 +351,6 @@ export const de: AdminTexts = {
   "setting.shipping.rateChangeAlertPercent":
     "Hinweis, wenn sich ein Tarif des Lieferanten ändert um (%)",
   "setting.returns.windowDays": "Tage für die Rückgabe (mindestens 14)",
-  "setting.invoices.timeZone": "Zeitzone der Rechnungsdaten, zum Beispiel Europe/Paris",
   "setting.invoices.notes": "Rechtlicher Hinweis am Ende der Rechnungen",
   "setting.payments.payLaterMinimum": "Später bezahlen ab einem Warenkorb von",
   "setting.promotions.secondCode": "Wenn ein Kunde einen zweiten Code eingibt",

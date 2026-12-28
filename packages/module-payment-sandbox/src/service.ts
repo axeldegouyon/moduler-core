@@ -29,13 +29,17 @@ import {
 
 export interface SandboxPaymentOptions {
   /** What the bank answers to a customer who pays. */
-  answer: "accept" | "decline";
+  answer: "accept" | "decline" | "contest";
+  /** Called with a payment that was taken, when its customer contests it. */
+  contest?(payment: SandboxPayment): void;
 }
 
 /** A payment. Medusa keeps it, so that it is still known after a restart. */
-interface SandboxPayment extends Record<string, unknown> {
+export interface SandboxPayment extends Record<string, unknown> {
   id: string;
   amount: number;
+  /** In lower case. */
+  currency: string;
   status: PaymentSessionStatus;
 }
 
@@ -46,24 +50,27 @@ export class SandboxPaymentProvider extends AbstractPaymentProvider<SandboxPayme
   isDown = false;
   /** The money taken and given back since the start; the key makes a repeat count once. */
   readonly movements = new Map<string, number>();
-  readonly #answer: SandboxPaymentOptions["answer"];
+  readonly #options: SandboxPaymentOptions;
 
   /** @param cradle The payment module's container. @param options What the bank answers. */
   constructor(cradle: Record<string, unknown>, options: SandboxPaymentOptions) {
     super(cradle, options);
-    this.#answer = options.answer;
+    this.#options = options;
   }
 
   /** @inheritdoc */
-  async initiatePayment({ amount }: InitiatePaymentInput): Promise<InitiatePaymentOutput> {
+  async initiatePayment(input: InitiatePaymentInput): Promise<InitiatePaymentOutput> {
     const id = `sandbox_${randomUUID()}`;
-    return { id, data: this.#change({ id }, PaymentSessionStatus.PENDING, Number(amount)) };
+    const payment = { id, currency: input.currency_code.toLowerCase() };
+    return { id, data: this.#change(payment, PaymentSessionStatus.PENDING, Number(input.amount)) };
   }
 
   /** @inheritdoc */
   async authorizePayment({ data }: AuthorizePaymentInput): Promise<AuthorizePaymentOutput> {
     const status =
-      this.#answer === "accept" ? PaymentSessionStatus.AUTHORIZED : PaymentSessionStatus.ERROR;
+      this.#options.answer === "decline"
+        ? PaymentSessionStatus.ERROR
+        : PaymentSessionStatus.AUTHORIZED;
     return { status, data: this.#change(data, status) };
   }
 
@@ -71,6 +78,7 @@ export class SandboxPaymentProvider extends AbstractPaymentProvider<SandboxPayme
   async capturePayment({ data }: CapturePaymentInput): Promise<CapturePaymentOutput> {
     const payment = this.#change(data, PaymentSessionStatus.CAPTURED);
     this.movements.set(`capture:${payment.id}`, payment.amount);
+    if (this.#options.answer === "contest") this.#options.contest?.(payment);
     return { data: payment };
   }
 

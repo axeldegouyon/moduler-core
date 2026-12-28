@@ -16,15 +16,31 @@ import { defineModule } from "./modules.js";
 import { sampleConfig, type SampleStore } from "./testing.js";
 
 const base = (modules: SampleStore["modules"] = []) => sampleConfig({ modules });
-const stripe = {
+/** A payment that keeps cards and pays affiliates. */
+const bank = {
   definition: defineModule({
     family: "payment",
-    name: "stripe",
-    title: "Stripe",
+    name: "bank",
+    title: "Bank",
     settings: z.strictObject({}),
+    saveCard: { keep: true },
+    payoutAccount: "page",
   }),
 };
-const STRIPE = [{ module: stripe }];
+const BANK = [{ module: bank }];
+/** A payment that does neither. */
+const WALLET = [
+  {
+    module: {
+      definition: defineModule({
+        family: "payment",
+        name: "wallet",
+        title: "Wallet",
+        settings: z.strictObject({}),
+      }),
+    },
+  },
+];
 
 /** Return the problems reported for a change, or an empty list when it is accepted. */
 const problemsOf = (
@@ -117,40 +133,43 @@ describe("changeSettings", () => {
     expect(problemsOf(changes)[0]).toContain(key);
   });
 
-  it("asks for Stripe before a feature that charges a card later", () => {
+  it("asks for a payment that keeps cards before a feature that charges a card later", () => {
     expect(problemsOf({ "flags.subscriptions": true })).toEqual([
-      "flags.subscriptions: needs Stripe",
+      "flags.subscriptions: needs a payment that keeps cards",
     ]);
-    expect(problemsOf({ "flags.oneClickBuy": true }, STRIPE)).toEqual([]);
+    expect(problemsOf({ "flags.oneClickBuy": true }, WALLET)).toHaveLength(1);
+    expect(problemsOf({ "flags.oneClickBuy": true }, BANK)).toEqual([]);
   });
 
   it("only pays affiliates with a module that is turned on", () => {
-    const change = { "affiliates.payouts.providers": ["STRIPE"] };
-    expect(problemsOf(change)[0]).toContain("STRIPE is not turned on");
-    expect(problemsOf(change, STRIPE)).toEqual([]);
+    const change = { "affiliates.payouts.providers": ["bank"] };
+    expect(problemsOf(change)[0]).toContain("bank is off, or cannot pay affiliates");
+    expect(problemsOf(change, BANK)).toEqual([]);
+    const wallet = { "affiliates.payouts.providers": ["wallet"] };
+    expect(problemsOf(wallet, WALLET)[0]).toContain("cannot pay affiliates");
   });
 
-  it("does not block the other changes once Stripe is removed", () => {
-    const on = changeSettings(base(STRIPE), defaultSettings(), { "flags.subscriptions": true });
+  it("does not block the other changes once its module is removed", () => {
+    const on = changeSettings(base(BANK), defaultSettings(), { "flags.subscriptions": true });
     expect(changeSettings(base(), on, { "returns.windowDays": 30 }).returns.windowDays).toBe(30);
   });
 });
 
 describe("withSettings", () => {
-  const settings = changeSettings(base(STRIPE), defaultSettings(), {
+  const settings = changeSettings(base(BANK), defaultSettings(), {
     "flags.subscriptions": true,
     "payments.payLaterMinimum": 50,
   });
 
   it("completes the identity and the payments of the store", () => {
-    const config = withSettings(base(STRIPE), settings);
+    const config = withSettings(base(BANK), settings);
     expect(config.identity).toMatchObject({ id: "sample-store", domain: "localhost:3000" });
     expect(config.identity.name).toBe("Sample Store");
     expect(config.payments).toEqual({ payLaterMinimum: 50 });
     expect(config.flags.subscriptions).toBe(true);
   });
 
-  it("keeps a feature off while Stripe is missing", () => {
+  it("keeps a feature off while no payment keeps cards", () => {
     expect(withSettings(base(), settings).flags.subscriptions).toBe(false);
   });
 

@@ -1,4 +1,4 @@
-import type { FulfilmentStage } from "@modulerjs/config";
+import type { FulfilmentStage } from "@moduler/config";
 
 /** `BY_HAND`: no supplier gets the order; the operators of the store say where it is. */
 export const HANDOFF_STATUSES = [

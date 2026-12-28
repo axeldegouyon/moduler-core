@@ -1,4 +1,4 @@
-import type { ModuleAdapters, SingleFamily } from "@modulerjs/config";
+import type { ModuleAdapters, SingleFamily } from "@moduler/config";
 
 /**
  * What the store uses in a family that has no module turned on. Each one accepts everything and

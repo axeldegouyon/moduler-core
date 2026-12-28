@@ -1,5 +1,5 @@
-import { sampleContext } from "@modulerjs/config/testing";
-import { emailContract } from "@modulerjs/email-testkit";
+import { sampleContext } from "@moduler/config/testing";
+import { emailContract } from "@moduler/email-testkit";
 import { describe, it } from "vitest";
 import smtp from "./index.ts";
 import { type MailTransport, SmtpMailer } from "./server.ts";

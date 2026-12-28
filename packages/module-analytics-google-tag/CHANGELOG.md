@@ -1,4 +1,4 @@
-# @modulerjs/module-analytics-google-tag
+# @moduler/module-analytics-google-tag
 
 ## 1.0.0
 

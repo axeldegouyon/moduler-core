@@ -1,4 +1,4 @@
-# @modulerjs/module-payment-stripe
+# @moduler/module-payment-stripe
 
 ## 1.0.0
 

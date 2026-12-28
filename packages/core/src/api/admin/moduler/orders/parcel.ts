@@ -1,5 +1,5 @@
-import type { Tracking } from "@modulerjs/config";
-import { z } from "zod";
+import type { Tracking } from "@moduler/config";
+import { z } from "@medusajs/framework/zod";
 import { shortText } from "../../../../lib/http";
 
 /** A parcel, as an operator types it in. */

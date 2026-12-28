@@ -50,7 +50,7 @@ export const de: EmailCopies = {
     subject: "Wir haben Ihren Widerruf zur Bestellung {order_number} erhalten",
     text: [
       "Guten Tag {withdrawn_by},",
-      "am {withdrawn_at} (UTC) haben Sie uns mitgeteilt, dass Sie die Bestellung {order_number} für die unten aufgeführten Artikel widerrufen.",
+      "am {withdrawn_at} haben Sie uns mitgeteilt, dass Sie die Bestellung {order_number} für die unten aufgeführten Artikel widerrufen.",
       "{return_instructions}",
       "Wir erstatten Ihnen den Betrag innerhalb von 14 Tagen. Wir können die Erstattung zurückhalten, bis wir die Artikel erhalten haben oder Sie den Versand nachgewiesen haben.",
     ],

@@ -1,4 +1,4 @@
-# @modulerjs/module-cdn-cloudfront
+# @moduler/module-cdn-cloudfront
 
 ## 1.0.0
 

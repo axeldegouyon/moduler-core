@@ -6,7 +6,7 @@ import {
   type StoreFileInput,
   type StoreFileKind,
   storeFileSchema,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import { getRuntime } from "../../runtime";
 import { exportCatalog } from "./catalog-export";
 import { exportCustomers } from "./customers-export";
@@ -14,7 +14,7 @@ import { exportPages } from "./pages-export";
 import { PictureFiles } from "./picture-files";
 
 /** What an export wrote. */
-export interface ExportReport {
+interface ExportReport {
   /** The counts of what is in the file, by kind. */
   written: Record<"products" | "pages" | "customers", number>;
   /** What is not in the file, and why, one line each. */

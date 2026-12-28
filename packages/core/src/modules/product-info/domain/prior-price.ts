@@ -1,7 +1,7 @@
 const DAY_MS = 86_400_000;
 const REFERENCE_DAYS = 30;
 
-export interface PriceOnDay {
+interface PriceOnDay {
   day: string;
   amount: number;
   onSale: boolean;

@@ -26,7 +26,7 @@ export class OneClickBuy {
     customerId: string,
     items: { variantId: string; quantity: number }[],
   ): Promise<{ cart: CartSummary; cards: SavedCard[] }> {
-    const cards = await this.cards.list(customerId);
+    const cards = await this.cards.usable(customerId);
     if (cards.length === 0) {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "No saved card");
     }
@@ -53,7 +53,7 @@ export class OneClickBuy {
     if (cart?.customer_id !== customerId || cart.metadata?.[CART_KIND] !== "one-click") {
       throw new MedusaError(MedusaError.Types.NOT_FOUND, "Unknown cart");
     }
-    await this.cards.retrieve(customerId, cardId);
-    return this.payments.pay(cartId, { customerId, paymentMethodId: cardId });
+    const card = await this.cards.retrieve(customerId, cardId);
+    return this.payments.pay(cartId, { customerId, card });
   }
 }

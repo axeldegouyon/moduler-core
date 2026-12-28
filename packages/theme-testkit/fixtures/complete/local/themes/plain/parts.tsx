@@ -1,4 +1,4 @@
-import { AddToCart, ProductProvider } from "@modulerjs/storefront";
+import { AddToCart, ProductProvider } from "@moduler/storefront";
 import type {
   AfterPurchaseProps,
   BlogProps,
@@ -10,7 +10,7 @@ import type {
   LogoProps,
   ProductProps,
   ThemeContext,
-} from "@modulerjs/storefront/theme";
+} from "@moduler/storefront/theme";
 
 const LEGAL = ["/withdrawal", "/order-status", "/privacy-request", "/account", "/blog"];
 

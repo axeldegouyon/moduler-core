@@ -17,7 +17,6 @@ export const BLOG_PATH = "blog";
 
 /** The first words of the addresses that the store itself uses. */
 const RESERVED = new Set([
-  "a",
   "account",
   "affiliates",
   "api",

@@ -11,7 +11,11 @@ const settings = {
 
 describe("productEconomics", () => {
   it("computes the margin and the ad performance it needs", () => {
-    const result = productEconomics({ price: 100, unitCost: 30, shippingCost: 12.5 }, settings);
+    const result = productEconomics(
+      { price: 100, unitCost: 30, shippingCost: 12.5 },
+      settings,
+      "eur",
+    );
     expect(result).toEqual({
       price: 100,
       cogs: 42.5,
@@ -26,7 +30,7 @@ describe("productEconomics", () => {
   });
 
   it("has no break-even for a product sold at a loss", () => {
-    const result = productEconomics({ price: 10, unitCost: 12, shippingCost: 0 }, settings);
+    const result = productEconomics({ price: 10, unitCost: 12, shippingCost: 0 }, settings, "eur");
     expect(result).toMatchObject({ breakEvenRoas: null, breakEvenCpa: 0, targetRoas: null });
   });
 });
@@ -42,7 +46,7 @@ describe("dailyPnl", () => {
   };
 
   it("subtracts every cost and computes the MER", () => {
-    const result = dailyPnl({ ...totals, adSpend: { meta: 150, google: 100 } }, settings);
+    const result = dailyPnl({ ...totals, adSpend: { meta: 150, google: 100 } }, settings, "eur");
     expect(result).toMatchObject({
       paymentFees: 25,
       totalAdSpend: 250,
@@ -52,6 +56,6 @@ describe("dailyPnl", () => {
   });
 
   it("has no MER on a day without ad spend", () => {
-    expect(dailyPnl({ ...totals, adSpend: {} }, settings).mer).toBeNull();
+    expect(dailyPnl({ ...totals, adSpend: {} }, settings, "eur").mer).toBeNull();
   });
 });

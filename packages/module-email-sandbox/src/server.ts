@@ -5,7 +5,7 @@ import {
   defineServer,
   type TransactionalMailer,
   type TransactionalMessage,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import emailSandbox from "./index.ts";
 
 /** Writes each email in `emails`, in the folder of the sandbox, and sends nothing. */

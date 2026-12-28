@@ -1,4 +1,4 @@
-import { CAMPAIGN_MODELS, CAMPAIGN_NAMES, type ModuleContext, storeUrl } from "@modulerjs/config";
+import { CAMPAIGN_MODELS, CAMPAIGN_NAMES, type ModuleContext, storeUrl } from "@moduler/config";
 import type { DittofeedClient } from "./client.ts";
 import { EVENT_PROPERTY, renderEmail } from "./render.ts";
 

@@ -50,7 +50,7 @@ export const es: EmailCopies = {
     subject: "Hemos recibido tu desistimiento del pedido {order_number}",
     text: [
       "Hola, {withdrawn_by}:",
-      "El {withdrawn_at} (UTC) nos comunicaste que desistes del pedido {order_number}, para los artículos indicados más abajo.",
+      "El {withdrawn_at} nos comunicaste que desistes del pedido {order_number}, para los artículos indicados más abajo.",
       "{return_instructions}",
       "Te haremos el reembolso en un plazo de 14 días. Podemos retenerlo hasta recibir los artículos o una prueba de que los has enviado.",
     ],

@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/module-analytics-google-tag",
+  "name": "@moduler/module-analytics-google-tag",
   "version": "1.0.0",
   "description": "Google Ads for a Moduler store: conversions and remarketing, with Consent Mode.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/module-analytics-google-tag"
   },
   "engines": {
@@ -30,11 +30,11 @@
     "test": "vitest run --coverage"
   },
   "peerDependencies": {
-    "@modulerjs/config": "^1.0.0"
+    "@moduler/config": "^1.0.0"
   },
   "devDependencies": {
-    "@modulerjs/config": "1.0.0",
-    "@modulerjs/analytics-testkit": "1.0.0",
+    "@moduler/config": "1.0.0",
+    "@moduler/analytics-testkit": "1.0.0",
     "jsdom": "31.3.0"
   },
   "typedocOptions": {

@@ -1,4 +1,4 @@
-import type { StorefrontConfig, ThemeContent } from "@modulerjs/config";
+import type { StorefrontConfig, ThemeContent } from "@moduler/config";
 import { StoreApi } from "./data/api.js";
 import { Backend } from "./data/backend.js";
 import { Catalog } from "./data/catalog.js";
@@ -18,7 +18,7 @@ export { PageContent } from "./pages/page-content.js";
 export { isArticle, type Page, PageLibrary, type PageSummary } from "./pages/page-library.js";
 export type { Picture } from "./pages/picture.js";
 export type { ShopContent } from "./data/shop-content.js";
-export { storeUrl } from "@modulerjs/config";
+export { storeUrl } from "@moduler/config";
 export * from "./seo/seo.js";
 export { CheckoutLayout } from "./theme/checkout-layout.js";
 export * from "./theme/views.js";

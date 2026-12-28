@@ -6,7 +6,8 @@ import { CommissionEntry } from "./commission-entry";
 export const AffiliatePayout = model.define("affiliate_payout", {
   id: model.id({ prefix: "payout" }).primaryKey(),
   affiliate: model.belongsTo(() => Affiliate, { mappedBy: "payouts" }),
-  provider: model.enum(["MANUAL", "PAYPAL", "STRIPE"]),
+  /** The name of a payment module, or `MANUAL` for an operator. */
+  provider: model.text(),
   amount: model.bigNumber(),
   currency_code: model.text(),
   status: model.enum(["PENDING", "APPROVED", "SENT", "PAID", "FAILED"]).default("PENDING"),

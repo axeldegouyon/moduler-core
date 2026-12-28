@@ -1,4 +1,4 @@
-import type { BaseConfig, Origins } from "@modulerjs/config";
+import type { BaseConfig, Origins } from "@moduler/config";
 
 export interface SecurityPolicyOptions {
   /** Whether this is the development server, which needs `eval`. */
@@ -46,4 +46,19 @@ export function securityPolicy(
   return Object.entries(policy)
     .map(([name, values]) => `${name} ${values.join(" ")}`)
     .join("; ");
+}
+
+/**
+ * Build the policy that says what a page may ask of the browser. Only the payments of the store may
+ * open a wallet, such as Apple Pay.
+ *
+ * @param config The store config, with its modules.
+ * @returns The value of the header.
+ */
+export function permissionsPolicy(config: Pick<BaseConfig, "modules">): string {
+  const wallets = config.modules
+    .filter(({ family }) => family === "payment")
+    .flatMap(({ origins }) => origins.script ?? []);
+  const payment = ["self", ...wallets.map((origin) => `"${origin}"`)].join(" ");
+  return `camera=(), microphone=(), geolocation=(), payment=(${payment})`;
 }

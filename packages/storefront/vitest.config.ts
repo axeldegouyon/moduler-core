@@ -7,7 +7,7 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/testing/setup.ts"],
     // Next's own files use imports that only a bundler resolves.
-    server: { deps: { inline: [/next/, /@modulerjs/] } },
+    server: { deps: { inline: [/next/, /@moduler/] } },
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],

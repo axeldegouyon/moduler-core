@@ -92,6 +92,16 @@ export interface ModuleDefinition<
   pageLabels?: PageLabels;
   /** For a payment: what customers know it by, such as "Visa". Shown before they pay. */
   methods?: readonly string[];
+  /**
+   * For a payment that can keep a card and charge it while the customer is away, as subscriptions
+   * and one-click buy need: what to add to a payment to keep its card, in the provider's words.
+   */
+  saveCard?: Readonly<Record<string, unknown>>;
+  /**
+   * For a payment that can pay affiliates: whether it pays an email address, which they type in,
+   * or an account that they open on its own page.
+   */
+  payoutAccount?: "email" | "page";
   /** The settings its script receives. Everyone can read them. */
   forBrowser?(settings: z.output<Settings>): Record<string, unknown>;
 }
@@ -135,6 +145,8 @@ export interface InstalledModule<Family extends ModuleFamily = ModuleFamily> {
 export interface ActiveModule {
   family: ModuleFamily;
   name: string;
+  /** Its name for people. */
+  title: string;
   purposes: readonly ConsentPurpose[];
   /** Whether it receives the store's events on the server. */
   receivesEvents: boolean;
@@ -142,6 +154,10 @@ export interface ActiveModule {
   pageLabels: PageLabels | null;
   /** What customers know a payment by. */
   methods: readonly string[];
+  /** What keeps the card of a payment, or null when it cannot. */
+  saveCard: Readonly<Record<string, unknown>> | null;
+  /** How it pays affiliates, or null when it does not. */
+  payoutAccount: "email" | "page" | null;
   /** What its script receives, or null when it has none. */
   browserSettings: Readonly<Record<string, unknown>> | null;
 }
@@ -235,15 +251,18 @@ export function describeActive(
   settings: Record<string, unknown>,
   store: { countries: readonly string[] },
 ): ActiveModule {
-  const { family, name, purposes, origins, pageLabels, methods, forBrowser } = definition;
+  const { family, name, title, purposes, origins, pageLabels, methods, forBrowser } = definition;
   return {
     family,
     name,
+    title,
     purposes: purposes?.(settings) ?? [],
     receivesEvents: family === "analytics" && create !== undefined,
     origins: origins?.(settings, store) ?? {},
     pageLabels: pageLabels ?? null,
     methods: methods ?? [],
+    saveCard: definition.saveCard ?? null,
+    payoutAccount: definition.payoutAccount ?? null,
     browserSettings: forBrowser?.(settings) ?? null,
   };
 }
@@ -262,6 +281,11 @@ export function findModule(
   name?: string,
 ): ActiveModule | undefined {
   return config.modules.find((one) => one.family === family && (!name || one.name === name));
+}
+
+/** @param config What is known of the store. @returns The payments that keep cards. */
+export function cardModules(config: { modules: readonly ActiveModule[] }): ActiveModule[] {
+  return config.modules.filter(({ family, saveCard }) => family === "payment" && saveCard);
 }
 
 /**

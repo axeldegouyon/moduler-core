@@ -4,7 +4,7 @@ import {
   type ContentDeliveryNetwork,
   type ContextOf,
   defineServer,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import { AwsClient } from "aws4fetch";
 import cloudfront from "./index.ts";
 

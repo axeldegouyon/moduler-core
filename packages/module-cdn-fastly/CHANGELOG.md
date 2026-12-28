@@ -1,4 +1,4 @@
-# @modulerjs/module-cdn-fastly
+# @moduler/module-cdn-fastly
 
 ## 1.0.0
 

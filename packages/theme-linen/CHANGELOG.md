@@ -1,4 +1,4 @@
-# @modulerjs/theme-linen
+# @moduler/theme-linen
 
 ## 1.0.0
 

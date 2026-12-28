@@ -101,7 +101,7 @@ Each family has a sandbox, `module-<family>-sandbox`: a service that is not real
 | Email | Writes each email as a page, in `emails/` |
 | Marketing | Remembers profiles and opt-outs until the backend stops, and writes the requests in `marketing.jsonl` |
 | Analytics | Writes the events in `events.jsonl`, and those of the browser in `window.modulerSandbox` |
-| Payment | Shows two buttons, one that pays and one that fails. One of its settings makes the bank refuse |
+| Payment | Shows two buttons, one that pays and one that fails. One of its settings makes the bank refuse, or makes the customer contest the payment. It also pays affiliates, without any money |
 | CDN | Writes what the store asks to forget in `cdn.jsonl` |
 | Supplier | Answers like a supplier: see [its guide](supplier-adapter.md) |
 
@@ -132,7 +132,7 @@ The folder has the name of the family and of the module: `analytics-google-tag` 
     "./server": "./src/server.ts",
     "./browser": "./src/browser.ts"
   },
-  "peerDependencies": { "@modulerjs/config": "^1.0.0" }
+  "peerDependencies": { "@moduler/config": "^1.0.0" }
 }
 ```
 
@@ -142,7 +142,7 @@ The name of an imported file ends with `.ts` or `.tsx`, because the backend runs
 
 ```ts
 // local/modules/analytics-sample/src/index.ts
-import { defineModule, z } from "@modulerjs/config";
+import { defineModule, z } from "@moduler/config";
 
 export default defineModule({
   family: "analytics",
@@ -167,13 +167,15 @@ export default defineModule({
 | `origins` | The addresses its script uses. The browser blocks every other one |
 | `forBrowser` | The settings that everybody may see. Put no secret there |
 | `methods` | For a payment: what customers know it by, such as "Visa" |
+| `saveCard` | For a payment that keeps cards: what to add to a payment to keep its card, in the provider's words |
+| `payoutAccount` | For a payment that pays affiliates: `"email"` when they type an address, `"page"` when they open an account at the provider |
 | `isSandbox` | It does nothing real |
 
 ### Its data
 
 ```ts
 // local/modules/analytics-sample/src/install.ts
-import { defineScript } from "@modulerjs/config";
+import { defineScript } from "@moduler/config";
 
 export default defineScript(async ({ data, query }) => {
   await data.add();
@@ -183,7 +185,7 @@ export default defineScript(async ({ data, query }) => {
 
 ```ts
 // local/modules/analytics-sample/src/remove.ts
-import { defineScript } from "@modulerjs/config";
+import { defineScript } from "@moduler/config";
 
 export default defineScript(async ({ data, query }) => {
   await query("drop table if exists sample_visit");
@@ -200,7 +202,7 @@ export default defineScript(async ({ data, query }) => {
 
 ### Email or marketing
 
-A class that implements an interface of `@modulerjs/config`:
+A class that implements an interface of `@moduler/config`:
 
 | Interface | Its work |
 |---|---|
@@ -209,7 +211,7 @@ A class that implements an interface of `@modulerjs/config`:
 
 ```ts
 // local/modules/email-sample/src/server.ts
-import { defineServer } from "@modulerjs/config";
+import { defineServer } from "@moduler/config";
 import sample from "./index.ts";
 import { SampleMailer } from "./mailer.ts";
 
@@ -228,7 +230,7 @@ Most email providers need no module of their own: they accept [SMTP](emails.md#s
 
 ```ts
 // local/modules/analytics-sample/src/browser.ts
-import { loadScript, type TrackerFactory } from "@modulerjs/config/browser";
+import { loadScript, type TrackerFactory } from "@moduler/config/browser";
 
 const sampleTrackers: TrackerFactory<{ site: string }> = ({ site }) => [
   {
@@ -248,7 +250,17 @@ Describe the tool in the cookie policy.
 
 ### Payment
 
-`server.ts` gives a `PaymentAdapter`: `createProvider` returns a payment provider on Medusa's `AbstractPaymentProvider`, and `disputes` and `payouts` are for a service that has them. The provider has the same `identifier` as the name of the module. `local/modules/payment-paypal` is an example.
+`server.ts` gives a `PaymentAdapter`: `createProvider` returns a payment provider on Medusa's `AbstractPaymentProvider`. The provider has the same `identifier` as the name of the module. `local/modules/payment-paypal` is an example.
+
+The rest is for a service that has it. The store then offers the feature, whatever the provider:
+
+| Part | What the store gains | In the definition |
+|---|---|---|
+| `disputes` | The payments that customers contest, in **Orders**, **Disputes**. Their messages come to the address of the payments, `/hooks/payment/<name>_<name>` | |
+| `payouts` | Affiliates can be paid by it, once it is chosen in **Store settings**, **Affiliates**. Its messages come to `/hooks/moduler/payouts/<name>` | `payoutAccount` |
+| `cards` | Subscriptions and one-click buy | `saveCard` |
+
+`local/modules/payment-stripe` has the three. Amounts are in the unit of the currency, such as `10.5` euros or `1500` yen: `decimalsOf(currency)` of `@moduler/config` says how many decimals to send.
 
 `browser.tsx` exports by default the component that the checkout shows. It loads only at the payment step, and receives `PaymentRendererProps`:
 
@@ -258,7 +270,11 @@ Describe the tool in the cookie policy.
 | `start()` | Checks what the customer must agree to and opens the payment. `null` means that something is missing: stop there |
 | `finish()` | Places the order once the provider has accepted the payment |
 | `fail()` | Tells the customer that the payment failed |
+| `savesCard` | Whether the card is kept: say so to the provider |
+| `payLabel` | The text of the button |
 | `returnUrl` | Where a bank sends the customer back |
+
+A payment with `cards` also exports `confirmPayment(settings, clientSecret)`: it shows what the bank asks when a saved card is charged, and says whether the customer confirmed.
 
 A region uses every payment that is turned on, or those you choose in **Regions and theme**.
 
@@ -272,16 +288,16 @@ A region uses every payment that is turned on, or those you choose in **Regions 
 
 Then add `infra/caddy/visitors/sample.caddy`, which says how Caddy knows the address of a visitor, and set `CDN=sample` in `.env`. Believe the header of the CDN only from its own networks, or anyone could choose their address.
 
-A CDN that forgets pages by label, not by address, needs `pageLabels: { header, separator }` in its definition. The storefront then writes the labels of each page in this header, and `labelsToForget(pages)` of `@modulerjs/config` gives those to purge. `local/modules/cdn-fastly` is an example.
+A CDN that forgets pages by label, not by address, needs `pageLabels: { header, separator }` in its definition. The storefront then writes the labels of each page in this header, and `labelsToForget(pages)` of `@moduler/config` gives those to purge. `local/modules/cdn-fastly` is an example.
 
 The CDN must respect the `Cache-Control` of the pages: those of one visitor are marked private.
 
 ## Prove it
 
-Each family has a testkit, `@modulerjs/<family>-testkit`: the tests that every module of the family must pass. They run on your adapter and on something that stands for the service, without any account.
+Each family has a testkit, `@moduler/<family>-testkit`: the tests that every module of the family must pass. They run on your adapter and on something that stands for the service, without any account.
 
 ```ts
-import { emailContract } from "@modulerjs/email-testkit";
+import { emailContract } from "@moduler/email-testkit";
 
 describe("SampleMailer", () => {
   for (const { name, run } of emailContract(createHarness)) it(name, run);
@@ -293,7 +309,7 @@ describe("SampleMailer", () => {
 | `email-testkit` | `emailContract` |
 | `marketing-testkit` | `marketingContract` |
 | `analytics-testkit` | `sinkContract` for the server side, `trackerContract` for the browser side |
-| `payment-testkit` | `paymentContract` |
+| `payment-testkit` | `paymentContract`, and `disputeContract` and `payoutContract` for a service that has them |
 | `cdn-testkit` | `cdnContract` |
 | `supplier-testkit` | `supplierContract` |
 
@@ -311,7 +327,7 @@ It checks the folder, names everything that a store would refuse, and writes `mo
 |---|---|
 | `name` | `module-<family>-<name>` or `theme-<name>`, with your own npm scope if you have one, such as `@you/module-analytics-sample` |
 | `version` | A higher one each time you share it |
-| `peerDependencies` | `@modulerjs/config`, with the versions of Moduler that it works with |
+| `peerDependencies` | `@moduler/config`, with the versions of Moduler that it works with |
 | `dependencies` | Versions of npm only, such as `^1.0.0`: no address and no Git repository |
 
 `.env`, `node_modules/` and the hidden files stay out of the archive. The store ignores `scripts` and `devDependencies`. An archive has 10 MB and 2,000 files at most.

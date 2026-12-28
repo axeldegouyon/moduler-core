@@ -1,4 +1,4 @@
-import { defineTheme } from "@modulerjs/storefront/theme";
+import { defineTheme } from "@moduler/storefront/theme";
 import content from "./content/index.js";
 import * as parts from "./parts.js";
 

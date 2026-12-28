@@ -1,6 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
-import type { StoreConfig } from "@modulerjs/config";
+import type { StoreConfig } from "@moduler/config";
 import { runEach } from "../../lib/run-each";
 import type DisputesModuleService from "../../modules/disputes/service";
 import type InvoicesModuleService from "../../modules/invoices/service";
@@ -84,7 +84,7 @@ export class OrderRetention {
     const { subscriptionStore } = this.deps;
     const ended = await subscriptionStore.listSubscriptions(
       { status: "CANCELLED", cancelled_at: { $lt: before } } as never,
-      { select: ["id"], take: null as never },
+      { select: ["id"] },
     );
     if (ended.length === 0) return;
     const ids = idsOf(ended);

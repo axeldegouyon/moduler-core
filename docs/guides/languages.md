@@ -23,8 +23,8 @@ In the admin, **Configuration**, **Regions and theme**, **Languages**:
 | Home page, blog, product page | The admin, **Content**, **Shop texts** |
 | Emails | The admin, **Content**, **Emails** |
 | Products, categories and options | The admin, or [a file to import](import-export.md) |
-| Small texts: cart, checkout, account, errors | `@modulerjs/languages`, in Moduler. A store does not change them |
-| Pages of Moduler in the admin | `@modulerjs/languages`, in Moduler |
+| Small texts: cart, checkout, account, errors | `@moduler/languages`, in Moduler. A store does not change them |
+| Pages of Moduler in the admin | `@moduler/languages`, in Moduler |
 
 A small text without a translation shows in English. A product without one shows in the main language of the store.
 
@@ -34,7 +34,7 @@ A language that is not in the list, such as Italian, is added to Moduler for eve
 
 1. Copy `packages/languages/src/languages/en/` to a folder named after the language, and translate its files: the small texts, the emails, the admin, the sample legal pages and the words of the invoices.
 2. Add it to the lists of the files of `packages/languages/src/` that name each language.
-3. Run `npm test -w @modulerjs/languages`: it compares the keys, the values between braces and the plural forms with those the language needs.
+3. Run `npm test -w @moduler/languages`: it compares the keys, the values between braces and the plural forms with those the language needs.
 4. Have a native speaker read it in a running store.
 
 A theme brings its own words, in `content/`. In a language that it does not have, the store writes them in **Shop texts**.

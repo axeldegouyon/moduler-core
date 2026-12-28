@@ -5,7 +5,7 @@ import {
 } from "@medusajs/medusa/core-flows";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
-import { CARD_PROVIDER } from "./saved-cards";
+import type { SavedCard, SavedCards } from "./saved-cards";
 
 const LOCK_TIMEOUT_S = 30;
 /** Statuses of a session that already holds money, or waits for the customer. */
@@ -16,19 +16,28 @@ interface Session {
   provider_id: string;
   status: string;
   amount: unknown;
-  data: {
-    status?: string;
-    client_secret?: string;
-    payment_method?: string | { id: string } | null;
-    last_payment_error?: { code?: string; decline_code?: string } | null;
-  } | null;
+  data: Record<string, unknown> | null;
+}
+
+/** What pays a cart. */
+interface CardPayment {
+  customerId: string;
+  card: Pick<SavedCard, "id" | "provider_id">;
+  /** True when the customer is absent, as for a subscription. */
+  offSession?: boolean;
 }
 
 /** The order was placed, or the bank wants the customer to confirm in the browser. */
 export type CardPaymentResult =
-  { status: "PAID"; orderId: string } | { status: "CONFIRMATION_REQUIRED"; clientSecret: string };
+  | { status: "PAID"; orderId: string }
+  | {
+      status: "CONFIRMATION_REQUIRED";
+      /** The payment module whose browser part asks the customer. */
+      provider: string;
+      clientSecret: string;
+    };
 
-/** Raised when a card is refused. The code comes from the bank or Stripe. */
+/** Raised when a card is refused. The code comes from the bank or the provider. */
 export class CardRefusedError extends MedusaError {
   /** @param reason Why, as a code. */
   constructor(readonly reason: string) {
@@ -38,25 +47,25 @@ export class CardRefusedError extends MedusaError {
 
 /** Pays a cart with a card saved before, and places its order. */
 export class CardPayments {
-  /** @param container Medusa's container. */
-  constructor(private readonly container: MedusaContainer) {}
+  /** @param container Medusa's container. @param cards Reads the payments by card. */
+  constructor(
+    private readonly container: MedusaContainer,
+    private readonly cards: Pick<SavedCards, "keeperOf" | "read">,
+  ) {}
 
   /**
    * Pay a cart. The money is only held here; it is captured with the order. Calling it again
    * for the same cart, at the same time or later, never charges twice.
    *
    * @param cartId The cart.
-   * @param card The customer, their card, and whether they are absent (a subscription).
+   * @param payment The customer, their card, and whether they are absent.
    * @returns The order, or what the customer must confirm.
    * @throws {CardRefusedError} If the card is refused.
    */
-  async pay(
-    cartId: string,
-    card: { customerId: string; paymentMethodId: string; offSession?: boolean },
-  ): Promise<CardPaymentResult> {
+  async pay(cartId: string, payment: CardPayment): Promise<CardPaymentResult> {
     return this.container
       .resolve(Modules.LOCKING)
-      .execute(`moduler:pay:${cartId}`, () => this.payAlone(cartId, card), {
+      .execute(`moduler:pay:${cartId}`, () => this.payAlone(cartId, payment), {
         timeout: LOCK_TIMEOUT_S,
       });
   }
@@ -72,33 +81,32 @@ export class CardPayments {
     return completed || (session !== undefined && USABLE.includes(session.status));
   }
 
-  /** @param cartId The cart. @param card The card. @returns The result; the caller holds the lock. */
-  private async payAlone(
-    cartId: string,
-    card: { customerId: string; paymentMethodId: string; offSession?: boolean },
-  ): Promise<CardPaymentResult> {
+  /** @param cartId The cart. @param payment What pays it. @returns The result; the caller holds the lock. */
+  private async payAlone(cartId: string, payment: CardPayment): Promise<CardPaymentResult> {
     const { completed, collectionId, session } = await this.read(cartId);
     if (completed) return this.complete(cartId);
     const usable = session && USABLE.includes(session.status);
-    if (!usable || methodOf(session) !== card.paymentMethodId) {
-      await this.start(cartId, collectionId, card);
+    if (!usable || this.cards.read(session)?.cardId !== payment.card.id) {
+      await this.start(cartId, collectionId, payment);
     }
     return this.complete(cartId);
   }
 
   /**
-   * Ask Stripe to hold the money.
+   * Ask the provider of the card to hold the money.
    *
    * @param cartId The cart.
    * @param collectionId Its payment collection, if it has one.
-   * @param card The card.
+   * @param payment What pays it.
    * @throws {CardRefusedError} If the card is refused.
    */
   private async start(
     cartId: string,
     collectionId: string | undefined,
-    card: { customerId: string; paymentMethodId: string; offSession?: boolean },
+    { customerId, card, offSession = false }: CardPayment,
   ): Promise<void> {
+    const keeper = this.cards.keeperOf(card.provider_id);
+    if (!keeper) throw new CardRefusedError("card_removed");
     let paymentCollectionId = collectionId;
     if (!paymentCollectionId) {
       const { result } = await createPaymentCollectionForCartWorkflow(this.container).run({
@@ -109,18 +117,12 @@ export class CardPayments {
     const { result } = await createPaymentSessionsWorkflow(this.container).run({
       input: {
         payment_collection_id: paymentCollectionId,
-        provider_id: CARD_PROVIDER,
-        customer_id: card.customerId,
-        data: {
-          payment_method: card.paymentMethodId,
-          confirm: true,
-          capture_method: "manual",
-          automatic_payment_methods: { enabled: true, allow_redirects: "never" },
-          ...(card.offSession && { off_session: true }),
-        },
+        provider_id: card.provider_id,
+        customer_id: customerId,
+        data: keeper.port.charge(card.id, offSession),
       },
     });
-    assertAccepted(result as unknown as Session);
+    this.assertAccepted(result as unknown as Session);
   }
 
   /**
@@ -132,15 +134,19 @@ export class CardPayments {
   private async complete(cartId: string): Promise<CardPaymentResult> {
     const { completed, session } = await this.read(cartId);
     if (!completed && session?.status === "requires_more") {
-      // The customer may have confirmed since: Stripe knows, the stored status does not.
+      // The customer may have confirmed since: the provider knows, the stored status does not.
       const payment = await this.container
         .resolve(Modules.PAYMENT)
         .authorizePaymentSession(session.id, {})
         .catch(() => null);
       if (!payment) {
         const current = (await this.read(cartId)).session ?? session;
-        assertAccepted(current);
-        return { status: "CONFIRMATION_REQUIRED", clientSecret: current.data!.client_secret! };
+        this.assertAccepted(current);
+        return {
+          status: "CONFIRMATION_REQUIRED",
+          provider: this.cards.keeperOf(current.provider_id)!.name,
+          clientSecret: this.cards.read(current)!.clientSecret!,
+        };
       }
     }
     const { result } = await completeCartWorkflow(this.container).run({ input: { id: cartId } });
@@ -162,22 +168,16 @@ export class CardPayments {
     return {
       completed: Boolean(cart.completed_at),
       collectionId: cart.payment_collection?.id,
-      session: cart.payment_collection?.payment_sessions?.find(
-        (session) => session.provider_id === CARD_PROVIDER,
+      session: cart.payment_collection?.payment_sessions?.find((session) =>
+        this.cards.keeperOf(session.provider_id),
       ),
     };
   }
-}
 
-/** @param session A payment session. @returns The card it uses. */
-export function methodOf(session: Pick<Session, "data">): string | null {
-  const method = session.data?.payment_method;
-  return typeof method === "object" ? (method?.id ?? null) : (method ?? null);
-}
-
-/** @param session A new session. @throws {CardRefusedError} If the card was refused. */
-function assertAccepted(session: Session): void {
-  const error = session.data?.last_payment_error;
-  if (error) throw new CardRefusedError(error.decline_code ?? error.code ?? "card_declined");
-  if (!USABLE.includes(session.status)) throw new CardRefusedError("not_authorized");
+  /** @param session A session. @throws {CardRefusedError} If the card was refused. */
+  private assertAccepted(session: Session): void {
+    const refusal = this.cards.read(session)?.refusal;
+    if (refusal) throw new CardRefusedError(refusal);
+    if (!USABLE.includes(session.status)) throw new CardRefusedError("not_authorized");
+  }
 }

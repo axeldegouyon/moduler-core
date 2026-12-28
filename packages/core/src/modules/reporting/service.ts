@@ -2,7 +2,7 @@ import type { Context } from "@medusajs/framework/types";
 import { InjectTransactionManager, MedusaContext, MedusaService } from "@medusajs/framework/utils";
 import { type AD_CHANNELS, AdSpendDay, PnlDayNote } from "./models";
 
-export interface AdSpendInput {
+interface AdSpendInput {
   day: string;
   channel: (typeof AD_CHANNELS)[number];
   amount: number;

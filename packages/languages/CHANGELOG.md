@@ -1,4 +1,4 @@
-# @modulerjs/languages
+# @moduler/languages
 
 ## 1.0.0
 

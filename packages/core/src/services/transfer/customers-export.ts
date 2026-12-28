@@ -1,6 +1,6 @@
 import type { CustomerAddressDTO, CustomerDTO, MedusaContainer } from "@medusajs/framework/types";
 import { Modules } from "@medusajs/framework/utils";
-import type { StoreFileInput } from "@modulerjs/config";
+import type { StoreFileInput } from "@moduler/config";
 
 type FileCustomer = NonNullable<StoreFileInput["customers"]>[number];
 type FileAddress = NonNullable<FileCustomer["addresses"]>[number];

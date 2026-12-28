@@ -91,11 +91,8 @@ export class MediaLibrary {
     if (ids.length === 0) return uses;
     const add = (id: string, use: MediaUse) => uses.set(id, [...(uses.get(id) ?? []), use]);
     const [rows, places] = await Promise.all([
-      this.pages.listPageMedias(
-        { media_id: ids },
-        { relations: ["page", "page.texts"], take: null as never },
-      ),
-      this.shop.listShopPictures({ media_id: ids }, { take: null as never }),
+      this.pages.listPageMedias({ media_id: ids }, { relations: ["page", "page.texts"] }),
+      this.shop.listShopPictures({ media_id: ids }),
     ]);
     for (const { media_id, page } of rows) {
       add(media_id, { page_id: page.id, title: page.texts[0]?.title ?? page.id });
@@ -131,10 +128,7 @@ export class MediaLibrary {
    */
   async pictures(ids: string[]): Promise<Record<string, Picture>> {
     if (ids.length === 0) return {};
-    const rows = await this.store.listMediaFiles(
-      { id: ids },
-      { relations: ["texts"], take: null as never },
-    );
+    const rows = await this.store.listMediaFiles({ id: ids }, { relations: ["texts"] });
     return Object.fromEntries(
       rows.map(({ id, url, width, height, texts }) => [
         id,

@@ -1,5 +1,5 @@
-import { EMAIL_TEMPLATES } from "@modulerjs/config";
-import { z } from "zod";
+import { EMAIL_TEMPLATES } from "@moduler/config";
+import { z } from "@medusajs/framework/zod";
 
 export const templateSchema = z.enum(EMAIL_TEMPLATES);
 

@@ -1,5 +1,5 @@
 import { Button, Text } from "@medusajs/ui";
-import type { RegionSetup } from "@modulerjs/config";
+import type { RegionSetup } from "@moduler/config";
 import { useTranslation } from "react-i18next";
 import { ConfirmButton, DataTable, FormDrawer, FormField, Panel } from "../ui/components";
 import { SchemaFormField } from "../ui/schema-fields";

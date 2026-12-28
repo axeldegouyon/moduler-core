@@ -7,7 +7,7 @@ import type { OrderReader } from "../store/order-reader";
 
 const PHOTO = { maxMegabytes: 8, width: 1200 };
 
-export interface SubmittedReview {
+interface SubmittedReview {
   line_id: string;
   rating: number;
   title?: string;

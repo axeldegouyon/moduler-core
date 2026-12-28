@@ -4,8 +4,8 @@ import {
   type MarketingGateway,
   type OutboundEvent,
   type SetupReport,
-} from "@modulerjs/config";
-import { SandboxLog } from "@modulerjs/config/sandbox";
+} from "@moduler/config";
+import { SandboxLog } from "@moduler/config/sandbox";
 import marketingSandbox from "./index.ts";
 
 /** Remembers the profiles until the next start, and writes each request in `marketing.jsonl`. */

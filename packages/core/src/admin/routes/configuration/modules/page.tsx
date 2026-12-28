@@ -1,7 +1,7 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk";
 import { Button, Text } from "@medusajs/ui";
-import type { ModuleFamily, SchemaField } from "@modulerjs/config";
-import type { AdminTextKey } from "@modulerjs/languages/admin";
+import type { ModuleFamily, SchemaField } from "@moduler/config";
+import type { AdminTextKey } from "@moduler/languages/admin";
 import { PackagesPanel } from "../../../lib/setup/packages-panel";
 import { type AccountKey, AccountFields, readAccount } from "../../../lib/ui/account-fields";
 import { api, useAction, useApi } from "../../../lib/ui/api";

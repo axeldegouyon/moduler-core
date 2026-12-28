@@ -8,10 +8,10 @@
 
 | Language | Where |
 |---|---|
-| TypeScript | Medusa plugin, storefront package, modules, themes, starter |
+| TypeScript | Medusa plugin, storefront package, modules, themes, template |
 | TSX (React) | Admin extensions and storefront components |
 | Markdown | Pages and emails written in the admin |
-| Shell | Database creation and backups of the starter |
+| Shell | Database creation and backups of the template |
 | CSS | Design tokens, components of the storefront package, themes |
 | YAML | Docker Compose stack and CI |
 | PlantUML | Diagrams |
@@ -24,7 +24,7 @@
 | Customer | Shopper with an account | Everything a shopper can do, plus see past orders, reorder, save cards, manage subscriptions |
 | Operator | Person who runs the store from the admin | Manage catalog, orders, supplier queue, claims, reviews, subscriptions, affiliates, webhooks, reports, invoices, disputes, pages, texts, pictures, suppliers, modules, themes, accounts and the settings of the store, within their role: owner, manager or support. In the supplier queue, sees customer addresses only for orders in that queue |
 | Affiliate | Partner who promotes the store | Share a code or a link, earn commissions, follow payouts |
-| Store developer | Developer who opens a store from the starter | Write a theme, a file to import, or a module for a service |
+| Store developer | Developer who opens a store from the template | Write a theme, a file to import, or a module for a service |
 
 ## Interactions
 
@@ -40,7 +40,7 @@
 | Backend: catalog or setting changed | Internal | Calls the storefront | `POST /api/store/revalidate?what=catalog`, `settings` or `pages`, with the products that changed when they are known; shared secret |
 | Backend: a module of a CDN | Internal | Called by the storefront | `POST /store/moduler/cdn` with the pages to forget: the backend has the key of the CDN, and calls it; shared secret |
 | Installer, a program of the server | Internal | Reads the requests of the backend | One file in a shared folder: the names of the packages and what to do with them, the archive of another author, a question about new versions, or the switch of the automatic updates; the backend can only read the answers |
-| npm registry | Third party | Called by the installer and the command line | Search, versions, download and signature of the packages of `@modulerjs`; once a night, or when someone asks. Also the names that an archive cannot take |
+| npm registry | Third party | Called by the installer and the command line | Search, versions, download and signature of the packages of `@moduler`; once a night, or when someone asks. Also the names that an archive cannot take |
 | Command line: end of a deployment | Internal | Calls the storefront | `POST /api/store/prepare`, from the container of the storefront, which holds the shared secret |
 | CDN: Cloudflare, Fastly or Amazon CloudFront | Third party, optional | Both | Passes the visitors on to Caddy, and keeps the pages. The backend asks its API to forget them; a token that can only do this |
 | Admin | Internal | Calls us | Medusa and Moduler admin API routes from the operator's browser; admin session with strong password and second factor (TOTP) |
@@ -101,7 +101,7 @@
 | Logs | Changes of the admin and sign-ins | `LogsModuleService`, `ActivityLog` |
 | Accounts | Roles of the operators, invitations, delays after failed sign-ins | `AccountsModuleService`, `Accounts`, `SignInGuard` |
 | Invoices | Invoices, credit notes, VAT per country | `InvoicesModuleService`, `Invoices` |
-| Disputes | Payments contested at Stripe or PayPal | `DisputesModuleService`, `Disputes`, `DisputeProvider` |
+| Disputes | Payments contested at any provider | `DisputesModuleService`, `Disputes`, `DisputeProvider` |
 | Pages | Pages and articles written in the admin | `PagesModuleService`, `Pages` |
 | Emails | Words of the emails written in the admin, and the making of each email | `EmailsModuleService`, `EmailDesk`, `EmailComposer`, `EmailLayout` |
 | Media | Pictures of the pages | `MediaModuleService`, `MediaLibrary` |
@@ -120,7 +120,7 @@ A module service holds the tables of its module and the rules on them. The class
 | Table `supplier` | The suppliers and their accounts, with their encrypted keys | `Suppliers` |
 | Environment | What the server needs before it can read the database: its addresses, Redis, the addresses of the store, the security keys | Both, at start |
 
-`BaseConfig` is what is known at start, `StoreState` what the database holds, and `StoreConfig` both together. A setting has one place only. To add one, add it to the schema with a default, and its label to `@modulerjs/languages`: the admin page, the validation and the row in each store follow.
+`BaseConfig` is what is known at start, `StoreState` what the database holds, and `StoreConfig` both together. A setting has one place only. To add one, add it to the schema with a default, and its label to `@moduler/languages`: the admin page, the validation and the row in each store follow.
 
 #### Modules and themes of a store
 
@@ -173,14 +173,14 @@ What serves several features keeps its own folder: `services/payouts/` sends mon
 | sharp | Re-encodes the pictures of reviews and of the media library, which removes their metadata |
 | PostgreSQL | Store data |
 | Redis | Queues and locks, and the cache of the catalog when the store turns it on |
-| Playwright, axe, Lighthouse | Test purchase, accessibility and performance budgets of the starter |
+| Playwright, axe, Lighthouse | Test purchase, accessibility and performance budgets of the template |
 | TypeDoc | Documentation site and API reference |
 
 ### Patterns
 
 | Pattern | Where | Why |
 |---|---|---|
-| Port + Strategy | `SupplierGateway`, `TransactionalMailer`, `MarketingGateway`, `EventSink`, `Tracker`, `AffiliatePayoutGateway`, `DisputeProvider` | A store changes its supplier, email, marketing, analytics or payment service with one module and one choice, without a Moduler release |
+| Port + Strategy | `SupplierGateway`, `TransactionalMailer`, `MarketingGateway`, `EventSink`, `Tracker`, `AffiliatePayoutGateway`, `DisputeProvider`, `CardPort` | A store changes its supplier, email, marketing, analytics or payment service with one module and one choice, without a Moduler release |
 | Descriptor + Factory | `defineModule`, `defineServer`, `ModuleRegistry` | One definition gives the form, the secrets, the consent and the security policy of a service, so that neither the core nor the storefront package knows any service; the registry builds the adapter of each module in use, and again when its account changes |
 | Factory | `SupplierGatewayRegistry`, `SinkRegistry` | One adapter for each supplier of the database, one sink for each analytics module and each webhook endpoint |
 | Null object | `NO_ADAPTERS`, suppliers `own` and `manual` | A family without any module has an adapter that does nothing, so no service asks whether there is one. A store that ships by itself, or by hand, goes through the same checkout and the same order pages as one with a supplier |
@@ -207,13 +207,13 @@ What serves several features keeps its own folder: `services/payouts/` sends mon
 ## Structure
 
 ```
-moduler/
+moduler-core/
   .github/workflows/       CI: lint, types, tests, audit, docs, release
   .changeset/              pending version bumps and changelogs
   packages/
-    config/                @modulerjs/config: StoreConfig, settings, setup and event schemas (Zod), the definition of a module and of the content of a theme, ports for suppliers, emails, marketing, events, trackers and payments, status map
-    languages/             @modulerjs/languages: texts of the interface, emails and admin, one folder per language
-    core/                  @modulerjs/core, the backend, as a Medusa plugin
+    config/                @moduler/config: StoreConfig, settings, setup and event schemas (Zod), the definition of a module and of the content of a theme, ports for suppliers, emails, marketing, events, trackers and payments, status map
+    languages/             @moduler/languages: texts of the interface, emails and admin, one folder per language
+    core/                  @moduler/core, the backend, as a Medusa plugin
       src/
         config/            the Medusa configuration of a store, from its environment and its folders
         modules/           one folder per module above: tables, rules, migrations
@@ -233,7 +233,7 @@ moduler/
         lib/               signatures, encryption, public HTTPS client, CSV, logger, rate limiter
         runtime.ts         builds the services from the environment and the database
       integration-tests/   the core in a Medusa application, over HTTP
-    storefront/        @modulerjs/storefront
+    storefront/        @moduler/storefront
       src/
         data/              backend client, live settings, texts of the shop, theme in use, catalog, StoreApi (the handler of /api/store), tags of the cache, preparation of the pages, what a CDN has to forget
         client/            store and cart context, forms
@@ -250,17 +250,17 @@ moduler/
         theme/             what a theme provides and receives, and what each page gives it
         redirects.ts       old addresses, in the proxy of the storefront
         seo/               sitemap, robots, canonical URLs, structured data
-    module-*/              @modulerjs/module-<family>-<name>, one per outside service, and a sandbox per family
+    module-*/              @moduler/module-<family>-<name>, one per outside service, and a sandbox per family
       src/
         index.ts           definition: settings, secrets, consent, addresses
         server.ts          adapters for the backend
         browser.ts         trackers or payment component for the storefront
         install.ts         prepares the database for it, at each deployment
         remove.ts          deletes its data
-    theme-linen/           @modulerjs/theme-linen, the first theme: one file for each design, in layout, pages, product, category and email
-    <family>-testkit/      @modulerjs/<family>-testkit, the tests that every module of a family must pass
-    theme-testkit/         @modulerjs/theme-testkit, a command that checks the themes of a store
-    store-testkit/         @modulerjs/store-testkit, a command that tests a whole store in a browser
+    theme-linen/           @moduler/theme-linen, the first theme: one file for each design, in layout, pages, product, category and email
+    <family>-testkit/      @moduler/<family>-testkit, the tests that every module of a family must pass
+    theme-testkit/         @moduler/theme-testkit, a command that checks the themes of a store
+    store-testkit/         @moduler/store-testkit, a command that tests a whole store in a browser
       demo/                sample products, their pictures and an article
       src/checks/          test purchase, accessibility and performance budgets
   scripts/                 local registry
@@ -271,14 +271,14 @@ moduler/
     diagrams/              PlantUML sources
     images/                rendered diagrams
 
-moduler-store/             the starter, in its own repository, copied to open a store
+moduler/                   the template, in its own repository, copied to open a store
   moduler                  starts the commands of the store: `./moduler <command>`
   cli/                     these commands: setup, deploy, update, backup, restore, import, export, installer; add, update, remove, turn on and off, and pack themes and modules
   local/                   what belongs to this store; Git ignores the private files at its root
     themes/<name>/         design of the shop and of the emails, with its words: Linen at first, downloaded from npm; the admin chooses one
     modules/<family>-<name>/ the outside services, downloaded from npm; empty at first, and the admin turns them on
   apps/
-    backend/               Medusa app: core, scripts to configure, import, export, turn modules on and off, and delete their data
+    core/                  Medusa app: core, scripts to configure, import, export, turn modules on and off, and delete their data
     storefront/            Next.js app: pages that load the data and give it to the theme, list of the themes and of the browser parts of the modules
   infra/                   Caddy, Postgres, backup, uptime checks, installer
   compose.yaml             one stack per store
@@ -304,4 +304,4 @@ module-*         -> config; the testkit of the family, in its tests
 cli of a store   -> nothing of Moduler: a server runs it without a build and without the rest of the store
 ```
 
-The ports are in `@modulerjs/config`, and those of the browser in its entry `browser`, so that a module depends on neither the core nor the storefront package.
+The ports are in `@moduler/config`, and those of the browser in its entry `browser`, so that a module depends on neither the core nor the storefront package.

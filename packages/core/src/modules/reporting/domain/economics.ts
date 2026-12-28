@@ -1,7 +1,6 @@
-import type { StoreConfig } from "@modulerjs/config";
-import { cents } from "../../../lib/money";
+import { roundMoney, roundTo, type StoreConfig } from "@moduler/config";
 
-export interface ProductCosts {
+interface ProductCosts {
   /** Average order value of the product, VAT excluded. */
   price: number;
   unitCost: number;
@@ -27,27 +26,29 @@ export interface ProductEconomics {
  *
  * @param costs The product's price and costs, VAT excluded.
  * @param settings The economics section of the store config.
- * @returns The figures, rounded to cents.
+ * @param currency The currency of the amounts.
+ * @returns The figures, rounded.
  */
 export function productEconomics(
   costs: ProductCosts,
   settings: StoreConfig["economics"],
+  currency: string,
 ): ProductEconomics {
   const { price } = costs;
   const cogs = costs.unitCost + costs.shippingCost;
   const paymentFees = (price * settings.paymentFeePercent) / 100 + settings.paymentFeeFixed;
   const returnAllowance = (price * settings.returnAllowancePercent) / 100;
   const margin = price - cogs - paymentFees - returnAllowance;
-  const roas = (left: number) => (left > 0 ? cents(price / left) : null);
+  const roas = (left: number) => (left > 0 ? roundTo(price / left, 2) : null);
   return {
-    price: cents(price),
-    cogs: cents(cogs),
-    paymentFees: cents(paymentFees),
-    returnAllowance: cents(returnAllowance),
-    contributionMargin: cents(margin),
-    contributionMarginPercent: price > 0 ? cents((margin / price) * 100) : 0,
+    price: roundMoney(price, currency),
+    cogs: roundMoney(cogs, currency),
+    paymentFees: roundMoney(paymentFees, currency),
+    returnAllowance: roundMoney(returnAllowance, currency),
+    contributionMargin: roundMoney(margin, currency),
+    contributionMarginPercent: price > 0 ? roundTo((margin / price) * 100, 2) : 0,
     breakEvenRoas: roas(margin),
-    breakEvenCpa: cents(Math.max(margin, 0)),
+    breakEvenCpa: roundMoney(Math.max(margin, 0), currency),
     targetRoas: roas(margin - settings.targetProfitPerOrder),
   };
 }
@@ -76,9 +77,14 @@ export interface DailyPnl extends DayTotals {
  *
  * @param totals The day's totals.
  * @param settings The economics section of the store config.
- * @returns The day's result, rounded to cents.
+ * @param currency The currency of the amounts.
+ * @returns The day's result, rounded.
  */
-export function dailyPnl(totals: DayTotals, settings: StoreConfig["economics"]): DailyPnl {
+export function dailyPnl(
+  totals: DayTotals,
+  settings: StoreConfig["economics"],
+  currency: string,
+): DailyPnl {
   const paymentFees =
     (totals.revenue * settings.paymentFeePercent) / 100 + totals.orders * settings.paymentFeeFixed;
   const totalAdSpend = Object.values(totals.adSpend).reduce<number>(
@@ -87,11 +93,12 @@ export function dailyPnl(totals: DayTotals, settings: StoreConfig["economics"]):
   );
   return {
     ...totals,
-    paymentFees: cents(paymentFees),
-    totalAdSpend: cents(totalAdSpend),
-    mer: totalAdSpend > 0 ? cents(totals.revenue / totalAdSpend) : null,
-    contributionProfit: cents(
+    paymentFees: roundMoney(paymentFees, currency),
+    totalAdSpend: roundMoney(totalAdSpend, currency),
+    mer: totalAdSpend > 0 ? roundTo(totals.revenue / totalAdSpend, 2) : null,
+    contributionProfit: roundMoney(
       totals.revenue - totals.cogs - totals.shipping - paymentFees - totals.refunds - totalAdSpend,
+      currency,
     ),
   };
 }

@@ -10,7 +10,7 @@ import { hashToken, randomToken } from "../../lib/crypto";
 import { sql } from "../../lib/sql";
 import { Review, ReviewInvite, ReviewPhoto } from "./models";
 
-export type ReviewRecord = InferTypeOf<typeof Review>;
+type ReviewRecord = InferTypeOf<typeof Review>;
 
 export const MAX_REVIEW_PHOTOS = 3;
 

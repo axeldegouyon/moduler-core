@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/payment-testkit",
+  "name": "@moduler/payment-testkit",
   "version": "1.0.0",
   "description": "Contract tests for payment providers.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/payment-testkit"
   },
   "engines": {
@@ -30,13 +30,13 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@modulerjs/config": "1.0.0"
+    "@moduler/config": "1.0.0"
   },
   "peerDependencies": {
     "@medusajs/framework": "2.25.4"
   },
   "devDependencies": {
-    "@modulerjs/module-payment-sandbox": "1.0.0",
+    "@moduler/module-payment-sandbox": "1.0.0",
     "@medusajs/framework": "2.25.4"
   },
   "typedocOptions": {

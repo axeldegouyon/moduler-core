@@ -1,5 +1,5 @@
 import { Button, Text } from "@medusajs/ui";
-import type { SupplierRecipient } from "@modulerjs/config";
+import type { SupplierRecipient } from "@moduler/config";
 import { api, useAction } from "../ui/api";
 import { useText } from "../ui/text";
 import { type Field, FormDrawer, Status } from "../ui/components";

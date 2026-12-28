@@ -2,7 +2,7 @@ import {
   type ContextOf,
   type TransactionalMailer,
   type TransactionalMessage,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import { createTransport } from "nodemailer";
 import type smtp from "./index.ts";
 

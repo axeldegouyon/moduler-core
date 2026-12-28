@@ -1,5 +1,5 @@
-import { sampleConfig, sampleContext } from "@modulerjs/config/testing";
-import { cdnContract } from "@modulerjs/cdn-testkit";
+import { sampleConfig, sampleContext } from "@moduler/config/testing";
+import { cdnContract } from "@moduler/cdn-testkit";
 import { describe, expect, it, vi } from "vitest";
 import cloudflare from "./index.ts";
 import { CloudflareCdn } from "./server.ts";

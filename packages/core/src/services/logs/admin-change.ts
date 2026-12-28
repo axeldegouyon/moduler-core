@@ -8,7 +8,7 @@ const SINGLE = new Set(["settings", "me"]);
 const MAX_FIELDS = 40;
 const MAX_LENGTH = 120;
 
-export interface AdminChange {
+interface AdminChange {
   /** What was done, such as `products.update`. */
   action: string;
   resourceId: string | null;

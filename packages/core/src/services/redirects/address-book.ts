@@ -5,7 +5,7 @@ import type RedirectsModuleService from "../../modules/redirects/service";
 import type { PathKind, Redirect } from "../../modules/redirects/service";
 
 /** What has an address in Medusa's catalog. */
-export type CatalogKind = Exclude<PathKind, "PAGE">;
+type CatalogKind = Exclude<PathKind, "PAGE">;
 
 const ENTITIES: Readonly<Record<CatalogKind, string>> = {
   PRODUCT: "product",
@@ -69,7 +69,7 @@ export class AddressBook {
     ];
     const published = await pages.listPages(
       { id: idsOf("PAGE"), status: "PUBLISHED" },
-      { select: ["id"], take: null as never },
+      { select: ["id"] },
     );
     const visible = new Set([
       ...published.map(({ id }) => id),

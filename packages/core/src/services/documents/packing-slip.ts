@@ -1,4 +1,4 @@
-import { documentTextsFor } from "@modulerjs/languages/documents";
+import { documentTextsFor } from "@moduler/languages/documents";
 import type { StoreOrder } from "../store/order-reader";
 import { GREY, MARGIN, PdfPages } from "./pdf";
 
@@ -8,10 +8,12 @@ const QUANTITY = { x: 470, width: 40 };
 const BOX = 11;
 
 /** What a packing slip says besides the order itself. */
-export interface PackingSlip {
+interface PackingSlip {
   order: Pick<StoreOrder, "number" | "createdAt" | "recipient" | "lines">;
   storeName: string;
   shippingMethod: string;
+  /** Where the store is. */
+  timeZone: string;
   /** The language of the customer, who finds the slip in the parcel. */
   locale: string;
 }
@@ -23,11 +25,11 @@ export interface PackingSlip {
  * @returns The PDF.
  */
 export async function renderPackingSlip(slip: PackingSlip): Promise<Buffer> {
-  const { order, storeName, shippingMethod, locale } = slip;
+  const { order, storeName, shippingMethod, timeZone, locale } = slip;
   const t = documentTextsFor(locale);
   const title = `${t.packingSlip} ${order.number}`;
   const pdf = await PdfPages.start({ title, author: storeName, locale, date: order.createdAt });
-  const day = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" });
+  const day = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone });
   const { firstName, lastName, company, address1, address2, postalCode, city, ...rest } =
     order.recipient;
   const country = new Intl.DisplayNames(locale, { type: "region" }).of(

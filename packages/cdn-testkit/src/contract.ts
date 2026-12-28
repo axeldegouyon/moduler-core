@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { CdnError, type ContentDeliveryNetwork, type OutdatedPages } from "@modulerjs/config";
-import { type ContractCase, contractOf } from "@modulerjs/config/contract";
+import { CdnError, type ContentDeliveryNetwork, type OutdatedPages } from "@moduler/config";
+import { type ContractCase, contractOf } from "@moduler/config/contract";
 
-export type { ContractCase } from "@modulerjs/config/contract";
+export type { ContractCase } from "@moduler/config/contract";
 
 /** What the tests of a CDN provide so that the contract can exercise it. */
 export interface CdnHarness {

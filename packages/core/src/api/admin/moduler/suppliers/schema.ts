@@ -1,5 +1,5 @@
-import { countryCodeSchema } from "@modulerjs/config";
-import { z } from "zod";
+import { countryCodeSchema } from "@moduler/config";
+import { z } from "@medusajs/framework/zod";
 import { shortText } from "../../../../lib/http";
 
 /** What an operator types in about a supplier. The module checks the settings and the keys. */

@@ -8,9 +8,9 @@ import {
 import { lockKey } from "../../lib/sql";
 import { WithdrawalStatement, WithdrawalStatementLine } from "./models";
 
-export type WithdrawalRecord = InferTypeOf<typeof WithdrawalStatement>;
+type WithdrawalRecord = InferTypeOf<typeof WithdrawalStatement>;
 
-export interface WithdrawalInput {
+interface WithdrawalInput {
   orderId: string;
   customerName: string;
   confirmationEmail: string;

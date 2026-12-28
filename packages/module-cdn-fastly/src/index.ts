@@ -1,4 +1,4 @@
-import { defineModule, z } from "@modulerjs/config";
+import { defineModule, z } from "@moduler/config";
 
 /** Fastly, when the domain of the store goes through it. The service serves this store only. */
 export const fastly = defineModule({

@@ -1,6 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { localeSchema, subjectIdSchema } from "@modulerjs/config";
-import { z } from "zod";
+import { localeSchema, subjectIdSchema } from "@moduler/config";
+import { z } from "@medusajs/framework/zod";
 import { emailText, parseInput } from "../../../../lib/http";
 import { getRuntime } from "../../../../runtime";
 

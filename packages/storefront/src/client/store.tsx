@@ -10,8 +10,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { type Translate, translator } from "@modulerjs/languages";
-import type { MessageKey, Messages } from "@modulerjs/languages/interface";
+import { type Translate, translator } from "@moduler/languages";
+import type { MessageKey, Messages } from "@moduler/languages/interface";
 import { type PublicConfig, regionOf } from "../data/public-config.js";
 import type { Cart } from "../data/types.js";
 import { formatDate, formatPrice } from "./format.js";
@@ -22,7 +22,9 @@ import { storeApi } from "./api.js";
  * Loads the browser part of a module: the file `src/browser` of its folder in `local/modules/`. Only the
  * application can, because its bundler finds the folders.
  */
-export type ModuleLoader = (folder: string) => Promise<{ default: unknown }>;
+export type ModuleLoader = (
+  folder: string,
+) => Promise<{ default: unknown; confirmPayment?: unknown }>;
 
 interface AddInput {
   variantId: string;

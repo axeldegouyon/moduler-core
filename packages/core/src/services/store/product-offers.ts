@@ -1,7 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 
-export interface VariantOffer {
+interface VariantOffer {
   /** "Buy more, save more": the unit price from each quantity. */
   tiers: { from: number; amount: number }[];
   /** What a bundle contains; empty for a simple variant. */

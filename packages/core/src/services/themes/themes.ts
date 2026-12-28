@@ -1,9 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type PackageScript, type ThemeContent, themeContentProblems } from "@modulerjs/config";
-import type { EmailLayout } from "@modulerjs/config/email";
-import { listThemes, themeFolder } from "@modulerjs/config/theme";
+import { type PackageScript, type ThemeContent, themeContentProblems } from "@moduler/config";
+import type { EmailLayout } from "@moduler/config/email";
+import { listThemes, themeFolder } from "@moduler/config/theme";
+import { defaultOf } from "../../lib/default-of";
 import { plainLayout } from "../emails/plain-layout";
 
 /** What the backend needs of a theme. */
@@ -87,11 +87,4 @@ function loadTheme(root: string, name: string): StoreTheme {
     "title" | "version"
   >;
   return { emailLayout: emailLayout as EmailLayout, content, version, title, install, remove };
-}
-
-/** @param file A file. @returns What it exports by default; nothing when it does not exist. */
-function defaultOf(file: string): unknown {
-  return existsSync(file)
-    ? (createRequire(file)(file) as { default?: unknown }).default
-    : undefined;
 }

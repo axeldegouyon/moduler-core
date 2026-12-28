@@ -74,7 +74,7 @@ package "Commands of the store  (cli/, outside of the containers)" as SV #ECEFF1
 }
 
 package "Presentation   TB1: untrusted input" as P #E3F2FD {
-  package "Storefront package, in the browser  (@modulerjs/storefront)" as K #F5FAFF {
+  package "Storefront package, in the browser  (@moduler/storefront)" as K #F5FAFF {
     class StoreProvider <<React context: useStore, useCart>> {
       +t(key) / money(amount) / href(path)
       +add(variant) / change(item) / applyCode(code)
@@ -99,16 +99,16 @@ package "Presentation   TB1: untrusted input" as P #E3F2FD {
     class Tracking <<track(), TrackingScripts>> {
       +track(name, properties)
     }
-    interface Tracker <<Strategy, @modulerjs/config/browser, of the modules in use>> {
+    interface Tracker <<Strategy, @moduler/config/browser, of the modules in use>> {
       +purposes: ConsentPurpose [0..*]
       +start(choice) / track(event)
     }
-    class UmamiTracker <<@modulerjs/module-analytics-umami>>
-    class MetaPixel <<@modulerjs/module-analytics-meta>>
-    class GoogleTag <<@modulerjs/module-analytics-google-tag>>
+    class UmamiTracker <<@moduler/module-analytics-umami>>
+    class MetaPixel <<@moduler/module-analytics-meta>>
+    class GoogleTag <<@moduler/module-analytics-google-tag>>
     class BackendTracker <<Adapter, events to the outbox>>
   }
-  package "Storefront package, on the server  (@modulerjs/storefront/server)" as KS #F5FAFF {
+  package "Storefront package, on the server  (@moduler/storefront/server)" as KS #F5FAFF {
     class StoreApi <<handler of /api/store>> {
       +handle(request): Response
     }
@@ -163,7 +163,7 @@ package "Presentation   TB1: untrusted input" as P #E3F2FD {
   class AdminRoutes <<API routes, /admin/moduler>>
 }
 
-package "Application  (@modulerjs/core: services, called by routes, jobs, subscribers and workflow hooks)" as A #E8F5E9 {
+package "Application  (@moduler/core: services, called by routes, jobs, subscribers and workflow hooks)" as A #E8F5E9 {
   package "Accounts and logs" as AA #F4FBF4 {
     class Accounts {
       +roleOf(userId): Role [0..1]
@@ -298,10 +298,11 @@ package "Application  (@modulerjs/core: services, called by routes, jobs, subscr
       +prepare(customerId, items) / pay(customerId, cartId, cardId)
     }
     class SavedCards {
-      +list(customerId) / remove(customerId, cardId)
+      +list(customerId) / usable(customerId)
+      +remove(customerId, cardId)
     }
     class CardPayments {
-      +pay(cartId, card)
+      +pay(cartId, options)
     }
     class AccountCarts {
       +build(input) / summarize(cartId)
@@ -437,7 +438,7 @@ package "Application  (@modulerjs/core: services, called by routes, jobs, subscr
 }
 
 package "Domain" as D #FFF8E1 {
-  package "Module services  (@modulerjs/core: tables and the rules on them)" as DM #FFFDF4 {
+  package "Module services  (@moduler/core: tables and the rules on them)" as DM #FFFDF4 {
     class SupplyModuleService {
       +expectRouting(orderId, nextAttemptAt)
       +createPendingOrder(input) / markSubmitted(id, ref)
@@ -548,7 +549,7 @@ package "Domain" as D #FFF8E1 {
     class FreeOverThresholdPolicy <<Decorator>>
   }
   package "Ports" as DP #FFFDF4 {
-    interface SupplierGateway <<Strategy, @modulerjs/config>> {
+    interface SupplierGateway <<Strategy, @moduler/config>> {
       +capabilities(): SupplierCapabilities
       +placeOrder(request): Ref / cancelOrder(ref)
       +getOrderSnapshot(ref): SupplierOrderSnapshot
@@ -556,13 +557,13 @@ package "Domain" as D #FFF8E1 {
       +fetchCatalog() / listShippingMethods() / fetchShippingRates()
       +verifyCallback(rawBody, headers): Callback [0..1]
     }
-    interface ContentDeliveryNetwork <<Strategy, @modulerjs/config>> {
+    interface ContentDeliveryNetwork <<Strategy, @moduler/config>> {
       +purge(pages)
     }
-    class StatusMap <<@modulerjs/config>> {
+    class StatusMap <<@moduler/config>> {
       +translate(supplierStatus): stage or HOLD
     }
-    interface EventSink <<@modulerjs/config>> {
+    interface EventSink <<@moduler/config>> {
       +purpose: ConsentPurpose [0..1]
       +events: EventName [0..*]
       +send(event): DeliveryResult
@@ -573,18 +574,22 @@ package "Domain" as D #FFF8E1 {
     interface ContactResolver {
       +resolve(event): Contact [0..1]
     }
-    interface MarketingGateway <<Strategy, @modulerjs/config>> {
+    interface MarketingGateway <<Strategy, @moduler/config>> {
       +identify(profile) / setSubscription(email, subscribed)
       +track(email, event)
       +listOptOuts(emails) / listUnengaged(emails, since)
       +erase(email) / setup() [optional]
     }
-    interface TransactionalMailer <<Strategy, @modulerjs/config>> {
+    interface TransactionalMailer <<Strategy, @moduler/config>> {
       +send(message) / setup() [optional]
     }
     interface DisputeProvider <<Strategy>> {
       +isAbout(body) / read(rawBody, headers)
-      +portalUrl(ref)
+      +portalUrl(ref) [optional page]
+    }
+    interface CardPort <<Strategy>> {
+      +describe(method) / read(data)
+      +charge(cardId, isCustomerAway)
     }
     interface AffiliatePayoutGateway <<Strategy>> {
       +onboard(affiliate, returnUrl)
@@ -602,34 +607,37 @@ package "Infrastructure  (adapters; secrets from env)" as I #ECEFF1 {
     class SupplierFulfillmentProvider <<Medusa fulfillment provider>>
     class ApiSupplierAdapter <<one module per supplier>>
     class ManualSupplierAdapter <<By hand, and the store itself>>
-    class SandboxSupplierAdapter <<@modulerjs/module-supplier-sandbox>>
+    class SandboxSupplierAdapter <<@moduler/module-supplier-sandbox>>
   }
   package "Events and marketing   TB3: consent-gated" as EV #FFF3E0 {
     class ConsentGuardSink <<Decorator, wraps Meta and MARKETING endpoints>>
     class MarketingSink <<Adapter, events to the marketing tool>>
     class OrderEmailSink <<Adapter, emails about orders>>
-    class MetaSink <<@modulerjs/module-analytics-meta>>
+    class MetaSink <<@moduler/module-analytics-meta>>
     class OutgoingWebhookSink <<Adapter, HMAC-signed, one per endpoint>>
     class MailerNotificationProvider <<Medusa notification provider>>
-    class SmtpMailer <<@modulerjs/module-email-smtp>>
-    class SandboxMailer <<@modulerjs/module-email-sandbox>>
-    class DittofeedMarketing <<@modulerjs/module-marketing-dittofeed>>
-    class SandboxMarketing <<@modulerjs/module-marketing-sandbox>>
-    class SandboxSink <<@modulerjs/module-analytics-sandbox>>
+    class SmtpMailer <<@moduler/module-email-smtp>>
+    class SandboxMailer <<@moduler/module-email-sandbox>>
+    class DittofeedMarketing <<@moduler/module-marketing-dittofeed>>
+    class SandboxMarketing <<@moduler/module-marketing-sandbox>>
+    class SandboxSink <<@moduler/module-analytics-sandbox>>
     class DittofeedClient <<HTTP client>>
   }
   package "Page delivery" as CDN #FFF3E0 {
-    class CloudflareCdn <<@modulerjs/module-cdn-cloudflare>>
-    class FastlyCdn <<@modulerjs/module-cdn-fastly>>
-    class CloudFrontCdn <<@modulerjs/module-cdn-cloudfront>>
-    class SandboxCdn <<@modulerjs/module-cdn-sandbox>>
+    class CloudflareCdn <<@moduler/module-cdn-cloudflare>>
+    class FastlyCdn <<@moduler/module-cdn-fastly>>
+    class CloudFrontCdn <<@moduler/module-cdn-cloudfront>>
+    class SandboxCdn <<@moduler/module-cdn-sandbox>>
   }
   package "Payments   TB4: Stripe, PayPal" as PAY #FFF3E0 {
     class ModulePaymentProvider <<Proxy, reads the account at each use>>
-    class StripeProvider <<Medusa's, in @modulerjs/module-payment-stripe>>
-    class PayPalProviderService <<Medusa payment provider, @modulerjs/module-payment-paypal>>
-    class SandboxPaymentProvider <<@modulerjs/module-payment-sandbox>>
+    class StripeProvider <<Medusa's, in @moduler/module-payment-stripe>>
+    class PayPalProviderService <<Medusa payment provider, @moduler/module-payment-paypal>>
+    class SandboxPaymentProvider <<@moduler/module-payment-sandbox>>
     class OtherPaymentProvider <<one module per provider>>
+    class StripeCards <<Adapter>>
+    class SandboxDisputes <<Adapter>>
+    class SandboxPayouts <<Adapter>>
     class PayPalPayoutsGateway <<Adapter>>
     class StripeDisputes <<Adapter>>
     class PayPalDisputes <<Adapter>>
@@ -812,6 +820,8 @@ ActivityLog --> LogsModuleService
 Invoices --> InvoicesModuleService
 Disputes --> DisputesModuleService
 Disputes --> DisputeProvider
+SavedCards --> CardPort
+CardPayments --> CardPort
 Disputes --> AffiliatesModuleService
 Pages --> PagesModuleService
 ModulesDesk --> SettingsModuleService
@@ -887,8 +897,11 @@ ContentDeliveryNetwork <|........ SandboxCdn
 Emails ........> MailerNotificationProvider : through Medusa
 DisputeProvider <|........ StripeDisputes
 DisputeProvider <|........ PayPalDisputes
+DisputeProvider <|........ SandboxDisputes
+CardPort <|........ StripeCards
 AffiliatePayoutGateway <|........ PayPalPayoutsGateway
 AffiliatePayoutGateway <|........ StripeConnectGateway
+AffiliatePayoutGateway <|........ SandboxPayouts
 PayPalPayoutsGateway ..> PayPalClient
 PayPalProviderService ..> PayPalClient
 MedusaModules ..> ModulePaymentProvider

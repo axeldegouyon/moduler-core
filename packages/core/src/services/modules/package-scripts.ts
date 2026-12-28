@@ -6,8 +6,8 @@ import {
   MODULES_FOLDER,
   type PackageScript,
   type ScriptContext,
-} from "@modulerjs/config";
-import { THEMES_FOLDER } from "@modulerjs/config/theme";
+} from "@moduler/config";
+import { THEMES_FOLDER } from "@moduler/config/theme";
 import type SettingsModuleService from "../../modules/settings/service";
 import { keyOf } from "../../modules/settings/service";
 import type { StoreTheme } from "../themes/themes";

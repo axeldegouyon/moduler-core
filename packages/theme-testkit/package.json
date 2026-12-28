@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/theme-testkit",
+  "name": "@moduler/theme-testkit",
   "version": "1.0.0",
   "description": "Checks that the themes of a store are complete, without a running store.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/theme-testkit"
   },
   "type": "module",
@@ -34,19 +34,19 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@modulerjs/config": "1.0.0",
+    "@moduler/config": "1.0.0",
     "@testing-library/dom": "10.4.2",
     "jsdom": "31.3.0",
     "vitest": "5.1.2"
   },
   "peerDependencies": {
-    "@modulerjs/storefront": "1.0.0",
+    "@moduler/storefront": "1.0.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "peerDependenciesMeta": {
-    "@modulerjs/storefront": {
+    "@moduler/storefront": {
       "optional": true
     },
     "next": {
@@ -60,7 +60,7 @@
     }
   },
   "devDependencies": {
-    "@modulerjs/storefront": "1.0.0",
+    "@moduler/storefront": "1.0.0",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "next": "16.5.3",

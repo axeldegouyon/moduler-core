@@ -110,8 +110,8 @@ export default class SupplierFulfillmentProvider extends AbstractFulfillmentProv
    */
   async #quote(optionData: Record<string, unknown>, context: PriceContext) {
     const parcel = parcelOf(context);
-    const { shipping } = (await this.#settings.current()).settings;
-    const quotes = new ShippingQuoteService(this.#supply, shipping);
+    const { shipping, identity } = (await this.#settings.current()).settings;
+    const quotes = new ShippingQuoteService(this.#supply, shipping, identity.timeZone);
     return parcel && quotes.quote(parcel, String(optionData.method_code));
   }
 }

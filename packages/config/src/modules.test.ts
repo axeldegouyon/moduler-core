@@ -65,11 +65,14 @@ describe("a module that is turned on", () => {
     expect(structuredClone(active)).toEqual({
       family: "analytics",
       name: "visitCounter",
+      title: "Visit counter",
       purposes: [],
       receivesEvents: true,
       origins: { script: ["https://eu.example.com"] },
       pageLabels: null,
       methods: [],
+      saveCard: null,
+      payoutAccount: null,
       browserSettings: { site: "eu" },
     });
   });

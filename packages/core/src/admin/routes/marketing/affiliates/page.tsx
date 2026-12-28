@@ -2,7 +2,6 @@ import { defineRouteConfig } from "@medusajs/admin-sdk";
 import { Button, Checkbox, Text } from "@medusajs/ui";
 import { useState } from "react";
 import { api, useAction, useApi } from "../../../lib/ui/api";
-import { isoDay } from "../../../lib/ui/format";
 import { useText } from "../../../lib/ui/text";
 import {
   Choice,
@@ -201,8 +200,10 @@ function Commissions({ onPaid }: { onPaid: () => void }) {
             type="month"
             aria-label={t("commissions.month")}
             value={month}
-            max={isoDay(new Date()).slice(0, 7)}
-            onChange={(event) => setMonth(event.target.value)}
+            onChange={(event) => {
+              setMonth(event.target.value);
+              setChosen([]);
+            }}
             className="rounded-md border bg-ui-bg-field px-2 py-1 text-sm"
           />
           <Choice
@@ -289,9 +290,9 @@ function Commissions({ onPaid }: { onPaid: () => void }) {
   );
 }
 
-/** Payouts through PayPal and Stripe, which leave only once approved. */
+/** Payouts through the payment modules, which leave only once approved. */
 function Payouts({ version }: { version: number }) {
-  const { t, dateTime, money } = useText();
+  const { t, words, dateTime, money } = useText();
   const payouts = useApi<{ payouts: PayoutRow[]; providers: string[] }>(`payouts?v=${version}`);
   const [chosen, setChosen] = useState<string[]>([]);
   const { isRunning, run } = useAction(() => {
@@ -353,7 +354,10 @@ function Payouts({ version }: { version: number }) {
               },
               { label: t("affiliates.affiliate"), cell: (row) => row.affiliate.display_name },
               { label: t("common.amount"), cell: (row) => money(row.amount, row.currency_code) },
-              { label: t("payouts.provider"), cell: (row) => row.provider },
+              {
+                label: t("payouts.provider"),
+                cell: (row) => (row.provider === "MANUAL" ? words(row.provider) : row.provider),
+              },
               { label: t("common.status"), cell: (row) => <Status code={row.status} /> },
               { label: t("common.date"), cell: (row) => dateTime(row.created_at) },
               {

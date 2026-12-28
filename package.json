@@ -1,5 +1,5 @@
 {
-  "name": "moduler",
+  "name": "moduler-core",
   "version": "0.0.0",
   "private": true,
   "description": "Moduler packages: a Medusa plugin and a storefront package to open stores from config and content.",

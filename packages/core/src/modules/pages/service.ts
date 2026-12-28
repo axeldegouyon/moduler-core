@@ -9,8 +9,8 @@ import { lockKey, sql } from "../../lib/sql";
 import { Page, PageMedia, PageText } from "./models";
 
 export type PageRecord = InferTypeOf<typeof Page>;
-export type PageTextRecord = InferTypeOf<typeof PageText>;
-export type PageType = PageRecord["type"];
+type PageTextRecord = InferTypeOf<typeof PageText>;
+type PageType = PageRecord["type"];
 
 /** A page in one language, as an operator writes it. */
 export interface PageTextInput {

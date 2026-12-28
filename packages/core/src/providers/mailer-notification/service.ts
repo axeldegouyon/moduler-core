@@ -3,8 +3,8 @@ import type {
   ProviderSendNotificationResultsDTO,
 } from "@medusajs/framework/types";
 import { AbstractNotificationProviderService } from "@medusajs/framework/utils";
-import type { EmailTemplate, StoreConfig, TransactionalMailer } from "@modulerjs/config";
-import { languageOf } from "@modulerjs/languages";
+import type { EmailTemplate, StoreConfig, TransactionalMailer } from "@moduler/config";
+import { languageOf } from "@moduler/languages";
 import { EMAILS_MODULE } from "../../modules/emails";
 import type EmailsModuleService from "../../modules/emails/service";
 import type { EmailWords } from "../../modules/emails/service";
@@ -16,7 +16,7 @@ import type { ModuleRegistry } from "../../services/modules/module-registry";
 import { chooseTheme, type StoreTheme } from "../../services/themes/themes";
 import { stableUuid } from "../../lib/subject";
 
-export interface MailerNotificationOptions {
+interface MailerNotificationOptions {
   /** The modules of the store. One of the emails sends them. */
   modules: ModuleRegistry;
   /** The themes of the store, which draw its emails. */

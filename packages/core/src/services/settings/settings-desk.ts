@@ -2,25 +2,30 @@ import type { MedusaContainer } from "@medusajs/framework/types";
 import { MedusaError } from "@medusajs/framework/utils";
 import {
   type BaseConfig,
-  hasStripe,
+  CARD_FLAGS,
+  cardModules,
   SETTINGS,
   type SettingDefinition,
   SettingsError,
   type SettingValues,
   settingValues,
-  STRIPE_FLAGS,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import type SettingsModuleService from "../../modules/settings/service";
 import type { StorefrontCache } from "../store/storefront-cache";
 import { nameStore } from "../store/store-setup";
 
 /** A setting, as the admin shows it. */
-export interface SettingView extends SettingDefinition {
+interface SettingView extends SettingDefinition {
   value: unknown;
   /** Why it cannot be turned on, or null. */
-  locked: "NEEDS_STRIPE" | null;
+  locked: "NEEDS_CARDS" | null;
   updated_at: Date | null;
+  /** The names of its options, when they are not words of Moduler. */
+  titles?: Record<string, string>;
 }
+
+/** The setting whose options are the modules of the store. */
+const PAYERS = "affiliates.payouts.providers";
 
 interface Dependencies {
   container: MedusaContainer;
@@ -40,11 +45,16 @@ export class SettingsDesk {
     const { store, base } = this.deps;
     const [{ settings }, rows] = await Promise.all([store.latest(), store.rowsByKey()]);
     const values = settingValues(settings);
-    const locked = new Set(hasStripe(base) ? [] : STRIPE_FLAGS.map((flag) => `flags.${flag}`));
+    const locked = new Set(
+      cardModules(base).length > 0 ? [] : CARD_FLAGS.map((flag) => `flags.${flag}`),
+    );
+    const payers = base.modules.filter(({ payoutAccount }) => payoutAccount);
+    const titles = Object.fromEntries(payers.map(({ name, title }) => [name, title]));
     return SETTINGS.map((setting) => ({
       ...setting,
+      ...(setting.key === PAYERS && { options: Object.keys(titles), titles }),
       value: values[setting.key],
-      locked: locked.has(setting.key) ? "NEEDS_STRIPE" : null,
+      locked: locked.has(setting.key) ? "NEEDS_CARDS" : null,
       updated_at: rows.get(setting.key)?.updated_at ?? null,
     }));
   }

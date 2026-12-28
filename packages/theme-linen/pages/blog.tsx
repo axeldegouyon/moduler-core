@@ -1,5 +1,5 @@
-import { Breadcrumbs } from "@modulerjs/storefront";
-import type { BlogProps } from "@modulerjs/storefront/theme";
+import { Breadcrumbs } from "@moduler/storefront";
+import type { BlogProps } from "@moduler/storefront/theme";
 import { ArticleList } from "../parts/article-list.tsx";
 import type { LinenText } from "../content/index.ts";
 

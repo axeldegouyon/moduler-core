@@ -1,4 +1,4 @@
-# @modulerjs/supplier-testkit
+# @moduler/supplier-testkit
 
 ## 1.0.0
 
@@ -10,4 +10,4 @@
 ### Patch Changes
 
 - Updated dependencies
-  - @modulerjs/config@1.0.0
+  - @moduler/config@1.0.0

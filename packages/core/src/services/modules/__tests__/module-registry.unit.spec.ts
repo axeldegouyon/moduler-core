@@ -6,7 +6,7 @@ import {
   newSetup,
   defaultSettings,
   z,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import type { ModuleRow, StoreState } from "../../../modules/settings/service";
 import { ModuleRegistry } from "../module-registry";
 
@@ -38,7 +38,7 @@ const modules: InstalledModule[] = [
     definition: card as never,
     create: defineServer(card, ({ secrets }) => ({
       createProvider: () => ({}),
-      ...(secrets.payoutKey && { payouts: { provider: "STRIPE" } as AffiliatePayoutGateway }),
+      ...(secrets.payoutKey && { payouts: {} as AffiliatePayoutGateway }),
     })) as never,
   },
 ];

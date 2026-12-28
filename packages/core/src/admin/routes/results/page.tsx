@@ -3,13 +3,17 @@ import { ChartBar } from "@medusajs/icons";
 import { Button } from "@medusajs/ui";
 import { useState } from "react";
 import { api, useAction, useApi } from "../../lib/ui/api";
-import { isoDay } from "../../lib/ui/format";
 import { useText } from "../../lib/ui/text";
 import { DataTable, FormDrawer, Panel, Ready } from "../../lib/ui/components";
 
 const CHANNELS = ["meta", "google", "tiktok", "other"] as const;
 const SPEND_COLUMNS = "day,channel,amount,currency_code";
-const DAY = 86_400_000;
+
+/** Two days, as `YYYY-MM-DD`. */
+interface Period {
+  from: string;
+  to: string;
+}
 
 interface VariantRow {
   variantId: string;
@@ -41,15 +45,18 @@ interface DayRow {
   note: { cause: string } | null;
 }
 
-/** @param value An amount in the store's main currency. @returns It with two decimals. */
-const amount = (value: number | null) => (value === null ? "–" : value.toFixed(2));
+/** @param value How many times the advertising brings its cost. @returns It with two decimals. */
+const ratio = (value: number | null) => (value === null ? "–" : value.toFixed(2));
 
 /** What each product earns, and the ad performance it needs. */
 function Products() {
-  const { t } = useText();
-  const economics = useApi<{ variants: VariantRow[]; settings: { marginFloorPercent: number } }>(
-    "economics",
-  );
+  const { t, money } = useText();
+  const economics = useApi<{
+    variants: VariantRow[];
+    currency_code: string;
+    settings: { marginFloorPercent: number };
+  }>("economics");
+  const amount = (value: number) => money(value, economics.data!.currency_code);
   return (
     <Panel
       title={t("economics.title")}
@@ -85,9 +92,9 @@ function Products() {
                   );
                 },
               },
-              { label: t("economics.breakEvenRoas"), cell: (row) => amount(row.breakEvenRoas) },
+              { label: t("economics.breakEvenRoas"), cell: (row) => ratio(row.breakEvenRoas) },
               { label: t("economics.breakEvenCpa"), cell: (row) => amount(row.breakEvenCpa) },
-              { label: t("economics.targetRoas"), cell: (row) => amount(row.targetRoas) },
+              { label: t("economics.targetRoas"), cell: (row) => ratio(row.targetRoas) },
             ]}
           />
         )}
@@ -98,11 +105,13 @@ function Products() {
 
 /** What each day earned, once advertising is paid. */
 function Days() {
-  const { t } = useText();
-  const [from, setFrom] = useState(isoDay(new Date(Date.now() - 29 * DAY)));
-  const [to, setTo] = useState(isoDay(new Date()));
-  const query = `pnl?from=${from}&to=${to}`;
-  const pnl = useApi<{ days: DayRow[] }>(query);
+  const { t, money } = useText();
+  // The server knows which day it is for the store, so it chooses the first period.
+  const [chosen, setChosen] = useState<Period | null>(null);
+  const query = chosen ? `from=${chosen.from}&to=${chosen.to}&` : "";
+  const pnl = useApi<Period & { currency_code: string; days: DayRow[] }>(`pnl?${query}`);
+  const { from, to } = chosen ?? pnl.data ?? { from: "", to: "" };
+  const amount = (value: number) => money(value, pnl.data!.currency_code);
   const { run } = useAction(pnl.reload);
   const day = (label: string, value: string, onChange: (value: string) => void) => (
     <input
@@ -119,8 +128,8 @@ function Days() {
       title={t("pnl.title")}
       actions={
         <>
-          {day(t("pnl.from"), from, setFrom)}
-          {day(t("pnl.to"), to, setTo)}
+          {day(t("pnl.from"), from, (value) => setChosen({ from: value, to }))}
+          {day(t("pnl.to"), to, (value) => setChosen({ from, to: value }))}
           <FormDrawer
             button={t("pnl.enter")}
             title={t("pnl.enterTitle")}
@@ -129,7 +138,11 @@ function Days() {
               { name: "day", label: t("pnl.day"), type: "date", value: to },
               { name: "channel", label: t("pnl.channel"), type: "select", options: CHANNELS },
               { name: "amount", label: t("common.amount"), type: "number", min: 0, step: "any" },
-              { name: "currency_code", label: t("common.currency"), value: "eur" },
+              {
+                name: "currency_code",
+                label: t("common.currency"),
+                value: pnl.data?.currency_code,
+              },
             ]}
             onSubmit={(row) =>
               run(() => api("ad-spend", { method: "POST", body: { rows: [row] } }), t("pnl.saved"))
@@ -148,7 +161,7 @@ function Days() {
             }
           />
           <Button size="small" variant="secondary" asChild>
-            <a href={`/admin/moduler/${query}&format=csv`} download>
+            <a href={`/admin/moduler/pnl?${query}format=csv`} download>
               {t("common.exportCsv")}
             </a>
           </Button>
@@ -170,7 +183,7 @@ function Days() {
               { label: t("pnl.refunds"), cell: (row) => amount(row.refunds) },
               { label: t("pnl.fees"), cell: (row) => amount(row.paymentFees) },
               { label: t("pnl.ads"), cell: (row) => amount(row.totalAdSpend) },
-              { label: t("pnl.mer"), cell: (row) => amount(row.mer) },
+              { label: t("pnl.mer"), cell: (row) => ratio(row.mer) },
               {
                 label: t("pnl.profit"),
                 cell: (row) => (

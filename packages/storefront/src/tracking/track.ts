@@ -1,5 +1,5 @@
-import type { BrowserEventName, EventProperties } from "@modulerjs/config";
-import type { ConsentChoice, Tracker, TrackingEvent } from "@modulerjs/config/browser";
+import type { BrowserEventName, EventProperties } from "@moduler/config";
+import type { ConsentChoice, Tracker, TrackingEvent } from "@moduler/config/browser";
 import { consent } from "../consent/manager.js";
 import type { PlacedOrder } from "../data/types.js";
 

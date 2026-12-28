@@ -44,7 +44,7 @@ A supplier is a [module](modules.md#write-a-module) of the family `supplier`. It
 
 ```ts
 // local/modules/supplier-sample/src/index.ts
-import { defineModule, z } from "@modulerjs/config";
+import { defineModule, z } from "@moduler/config";
 
 export default defineModule({
   family: "supplier",
@@ -57,7 +57,7 @@ export default defineModule({
 
 ```ts
 // local/modules/supplier-sample/src/server.ts
-import { defineServer } from "@modulerjs/config";
+import { defineServer } from "@moduler/config";
 import { SampleSupplier } from "./adapter.ts";
 import sample from "./index.ts";
 
@@ -69,7 +69,7 @@ export default defineServer(sample, ({ settings, secrets }) =>
 The adapter translates the statuses of the supplier:
 
 ```ts
-import { StatusMap } from "@modulerjs/config";
+import { StatusMap } from "@moduler/config";
 
 const statuses = new StatusMap({
   NEW: { stage: "RECEIVED" },
@@ -94,10 +94,10 @@ Give every request a timeout. After three failures, an order waits in **To ship*
 
 ### 2. Prove it
 
-`@modulerjs/supplier-testkit` has the tests that every adapter must pass. Run them on recorded answers of the supplier, without any personal data.
+`@moduler/supplier-testkit` has the tests that every adapter must pass. Run them on recorded answers of the supplier, without any personal data.
 
 ```ts
-import { supplierContract } from "@modulerjs/supplier-testkit";
+import { supplierContract } from "@moduler/supplier-testkit";
 
 describe("supplier contract", () => {
   for (const { name, run } of supplierContract(createHarness)) it(name, run);

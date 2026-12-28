@@ -1,3 +1,4 @@
+import { roundMoney } from "@moduler/config";
 import { randomUUID } from "node:crypto";
 import type { Context, InferTypeOf } from "@medusajs/framework/types";
 import {
@@ -6,7 +7,6 @@ import {
   MedusaError,
   MedusaService,
 } from "@medusajs/framework/utils";
-import { cents } from "../../lib/money";
 import { lockKey, sql } from "../../lib/sql";
 import {
   Affiliate,
@@ -18,10 +18,10 @@ import {
   OrderAttribution,
 } from "./models";
 
-export type AttributionSource = "CODE" | "LINK";
-export type PayoutRecord = InferTypeOf<typeof AffiliatePayout>;
+type AttributionSource = "CODE" | "LINK";
+type PayoutRecord = InferTypeOf<typeof AffiliatePayout>;
 
-export interface CreditOrderInput {
+interface CreditOrderInput {
   orderId: string;
   affiliateId: string;
   source: AttributionSource;
@@ -110,7 +110,7 @@ export default class AffiliatesModuleService extends MedusaService({
         affiliate_id: affiliate.id,
         base_amount: input.baseAmount,
         rate: affiliate.commission_rate,
-        amount: cents(input.baseAmount * affiliate.commission_rate),
+        amount: roundMoney(input.baseAmount * affiliate.commission_rate, input.currencyCode),
         currency_code: input.currencyCode,
       },
       sharedContext,
@@ -216,12 +216,12 @@ export default class AffiliatesModuleService extends MedusaService({
     const remaining = Math.max(refund.remainingBase, 0);
     if (original.status !== "PAID" && !original.payout_id) {
       // A payout that failed leaves the negative entries made while it was on its way.
-      const base = cents(Math.min(current, remaining + reversed));
+      const base = roundMoney(Math.min(current, remaining + reversed), original.currency_code);
       await this.updateCommissionEntries(
         {
           id: original.id,
           base_amount: base,
-          amount: cents(base * original.rate),
+          amount: roundMoney(base * original.rate, original.currency_code),
           ...(base === 0 && { status: "VOIDED" as const }),
         },
         sharedContext,
@@ -229,7 +229,10 @@ export default class AffiliatesModuleService extends MedusaService({
       return;
     }
     if (entries.some((entry) => entry.refund_id === refund.refundId)) return;
-    const base = cents(Math.min(refund.refundedBase, current - reversed - remaining));
+    const base = roundMoney(
+      Math.min(refund.refundedBase, current - reversed - remaining),
+      original.currency_code,
+    );
     if (base <= 0) return;
     await this.createCommissionEntries(
       {
@@ -238,7 +241,7 @@ export default class AffiliatesModuleService extends MedusaService({
         refund_id: refund.refundId,
         base_amount: -base,
         rate: original.rate,
-        amount: -cents(base * original.rate),
+        amount: -roundMoney(base * original.rate, original.currency_code),
         currency_code: original.currency_code,
         status: "APPROVED",
       },
@@ -274,9 +277,12 @@ export default class AffiliatesModuleService extends MedusaService({
     const payoutIds: string[] = [];
     const withoutMethod = new Set<string>();
     for (const group of groups.values()) {
-      const total = cents(group.reduce((sum, entry) => sum + Number(entry.amount), 0));
-      if (total <= 0 || total < settings.minimumAmount) continue;
       const { affiliate, currency_code } = group[0];
+      const total = roundMoney(
+        group.reduce((sum, entry) => sum + Number(entry.amount), 0),
+        currency_code,
+      );
+      if (total <= 0 || total < settings.minimumAmount) continue;
       const provider = affiliate.payout_provider;
       if (!provider || !affiliate.payout_ready_at || !settings.providers.includes(provider)) {
         withoutMethod.add(affiliate.id);
@@ -412,7 +418,12 @@ export default class AffiliatesModuleService extends MedusaService({
           entry.affiliate_id === first.affiliate_id &&
           entry.currency_code === first.currency_code,
       );
-    const total = cents(entries.reduce((sum, entry) => sum + Number(entry.amount), 0));
+    const total = payable
+      ? roundMoney(
+          entries.reduce((sum, entry) => sum + Number(entry.amount), 0),
+          first.currency_code,
+        )
+      : 0;
     if (!payable || total <= 0) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,

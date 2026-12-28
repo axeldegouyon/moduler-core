@@ -4,7 +4,7 @@ Everything that makes your store yours is in its admin, and works at once. Only 
 
 | Place | What it holds |
 |---|---|
-| **Configuration**, **Store settings** | Name and company, features, shipping, returns, subscriptions, affiliates, reminders, invoices, margins, limits against abuse, how long data is kept |
+| **Configuration**, **Store settings** | Name, company and time zone, features, shipping, returns, subscriptions, affiliates, reminders, invoices, margins, limits against abuse, how long data is kept |
 | **Configuration**, **Shipping and suppliers** | Who ships the orders, the suppliers, the shipping prices |
 | **Configuration**, **Regions and theme** | Regions with their currency and VAT, [languages](languages.md), [theme](themes.md) |
 | **Configuration**, **Modules** | The [services](modules.md) of the store, with the keys of their accounts |
@@ -32,7 +32,11 @@ The database holds every setting, even those nobody changed, so a backup has the
 | Subscriptions | No new one. Each subscriber gets one last delivery, announced by email, then the subscription ends |
 | One-click buy | The button disappears |
 
-Subscriptions and one-click buy need Stripe, which saves the cards: they stay locked until its module is turned on.
+Subscriptions and one-click buy need a payment that keeps the cards of customers, such as Stripe: they stay locked until its module is turned on.
+
+### Time zone
+
+**Time zone** says when a day of your store starts and ends: in the reports, on the invoices, for the delivery dates, the days to withdraw, the renewals and the payouts. A new one does not change the invoices already issued.
 
 ### Regions
 

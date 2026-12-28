@@ -4,7 +4,7 @@ import type SupplyModuleService from "../../modules/supply/service";
 import type { CatalogSync } from "./catalog-sync";
 import type { Suppliers } from "./suppliers";
 
-export interface SupplierProductInput {
+interface SupplierProductInput {
   sku: string;
   supplier_sku: string;
   unit_cost: number;

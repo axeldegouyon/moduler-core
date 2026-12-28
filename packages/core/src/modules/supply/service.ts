@@ -10,7 +10,7 @@ import type {
   ShippingMethodSpec,
   ShippingRateSpec,
   Tracking,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import { lockKey, sql } from "../../lib/sql";
 import { applySnapshot } from "./domain/fulfilment-stage";
 import { handoffByHand, type HandoffStatus, transitionHandoff } from "./domain/handoff-status";

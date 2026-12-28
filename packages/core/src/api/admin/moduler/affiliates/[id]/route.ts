@@ -1,5 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { z } from "zod";
+import { z } from "@medusajs/framework/zod";
 import { emailText, parseInput, shortText } from "../../../../../lib/http";
 import { getRuntime } from "../../../../../runtime";
 

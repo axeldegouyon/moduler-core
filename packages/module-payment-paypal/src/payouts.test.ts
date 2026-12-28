@@ -1,4 +1,4 @@
-import { PayoutRefusedError } from "@modulerjs/config";
+import { PayoutRefusedError } from "@moduler/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PayPalError } from "./client.ts";
 import { PayPalPayoutsGateway } from "./payouts.ts";

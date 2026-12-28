@@ -56,6 +56,7 @@ export const en = {
   "code.SKIPPED_NO_EMAIL": "Not sent: no email",
   "code.SUBMITTED": "Sent to the supplier",
   "code.IN_MANUAL_QUEUE": "To place by hand",
+  "code.MANUAL": "By hand",
   "code.RECEIVED": "Received",
   "code.PREPARING": "Being prepared",
   "code.SHIPPED": "Shipped",
@@ -127,8 +128,7 @@ export const en = {
   "code.sandbox": "Test",
   "code.accept": "Accepted",
   "code.decline": "Refused",
-  "code.PAYPAL": "PayPal",
-  "code.STRIPE": "Stripe",
+  "code.contest": "Accepted, then contested by the customer",
 
   "menu.toShip": "To ship",
   "menu.content": "Content",
@@ -293,7 +293,8 @@ export const en = {
   "settings.on": "On",
   "settings.off": "Off",
   "settings.turnOff": "Turn off",
-  "settings.needsStripe": "Needs Stripe: turn it on in the modules first.",
+  "settings.needsCards":
+    "Needs a payment that keeps cards, such as Stripe: turn it on in the modules first.",
   "settings.subscriptionsOffTitle": "Turn subscriptions off?",
   "settings.subscriptionsOff":
     "Each subscriber gets one last delivery, announced by email, then the subscription ends.",
@@ -327,6 +328,8 @@ export const en = {
 
   "setting.identity.name": "Store name",
   "setting.identity.supportEmail": "Support email",
+  "setting.identity.timeZone":
+    "Time zone of the store, such as Europe/Paris: it decides the day of the reports, invoices and renewals",
   "setting.identity.legalEntity.name": "Company name",
   "setting.identity.legalEntity.address": "Company address",
   "setting.identity.legalEntity.country": "Company country (two letters)",
@@ -342,7 +345,6 @@ export const en = {
   "setting.shipping.packagingAllowanceG": "Weight of the packaging (g)",
   "setting.shipping.rateChangeAlertPercent": "Alert when a supplier rate changes by (%)",
   "setting.returns.windowDays": "Days to return an order (14 at least)",
-  "setting.invoices.timeZone": "Time zone of the invoice dates, such as Europe/Paris",
   "setting.invoices.notes": "Legal notice at the bottom of the invoices",
   "setting.payments.payLaterMinimum": "Pay later from a cart of",
   "setting.promotions.secondCode": "When a customer enters a second code",

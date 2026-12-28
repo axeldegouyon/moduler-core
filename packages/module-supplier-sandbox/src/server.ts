@@ -1,4 +1,4 @@
-import { defineServer } from "@modulerjs/config";
+import { defineServer } from "@moduler/config";
 import { SandboxSupplierAdapter } from "./adapter.ts";
 import supplierSandbox from "./index.ts";
 

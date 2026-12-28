@@ -13,7 +13,7 @@ import {
   type EventName,
   type EventProperties,
   parseEventProperties,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import { lockKey, sql } from "../../lib/sql";
 import { isConsentValid } from "./domain/consent";
 import { type DeliveryStatus, nextAttemptAt } from "./domain/delivery";
@@ -29,7 +29,7 @@ import {
 export type DeliveryRecord = InferTypeOf<typeof EventDelivery>;
 
 /** Name of the sink that posts to the operator's webhook endpoints. */
-export const WEBHOOK_SINK = "webhook";
+const WEBHOOK_SINK = "webhook";
 
 /** How long a claimed delivery stays reserved if its worker stops. */
 const LEASE_MS = 5 * 60_000;

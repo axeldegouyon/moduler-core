@@ -1,4 +1,4 @@
-import type { DefaultEmailName } from "@modulerjs/config";
+import type { DefaultEmailName } from "@moduler/config";
 import { de } from "./languages/de/emails.js";
 import { en } from "./languages/en/emails.js";
 import { es } from "./languages/es/emails.js";
@@ -6,7 +6,7 @@ import { fr } from "./languages/fr/emails.js";
 import { languageOf } from "./text.js";
 
 /**
- * The words of an email. `{name}` shows one of its values: `EMAIL_MODELS` of `@modulerjs/config`
+ * The words of an email. `{name}` shows one of its values: `EMAIL_MODELS` of `@moduler/config`
  * lists them, with those that can be missing. A paragraph that lacks a value is left out.
  */
 export interface EmailCopy {

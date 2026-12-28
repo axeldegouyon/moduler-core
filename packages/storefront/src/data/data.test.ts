@@ -79,7 +79,7 @@ describe("toPublicConfig", () => {
   it("never names a secret, even one of the environment", () => {
     const text = JSON.stringify(toPublicConfig(storeConfig()));
     expect(text).not.toMatch(/env|secret|webhook/i);
-    expect(text).toContain("pk_test_example");
+    expect(text).toContain("pk_example");
   });
 });
 

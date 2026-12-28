@@ -5,11 +5,11 @@ import {
   MedusaError,
   MedusaService,
 } from "@medusajs/framework/utils";
-import type { EmailTemplate } from "@modulerjs/config";
+import type { EmailTemplate } from "@moduler/config";
 import { lockKey } from "../../lib/sql";
 import { EmailText } from "./models";
 
-export type EmailTextRecord = InferTypeOf<typeof EmailText>;
+type EmailTextRecord = InferTypeOf<typeof EmailText>;
 
 /** The words of an email, as an operator writes them. */
 export interface EmailWords {

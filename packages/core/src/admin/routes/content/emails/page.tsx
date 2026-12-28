@@ -1,5 +1,5 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk";
-import type { EmailGroup, EmailTemplate } from "@modulerjs/config";
+import type { EmailGroup, EmailTemplate } from "@moduler/config";
 import { Link } from "react-router-dom";
 import { useApi } from "../../../lib/ui/api";
 import { useText } from "../../../lib/ui/text";

@@ -1,18 +1,18 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { Modules } from "@medusajs/framework/utils";
-import { cents } from "../../lib/money";
 import type AffiliatesModuleService from "../../modules/affiliates/service";
 import type { SignedLinks } from "../orders/order-links";
-import type { PayoutProvider } from "@modulerjs/config";
+import type { PayoutGateway } from "../payouts/affiliate-payouts";
+import { roundMoney } from "@moduler/config";
 
 /** What an affiliate sees: only their own figures, and nothing about the buyers. */
 export class AffiliatePortal {
-  /** @param container Medusa's container. @param affiliates The ledger. @param links The store's address. @param providers The payout providers of the store. */
+  /** @param container Medusa's container. @param affiliates The ledger. @param links The store's address. @param gateways What pays the affiliates, by the name of the module. */
   constructor(
     private readonly container: MedusaContainer,
     private readonly affiliates: AffiliatesModuleService,
     private readonly links: Pick<SignedLinks, "storeUrl">,
-    private readonly providers: readonly PayoutProvider[],
+    private readonly gateways: ReadonlyMap<string, PayoutGateway>,
   ) {}
 
   /**
@@ -34,6 +34,7 @@ export class AffiliatePortal {
         { order: { created_at: "DESC" } },
       ),
     ]);
+    const chosen = this.gateways.get(affiliate.payout_provider ?? "");
     const promotionIds = affiliate.promotions.map((entry) => entry.promotion_id);
     const promotions = promotionIds.length
       ? await this.container.resolve(Modules.PROMOTION).listPromotions({ id: promotionIds })
@@ -41,7 +42,7 @@ export class AffiliatePortal {
     const totals = new Map<string, number>();
     for (const { status, currency_code, amount } of commissions) {
       const key = `${currency_code}|${status}`;
-      totals.set(key, cents((totals.get(key) ?? 0) + Number(amount)));
+      totals.set(key, roundMoney((totals.get(key) ?? 0) + Number(amount), currency_code));
     }
     return {
       name: affiliate.display_name,
@@ -50,11 +51,14 @@ export class AffiliatePortal {
       link: `${this.links.storeUrl}/r/${affiliate.handle}`,
       codes: promotions.map((promotion) => promotion.code),
       payout_method: {
-        available: this.providers,
-        provider: affiliate.payout_provider,
+        available: [...this.gateways].map(([name, { title, asksEmail }]) => ({
+          name,
+          title,
+          asks_email: asksEmail,
+        })),
+        provider: chosen?.title ?? affiliate.payout_provider,
         ready: Boolean(affiliate.payout_ready_at),
-        account:
-          affiliate.payout_provider === "PAYPAL" ? maskEmail(affiliate.payout_account) : null,
+        account: chosen?.asksEmail ? maskEmail(affiliate.payout_account) : null,
       },
       totals: [...totals].map(([key, amount]) => {
         const [currency_code, status] = key.split("|");

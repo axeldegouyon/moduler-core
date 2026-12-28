@@ -1,4 +1,4 @@
-# @modulerjs/email-testkit
+# @moduler/email-testkit
 
 ## 1.0.0
 

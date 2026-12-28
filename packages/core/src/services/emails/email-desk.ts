@@ -11,7 +11,7 @@ import {
   type StoreConfig,
   storeUrl,
   valuesOf,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import type EmailsModuleService from "../../modules/emails/service";
 import type { EmailKey, EmailWords } from "../../modules/emails/service";
 import type { Emails } from "../notifications/emails";
@@ -29,7 +29,7 @@ interface Dependencies {
 }
 
 /** An email of the list. */
-export interface EmailSummary {
+interface EmailSummary {
   template: EmailTemplate;
   group: EmailGroup;
   subject: string;
@@ -55,7 +55,7 @@ export class EmailDesk {
   async list(): Promise<EmailSummary[]> {
     const { store, composer, config } = this.deps;
     const locale = config.locales[0]!;
-    const rows = await store.listEmailTexts({}, { take: null as never });
+    const rows = await store.listEmailTexts({});
     return EMAIL_TEMPLATES.map((template) => {
       const changed = rows.filter((row) => row.template === template);
       const own = changed.find((row) => row.locale === locale);

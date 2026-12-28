@@ -6,7 +6,7 @@ import {
   SETTINGS,
   unknownPageSettings,
   valuesOf,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import { describe, expect, it } from "vitest";
 import { ADMIN_TEXTS, adminTextsFor } from "./admin.js";
 import { DOCUMENTS, documentTextsFor } from "./documents.js";

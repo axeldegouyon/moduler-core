@@ -75,8 +75,11 @@ describe("storeProxy", () => {
 
   it("allows only the third parties of the modules that are on", async () => {
     const scripts = await allowed("script-src");
-    expect(scripts).toContain("https://js.stripe.com");
+    expect(scripts).toContain("https://bank.example.test");
     expect(scripts.join(" ")).not.toMatch(/ads\.example|unsafe-eval/);
+    expect((await visit("/en")).headers.get("permissions-policy")).toBe(
+      'camera=(), microphone=(), geolocation=(), payment=(self "https://bank.example.test")',
+    );
     expect(await allowed("frame-ancestors")).toEqual(["'none'"]);
     expect(await allowed("frame-src")).toEqual(["'none'"]);
     const over = {
@@ -87,7 +90,7 @@ describe("storeProxy", () => {
         { module: stats, settings: { site: "1" } },
       ],
     };
-    expect(await allowed("script-src", over)).not.toContain("https://js.stripe.com");
+    expect(await allowed("script-src", over)).not.toContain("https://bank.example.test");
     expect(await allowed("frame-src", over)).toEqual([
       "https://pay.example.test",
       "https://ads.example.test",

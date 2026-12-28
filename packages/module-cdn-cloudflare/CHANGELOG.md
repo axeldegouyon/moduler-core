@@ -1,4 +1,4 @@
-# @modulerjs/module-cdn-cloudflare
+# @moduler/module-cdn-cloudflare
 
 ## 1.0.0
 

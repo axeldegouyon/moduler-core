@@ -1,4 +1,4 @@
-import type { ThemeContent } from "@modulerjs/config/theme";
+import type { ThemeContent } from "@moduler/config/theme";
 
 /** The texts that every theme has. */
 export default {

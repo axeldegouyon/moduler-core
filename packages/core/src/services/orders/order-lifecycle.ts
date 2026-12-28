@@ -1,7 +1,7 @@
 import { capturePaymentWorkflow } from "@medusajs/medusa/core-flows";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
-import type { EventProperties, StoreConfig } from "@modulerjs/config";
+import type { EventProperties, StoreConfig } from "@moduler/config";
 import { scrubText } from "../../lib/logger";
 import { runEach } from "../../lib/run-each";
 import { stableUuid } from "../../lib/subject";
@@ -122,7 +122,6 @@ export class OrderLifecycle {
     await this.expectRecent(now);
     const due = await supply.listUnroutedOrders({ next_attempt_at: { $lte: now } } as never, {
       order: { next_attempt_at: "ASC" },
-      take: null as never,
     });
     await runEach(
       due.map(
@@ -150,10 +149,7 @@ export class OrderLifecycle {
       },
     });
     if (recent.length === 0) return;
-    const routed = await supply.listSupplierOrders(
-      { order_id: recent },
-      { select: ["order_id"], take: null as never },
-    );
+    const routed = await supply.listSupplierOrders({ order_id: recent }, { select: ["order_id"] });
     const known = new Set(routed.map(({ order_id }) => order_id));
     for (const id of recent) if (!known.has(id)) await supply.expectRouting(id, now);
   }
@@ -277,7 +273,7 @@ function inMinutes(from: Date, minutes: number): Date {
 }
 
 /** @param order An order. @returns Its items, as events carry them. */
-export function eventItems(order: StoreOrder): EventProperties<"order.placed">["items"] {
+function eventItems(order: StoreOrder): EventProperties<"order.placed">["items"] {
   return order.lines.map((line) => ({
     product_id: line.productId,
     variant_id: line.variantId,

@@ -1,7 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
-import { localeSchema } from "@modulerjs/config";
-import { z } from "zod";
+import { localeSchema } from "@moduler/config";
+import { z } from "@medusajs/framework/zod";
 import { idText, longText, parseInput, shortText, tokenText } from "../../../../lib/http";
 import { getRuntime } from "../../../../runtime";
 

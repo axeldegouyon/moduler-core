@@ -4,7 +4,7 @@ import {
   type TrackerFactory,
   type TrackingEvent,
   worthOf,
-} from "@modulerjs/config/browser";
+} from "@moduler/config/browser";
 import type { UmamiBrowserSettings } from "./index.ts";
 
 type Data = Record<string, string | number>;

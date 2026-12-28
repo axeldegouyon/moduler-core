@@ -1,11 +1,11 @@
-import { CAMPAIGN_MODELS, type CampaignName } from "@modulerjs/config";
-import { escapeHtml } from "@modulerjs/config/email";
+import { CAMPAIGN_MODELS, type CampaignName } from "@moduler/config";
+import { escapeHtml } from "@moduler/config/email";
 import {
   copiesFor,
   type EmailCopies,
   type EmailCopy,
   PLACEHOLDER,
-} from "@modulerjs/languages/emails";
+} from "@moduler/languages/emails";
 
 /** The user property of Dittofeed that holds the event an email is about. */
 export const EVENT_PROPERTY = "event";

@@ -1,4 +1,5 @@
 export * from "./money.js";
+export * from "./price.js";
 export * from "./events.js";
 export * from "./store-setup.js";
 export * from "./settings.js";

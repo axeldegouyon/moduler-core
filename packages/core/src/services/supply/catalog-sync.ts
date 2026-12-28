@@ -1,7 +1,7 @@
 import { batchInventoryItemLevelsWorkflow } from "@medusajs/medusa/core-flows";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
-import type { StoreConfig } from "@modulerjs/config";
+import type { StoreConfig } from "@moduler/config";
 import type SupplyModuleService from "../../modules/supply/service";
 import type { OperatorAlerts } from "../alerts/operator-alerts";
 import type { UnitEconomics } from "../reporting/unit-economics";
@@ -43,10 +43,9 @@ export class CatalogSync {
 
   /** Set the stock to what is known of the active supplier, once it has replaced another. */
   async restoreStock(): Promise<void> {
-    const products = await this.deps.supply.listSupplierProducts(
-      { supplier: { is_active: true } } as never,
-      { take: null as never },
-    );
+    const products = await this.deps.supply.listSupplierProducts({
+      supplier: { is_active: true },
+    } as never);
     await this.setStock(
       new Map(
         products.flatMap(({ variant_id, stock_qty }) =>

@@ -1,3 +1,4 @@
+import { roundMoney } from "@moduler/config";
 import type { Context, InferTypeOf } from "@medusajs/framework/types";
 import {
   InjectTransactionManager,
@@ -5,13 +6,13 @@ import {
   MedusaError,
   MedusaService,
 } from "@medusajs/framework/utils";
-import { cents } from "../../lib/money";
+import { dayIn } from "../../lib/day";
 import { lockKey, sql } from "../../lib/sql";
 import { Invoice, InvoiceSeries, InvoiceVatLine } from "./models";
 import { remainingVat, spreadCredit, type VatAmounts, vatByRate } from "./vat";
 
 export type InvoiceRecord = InferTypeOf<typeof Invoice>;
-export type InvoiceType = InvoiceRecord["type"];
+type InvoiceType = InvoiceRecord["type"];
 
 /** Someone named on a document. */
 export interface InvoiceParty {
@@ -54,14 +55,14 @@ export interface InvoiceContent {
   comment?: string;
 }
 
-export interface InvoiceInput {
+interface InvoiceInput {
   orderId: string;
   currencyCode: string;
   countryCode: string;
   content: InvoiceContent;
 }
 
-export interface CreditInput {
+interface CreditInput {
   orderId: string;
   /** Repeating the same source gives the same credit note. */
   source: string;
@@ -73,7 +74,7 @@ export interface CreditInput {
 }
 
 /** The VAT of a country at a rate, over a period. */
-export interface VatTotal {
+interface VatTotal {
   country_code: string;
   rate: number;
   currency_code: string;
@@ -114,7 +115,7 @@ export default class InvoicesModuleService extends MedusaService({
         type: "INVOICE",
         source: `order:${input.orderId}`,
         reason: "ORDER",
-        vat: vatByRate(input.content.items),
+        vat: vatByRate(input.content.items, input.currencyCode),
       },
       timeZone,
       sharedContext,
@@ -151,8 +152,12 @@ export default class InvoicesModuleService extends MedusaService({
     const remaining = remainingVat(
       vatOf(invoice),
       amounts(documents.filter(({ type }) => type === "CREDIT_NOTE")),
+      invoice.currency_code,
     );
-    const left = cents(remaining.reduce((sum, { net, vat }) => sum + net + vat, 0));
+    const left = roundMoney(
+      remaining.reduce((sum, { net, vat }) => sum + net + vat, 0),
+      invoice.currency_code,
+    );
     // A refund has already happened, so it is credited as far as the invoice goes.
     if (input.reason === "CORRECTION" && (input.amount ?? 0) > left) {
       throw new MedusaError(
@@ -160,7 +165,7 @@ export default class InvoicesModuleService extends MedusaService({
         `Only ${left} ${invoice.currency_code.toUpperCase()} of the invoice can still be credited`,
       );
     }
-    const vat = spreadCredit(input.amount ?? left, remaining);
+    const vat = spreadCredit(input.amount ?? left, remaining, invoice.currency_code);
     if (vat.length === 0) return null;
     const content = invoice.content as unknown as InvoiceContent;
     return this.write(
@@ -282,7 +287,10 @@ export default class InvoicesModuleService extends MedusaService({
         corrected_id: input.correctedId,
         currency_code: input.currencyCode,
         country_code: input.countryCode,
-        total: cents(vat.reduce((sum, line) => sum + line.net + line.vat, 0)),
+        total: roundMoney(
+          vat.reduce((sum, line) => sum + line.net + line.vat, 0),
+          input.currencyCode,
+        ),
         content: input.content as unknown as Record<string, unknown>,
         issued_by: input.issuedBy,
       },
@@ -310,10 +318,4 @@ export function vatOf(invoice: Pick<InvoiceRecord, "vat_lines">): VatAmounts[] {
       vat: Number(vat_amount),
     }))
     .sort((a, b) => a.rate - b.rate);
-}
-
-/** @param timeZone A time zone. @param time A time. @returns The day there, as `YYYY-MM-DD`. */
-export function dayIn(timeZone: string, time: Date): string {
-  // The Swedish format is the ISO one.
-  return new Intl.DateTimeFormat("sv-SE", { timeZone, dateStyle: "short" }).format(time);
 }

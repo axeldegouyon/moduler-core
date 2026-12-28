@@ -1,4 +1,4 @@
-import type { EmailContent, EmailLayout } from "@modulerjs/config/email";
+import type { EmailContent, EmailLayout } from "@moduler/config/email";
 import { join } from "node:path";
 import { beforeAll, describe, expect, inject, it } from "vitest";
 

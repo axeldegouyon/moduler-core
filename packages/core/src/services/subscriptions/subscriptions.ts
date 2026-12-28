@@ -12,20 +12,20 @@ import {
   QueryContext,
 } from "@medusajs/framework/utils";
 import {
+  roundMoney,
+  subscriptionPrice,
   type StoreConfig,
   SUBSCRIPTION_INTERVALS_KEY,
   subscriptionIntervalsOf,
-} from "@modulerjs/config";
-import { cents } from "../../lib/money";
+} from "@moduler/config";
 import { subjectOf } from "../../lib/subject";
 import { assertLeavesNotice } from "../../modules/subscriptions/domain/intervals";
-import { addDays } from "../../modules/subscriptions/domain/renewal";
+import { addDays, dayIn } from "../../lib/day";
 import type SubscriptionsModuleService from "../../modules/subscriptions/service";
 import type SupplyModuleService from "../../modules/supply/service";
 import type { EventPublisher } from "../events/event-publisher";
 import { copyAddress } from "../payments/account-carts";
-import { methodOf } from "../payments/card-payments";
-import { CARD_PROVIDER, type SavedCards } from "../payments/saved-cards";
+import type { SavedCards } from "../payments/saved-cards";
 import type { ShippingQuoteService } from "../supply/shipping-quotes";
 import type { SubscriptionNotices } from "./subscription-notices";
 
@@ -36,7 +36,7 @@ export type SubscriptionRecord = Awaited<
   ReturnType<SubscriptionsModuleService["retrieveSubscription"]>
 >;
 
-export interface SubscriptionView {
+interface SubscriptionView {
   id: string;
   status: string;
   title: string;
@@ -65,10 +65,10 @@ interface Dependencies {
   store: SubscriptionsModuleService;
   supply: SupplyModuleService;
   quotes: Pick<ShippingQuoteService, "quote" | "availableMethods">;
-  cards: Pick<SavedCards, "retrieve">;
+  cards: Pick<SavedCards, "retrieve" | "read">;
   events: Pick<EventPublisher, "publish">;
   notices: SubscriptionNotices;
-  config: Pick<StoreConfig, "subscriptions" | "flags" | "defaultLocale">;
+  config: Pick<StoreConfig, "subscriptions" | "flags" | "defaultLocale" | "identity">;
 }
 
 /** Everything a customer does with a subscription. Charging it is done by the renewals. */
@@ -177,8 +177,7 @@ export class Subscriptions {
     if (!cart.customer?.has_account) refuse("Sign in to subscribe");
     if (!cart.metadata?.[MANDATE_KEY]) refuse("Agree to the automatic charges to subscribe");
     const saved = cart.payment_collection?.payment_sessions?.some(
-      (session) =>
-        session.provider_id === CARD_PROVIDER && session.data?.setup_future_usage === "off_session",
+      (session) => this.deps.cards.read(session)?.isSaved,
     );
     if (!saved) refuse("A subscription is paid with a card saved for later charges");
   }
@@ -189,7 +188,7 @@ export class Subscriptions {
    * @param orderId The order.
    */
   async startFromOrder(orderId: string): Promise<void> {
-    const { container, store, events, supply } = this.deps;
+    const { container, store, events, supply, cards } = this.deps;
     const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
       entity: "order",
       fields: [
@@ -206,6 +205,7 @@ export class Subscriptions {
         "shipping_methods.total",
         "cart.metadata",
         "payment_collections.payments.data",
+        "payment_collections.payments.provider_id",
       ],
       filters: { id: orderId },
     });
@@ -224,7 +224,9 @@ export class Subscriptions {
       shipping_address: Record<string, string | null>;
       shipping_methods: { data?: { method_code?: string }; total: unknown }[];
       cart?: { metadata: Record<string, unknown> | null } | null;
-      payment_collections: { payments: { data: Record<string, unknown> }[] }[];
+      payment_collections: {
+        payments: { provider_id: string; data: Record<string, unknown> }[];
+      }[];
     }[];
     const lines = (order?.items ?? []).filter((item) => item.metadata?.[INTERVAL_KEY]);
     if (lines.length === 0) return;
@@ -232,7 +234,7 @@ export class Subscriptions {
       Mandate | undefined;
     const card = order.payment_collections
       .flatMap(({ payments }) => payments)
-      .map((payment) => methodOf(payment as never))
+      .map((payment) => cards.read(payment)?.cardId)
       .find(Boolean);
     const [method] = await supply.listSupplierShippingMethods({
       supplier_code: order.shipping_methods[0]?.data?.method_code,
@@ -261,12 +263,13 @@ export class Subscriptions {
         quantity: Number(line.quantity),
         interval_days: intervalDays,
         next_renewal_on: addDays(
-          new Date(order.created_at).toISOString().slice(0, 10),
+          dayIn(this.deps.config.identity.timeZone, new Date(order.created_at)),
           intervalDays,
         ),
-        amount: cents(
+        amount: roundMoney(
           Number(line.unit_price) * Number(line.quantity) +
             Number(order.shipping_methods[0]?.total ?? 0),
+          order.currency_code,
         ),
         currency_code: order.currency_code,
         mandate_text: mandate.text,
@@ -374,7 +377,7 @@ export class Subscriptions {
    */
   async resume(subscription: SubscriptionRecord): Promise<void> {
     const earliest = addDays(
-      new Date().toISOString().slice(0, 10),
+      dayIn(this.deps.config.identity.timeZone, new Date()),
       this.deps.config.subscriptions.noticeDays + 1,
     );
     await this.deps.store.updateSubscriptions({
@@ -448,7 +451,10 @@ export class Subscriptions {
     if (!shipping) {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "No shipping method for this address");
     }
-    return { unitPrice: price, total: cents(itemsTotal + shipping.price) };
+    return {
+      unitPrice: price,
+      total: roundMoney(itemsTotal + shipping.price, subscription.currency_code),
+    };
   }
 
   /**
@@ -606,7 +612,11 @@ export class Subscriptions {
       throw new MedusaError(MedusaError.Types.NOT_FOUND, "This product is not sold any more");
     }
     return {
-      price: cents(amount * (1 - this.deps.config.subscriptions.discountPercent / 100)),
+      price: subscriptionPrice(
+        amount,
+        currencyCode,
+        this.deps.config.subscriptions.discountPercent,
+      ),
       weightG: variant.weight ?? 0,
       intervalsDays: subscriptionIntervalsOf(variant.product.metadata),
     };

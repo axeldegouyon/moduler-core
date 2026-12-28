@@ -1,5 +1,6 @@
 import { defineWidgetConfig } from "@medusajs/admin-sdk";
 import type { AdminOrder, DetailWidgetProps } from "@medusajs/framework/types";
+import { decimalsOf } from "@moduler/config/browser";
 import { useRef } from "react";
 import { api, useAction, useApi } from "../lib/ui/api";
 import { type DisputeRow, DisputeTable } from "../lib/orders/disputes";
@@ -26,6 +27,7 @@ function Invoices({ order }: { order: AdminOrder }) {
     if (isDone) key.current = crypto.randomUUID();
     return isDone;
   };
+  const smallest = Number((10 ** -decimalsOf(order.currency_code)).toFixed(3));
   const hasInvoice = loaded.data?.invoices.some(({ type }) => type === "INVOICE");
   return (
     <Panel
@@ -41,8 +43,8 @@ function Invoices({ order }: { order: AdminOrder }) {
                 name: "amount",
                 label: t("invoices.amount", { currency: order.currency_code.toUpperCase() }),
                 type: "number",
-                min: 0.01,
-                step: 0.01,
+                min: smallest,
+                step: smallest,
               },
               { name: "comment", label: t("invoices.comment") },
             ]}

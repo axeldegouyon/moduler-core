@@ -1,4 +1,4 @@
-import type { ThemeContent } from "@modulerjs/config";
+import type { ThemeContent } from "@moduler/config";
 import { expect, it, vi } from "vitest";
 import { readShopContent } from "./shop-content.js";
 

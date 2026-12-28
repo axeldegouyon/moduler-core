@@ -1,11 +1,12 @@
 import {
+  cardModules,
   consentPurposes,
   findModule,
   moduleFolder,
   type StorefrontConfig,
   storeUrl,
-} from "@modulerjs/config";
-import type { TrackingPurpose } from "@modulerjs/config/browser";
+} from "@moduler/config";
+import type { TrackingPurpose } from "@moduler/config/browser";
 
 /** What the browser part of a module needs. */
 export interface BrowserModule {
@@ -28,7 +29,8 @@ export interface PublicConfig {
     defaultLocale: string;
     paymentProviders: string[];
   }[];
-  stripe: { publishableKey: string; configuration: string | null } | null;
+  /** The payments that keep cards for later charges: their name for people, by module. */
+  cardKeepers: Readonly<Record<string, string>>;
   /** The payment modules, by name. */
   payments: Record<string, BrowserModule>;
   /** What customers know the payments by, such as "Visa". */
@@ -74,8 +76,7 @@ export function toPublicConfig(config: StorefrontConfig): PublicConfig {
       defaultLocale: region.defaultLocale,
       paymentProviders: region.paymentProviders,
     })),
-    stripe: (findModule(config, "payment", "stripe")?.browserSettings ??
-      null) as PublicConfig["stripe"],
+    cardKeepers: Object.fromEntries(cardModules(config).map(({ name, title }) => [name, title])),
     payments: Object.fromEntries(browserPartsOf(config, "payment")),
     paymentMethods: paymentMethodsOf(config),
     payLaterMinimum: payments.payLaterMinimum ?? null,

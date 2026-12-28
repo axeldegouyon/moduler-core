@@ -172,7 +172,7 @@ export const de: Messages = {
       "Ich ermächtige {store}, diese Karte alle {days} Tage mit {amount} zu belasten, bis ich online kündige. Die nächste Abbuchung erfolgt am {date}.",
   },
   "checkout.agreementNeeded": "Stimmen Sie den automatischen Abbuchungen zu, um zu abonnieren.",
-  "checkout.saveNeeded": "Stripe speichert Ihre Karte für die nächsten Abbuchungen.",
+  "checkout.saveNeeded": "{provider} speichert Ihre Karte für die nächsten Abbuchungen.",
   "checkout.subscriptionTotal": "Nächste Lieferungen",
 
   "confirmation.title": "Vielen Dank für Ihre Bestellung",
@@ -331,9 +331,8 @@ export const de: Messages = {
   "affiliate.method": "Ihre Auszahlungsart",
   "affiliate.methodReady": "Auszahlung über {provider}",
   "affiliate.methodMissing": "Wählen Sie Ihre Auszahlungsart.",
-  "affiliate.paypalEmail": "Ihre PayPal-E-Mail-Adresse",
-  "affiliate.usePaypal": "Auszahlung über PayPal",
-  "affiliate.useStripe": "Auszahlung auf mein Bankkonto, über Stripe",
+  "affiliate.payoutEmail": "Ihre E-Mail-Adresse bei {provider}",
+  "affiliate.useMethod": "Auszahlung über {provider}",
   "affiliate.signInAgain":
     "Melden Sie sich zu Ihrer Sicherheit erneut an, um Ihre Auszahlungsart zu ändern.",
 

@@ -2,7 +2,7 @@ import { moduleIntegrationTestRunner } from "@medusajs/test-utils";
 import { INVOICES_MODULE } from "..";
 import * as models from "../models";
 import type InvoicesModuleService from "../service";
-import { dayIn } from "../service";
+import { dayIn } from "../../../lib/day";
 
 jest.setTimeout(60_000);
 

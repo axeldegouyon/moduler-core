@@ -1,4 +1,4 @@
-# @modulerjs/module-analytics-meta
+# @moduler/module-analytics-meta
 
 ## 1.0.0
 

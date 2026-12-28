@@ -1,7 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, QueryContext } from "@medusajs/framework/utils";
-import type { StoreConfig } from "@modulerjs/config";
-import { cents } from "../../lib/money";
+import { roundMoney, type StoreConfig } from "@moduler/config";
+import { addDays, dayIn, startOfDay } from "../../lib/day";
 import {
   dailyPnl,
   type DailyPnl,
@@ -15,7 +15,7 @@ import type { OrderReader } from "../store/order-reader";
 import { regionIds } from "../store/regions";
 import type { ShippingQuoteService } from "../supply/shipping-quotes";
 
-export interface VariantEconomics extends ProductEconomics {
+interface VariantEconomics extends ProductEconomics {
   variantId: string;
   /** The variants shipped for this one: itself, or the content of the bundle. */
   componentIds: string[];
@@ -23,7 +23,7 @@ export interface VariantEconomics extends ProductEconomics {
   title: string;
 }
 
-export interface DayReport extends DailyPnl {
+interface DayReport extends DailyPnl {
   note: { cause: string; updatedBy: string; updatedAt: Date } | null;
 }
 
@@ -39,7 +39,7 @@ interface CatalogVariant {
 
 interface Dependencies {
   container: MedusaContainer;
-  config: Pick<StoreConfig, "economics" | "regions" | "defaultRegion">;
+  config: Pick<StoreConfig, "economics" | "regions" | "defaultRegion" | "identity">;
   supply: SupplyModuleService;
   quotes: Pick<ShippingQuoteService, "averageCosts">;
   orders: Pick<OrderReader, "list">;
@@ -55,6 +55,11 @@ const PAGE = 200;
 export class UnitEconomics {
   /** @param deps Where prices, costs, orders and ad spend are read. */
   constructor(private readonly deps: Dependencies) {}
+
+  /** The currency of every amount. */
+  get currency(): string {
+    return this.region.currency;
+  }
 
   /** The main region. */
   private get region() {
@@ -105,6 +110,7 @@ export class UnitEconomics {
             shippingCost: shippingCost(variant.weight ?? 0),
           },
           config.economics,
+          region.currency,
         ),
       });
     }
@@ -112,7 +118,7 @@ export class UnitEconomics {
   }
 
   /**
-   * Compute the profit and loss of each day of a period.
+   * Compute the profit and loss of each day of a period, where the store is.
    *
    * @param from The first day.
    * @param to The last day.
@@ -120,9 +126,11 @@ export class UnitEconomics {
    */
   async listDays(from: string, to: string): Promise<DayReport[]> {
     const { orders, supply, reporting, config } = this.deps;
-    const { currency } = this.region;
-    const start = new Date(`${from}T00:00:00Z`);
-    const end = new Date(Date.parse(`${to}T00:00:00Z`) + 86_400_000);
+    const { currency } = this;
+    const { timeZone } = config.identity;
+    const dayOf = (date: Date) => dayIn(timeZone, date);
+    const start = startOfDay(timeZone, from);
+    const end = startOfDay(timeZone, addDays(to, 1));
     const inPeriod = (date: Date) => date >= start && date < end;
 
     // An older order can still be refunded in the period, which leaves the order itself as it was.
@@ -144,10 +152,7 @@ export class UnitEconomics {
     ]);
 
     const days = new Map<string, DayTotals>();
-    for (let time = start.getTime(); time < end.getTime(); time += 86_400_000) {
-      const day = dayOf(new Date(time));
-      days.set(day, emptyDay(day));
-    }
+    for (let day = from; day <= to; day = addDays(day, 1)) days.set(day, emptyDay(day));
     const orderDay = new Map(placed.map((order) => [order.id, dayOf(order.createdAt)]));
     for (const order of placed) {
       const paid = order.payments.some((payment) => payment.captured);
@@ -182,7 +187,7 @@ export class UnitEconomics {
     return [...days.values()].reverse().map((day) => {
       const note = notes.find((candidate) => candidate.day === day.day);
       return {
-        ...dailyPnl(rounded(day), config.economics),
+        ...dailyPnl(rounded(day, currency), config.economics, currency),
         note: note
           ? { cause: note.cause, updatedBy: note.updated_by, updatedAt: note.updated_at }
           : null,
@@ -246,23 +251,18 @@ function partsOf(variant: CatalogVariant, bySku: ReadonlyMap<string | null, stri
   return parts.length > 0 ? parts : [{ variantId: variant.id, quantity: 1 }];
 }
 
-/** @param date A moment. @returns Its day, in UTC. */
-function dayOf(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 /** @param day A day. @returns Its totals before anything is counted. */
 function emptyDay(day: string): DayTotals {
   return { day, revenue: 0, orders: 0, cogs: 0, shipping: 0, refunds: 0, adSpend: {} };
 }
 
-/** @param totals The sums of a day. @returns The same sums, without floating-point noise. */
-function rounded(totals: DayTotals): DayTotals {
+/** @param totals The sums of a day. @param currency Their currency. @returns The same sums, without floating-point noise. */
+function rounded(totals: DayTotals, currency: string): DayTotals {
   return {
     ...totals,
-    revenue: cents(totals.revenue),
-    cogs: cents(totals.cogs),
-    shipping: cents(totals.shipping),
-    refunds: cents(totals.refunds),
+    revenue: roundMoney(totals.revenue, currency),
+    cogs: roundMoney(totals.cogs, currency),
+    shipping: roundMoney(totals.shipping, currency),
+    refunds: roundMoney(totals.refunds, currency),
   };
 }

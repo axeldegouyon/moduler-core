@@ -9,11 +9,10 @@ import {
   moduleFolder,
   MODULES_FOLDER,
   NO_MODULE,
-  PAYOUT_PROVIDERS,
   type SchemaField,
   type SetupReport,
   SINGLE_FAMILIES,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import type SettingsModuleService from "../../modules/settings/service";
 import type { ModuleRow, StoreState } from "../../modules/settings/service";
 import type SupplyModuleService from "../../modules/supply/service";
@@ -23,7 +22,7 @@ import { hasOwnRates } from "../supply/gateway-registry";
 import type { ModuleRegistry } from "./module-registry";
 
 /** A module, as the admin shows it. */
-export interface ModuleView {
+interface ModuleView {
   family: ModuleFamily;
   name: string;
   title: string;
@@ -43,7 +42,7 @@ export interface ModuleView {
 }
 
 /** What an operator says about a module. */
-export interface ModuleInput {
+interface ModuleInput {
   is_active: boolean;
   settings: Record<string, unknown>;
   /** The keys to change, by name; an empty one takes the key away. */
@@ -311,16 +310,15 @@ export class ModulesDesk {
 }
 
 /** @param definition A module. @returns The addresses that its service calls. */
-function webhooksOf({ family, name, isSandbox }: ModuleDefinition) {
+function webhooksOf({ family, name, isSandbox, payoutAccount }: ModuleDefinition) {
   if (isSandbox) return [];
   if (family === "supplier") {
     return [{ use: "supplier" as const, path: "/hooks/moduler/supplier" }];
   }
   if (family !== "payment") return [];
-  const pays = (PAYOUT_PROVIDERS as readonly string[]).includes(name.toUpperCase());
   return [
     { use: "payments" as const, path: `/hooks/payment/${name}_${name}` },
-    ...(pays ? [{ use: "payouts" as const, path: `/hooks/moduler/payouts/${name}` }] : []),
+    ...(payoutAccount ? [{ use: "payouts" as const, path: `/hooks/moduler/payouts/${name}` }] : []),
   ];
 }
 

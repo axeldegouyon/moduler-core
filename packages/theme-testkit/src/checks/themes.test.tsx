@@ -1,7 +1,7 @@
-import { newSetup, themeContentProblems } from "@modulerjs/config";
-import { sampleConfig } from "@modulerjs/config/testing";
-import { messagesFor, StoreProvider } from "@modulerjs/storefront";
-import { type Theme, type ThemeContent, THEME_TOKENS } from "@modulerjs/storefront/theme";
+import { newSetup, themeContentProblems } from "@moduler/config";
+import { sampleConfig } from "@moduler/config/testing";
+import { messagesFor, StoreProvider } from "@moduler/storefront";
+import { type Theme, type ThemeContent, THEME_TOKENS } from "@moduler/storefront/theme";
 import {
   blogView,
   categoryView,
@@ -11,7 +11,7 @@ import {
   landingView,
   productView,
   readContext,
-} from "@modulerjs/storefront/server";
+} from "@moduler/storefront/server";
 import { screen, within } from "@testing-library/dom";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -182,10 +182,10 @@ describe.each(inject("themes"))("the theme $name", ({ name, folder }) => {
   it("says its name, its version and the Moduler that it works with", () => {
     const about = JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as ThemePackage;
     // The scope belongs to the themes of npm; one of the store has the name of its folder.
-    expect([name, `@modulerjs/theme-${name}`]).toContain(about.name);
+    expect([name, `@moduler/theme-${name}`]).toContain(about.name);
     expect(about.title).toBeTruthy();
     expect(about.version).toMatch(/^\d+\.\d+\.\d+/);
-    expect(about.peerDependencies?.["@modulerjs/storefront"]).toBeTruthy();
+    expect(about.peerDependencies?.["@moduler/storefront"]).toBeTruthy();
   });
 
   it.each(["install.ts", "remove.ts"])("has the script %s for the database", async (file) => {

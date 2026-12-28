@@ -1,5 +1,5 @@
-import type { EmailTemplate } from "@modulerjs/config";
-import type { AdminTextKey } from "@modulerjs/languages/admin";
+import type { EmailTemplate } from "@moduler/config";
+import type { AdminTextKey } from "@moduler/languages/admin";
 import { Button, Input, Tabs, Text, Textarea } from "@medusajs/ui";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";

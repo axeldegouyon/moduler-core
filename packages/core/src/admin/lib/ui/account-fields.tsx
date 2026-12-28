@@ -1,4 +1,4 @@
-import type { SchemaField } from "@modulerjs/config";
+import type { SchemaField } from "@moduler/config";
 import { FormField } from "./components";
 import { CheckField, readField, SchemaFormField } from "./schema-fields";
 import { useText } from "./text";
@@ -15,7 +15,7 @@ const keyField = (name: string) => `key.${name}`;
 const removal = (name: string) => `remove-key.${name}`;
 
 /** @returns A function that names what a module asks for; a module of another team names its own. */
-export function useFieldName(): (key: string) => string {
+function useFieldName(): (key: string) => string {
   const { t, has, words } = useText();
   return (key) => {
     const text = `moduleField.${key}`;

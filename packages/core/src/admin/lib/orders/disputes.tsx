@@ -5,7 +5,8 @@ import { ConfirmButton, DataTable, Status } from "../ui/components";
 
 export interface DisputeRow {
   id: string;
-  provider: "STRIPE" | "PAYPAL";
+  /** Its name for people. */
+  provider: string;
   reference: string;
   order_id: string | null;
   order_number: number | null;
@@ -58,9 +59,7 @@ export function DisputeTable(props: { disputes: DisputeRow[]; onDone: () => void
               {row.url && (
                 <Button size="small" variant="secondary" asChild>
                   <a href={row.url} target="_blank" rel="noreferrer">
-                    {t("disputes.answer", {
-                      provider: row.provider === "STRIPE" ? "Stripe" : "PayPal",
-                    })}
+                    {t("disputes.answer", { provider: row.provider })}
                   </a>
                 </Button>
               )}

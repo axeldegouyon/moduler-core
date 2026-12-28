@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/module-email-sandbox",
+  "name": "@moduler/module-email-sandbox",
   "version": "1.0.0",
   "description": "Keeps the emails of a Moduler store in files instead of sending them, for development.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/module-email-sandbox"
   },
   "engines": {
@@ -29,10 +29,10 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@modulerjs/config": "^1.0.0"
+    "@moduler/config": "^1.0.0"
   },
   "devDependencies": {
-    "@modulerjs/config": "1.0.0"
+    "@moduler/config": "1.0.0"
   },
   "typedocOptions": {
     "entryPoints": [

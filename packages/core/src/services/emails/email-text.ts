@@ -1,4 +1,4 @@
-import type { EmailInline, EmailText } from "@modulerjs/config/email";
+import type { EmailInline, EmailText } from "@moduler/config/email";
 
 const BULLET = /^\s*[-*]\s+/;
 const NUMBER = /^\s*\d+[.)]\s+/;

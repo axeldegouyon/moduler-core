@@ -1,6 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
-import { z } from "zod";
+import { z } from "@medusajs/framework/zod";
 import { actorId, idText, parseInput } from "../../../../lib/http";
 import { getRuntime } from "../../../../runtime";
 

@@ -1,6 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
-import type { StoreConfig } from "@modulerjs/config";
+import type { StoreConfig } from "@moduler/config";
 import { runEach } from "../../lib/run-each";
 import type AccountsModuleService from "../../modules/accounts/service";
 import type AffiliatesModuleService from "../../modules/affiliates/service";
@@ -67,7 +67,7 @@ export class DataRetention {
     const { events } = this.deps;
     const pending = await events.listEventDeliveries(
       { status: "PENDING" },
-      { select: ["event_id"], take: null as never },
+      { select: ["event_id"] },
     );
     const busy = [...new Set(pending.map((delivery) => delivery.event_id))];
     for (;;) {

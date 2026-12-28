@@ -1,4 +1,4 @@
-import { defineTheme, type Theme } from "@modulerjs/storefront/theme";
+import { defineTheme, type Theme } from "@moduler/storefront/theme";
 import content from "./content/index.js";
 import plain from "../../../../complete/local/themes/plain/index.js";
 

@@ -1,5 +1,5 @@
-import { Picture } from "@modulerjs/storefront";
-import type { BlogProps } from "@modulerjs/storefront/theme";
+import { Picture } from "@moduler/storefront";
+import type { BlogProps } from "@moduler/storefront/theme";
 import Link from "next/link";
 import type { LinenText } from "../content/index.ts";
 

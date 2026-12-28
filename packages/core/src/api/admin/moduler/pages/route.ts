@@ -1,6 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { editedLocales, PAGE_ROLES } from "@modulerjs/config";
-import { z } from "zod";
+import { editedLocales, PAGE_ROLES } from "@moduler/config";
+import { z } from "@medusajs/framework/zod";
 import { actorId, parseInput } from "../../../../lib/http";
 import { getRuntime } from "../../../../runtime";
 import { pageSchema } from "./schema";

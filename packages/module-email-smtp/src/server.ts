@@ -1,4 +1,4 @@
-import { defineServer } from "@modulerjs/config";
+import { defineServer } from "@moduler/config";
 import smtp from "./index.ts";
 import { SmtpMailer } from "./mailer.ts";
 

@@ -1,5 +1,5 @@
-import type { RequiredText, StorefrontConfig, ThemeContent } from "@modulerjs/config";
-import type { MessageKey } from "@modulerjs/languages/interface";
+import type { RequiredText, StorefrontConfig, ThemeContent } from "@moduler/config";
+import type { MessageKey } from "@moduler/languages/interface";
 import type { ComponentType, ReactNode } from "react";
 import type {
   Category,
@@ -11,7 +11,7 @@ import type {
 import type { Page, PageSummary } from "../pages/page-library.js";
 import type { Picture } from "../pages/picture.js";
 
-export type { ThemeContent } from "@modulerjs/config";
+export type { ThemeContent } from "@moduler/config";
 
 /**
  * What a theme and the store agree on. A new version of Moduler can give a theme more, but it

@@ -5,11 +5,14 @@ import {
   MedusaError,
   MedusaService,
 } from "@medusajs/framework/utils";
+import { addDays } from "../../lib/day";
 import { lockKey, sql } from "../../lib/sql";
-import { addDays, nextChargeAttempt } from "./domain/renewal";
+import { nextChargeAttempt } from "./domain/renewal";
 import { Subscription, SubscriptionRenewal } from "./models";
 
-export type RenewalRecord = InferTypeOf<typeof SubscriptionRenewal>;
+type RenewalRecord = InferTypeOf<typeof SubscriptionRenewal>;
+
+type SubscriptionRecord = InferTypeOf<typeof Subscription>;
 
 /** How long a claimed renewal stays reserved if its worker stops. Another attempt waits longer. */
 const LEASE_MS = 15 * 60_000;
@@ -33,28 +36,14 @@ export default class SubscriptionsModuleService extends MedusaService({
   ): Promise<string[]> {
     const due = await this.listSubscriptions(
       { status: "ACTIVE", next_renewal_on: { $lte: until } },
-      { relations: ["renewals"] },
-      sharedContext,
-    );
-    const missing = due.filter(
-      (subscription) =>
-        !subscription.renewals.some(
-          (renewal) => renewal.renewal_on === subscription.next_renewal_on,
-        ),
-    );
-    if (missing.length === 0) return [];
-    for (const { id } of missing) await lockKey(sharedContext, `subscription:${id}`);
-    const known = await this.listSubscriptionRenewals(
-      { subscription_id: missing.map(({ id }) => id) },
       {},
       sharedContext,
     );
-    const opened = missing.filter(
-      ({ id, next_renewal_on }) =>
-        !known.some(
-          (renewal) => renewal.subscription_id === id && renewal.renewal_on === next_renewal_on,
-        ),
-    );
+    const missing = await this.withoutRenewal(due, sharedContext);
+    if (missing.length === 0) return [];
+    for (const { id } of missing) await lockKey(sharedContext, `subscription:${id}`);
+    // Another run may have opened some while this one waited.
+    const opened = await this.withoutRenewal(missing, sharedContext);
     if (opened.length === 0) return [];
     const renewals = await this.createSubscriptionRenewals(
       opened.map((subscription) => ({
@@ -324,6 +313,34 @@ export default class SubscriptionsModuleService extends MedusaService({
     const next = addDays(from, days ?? subscription.interval_days);
     await this.updateSubscriptions({ id: subscriptionId, next_renewal_on: next }, sharedContext);
     return next;
+  }
+
+  /**
+   * Keep the subscriptions whose next renewal is not open yet.
+   *
+   * @param subscriptions The subscriptions.
+   * @param sharedContext Medusa's transaction context.
+   * @returns Those to open.
+   */
+  private async withoutRenewal<Row extends Pick<SubscriptionRecord, "id" | "next_renewal_on">>(
+    subscriptions: readonly Row[],
+    sharedContext: Context,
+  ): Promise<Row[]> {
+    if (subscriptions.length === 0) return [];
+    const known = await this.listSubscriptionRenewals(
+      {
+        subscription_id: subscriptions.map(({ id }) => id),
+        renewal_on: [...new Set(subscriptions.map(({ next_renewal_on }) => next_renewal_on))],
+      },
+      { select: ["subscription_id", "renewal_on"] },
+      sharedContext,
+    );
+    const opened = new Set(
+      known.map(({ subscription_id, renewal_on }) => `${subscription_id}|${renewal_on}`),
+    );
+    return subscriptions.filter(
+      ({ id, next_renewal_on }) => !opened.has(`${id}|${next_renewal_on}`),
+    );
   }
 }
 

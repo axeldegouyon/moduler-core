@@ -15,8 +15,9 @@ export async function receiveDisputes(
   next: MedusaNextFunction,
 ): Promise<void> {
   const { disputes } = await getRuntime(req.scope);
-  const provider = disputes.providerOf(req.body);
-  if (!provider) return next();
+  // Medusa's name of the provider holds the name of the module twice.
+  const name = String(req.params.provider).split("_")[0]!;
+  if (!disputes.isAbout(name, req.body)) return next();
   const rawBody = (req as MedusaRequest & { rawBody?: Buffer }).rawBody?.toString("utf8") ?? "";
-  res.sendStatus((await disputes.receive(provider, rawBody, req.headers)) ? 200 : 401);
+  res.sendStatus((await disputes.receive(name, rawBody, req.headers)) ? 200 : 401);
 }

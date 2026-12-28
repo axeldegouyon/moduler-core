@@ -8,7 +8,7 @@ const PAGE_TIMEOUT_MS = 30_000;
 const TOTAL_MS = 120_000;
 
 /** How the preparation went. */
-export interface WarmUpReport {
+interface WarmUpReport {
   opened: number;
   failed: number;
   /** Pages left aside, because it took too long. */

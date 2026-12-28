@@ -1,5 +1,4 @@
-import type { Money, StoreConfig } from "@modulerjs/config";
-import { cents } from "../../../lib/money";
+import { type Money, roundMoney, type StoreConfig } from "@moduler/config";
 
 /** Prices a shipping method for the customer from what it costs at the supplier. */
 export interface ShippingPricePolicy {
@@ -12,7 +11,7 @@ export interface ShippingPricePolicy {
 }
 
 /** Charges the supplier's cost. */
-export class PassThroughPolicy implements ShippingPricePolicy {
+class PassThroughPolicy implements ShippingPricePolicy {
   /** @inheritdoc */
   price(cost: Money): Money {
     return cost;
@@ -20,7 +19,7 @@ export class PassThroughPolicy implements ShippingPricePolicy {
 }
 
 /** Adds a percentage and a fixed amount to the supplier's cost. */
-export class MarkupPolicy implements ShippingPricePolicy {
+class MarkupPolicy implements ShippingPricePolicy {
   /**
    * @param percent The percentage added to the cost.
    * @param fixed The amount added after the percentage.
@@ -32,12 +31,12 @@ export class MarkupPolicy implements ShippingPricePolicy {
 
   /** @inheritdoc */
   price(cost: Money): Money {
-    return { ...cost, amount: cents(cost.amount * (1 + this.percent / 100) + this.fixed) };
+    return { ...cost, amount: cost.amount * (1 + this.percent / 100) + this.fixed };
   }
 }
 
 /** Charges the same amount whatever the cost. */
-export class FlatPolicy implements ShippingPricePolicy {
+class FlatPolicy implements ShippingPricePolicy {
   /** @param amount The amount charged. */
   constructor(private readonly amount: number) {}
 
@@ -47,8 +46,11 @@ export class FlatPolicy implements ShippingPricePolicy {
   }
 }
 
-/** Makes shipping free from a cart total, and defers to another policy below it. */
-export class FreeOverThresholdPolicy implements ShippingPricePolicy {
+/**
+ * Makes shipping free from a cart total, and defers to another policy below it, whose price it
+ * rounds to what the currency can pay.
+ */
+class FreeOverThresholdPolicy implements ShippingPricePolicy {
   /**
    * @param inner The policy that applies below the threshold.
    * @param thresholds The threshold of each currency.
@@ -62,7 +64,8 @@ export class FreeOverThresholdPolicy implements ShippingPricePolicy {
   price(cost: Money, cartTotal: number): Money {
     const threshold = this.thresholds[cost.currencyCode];
     if (threshold !== undefined && cartTotal >= threshold) return { ...cost, amount: 0 };
-    return this.inner.price(cost, cartTotal);
+    const { amount, currencyCode } = this.inner.price(cost, cartTotal);
+    return { amount: roundMoney(amount, currencyCode), currencyCode };
   }
 }
 

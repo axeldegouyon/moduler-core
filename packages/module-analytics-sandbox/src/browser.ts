@@ -1,4 +1,4 @@
-import type { TrackerFactory, TrackingEvent } from "@modulerjs/config/browser";
+import type { TrackerFactory, TrackingEvent } from "@moduler/config/browser";
 
 declare global {
   interface Window {

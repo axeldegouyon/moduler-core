@@ -1,5 +1,5 @@
 import { model } from "@medusajs/framework/utils";
-import { FULFILMENT_STAGES } from "@modulerjs/config";
+import { FULFILMENT_STAGES } from "@moduler/config";
 import { HANDOFF_STATUSES } from "../domain/handoff-status";
 import { OrderStageEvent } from "./order-stage-event";
 import { Shipment } from "./shipment";

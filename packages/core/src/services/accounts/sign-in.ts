@@ -9,7 +9,7 @@ import {
   MedusaError,
   Modules,
 } from "@medusajs/framework/utils";
-import type { StoreConfig } from "@modulerjs/config";
+import type { StoreConfig } from "@moduler/config";
 import { hashToken } from "../../lib/crypto";
 import type AffiliatesModuleService from "../../modules/affiliates/service";
 import type EventsModuleService from "../../modules/events/service";
@@ -21,7 +21,7 @@ import type { SignInGuard } from "./sign-in-guard";
 /** Provider name kept on the identities created here; Medusa cannot sign them in with a password. */
 const PROVIDER = "email-link";
 
-export type LinkActor = "customer" | "affiliate";
+type LinkActor = "customer" | "affiliate";
 
 interface Dependencies {
   container: MedusaContainer;

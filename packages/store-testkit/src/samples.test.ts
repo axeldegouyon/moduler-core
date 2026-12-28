@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { storeFileSchema, translationFor } from "@modulerjs/config";
+import { storeFileSchema, translationFor } from "@moduler/config";
 import { describe, expect, it } from "vitest";
 
 const FOLDER = join(import.meta.dirname, "../demo");

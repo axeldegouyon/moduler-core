@@ -1,12 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
-import {
-  BROWSER_EVENTS,
-  eventIdSchema,
-  InvalidEventError,
-  subjectIdSchema,
-} from "@modulerjs/config";
-import { z } from "zod";
+import { BROWSER_EVENTS, eventIdSchema, InvalidEventError, subjectIdSchema } from "@moduler/config";
+import { z } from "@medusajs/framework/zod";
 import { parseInput } from "../../../../lib/http";
 import { getRuntime } from "../../../../runtime";
 

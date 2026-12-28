@@ -1,4 +1,4 @@
-import { type StorefrontConfig, storeUrl } from "@modulerjs/config";
+import { decimalsOf, type StorefrontConfig, storeUrl } from "@moduler/config";
 import type { Metadata, MetadataRoute } from "next";
 import type { Catalog } from "../data/catalog.js";
 import type { Product, Seo } from "../data/types.js";
@@ -8,7 +8,6 @@ import { BLOG, isArticle, type Page, type PageLibrary } from "../pages/page-libr
 const PRIVATE_PATHS = [
   "account",
   "affiliates",
-  "a",
   "cart",
   "checkout",
   "order-confirmed",
@@ -180,7 +179,7 @@ export function productData(config: StorefrontConfig, product: Product, locale: 
               ...(variant.sku && { sku: variant.sku }),
               name: variant.title,
               url,
-              price: variant.price.amount.toFixed(2),
+              price: variant.price.amount.toFixed(decimalsOf(variant.price.currency)),
               priceCurrency: variant.price.currency.toUpperCase(),
               availability: `https://schema.org/${variant.inStock ? "InStock" : "OutOfStock"}`,
             },

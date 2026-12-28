@@ -33,7 +33,7 @@ export interface CacheEntry {
 }
 
 /** The part of Medusa's cache provider that changes here. */
-export type CacheProvider = new (
+type CacheProvider = new (
   // TypeScript only lets a class extend a parameter whose constructor takes any arguments.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   ...args: any[]

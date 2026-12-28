@@ -1,4 +1,4 @@
-import type { SupplierRecipient } from "@modulerjs/config";
+import type { SupplierRecipient } from "@moduler/config";
 
 /** What routing needs to know about a paid order. */
 export interface PaidOrder {

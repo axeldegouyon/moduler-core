@@ -1,4 +1,4 @@
-import { ADMIN_TEXTS } from "@modulerjs/languages/admin";
+import { ADMIN_TEXTS } from "@moduler/languages/admin";
 
 /**
  * The labels of the menu, which Medusa writes itself. The pages read their texts with

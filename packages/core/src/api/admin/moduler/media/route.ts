@@ -1,6 +1,6 @@
-import { editedLocales } from "@modulerjs/config";
+import { editedLocales } from "@moduler/config";
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { z } from "zod";
+import { z } from "@medusajs/framework/zod";
 import { actorId, parseInput, shortText } from "../../../../lib/http";
 import type { MediaRecord } from "../../../../modules/media/service";
 import { getRuntime } from "../../../../runtime";

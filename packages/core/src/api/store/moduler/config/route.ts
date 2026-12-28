@@ -1,5 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { publicSettings, withSettings } from "@modulerjs/config";
+import { publicSettings, withSettings } from "@moduler/config";
 import { SETTINGS_MODULE } from "../../../../modules/settings";
 import type SettingsModuleService from "../../../../modules/settings/service";
 import { getRuntime } from "../../../../runtime";

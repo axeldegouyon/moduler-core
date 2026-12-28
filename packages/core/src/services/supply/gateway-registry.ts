@@ -7,7 +7,7 @@ import {
   type StoreConfig,
   SupplierError,
   type SupplierGateway,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import type { StoreState } from "../../modules/settings/service";
 import type { SupplierRecord } from "../../modules/supply/service";
 import type { ModuleRegistry } from "../modules/module-registry";

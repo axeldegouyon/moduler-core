@@ -1,4 +1,4 @@
-import type { FulfilmentStage, SupplierOrderSnapshot } from "@modulerjs/config";
+import type { FulfilmentStage, SupplierOrderSnapshot } from "@moduler/config";
 
 const PROGRESS: readonly FulfilmentStage[] = ["RECEIVED", "PREPARING", "SHIPPED", "DELIVERED"];
 
@@ -18,14 +18,14 @@ export function canMoveTo(from: FulfilmentStage | null, to: FulfilmentStage): bo
   return from === null || PROGRESS.indexOf(to) > PROGRESS.indexOf(from);
 }
 
-export interface StageState {
+interface StageState {
   stage: FulfilmentStage | null;
   onHold: boolean;
   /** The last stage the supplier told, which an operator may have changed since. */
   supplierStage: FulfilmentStage | null;
 }
 
-export interface StageChange {
+interface StageChange {
   /** The stage newly reached, or null when progress did not change. */
   stage: FulfilmentStage | null;
   onHold: boolean;

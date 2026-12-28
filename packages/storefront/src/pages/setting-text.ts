@@ -1,4 +1,4 @@
-import { PAGE_SETTINGS, type StorefrontConfig } from "@modulerjs/config";
+import { PAGE_SETTINGS, type StorefrontConfig } from "@moduler/config";
 
 /**
  * Get a setting as a page shows it.

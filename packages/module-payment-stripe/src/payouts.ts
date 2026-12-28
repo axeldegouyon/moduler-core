@@ -4,8 +4,9 @@ import {
   type PayoutRequest,
   type PayoutState,
   type PayoutWebhook,
-} from "@modulerjs/config";
-import { isSignedByStripe, stripeUnits } from "./webhooks.ts";
+} from "@moduler/config";
+import { stripeUnits } from "./units.ts";
+import { isSignedByStripe } from "./webhooks.ts";
 
 const API = "https://api.stripe.com";
 const TIMEOUT_MS = 20_000;
@@ -29,8 +30,6 @@ function isReady({ payouts_enabled, capabilities }: ConnectAccount): boolean {
 
 /** Pays affiliates on their own Stripe account. Stripe checks their identity, not the store. */
 export class StripeConnectGateway implements AffiliatePayoutGateway {
-  readonly provider = "STRIPE";
-
   private readonly options: { apiKey: string; webhookSecret: string };
   private readonly http: typeof fetch;
 

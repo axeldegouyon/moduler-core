@@ -171,7 +171,7 @@ export const es: Messages = {
       "Autorizo a {store} a cobrar {amount} en esta tarjeta cada {days} días, hasta que cancele en línea. El próximo cobro será el {date}.",
   },
   "checkout.agreementNeeded": "Acepta los cobros automáticos para suscribirte.",
-  "checkout.saveNeeded": "Stripe guarda tu tarjeta para los próximos cobros.",
+  "checkout.saveNeeded": "{provider} guarda tu tarjeta para los próximos cobros.",
   "checkout.subscriptionTotal": "Próximas entregas",
 
   "confirmation.title": "Gracias por tu pedido",
@@ -326,9 +326,8 @@ export const es: Messages = {
   "affiliate.method": "Cómo recibes tus pagos",
   "affiliate.methodReady": "Pago con {provider}",
   "affiliate.methodMissing": "Elige cómo quieres recibir tus pagos.",
-  "affiliate.paypalEmail": "Tu correo de PayPal",
-  "affiliate.usePaypal": "Recibir mis pagos por PayPal",
-  "affiliate.useStripe": "Recibir mis pagos en mi cuenta bancaria, con Stripe",
+  "affiliate.payoutEmail": "Tu correo en {provider}",
+  "affiliate.useMethod": "Recibir mis pagos con {provider}",
   "affiliate.signInAgain":
     "Por tu seguridad, inicia sesión de nuevo para cambiar cómo recibes tus pagos.",
 

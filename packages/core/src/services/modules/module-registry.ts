@@ -19,7 +19,7 @@ import {
   type StoreConfig,
   withSettings,
   z,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import { ManualSupplierAdapter } from "../../adapters/manual-supplier";
 import { NO_ADAPTERS } from "../../adapters/no-module";
 import { decrypt, encrypt } from "../../lib/crypto";

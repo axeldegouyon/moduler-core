@@ -1,5 +1,5 @@
-import { MODULE_FAMILIES } from "@modulerjs/config";
-import { z } from "zod";
+import { MODULE_FAMILIES } from "@moduler/config";
+import { z } from "@medusajs/framework/zod";
 
 /** Which module a request is about. */
 export const moduleSchema = z.object({

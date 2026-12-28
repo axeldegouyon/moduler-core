@@ -44,7 +44,7 @@ Set up the module **SMTP** with its server, its port, its user and its password.
 
 ## See the emails during development
 
-With the sandbox of the emails turned on, no email leaves. Each one is a page in `apps/backend/.sandbox/emails`, with its attachments: open it in a browser.
+With the sandbox of the emails turned on, no email leaves. Each one is a page in `apps/core/.sandbox/emails`, with its attachments: open it in a browser.
 
 ## Dittofeed
 

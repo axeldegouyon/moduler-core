@@ -1,12 +1,6 @@
 import { moduleIntegrationTestRunner } from "@medusajs/test-utils";
-import {
-  defaultSettings,
-  defineModule,
-  type InstalledModule,
-  newSetup,
-  z,
-} from "@modulerjs/config";
-import { SandboxSupplierAdapter } from "@modulerjs/module-supplier-sandbox/server";
+import { defaultSettings, defineModule, type InstalledModule, newSetup, z } from "@moduler/config";
+import { SandboxSupplierAdapter } from "@moduler/module-supplier-sandbox/server";
 import { SUPPLY_MODULE } from "../../../modules/supply";
 import * as models from "../../../modules/supply/models";
 import type SupplyModuleService from "../../../modules/supply/service";
@@ -66,6 +60,8 @@ moduleIntegrationTestRunner<SupplyModuleService>({
     let now: Date;
     const published: { name: string; properties: Record<string, unknown> }[] = [];
     const alerts: { name: string; values?: Record<string, unknown> }[] = [];
+    /** The orders that a change held alone. */
+    const locked: string[] = [];
     const onStage = jest.fn(async (..._args: unknown[]) => undefined);
 
     const build = (others: InstalledModule[] = []) => {
@@ -93,7 +89,7 @@ moduleIntegrationTestRunner<SupplyModuleService>({
       const gateways = new SupplierGatewayRegistry(registry);
       gateways.use({ state, config: registry.config(state).config });
       const suppliers = new Suppliers(service, gateways);
-      const quotes = new ShippingQuoteService(service, shipping);
+      const quotes = new ShippingQuoteService(service, shipping, "Europe/Paris");
       const shared = {
         supply: service,
         suppliers,
@@ -104,7 +100,12 @@ moduleIntegrationTestRunner<SupplyModuleService>({
             return { eventId: "e", created: true };
           },
         },
-        lock: { run: (_id: string, change: () => Promise<unknown>) => change() },
+        lock: {
+          run: (id: string, change: () => Promise<unknown>) => {
+            locked.push(id);
+            return change();
+          },
+        },
         settings: handoff,
         alerts: {
           raise: async (name: string, values?: Record<string, unknown>) =>
@@ -114,7 +115,7 @@ moduleIntegrationTestRunner<SupplyModuleService>({
       const container = {
         resolve: () => ({ graph: async () => ({ data: [{ id: "variant_1", sku: "MUG" }] }) }),
       };
-      const own = new OwnDelivery(container as never, service, suppliers);
+      const own = new OwnDelivery(container as never, service, suppliers, "Europe/Paris");
       const routing = new OrderRouting({ ...shared, quotes, own } as never);
       return {
         quotes,
@@ -207,7 +208,9 @@ moduleIntegrationTestRunner<SupplyModuleService>({
         expect(order).toMatchObject({ handoff_status: "IN_MANUAL_QUEUE", attempts: 3 });
         expect(alerts).toHaveLength(1);
         expect(alerts[0]).toEqual({ name: "orderByHand", values: { number: 1001 } });
+        locked.length = 0;
         await routing.markPlacedByHand(order.id, "PORTAL-1", "user_1");
+        expect(locked).toEqual(["order_1"]);
         expect(await service.retrieveSupplierOrder(order.id)).toMatchObject({
           handoff_status: "SUBMITTED",
           supplier_ref: "PORTAL-1",

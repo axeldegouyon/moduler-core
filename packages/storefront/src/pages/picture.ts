@@ -1,4 +1,4 @@
-import { translationFor } from "@modulerjs/config";
+import { translationFor } from "@moduler/config";
 
 /** A picture of the media library, in the language of the visitor. */
 export interface Picture {

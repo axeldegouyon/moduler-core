@@ -1,8 +1,8 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { sandboxTrackers } from "@modulerjs/module-analytics-sandbox/browser";
-import { SandboxSink } from "@modulerjs/module-analytics-sandbox/server";
+import { sandboxTrackers } from "@moduler/module-analytics-sandbox/browser";
+import { SandboxSink } from "@moduler/module-analytics-sandbox/server";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { sampleContact, sinkContract, type SinkHarness, trackerContract } from "./contract.js";
 

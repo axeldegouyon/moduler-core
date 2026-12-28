@@ -1,5 +1,6 @@
-import { documentTextsFor } from "@modulerjs/languages/documents";
-import { cents, moneyText } from "../../lib/money";
+import { roundMoney } from "@moduler/config";
+import { documentTextsFor } from "@moduler/languages/documents";
+import { moneyText } from "../../lib/money";
 import {
   type InvoiceContent,
   type InvoiceItem,
@@ -21,19 +22,20 @@ const COLUMNS = {
 
 /**
  * Work out the price without VAT of each item, so that the column adds up to the total at its
- * rate, to the cent.
+ * rate exactly.
  *
  * @param items The items.
+ * @param currency The currency of the invoice.
  * @returns The price without VAT of each one, in the same order.
  */
-export function netPrices(items: readonly InvoiceItem[]): number[] {
+export function netPrices(items: readonly InvoiceItem[], currency: string): number[] {
   const sums = new Map<number, { gross: number; net: number }>();
   return items.map(({ rate, gross }) => {
     const before = sums.get(rate) ?? { gross: 0, net: 0 };
-    const sum = cents(before.gross + gross);
-    const net = cents(sum - cents((sum * rate) / (100 + rate)));
+    const sum = roundMoney(before.gross + gross, currency);
+    const net = roundMoney(sum - roundMoney((sum * rate) / (100 + rate), currency), currency);
     sums.set(rate, { gross: sum, net });
-    return cents(net - before.net);
+    return roundMoney(net - before.net, currency);
   });
 }
 
@@ -50,7 +52,8 @@ export async function renderInvoicePdf(invoice: InvoiceRecord): Promise<Buffer> 
   const fill = (text: string, values: Record<string, unknown>) =>
     text.replace(/\{(\w+)\}/g, (_match, name: string) => String(values[name] ?? ""));
   const sign = invoice.type === "CREDIT_NOTE" ? -1 : 1;
-  const money = (amount: number) => moneyText(amount * sign, invoice.currency_code, locale);
+  const currency = invoice.currency_code;
+  const money = (amount: number) => moneyText(amount * sign, currency, locale);
   const percent = (rate: number) =>
     new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 }).format(
       rate / 100,
@@ -142,7 +145,7 @@ export async function renderInvoicePdf(invoice: InvoiceRecord): Promise<Buffer> 
       return end + 11;
     };
     y = heading(y);
-    const nets = netPrices(content.items);
+    const nets = netPrices(content.items, currency);
     for (const [index, item] of content.items.entries()) {
       const name = item.isShipping ? `${t.shipping}: ${item.title}` : item.title;
       const { width } = COLUMNS.title;
@@ -153,7 +156,7 @@ export async function renderInvoicePdf(invoice: InvoiceRecord): Promise<Buffer> 
         pdf.write(text, COLUMNS[column].x, y, { width: COLUMNS[column].width, align: "right" });
       const net = nets[index]!;
       right("quantity", String(item.quantity));
-      right("unit", money(cents(net / item.quantity)));
+      right("unit", money(roundMoney(net / item.quantity, currency)));
       right("rate", percent(item.rate));
       right("net", money(net));
       right("gross", money(item.gross));
@@ -170,7 +173,15 @@ export async function renderInvoicePdf(invoice: InvoiceRecord): Promise<Buffer> 
 
   const vat = vatOf(invoice);
   const totals: [string, string, boolean?][] = [
-    [t.totalNet, money(cents(vat.reduce((sum, line) => sum + line.net, 0)))],
+    [
+      t.totalNet,
+      money(
+        roundMoney(
+          vat.reduce((sum, line) => sum + line.net, 0),
+          currency,
+        ),
+      ),
+    ],
     ...vat.map((line): [string, string] => [
       fill(t.vatAt, { rate: percent(line.rate) }),
       money(line.vat),

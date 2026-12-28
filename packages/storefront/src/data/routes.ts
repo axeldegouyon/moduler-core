@@ -1,7 +1,7 @@
 import type { CookieKey } from "./cookies.js";
 
 /** A route of the browser that maps straight to one of the backend. */
-export interface ForwardedRoute {
+interface ForwardedRoute {
   method: "GET" | "POST" | "DELETE";
   /** The backend's route; `:name` parts come from the browser's route. */
   to: string;
@@ -69,7 +69,7 @@ export const FORWARDED_ROUTES: Readonly<Record<string, ForwardedRoute>> = {
   "POST checkout/agreement": post("subscriptions/agreement", { ...customer, withCart: true }),
 };
 
-export interface RouteMatch<T> {
+interface RouteMatch<T> {
   route: T;
   params: Record<string, string>;
 }

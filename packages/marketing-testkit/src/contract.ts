@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import type { MarketingGateway, OutboundEvent } from "@modulerjs/config";
-import { type ContractCase, contractOf } from "@modulerjs/config/contract";
+import type { MarketingGateway, OutboundEvent } from "@moduler/config";
+import { type ContractCase, contractOf } from "@moduler/config/contract";
 
-export type { ContractCase } from "@modulerjs/config/contract";
+export type { ContractCase } from "@moduler/config/contract";
 
 /** What the tests of a marketing tool provide so that the contract can exercise it. */
 export interface MarketingHarness {

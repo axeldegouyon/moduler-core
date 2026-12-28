@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, extname, join, relative, sep } from "node:path";
-import { listThemes, themeFolder } from "@modulerjs/config/theme";
+import { listThemes, themeFolder } from "@moduler/config/theme";
 
 /** The files that a theme may give to browsers, besides its styles. */
 const TYPES: Readonly<Record<string, string>> = {

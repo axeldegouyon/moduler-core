@@ -1,4 +1,4 @@
-# @modulerjs/module-payment-sandbox
+# @moduler/module-payment-sandbox
 
 ## 1.0.0
 

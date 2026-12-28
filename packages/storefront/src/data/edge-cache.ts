@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { findModule, type OutdatedPages } from "@modulerjs/config";
+import { findModule, type OutdatedPages } from "@moduler/config";
 import { type Backend, BackendError } from "./backend.js";
 import type { LiveConfig } from "./live-config.js";
 

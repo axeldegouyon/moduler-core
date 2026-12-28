@@ -1,5 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
-import type { SandboxSupplierAdapter } from "@modulerjs/module-supplier-sandbox/server";
+import type { SandboxSupplierAdapter } from "@moduler/module-supplier-sandbox/server";
 import { Modules } from "@medusajs/framework/utils";
 import catalog from "../app/catalog.json";
 import { adminHeaders, APP, getRuntime, seedStore, Shopper, TEST_ENV } from "./helpers";

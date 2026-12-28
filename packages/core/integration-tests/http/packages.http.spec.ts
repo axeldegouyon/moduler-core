@@ -9,8 +9,8 @@ import { adminHeaders, APP, setupStore, TEST_ENV } from "./helpers";
 /** Stands for the folders that the store shares with the installer of the server. */
 const folder = mkdtempSync(join(tmpdir(), "installer-"));
 const PATH = "/admin/moduler/packages";
-const LINEN = "@modulerjs/theme-linen";
-const SMTP = "@modulerjs/module-email-smtp";
+const LINEN = "@moduler/theme-linen";
+const SMTP = "@moduler/module-email-smtp";
 
 function sayState(change: object = {}): void {
   const one = (name: string, at: string, version: string | null, state: string) => ({

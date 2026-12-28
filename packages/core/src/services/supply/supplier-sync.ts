@@ -1,4 +1,4 @@
-import type { StoreConfig } from "@modulerjs/config";
+import type { StoreConfig } from "@moduler/config";
 import type SupplyModuleService from "../../modules/supply/service";
 import type { SyncReport } from "../../modules/supply/types";
 import type { OperatorAlerts } from "../alerts/operator-alerts";

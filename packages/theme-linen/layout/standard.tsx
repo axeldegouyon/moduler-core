@@ -1,5 +1,5 @@
-import { ReferralNotice } from "@modulerjs/storefront";
-import type { LayoutProps } from "@modulerjs/storefront/theme";
+import { ReferralNotice } from "@moduler/storefront";
+import type { LayoutProps } from "@moduler/storefront/theme";
 import type { LinenText } from "../content/index.ts";
 import { Footer } from "./footer.tsx";
 import { Header } from "./header.tsx";

@@ -1,5 +1,5 @@
 import { MedusaError } from "@medusajs/framework/utils";
-import type { StoreConfig } from "@modulerjs/config";
+import type { StoreConfig } from "@moduler/config";
 import {
   type OwnRates,
   ownRatesProblems,
@@ -19,7 +19,7 @@ import type { SupplierSync } from "./supplier-sync";
 import type { Suppliers } from "./suppliers";
 
 /** What an operator says about a supplier. */
-export interface SupplierInput {
+interface SupplierInput {
   name: string;
   ship_from_country: string;
   settings: Record<string, unknown>;
@@ -28,7 +28,7 @@ export interface SupplierInput {
 }
 
 /** A supplier, as the admin shows it: the names of its keys, never their values. */
-export type SupplierView = Omit<SupplierRecord, "secrets"> & {
+type SupplierView = Omit<SupplierRecord, "secrets"> & {
   known_secrets: string[];
   missing_secrets: string[];
 };
@@ -49,7 +49,7 @@ interface Dependencies {
 }
 
 /** The shipping prices that the operators write, for the store or for a supplier without an API. */
-export interface OwnRatesView extends OwnRates {
+interface OwnRatesView extends OwnRates {
   supplier_id: string;
   supplier: string;
 }
@@ -247,10 +247,8 @@ export class SupplierDesk {
   private async assertHasProducts(id: string): Promise<void> {
     const { supply } = this.deps;
     const [current, next] = await Promise.all([
-      supply.listSupplierProducts({ supplier: { is_active: true } } as never, {
-        take: null as never,
-      }),
-      supply.listSupplierProducts({ supplier_id: id }, { take: null as never }),
+      supply.listSupplierProducts({ supplier: { is_active: true } } as never, {}),
+      supply.listSupplierProducts({ supplier_id: id }),
     ]);
     const known = new Set(next.map(({ variant_id }) => variant_id));
     const missing = current.filter(({ variant_id }) => !known.has(variant_id));

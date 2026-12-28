@@ -1,4 +1,4 @@
-import { picturesOfPage, type StoreFileInput, storeFileSchema } from "@modulerjs/config";
+import { picturesOfPage, type StoreFileInput, storeFileSchema } from "@moduler/config";
 import type MediaModuleService from "../../modules/media/service";
 import type PagesModuleService from "../../modules/pages/service";
 import type { PageRecord } from "../../modules/pages/service";
@@ -24,15 +24,12 @@ export async function exportPages(
   { store, media, pictures }: Dependencies,
   leftOut: string[],
 ): Promise<{ pages: FilePage[]; pictures: FilePicture[] }> {
-  const rows = await store.listPages(
-    {},
-    { relations: ["texts"], order: { id: "ASC" }, take: null as never },
-  );
+  const rows = await store.listPages({}, { relations: ["texts"], order: { id: "ASC" } });
   const used = new Map(rows.map((row) => [row.id, shownBy(pageOf(row))]));
   const ids = [...new Set([...used.values()].flat())];
   const files = await media.listMediaFiles(
     { id: ids },
-    { relations: ["texts"], order: { id: "ASC" }, take: null as never },
+    { relations: ["texts"], order: { id: "ASC" } },
   );
   const copied = new Map<string, FilePicture>();
   for (const { id, file_key, name, texts } of files) {

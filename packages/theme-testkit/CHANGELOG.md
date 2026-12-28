@@ -1,4 +1,4 @@
-# @modulerjs/theme-testkit
+# @moduler/theme-testkit
 
 ## 1.0.0
 

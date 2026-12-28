@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/module-payment-paypal",
+  "name": "@moduler/module-payment-paypal",
   "version": "1.0.0",
   "description": "PayPal for a Moduler store: the Medusa provider, on the Orders API, and the button.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/module-payment-paypal"
   },
   "engines": {
@@ -34,7 +34,7 @@
     "@paypal/react-paypal-js": "11.0.0"
   },
   "peerDependencies": {
-    "@modulerjs/config": "^1.0.0",
+    "@moduler/config": "^1.0.0",
     "@medusajs/framework": "2.25.4",
     "react": "^19.3.1"
   },
@@ -44,8 +44,8 @@
     }
   },
   "devDependencies": {
-    "@modulerjs/config": "1.0.0",
-    "@modulerjs/payment-testkit": "1.0.0",
+    "@moduler/config": "1.0.0",
+    "@moduler/payment-testkit": "1.0.0",
     "@medusajs/framework": "2.25.4",
     "@types/react": "19.3.4",
     "react": "19.3.1"

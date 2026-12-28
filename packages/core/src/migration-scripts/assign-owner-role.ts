@@ -8,7 +8,7 @@ import type AccountsModuleService from "../modules/accounts/service";
  * migrations: later, a user without a role stays without one.
  */
 export default async function assignOwnerRole({ container }: ExecArgs): Promise<void> {
-  const users = await container.resolve(Modules.USER).listUsers({}, { take: null as never });
+  const users = await container.resolve(Modules.USER).listUsers({});
   const count = await container
     .resolve<AccountsModuleService>(ACCOUNTS_MODULE)
     .makeOwners(users.map(({ id, email }) => ({ id, email })));

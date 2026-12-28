@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SandboxMarketing } from "@modulerjs/module-marketing-sandbox/server";
+import { SandboxMarketing } from "@moduler/module-marketing-sandbox/server";
 import { afterAll, describe, expect, it } from "vitest";
 import { marketingContract, type MarketingHarness } from "./contract.js";
 

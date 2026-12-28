@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/module-analytics-umami",
+  "name": "@moduler/module-analytics-umami",
   "version": "1.0.0",
   "description": "Umami for a Moduler store: visits, funnel, revenue and session replays.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/module-analytics-umami"
   },
   "engines": {
@@ -30,11 +30,11 @@
     "test": "vitest run --coverage"
   },
   "peerDependencies": {
-    "@modulerjs/config": "^1.0.0"
+    "@moduler/config": "^1.0.0"
   },
   "devDependencies": {
-    "@modulerjs/config": "1.0.0",
-    "@modulerjs/analytics-testkit": "1.0.0",
+    "@moduler/config": "1.0.0",
+    "@moduler/analytics-testkit": "1.0.0",
     "jsdom": "31.3.0"
   },
   "typedocOptions": {

@@ -1,5 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { z } from "zod";
+import { z } from "@medusajs/framework/zod";
 import { idText, parseInput } from "../../../../lib/http";
 import { getRuntime } from "../../../../runtime";
 
@@ -39,11 +39,12 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
     },
   );
   const placed = await orders.list({ id: rows.map((row) => row.order_id) });
+  const byId = new Map(placed.map((order) => [order.id, order]));
   res.json({
     count,
     is_external: await suppliers.isExternal(),
     supplier_orders: rows.map((row) => {
-      const order = placed.find((candidate) => candidate.id === row.order_id);
+      const order = byId.get(row.order_id);
       return {
         ...row,
         order_number: order?.number,

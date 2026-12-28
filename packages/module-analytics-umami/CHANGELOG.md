@@ -1,4 +1,4 @@
-# @modulerjs/module-analytics-umami
+# @moduler/module-analytics-umami
 
 ## 1.0.0
 

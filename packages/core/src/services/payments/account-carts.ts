@@ -5,14 +5,14 @@ import {
 } from "@medusajs/medusa/core-flows";
 import type { CustomerAddressDTO, MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
-import type { StoreConfig } from "@modulerjs/config";
+import type { StoreConfig } from "@moduler/config";
 import { SUBJECT_KEY } from "../../lib/subject";
 import { regionIds } from "../store/regions";
 
 /** Marks the carts the store builds itself; nobody abandoned them. */
 export const CART_KIND = "moduler_kind";
 
-export interface AccountCartInput {
+interface AccountCartInput {
   customerId: string;
   /** The delivery address; the customer's default one when omitted. */
   addressId?: string;

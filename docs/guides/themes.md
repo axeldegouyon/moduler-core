@@ -35,8 +35,8 @@ A new folder needs a deployment first, or a restart of `npm run dev`. To get a t
   "version": "1.0.0",
   "private": true,
   "peerDependencies": {
-    "@modulerjs/config": "^1.0.0",
-    "@modulerjs/storefront": "^1.0.0"
+    "@moduler/config": "^1.0.0",
+    "@moduler/storefront": "^1.0.0"
   }
 }
 ```
@@ -81,7 +81,7 @@ productLayout: ({ categories }) =>
 
 ## What a theme provides
 
-`defineTheme`, from `@modulerjs/storefront/theme`, checks it: the compiler names what is missing.
+`defineTheme`, from `@moduler/storefront/theme`, checks it: the compiler names what is missing.
 
 | Part | What it is |
 |---|---|
@@ -113,14 +113,14 @@ Every part receives `context`:
 | `paymentMethods` | The names of the payment methods |
 | `href(path)` | The address of a page in the language of the visitor |
 
-Then what its page needs: `product`, `reviews`, `related`, `bundle` and `parts` for a product; `category`, `products`, `page` and `pageCount` for a category; `articles` for the home page and the blog; `page`, `suggestions`, `products` and `children`, the text, for a content page. The types in `@modulerjs/storefront/theme` describe each field.
+Then what its page needs: `product`, `reviews`, `related`, `bundle` and `parts` for a product; `category`, `products`, `page` and `pageCount` for a category; `articles` for the home page and the blog; `page`, `suggestions`, `products` and `children`, the text, for a content page. The types in `@moduler/storefront/theme` describe each field.
 
 ### Texts and pictures
 
 `content/` has the words of the theme, one file for each language. The admin shows them under **Content**, **Shop texts**, where the store writes its own. An empty field there shows the words of the theme.
 
 ```ts
-import type { ThemeContent } from "@modulerjs/config/theme";
+import type { ThemeContent } from "@moduler/config/theme";
 
 export default {
   texts: { en: { "home.title": "Everyday things, made to last" }, fr: { … } },
@@ -139,7 +139,7 @@ The colours of the emails are in `email/options.ts`. Change them with those of `
 For another design, write a function that receives the email and returns its HTML, and export it from `email/index.ts`:
 
 ```ts
-import { type EmailLayout, html, renderText } from "@modulerjs/config/email";
+import { type EmailLayout, html, renderText } from "@moduler/config/email";
 
 const layout: EmailLayout = ({ locale, direction, subject, text, button, legalLinks }) => html`
   <!doctype html>
@@ -170,7 +170,7 @@ export default layout;
 
 A new version of Moduler can give a theme more. It never removes or renames a part, a field or a variable without a new major version, so a theme keeps working.
 
-`./moduler update theme-linen` moves Linen to its last version for your store. An update never erases your changes: a theme that you changed is refused, which is why yours has another name. The cart, the checkout and the components are in `@modulerjs/storefront`, and come with its updates.
+`./moduler update theme-linen` moves Linen to its last version for your store. An update never erases your changes: a theme that you changed is refused, which is why yours has another name. The cart, the checkout and the components are in `@moduler/storefront`, and come with its updates.
 
 To give your theme to another store, [make an archive of it](modules.md#share-it).
 
@@ -179,8 +179,8 @@ To give your theme to another store, [make an archive of it](modules.md#share-it
 Neither command adds anything to the store. Run them from its root:
 
 ```sh
-npx @modulerjs/theme-testkit   # a few seconds, without a running store
-npx @modulerjs/store-testkit   # about a minute, in a real browser
+npx @moduler/theme-testkit   # a few seconds, without a running store
+npx @moduler/store-testkit   # about a minute, in a real browser
 ```
 
 - `theme-testkit` checks every folder of `local/themes/`: each part can be drawn, every variable has a value, the links that the law asks for are there, each text exists in every language of the theme, the emails show everything they hold, and the two scripts are there.
