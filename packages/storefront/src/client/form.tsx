@@ -22,7 +22,7 @@ export function useErrorText(): (error: unknown) => string {
   );
 }
 
-export interface Task<A extends unknown[]> {
+interface Task<A extends unknown[]> {
   isRunning: boolean;
   /** What went wrong, in the visitor's language. */
   error: string | null;

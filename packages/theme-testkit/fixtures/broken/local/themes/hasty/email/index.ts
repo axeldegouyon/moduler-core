@@ -1,4 +1,4 @@
-import { type EmailLayout, html } from "@modulerjs/config/email";
+import { type EmailLayout, html } from "@moduler/config/email";
 
 /** Forgets everything but the subject. */
 const layout: EmailLayout = ({ subject }) => html`<title>${subject}</title>`;

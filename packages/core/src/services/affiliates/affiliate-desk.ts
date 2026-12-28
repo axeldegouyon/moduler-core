@@ -1,10 +1,10 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { MedusaError, Modules } from "@medusajs/framework/utils";
-import type { StoreConfig } from "@modulerjs/config";
-import { cents } from "../../lib/money";
+import { roundMoney, type StoreConfig } from "@moduler/config";
+import { addDays, startOfDay } from "../../lib/day";
 import type AffiliatesModuleService from "../../modules/affiliates/service";
 
-export interface AffiliateInput {
+interface AffiliateInput {
   handle: string;
   display_name: string;
   contact_email: string;
@@ -15,11 +15,11 @@ export interface AffiliateInput {
 
 /** What operators do with affiliates and their commissions. */
 export class AffiliateDesk {
-  /** @param container Medusa's container. @param affiliates The affiliates. @param settings The store's defaults. */
+  /** @param container Medusa's container. @param affiliates The affiliates. @param config The store's defaults and its time zone. */
   constructor(
     private readonly container: MedusaContainer,
     private readonly affiliates: AffiliatesModuleService,
-    private readonly settings: StoreConfig["affiliates"],
+    private readonly config: Pick<StoreConfig, "affiliates" | "identity">,
   ) {}
 
   /** @returns The affiliates, with their codes and the approved amounts not paid yet. */
@@ -41,7 +41,7 @@ export class AffiliateDesk {
       for (const entry of owed) {
         if (entry.affiliate_id !== affiliate.id) continue;
         const sum = (amounts.get(entry.currency_code) ?? 0) + Number(entry.amount);
-        amounts.set(entry.currency_code, cents(sum));
+        amounts.set(entry.currency_code, roundMoney(sum, entry.currency_code));
       }
       return {
         ...affiliate,
@@ -64,7 +64,7 @@ export class AffiliateDesk {
     const promotionIds = await this.findPromotions(codes, null);
     const affiliate = await this.affiliates.createAffiliates({
       ...values,
-      commission_rate: commission_rate ?? this.settings.defaultCommissionRate,
+      commission_rate: commission_rate ?? this.config.affiliates.defaultCommissionRate,
     });
     await this.link(affiliate.id, promotionIds);
     return affiliate.id;
@@ -102,12 +102,17 @@ export class AffiliateDesk {
     status?: "PENDING" | "APPROVED" | "VOIDED" | "PAID";
     month?: string;
   }) {
-    const start = filter.month && new Date(`${filter.month}-01T00:00:00Z`);
-    const end = start && new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
+    const { timeZone } = this.config.identity;
+    const first = filter.month && `${filter.month}-01`;
+    // The 32nd day is always in the next month.
+    const next = first && `${addDays(first, 31).slice(0, 7)}-01`;
     const entries = await this.affiliates.listCommissionEntries(
       {
         ...(filter.status && { status: filter.status }),
-        ...(start && { created_at: { $gte: start, $lt: end } }),
+        ...(first &&
+          next && {
+            created_at: { $gte: startOfDay(timeZone, first), $lt: startOfDay(timeZone, next) },
+          }),
       } as never,
       { relations: ["affiliate", "payout"], order: { created_at: "ASC" } },
     );

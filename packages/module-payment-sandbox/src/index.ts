@@ -1,4 +1,4 @@
-import { defineModule, z } from "@modulerjs/config";
+import { defineModule, z } from "@moduler/config";
 
 /** Payments that move no money. For development only: every order is free. */
 export const paymentSandbox = defineModule({
@@ -7,10 +7,14 @@ export const paymentSandbox = defineModule({
   title: "Sandbox",
   isSandbox: true,
   settings: z.strictObject({
-    /** What the bank answers to a customer who pays: `accept` or `decline`. */
-    answer: z.enum(["accept", "decline"]).default("accept"),
+    /**
+     * What the bank answers to a customer who pays. With `contest`, it accepts, then the customer
+     * contests the payment once it is captured. The payouts are refused with `decline` only.
+     */
+    answer: z.enum(["accept", "decline", "contest"]).default("accept"),
   }),
   methods: ["Test"],
+  payoutAccount: "email",
   forBrowser: () => ({}),
 });
 

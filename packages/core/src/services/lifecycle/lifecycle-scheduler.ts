@@ -5,7 +5,7 @@ import type {
   EventProperties,
   MarketingGateway,
   StoreConfig,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import { runEach } from "../../lib/run-each";
 import { stableUuid, subjectOf } from "../../lib/subject";
 import type EventsModuleService from "../../modules/events/service";
@@ -50,7 +50,7 @@ interface Dependencies {
   alerts: Pick<OperatorAlerts, "raise">;
   contacts: ContactResolver;
   coupons: Pick<CouponIssuer, "issueSingleUse">;
-  orders: Pick<OrderReader, "list">;
+  orders: Pick<OrderReader, "list" | "listBuyers">;
   marketing: MarketingGateway;
   profiles: Pick<MarketingProfiles, "setOptIn">;
   config: Pick<StoreConfig, "lifecycle" | "flags">;
@@ -102,7 +102,12 @@ export class LifecycleScheduler {
       const open = (data as unknown as OpenCart[]).filter(
         (cart) => cart.items.length > 0 && !cart.metadata?.[CART_KIND],
       );
-      reminders.push(...open.map((cart) => () => this.remindCart(cart, now)));
+      const known = await this.known(open.map((cart) => this.cartEventId(cart, now)));
+      reminders.push(
+        ...open
+          .filter((cart) => !known.has(this.cartEventId(cart, now)))
+          .map((cart) => () => this.remindCart(cart, now)),
+      );
       if (data.length < PAGE) break;
     }
     await runEach(reminders);
@@ -115,26 +120,24 @@ export class LifecycleScheduler {
    * @param now The current time.
    */
   private async remindCart(cart: OpenCart, now: Date): Promise<void> {
-    const { abandonedCartHours, lostCartDays, couponTemplates } = this.settings;
-    const age = now.getTime() - new Date(cart.updated_at).getTime();
+    const { couponTemplates } = this.settings;
+    const step = this.cartStep(cart, now);
+    const eventId = this.cartEventId(cart, now);
     const subject = { subjectId: subjectOf(cart.metadata, cart.id), customerId: cart.customer_id };
     const priced = {
       cart_id: cart.id,
       value: Number(cart.total),
       currency: cart.currency_code,
     };
-    if (age >= lostCartDays * DAY) {
+    if (step === "LOST") {
       await this.deps.events.publish({
         ...subject,
         name: "cart.lost",
-        eventId: stableUuid(`cart.lost:${cart.id}`),
+        eventId,
         properties: priced,
       });
       return;
     }
-    const step = abandonedCartHours.filter((hours) => age >= hours * HOUR).length as 1 | 2 | 3;
-    const eventId = stableUuid(`cart.abandoned:${cart.id}:${step}`);
-    if (await this.isKnown(eventId)) return;
     const reason = `cart.abandoned:${cart.id}`;
     await this.deps.events.publish({
       ...subject,
@@ -159,6 +162,22 @@ export class LifecycleScheduler {
         ) satisfies EventProperties<"cart.abandoned">["items"],
       },
     });
+  }
+
+  /** @param cart A cart. @param now The current time. @returns The reminder it is due, or its loss. */
+  private cartStep(cart: OpenCart, now: Date): 1 | 2 | 3 | "LOST" {
+    const { abandonedCartHours, lostCartDays } = this.settings;
+    const age = now.getTime() - new Date(cart.updated_at).getTime();
+    if (age >= lostCartDays * DAY) return "LOST";
+    return abandonedCartHours.filter((hours) => age >= hours * HOUR).length as 1 | 2 | 3;
+  }
+
+  /** @param cart A cart. @param now The current time. @returns The id of the event it is due. */
+  private cartEventId(cart: OpenCart, now: Date): string {
+    const step = this.cartStep(cart, now);
+    return stableUuid(
+      step === "LOST" ? `cart.lost:${cart.id}` : `cart.abandoned:${cart.id}:${step}`,
+    );
   }
 
   /**
@@ -263,21 +282,11 @@ export class LifecycleScheduler {
         status: ["pending", "completed"],
         created_at: { $gte: new Date(end - GRACE), $lte: new Date(end) },
       });
-      for (const order of last) {
-        const eventId = stableUuid(`customer.inactive:${order.id}:${step}`);
-        if (!order.email || (await this.isKnown(eventId))) continue;
-        const later = await orders.list(
-          {
-            // The email is kept as it was typed, so the customer also counts.
-            $or: [
-              { email: order.email },
-              ...(order.customerId ? [{ customer_id: order.customerId }] : []),
-            ],
-            created_at: { $gt: order.createdAt },
-          },
-          { take: 1 },
-        );
-        if (later.length > 0) continue;
+      const eventIdOf = (order: StoreOrder) => stableUuid(`customer.inactive:${order.id}:${step}`);
+      const known = await this.known(last.map(eventIdOf));
+      const waiting = last.filter((order) => order.email && !known.has(eventIdOf(order)));
+      for (const order of await this.withoutLaterOrder(waiting)) {
+        const eventId = eventIdOf(order);
         const subject = { subjectId: order.subjectId, customerId: order.customerId };
         await events.publish({
           ...subject,
@@ -329,8 +338,11 @@ export class LifecycleScheduler {
         since,
       );
       for (const email of unengaged) {
-        const customer = page.find((candidate) => candidate.email === email)!;
-        await profiles.setOptIn(email, false);
+        // A tool may give an address back in another case.
+        const address = email.toLowerCase();
+        const customer = page.find((candidate) => candidate.email.toLowerCase() === address);
+        if (!customer) continue;
+        await profiles.setOptIn(customer.email, false);
         await events.publish({
           name: "contact.suppressed",
           subjectId: subjectOf(customer.metadata, customer.id),
@@ -346,10 +358,37 @@ export class LifecycleScheduler {
     return this.deps.config.lifecycle;
   }
 
-  /** @param eventId An event. @returns True when it was already emitted. */
-  private async isKnown(eventId: string): Promise<boolean> {
-    const known = await this.deps.store.listEventOutboxes({ event_id: eventId }, { take: 1 });
-    return known.length > 0;
+  /** @param eventIds Ids of events. @returns Those that were already emitted. */
+  private async known(eventIds: string[]): Promise<Set<string>> {
+    if (eventIds.length === 0) return new Set();
+    const events = await this.deps.store.listEventOutboxes(
+      { event_id: eventIds },
+      { select: ["event_id"] },
+    );
+    return new Set(events.map(({ event_id }) => event_id));
+  }
+
+  /** @param placed Orders. @returns Those whose buyer ordered nothing since. */
+  private async withoutLaterOrder(placed: readonly StoreOrder[]): Promise<StoreOrder[]> {
+    if (placed.length === 0) return [];
+    const customers = placed.flatMap(({ customerId }) => customerId ?? []);
+    const buyers = await this.deps.orders.listBuyers({
+      // The email is kept as it was typed, so the customer also counts.
+      $or: [
+        { email: placed.map(({ email }) => email) },
+        ...(customers.length > 0 ? [{ customer_id: customers }] : []),
+      ],
+      created_at: { $gt: new Date(Math.min(...placed.map(({ createdAt }) => +createdAt))) },
+    });
+    const latest = new Map<string, number>();
+    for (const { email, customerId, createdAt } of buyers) {
+      for (const key of [email, customerId]) {
+        if (key) latest.set(key, Math.max(latest.get(key) ?? 0, +createdAt));
+      }
+    }
+    return placed.filter(({ email, customerId, createdAt }) =>
+      [email, customerId].every((key) => !key || (latest.get(key) ?? 0) <= +createdAt),
+    );
   }
 
   /**

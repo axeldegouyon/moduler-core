@@ -1,4 +1,4 @@
-import type { DisputeProvider, DisputeStatus, DisputeWebhook } from "@modulerjs/config";
+import type { DisputeProvider, DisputeStatus, DisputeWebhook } from "@moduler/config";
 import type { PayPalClient } from "./client.ts";
 
 /** What each result means for the store. */
@@ -28,7 +28,6 @@ interface PayPalDispute {
 
 /** Reads the disputes of PayPal payments, from the webhook that Medusa already uses. */
 export class PayPalDisputes implements DisputeProvider {
-  readonly provider = "PAYPAL";
   /** Where a payment keeps the id that a dispute names. */
   readonly paymentKey = "capture_id";
 
@@ -65,7 +64,6 @@ export class PayPalDisputes implements DisputeProvider {
       eventId: event.id,
       paymentRef: resource.disputed_transactions?.[0]?.seller_transaction_id ?? null,
       report: {
-        provider: "PAYPAL",
         ref: resource.dispute_id,
         amount: Number(resource.dispute_amount.value),
         currencyCode: resource.dispute_amount.currency_code.toLowerCase(),

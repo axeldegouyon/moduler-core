@@ -50,7 +50,7 @@ export const fr: EmailCopies = {
     subject: "Nous avons reçu votre rétractation pour la commande {order_number}",
     text: [
       "Bonjour {withdrawn_by},",
-      "Le {withdrawn_at} (UTC), vous nous avez informés de votre rétractation pour la commande {order_number}, pour les articles ci-dessous.",
+      "Le {withdrawn_at}, vous nous avez informés de votre rétractation pour la commande {order_number}, pour les articles ci-dessous.",
       "{return_instructions}",
       "Nous vous rembourserons sous 14 jours. Le remboursement peut attendre la réception des articles ou la preuve de leur envoi.",
     ],

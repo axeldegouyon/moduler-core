@@ -5,13 +5,13 @@ const MAX_PIXELS = 40_000_000;
 const FORMATS = new Set(["jpeg", "png", "webp", "heif"]);
 
 /** What a photo may weigh, and how wide it is kept. */
-export interface PhotoLimits {
+interface PhotoLimits {
   maxMegabytes: number;
   width: number;
 }
 
 /** A photo that is safe to show. */
-export interface CleanPhoto {
+interface CleanPhoto {
   /** A WebP image. */
   content: Buffer;
   width: number;

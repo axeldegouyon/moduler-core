@@ -168,7 +168,7 @@ export const fr: Messages = {
       "J’autorise {store} à débiter cette carte de {amount} tous les {days} jours, jusqu’à ce que je résilie en ligne. Le prochain débit aura lieu le {date}.",
   },
   "checkout.agreementNeeded": "Acceptez les débits automatiques pour vous abonner.",
-  "checkout.saveNeeded": "Stripe enregistre votre carte pour les prochains débits.",
+  "checkout.saveNeeded": "{provider} garde votre carte pour les prochains débits.",
   "checkout.subscriptionTotal": "Prochaines livraisons",
 
   "confirmation.title": "Merci pour votre commande",
@@ -325,9 +325,8 @@ export const fr: Messages = {
   "affiliate.method": "Votre mode de versement",
   "affiliate.methodReady": "Versement par {provider}",
   "affiliate.methodMissing": "Choisissez votre mode de versement.",
-  "affiliate.paypalEmail": "Votre e-mail PayPal",
-  "affiliate.usePaypal": "Recevoir mes versements sur PayPal",
-  "affiliate.useStripe": "Recevoir mes versements sur mon compte bancaire, avec Stripe",
+  "affiliate.payoutEmail": "Votre e-mail chez {provider}",
+  "affiliate.useMethod": "Recevoir mes versements avec {provider}",
   "affiliate.signInAgain":
     "Pour votre sécurité, reconnectez-vous pour changer votre mode de versement.",
 

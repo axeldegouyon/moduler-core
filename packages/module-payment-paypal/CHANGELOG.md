@@ -1,4 +1,4 @@
-# @modulerjs/module-payment-paypal
+# @moduler/module-payment-paypal
 
 ## 1.0.0
 

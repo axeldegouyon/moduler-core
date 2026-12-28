@@ -6,7 +6,7 @@ import {
   type TrackerFactory,
   type TrackingEvent,
   worthOf,
-} from "@modulerjs/config/browser";
+} from "@moduler/config/browser";
 import type { GoogleTagBrowserSettings } from "./index.ts";
 
 /** Google's names of the funnel steps. */

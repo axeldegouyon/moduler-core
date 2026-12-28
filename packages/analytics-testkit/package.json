@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/analytics-testkit",
+  "name": "@moduler/analytics-testkit",
   "version": "1.0.0",
   "description": "Contract tests for analytics and advertising tools.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/analytics-testkit"
   },
   "engines": {
@@ -30,10 +30,10 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@modulerjs/config": "1.0.0"
+    "@moduler/config": "1.0.0"
   },
   "devDependencies": {
-    "@modulerjs/module-analytics-sandbox": "1.0.0"
+    "@moduler/module-analytics-sandbox": "1.0.0"
   },
   "typedocOptions": {
     "entryPoints": [

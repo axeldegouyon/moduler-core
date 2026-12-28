@@ -1,7 +1,7 @@
 import { MedusaError } from "@medusajs/framework/utils";
-import { editedLocales, PAGE_ROLES, type StoreConfig } from "@modulerjs/config";
-import { languageOf } from "@modulerjs/languages";
-import { type SamplePageName, samplePage } from "@modulerjs/languages/pages";
+import { editedLocales, PAGE_ROLES, type StoreConfig } from "@moduler/config";
+import { languageOf } from "@moduler/languages";
+import { type SamplePageName, samplePage } from "@moduler/languages/pages";
 import type PagesModuleService from "../../modules/pages/service";
 import type { PageDraft, Pages } from "./pages";
 
@@ -21,7 +21,7 @@ export async function addSamplePages(deps: {
   config: Pick<StoreConfig, "locales" | "preparing">;
 }): Promise<string[]> {
   const { store, pages, config } = deps;
-  const known = await store.listPages({}, { select: ["id", "role"], take: null as never });
+  const known = await store.listPages({}, { select: ["id", "role"] });
   const names: SamplePageName[] = [
     ...PAGE_ROLES.filter((role) => !known.some((page) => page.role === role)),
     ...(known.length === 0 ? (["about"] as const) : []),

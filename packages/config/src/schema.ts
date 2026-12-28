@@ -11,7 +11,7 @@ export const imagePath = z
   );
 
 /** The parts of a Zod schema that say what a value is. */
-export interface SchemaDefinition {
+interface SchemaDefinition {
   type: string;
   innerType?: z.ZodType;
   shape?: Record<string, z.ZodType>;
@@ -22,7 +22,7 @@ export interface SchemaDefinition {
 }
 
 /** One value of a schema, however deep it is. */
-export interface SchemaLeaf {
+interface SchemaLeaf {
   path: readonly string[];
   definition: SchemaDefinition;
   /** Whether it can be left out without getting a default. */
@@ -39,7 +39,7 @@ function rawDefinition(schema: z.ZodType): SchemaDefinition {
 }
 
 /** @param schema A schema. @returns Its definition, without what makes it optional. */
-export function definitionOf(schema: z.ZodType): SchemaDefinition {
+function definitionOf(schema: z.ZodType): SchemaDefinition {
   const definition = rawDefinition(schema);
   return WRAPPERS.has(definition.type) ? definitionOf(definition.innerType!) : definition;
 }
@@ -51,7 +51,7 @@ export function definitionOf(schema: z.ZodType): SchemaDefinition {
  * @param path Where the object is.
  * @returns The values, in the order of the schema.
  */
-export function listLeaves(schema: z.ZodType, path: readonly string[] = []): SchemaLeaf[] {
+function listLeaves(schema: z.ZodType, path: readonly string[] = []): SchemaLeaf[] {
   const definition = definitionOf(schema);
   if (definition.type !== "object") {
     const isOptional = rawDefinition(schema).type === "optional";

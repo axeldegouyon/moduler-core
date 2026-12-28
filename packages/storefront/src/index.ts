@@ -36,8 +36,8 @@ export { ConsentBanner, ConsentSettingsButton, useConsent } from "./consent/bann
 export { type BrowserModule, type PublicConfig, regionOf } from "./data/public-config.js";
 export type * from "./data/types.js";
 export * from "./client/format.js";
-export { directionOf, type Text, type Translate, translator } from "@modulerjs/languages";
-export { type MessageKey, type Messages, messagesFor } from "@modulerjs/languages/interface";
+export { directionOf, type Text, type Translate, translator } from "@moduler/languages";
+export { type MessageKey, type Messages, messagesFor } from "@moduler/languages/interface";
 export { OrderLookup, OrderStatusPage, OrderTimeline } from "./orders/order-status.js";
 export { ReviewFormPage } from "./reviews/review-form.js";
 export { WithdrawalPage } from "./orders/withdrawal.js";

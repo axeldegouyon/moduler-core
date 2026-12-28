@@ -1,4 +1,4 @@
-import { sampleConfig } from "@modulerjs/config/testing";
+import { sampleConfig } from "@moduler/config/testing";
 import { ownRatesProblems, ownRatesSchema, toRateTable } from "../own-rates";
 
 const { regions } = sampleConfig();

@@ -1,4 +1,4 @@
-import { defineModule, z } from "@modulerjs/config";
+import { defineModule, z } from "@moduler/config";
 
 /** What PayPal's button receives. */
 export interface PayPalBrowserSettings {
@@ -21,6 +21,7 @@ export const paypal = defineModule({
     payoutsWebhookId: z.string().min(1).optional(),
   }),
   secrets: ["clientSecret"],
+  payoutAccount: "email",
   methods: ["PayPal"],
   origins: () => ({ script: HOSTS, style: HOSTS, connect: HOSTS, image: HOSTS, frame: HOSTS }),
   forBrowser: ({ clientId }) => ({ clientId }) satisfies PayPalBrowserSettings,

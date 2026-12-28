@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@medusajs/framework/zod";
 
 /** What the admin may ask of a log. The dates are days, the last one included. */
 export function searchSchema<Outcome extends string>(outcomes: readonly Outcome[]) {

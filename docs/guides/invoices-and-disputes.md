@@ -7,7 +7,7 @@ In **Store settings**, fill in:
 | Setting | Use |
 |---|---|
 | **Company name**, **Company address** | The seller on every invoice |
-| **Time zone of the invoice dates** | Which day, and which year, an invoice belongs to |
+| **Time zone** | Which day, and which year, an invoice belongs to |
 | **Legal notice at the bottom of the invoices** | VAT number, registration number, and what your country requires |
 
 Have a sample checked by an accountant. An invoice that was issued cannot be changed.
@@ -29,11 +29,11 @@ The top of the same page adds up the VAT between two days, by country of deliver
 
 ## Disputes
 
-A customer can contest a payment at their bank or at PayPal. Add the dispute events to the [webhooks](open-a-store.md#3-take-real-payments) of each provider. Then:
+A customer can contest a payment at their bank or at the provider, such as PayPal. Add the dispute events to the [webhooks](open-a-store.md#3-take-real-payments) of each provider. To see it in development, choose the answer `contest` of the payment sandbox. Then:
 
 1. The operators are alerted, with the amount and the last day to answer, and once a day during the last 3 days.
 2. The commission of the affiliate on this order is held.
-3. An operator answers on the site of the provider. **Orders**, **Disputes**, and the page of the order, link to it.
+3. An operator answers on the site of the provider. **Orders**, **Disputes**, and the page of the order, link to it when the provider has such a page.
 4. When the provider decides, the commission is released if the store wins, and cancelled if it loses. If the message of the provider never came, an operator records the result.
 
 A lost dispute issues no credit note by itself: ask your accountant, then issue it from the page of the invoices. It is not in the daily profit and loss either.

@@ -1,5 +1,5 @@
-import { defineModule } from "@modulerjs/config";
-import { sandboxSettings } from "@modulerjs/config/sandbox";
+import { defineModule } from "@moduler/config";
+import { sandboxSettings } from "@moduler/config/sandbox";
 
 /** Emails that stay on this computer, to read them in a browser. For development only. */
 export const emailSandbox = defineModule({

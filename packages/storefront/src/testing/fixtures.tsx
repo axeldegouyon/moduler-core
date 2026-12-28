@@ -6,9 +6,9 @@ import {
   type StoreConfig,
   type StoreSetupInput,
   z,
-} from "@modulerjs/config";
-import { sampleConfig, type SampleStore } from "@modulerjs/config/testing";
-import { messagesFor } from "@modulerjs/languages/interface";
+} from "@moduler/config";
+import { sampleConfig, type SampleStore } from "@moduler/config/testing";
+import { messagesFor } from "@moduler/languages/interface";
 import type { ReactNode } from "react";
 import { type ModuleLoader, StoreProvider } from "../client/store.js";
 import type { LiveConfig } from "../data/live-config.js";
@@ -58,15 +58,16 @@ export const wallet = install(
   }) as unknown as ModuleDefinition,
 );
 /** Cards, which subscriptions need. */
-export const stripe = install(
+const bank = install(
   defineModule({
     family: "payment",
-    name: "stripe",
-    title: "Stripe",
-    settings: z.strictObject({ publishableKey: z.string().default("pk_test_example") }),
+    name: "bank",
+    title: "Bank",
+    settings: z.strictObject({ key: z.string().default("pk_example") }),
     methods: ["Visa"],
-    origins: () => ({ script: ["https://js.stripe.com"] }),
-    forBrowser: ({ publishableKey }) => ({ publishableKey, configuration: null }),
+    saveCard: { keep_card: true },
+    origins: () => ({ script: ["https://bank.example.test"] }),
+    forBrowser: (settings) => settings,
   }) as unknown as ModuleDefinition,
 );
 /** Orders without money. */
@@ -94,10 +95,7 @@ export const labels = install(
 export type Overrides = SampleStore;
 
 /** The payments of the sample store. */
-export const PAYMENTS: NonNullable<SampleStore["modules"]> = [
-  { module: system },
-  { module: stripe },
-];
+const PAYMENTS: NonNullable<SampleStore["modules"]> = [{ module: system }, { module: bank }];
 const vatRates = { fr: 20, de: 19, be: 21 };
 const SETUP: Partial<StoreSetupInput> = {
   regions: [
@@ -138,7 +136,7 @@ const CARD_SETTINGS = { "flags.subscriptions": true, "flags.oneClickBuy": true }
 /** @param overrides What differs. @returns The config of a store with every feature on. */
 export function storeConfig(overrides: Overrides = {}): StoreConfig {
   const modules = overrides.modules ?? PAYMENTS;
-  const hasCards = modules.some(({ module }) => module === stripe);
+  const hasCards = modules.some(({ module }) => module === bank);
   return sampleConfig({
     ...overrides,
     modules,
@@ -324,7 +322,7 @@ export const account: Account = {
   ],
 };
 
-export interface RecordedCall {
+interface RecordedCall {
   route: string;
   query: URLSearchParams;
   body: Record<string, unknown>;

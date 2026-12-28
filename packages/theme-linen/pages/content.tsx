@@ -1,5 +1,5 @@
-import { Breadcrumbs, formatDate, Picture } from "@modulerjs/storefront";
-import type { ContentProps } from "@modulerjs/storefront/theme";
+import { Breadcrumbs, formatDate, Picture } from "@moduler/storefront";
+import type { ContentProps } from "@moduler/storefront/theme";
 import { ArticleList } from "../parts/article-list.tsx";
 import type { LinenText } from "../content/index.ts";
 

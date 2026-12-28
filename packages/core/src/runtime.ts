@@ -5,10 +5,11 @@ import {
   type ContactResolver,
   type EventSink,
   findModule,
+  paymentProviderId,
   type InstalledModule,
   type StoreConfig,
-} from "@modulerjs/config";
-import { THEMES_FOLDER } from "@modulerjs/config/theme";
+} from "@moduler/config";
+import { THEMES_FOLDER } from "@moduler/config/theme";
 import { MarketingSink } from "./adapters/marketing-sink";
 import { OrderEmailSink } from "./adapters/order-email-sink";
 import { ACCOUNTS_MODULE } from "./modules/accounts";
@@ -115,13 +116,15 @@ import { OrderRouting } from "./services/supply/order-routing";
 import { OrderStatusSync } from "./services/supply/order-status-sync";
 import { ShippingQuoteService } from "./services/supply/shipping-quotes";
 import { SupplierDesk } from "./services/supply/supplier-desk";
+import { dayIn } from "./lib/day";
+import { withdrawalEnd } from "./modules/orders/domain/withdrawal-period";
 import { OwnDelivery } from "./services/supply/own-delivery";
 import { SupplierProducts } from "./services/supply/supplier-products";
 import { SupplierSync } from "./services/supply/supplier-sync";
 import { Suppliers } from "./services/supply/suppliers";
 import { WebhookEndpoints } from "./services/webhooks/webhook-endpoints";
 
-export const PLUGIN_NAME = "@modulerjs/core";
+export const PLUGIN_NAME = "@moduler/core";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -232,6 +235,7 @@ function buildRuntime(
   const { base, config } = modules.config(state);
   const store = { state, config };
   gateways.use(store);
+  const { timeZone } = config.identity;
   const theme = chooseTheme(themes, config.theme);
   const settings = container.resolve<SettingsModuleService>(SETTINGS_MODULE);
   const signingSecret = env.MODULER_SIGNING_SECRET!;
@@ -270,7 +274,7 @@ function buildRuntime(
           to: "",
           channel: "feed",
           template: "admin-ui",
-          idempotency_key: `feed:${dailyKey(alert)}`,
+          idempotency_key: `feed:${dailyKey(alert, timeZone)}`,
           data: { ...alert },
         });
       },
@@ -279,7 +283,7 @@ function buildRuntime(
           template: "operator_alert",
           to: config.identity.supportEmail,
           locale: config.defaultLocale,
-          idempotencyKey: dailyKey(alert),
+          idempotencyKey: dailyKey(alert, timeZone),
           data: { ...alert },
         }),
     ],
@@ -314,14 +318,15 @@ function buildRuntime(
     eventStore,
     sinks,
     alerts,
+    logger,
     config.security.webhookMaxFailures,
   );
 
-  const quotes = new ShippingQuoteService(supply, config.shipping);
+  const quotes = new ShippingQuoteService(supply, config.shipping, timeZone);
   const suppliers = new Suppliers(supply, gateways);
   const supplierSync = new SupplierSync(supply, suppliers, alerts, config.shipping);
   const shared = { supply, suppliers, orders, events, alerts, lock };
-  const own = new OwnDelivery(container, supply, suppliers);
+  const own = new OwnDelivery(container, supply, suppliers, timeZone);
   const routing = new OrderRouting({ ...shared, quotes, own, settings: config.handoff });
   const lifecycle = new OrderLifecycle({
     container,
@@ -339,8 +344,7 @@ function buildRuntime(
     routing,
     onStage: async (orderId, stage, occurredAt) => {
       if (stage !== "DELIVERED") return;
-      const approveAfter = new Date(occurredAt);
-      approveAfter.setUTCDate(approveAfter.getUTCDate() + config.returns.windowDays);
+      const approveAfter = withdrawalEnd(occurredAt, config.returns.windowDays, timeZone);
       await affiliates.scheduleApproval(orderId, approveAfter);
     },
     afterStage: async (orderId, stage) => {
@@ -360,14 +364,19 @@ function buildRuntime(
     lock,
     disputes: disputeStore,
   });
+  // Also those that were turned off: their customers can still contest a payment, or remove a card.
+  const payments = modules.list("payment").flatMap(({ definition }) => {
+    const adapter = modules.build("payment", definition.name, store);
+    return adapter ? [{ definition, adapter }] : [];
+  });
   const disputes = new Disputes({
     container,
     store: disputeStore,
-    providers: modules.list("payment").flatMap(({ definition }) => {
-      // Also for a module that was turned off: its customers can still contest a payment.
-      const provider = modules.build("payment", definition.name, store)?.disputes;
-      return provider ? [provider] : [];
-    }),
+    providers: new Map(
+      payments.flatMap(({ definition, adapter }) =>
+        adapter.disputes ? [[definition.name, adapter.disputes]] : [],
+      ),
+    ),
     events: eventStore,
     orders,
     affiliates,
@@ -375,7 +384,7 @@ function buildRuntime(
     alerts,
     config,
   });
-  const orderStatus = new OrderStatusService(supply, orders, links, config.returns, invoices);
+  const orderStatus = new OrderStatusService(supply, orders, links, config, invoices);
   const withdrawals = new Withdrawals({
     statements: customerOrders,
     orders,
@@ -389,8 +398,18 @@ function buildRuntime(
   const profiles = new MarketingProfiles(container, marketing, events);
   const coupons = new CouponIssuer(container, affiliates);
   const economics = new UnitEconomics({ container, config, supply, quotes, orders, reporting });
-  const cards = new SavedCards(container);
-  const payments = new CardPayments(container);
+  const cards = new SavedCards(
+    container,
+    new Map(
+      payments.flatMap(({ definition: { name }, adapter }) => {
+        const isOn = findModule(config, "payment", name) !== undefined;
+        return adapter.cards
+          ? [[paymentProviderId(name), { name, isOn, port: adapter.cards }]]
+          : [];
+      }),
+    ),
+  );
+  const cardPayments = new CardPayments(container, cards);
   const accountCarts = new AccountCarts(container, config);
   const notices = new SubscriptionNotices(container, emails, links, config);
   const subscriptions = new Subscriptions({
@@ -404,9 +423,10 @@ function buildRuntime(
     config,
   });
   const payoutGateways = new Map(
-    config.affiliates.payouts.providers.flatMap((provider) => {
-      const gateway = modules.build("payment", provider.toLowerCase(), store)?.payouts;
-      return gateway ? [[provider, gateway] as const] : [];
+    payments.flatMap(({ definition: { name, title, payoutAccount }, adapter }) => {
+      const gateway = adapter.payouts;
+      if (!gateway || !config.affiliates.payouts.providers.includes(name)) return [];
+      return [[name, { title, asksEmail: payoutAccount === "email", gateway }] as const];
     }),
   );
   const catalogSync = new CatalogSync({
@@ -554,6 +574,10 @@ function buildRuntime(
       logger,
       applySetup,
     }),
+    /** The names for people of the payment modules, by the name of the module. */
+    paymentTitles: new Map(
+      modules.list("payment").map(({ definition: { name, title } }) => [name, title]),
+    ),
     /** The CDN in front of the store. */
     cdn: modules.buildActive("cdn", store),
     productInfo,
@@ -570,7 +594,7 @@ function buildRuntime(
       logs,
     }),
     cards,
-    oneClick: new OneClickBuy(container, accountCarts, cards, payments),
+    oneClick: new OneClickBuy(container, accountCarts, cards, cardPayments),
     subscriptions,
     renewals: new SubscriptionRenewals({
       container,
@@ -578,8 +602,9 @@ function buildRuntime(
       subscriptions,
       notices,
       carts: accountCarts,
-      payments,
+      payments: cardPayments,
       cards,
+      orders,
       events,
       alerts,
       logger,
@@ -595,7 +620,7 @@ function buildRuntime(
       logger,
       config,
     }),
-    portal: new AffiliatePortal(container, affiliates, links, [...payoutGateways.keys()]),
+    portal: new AffiliatePortal(container, affiliates, links, payoutGateways),
     changes,
     orderStatus,
     withdrawals,
@@ -607,7 +632,7 @@ function buildRuntime(
     economics,
     catalogSync,
     supplierProducts: new SupplierProducts(container, supply, suppliers, catalogSync),
-    affiliateDesk: new AffiliateDesk(container, affiliates, config.affiliates),
+    affiliateDesk: new AffiliateDesk(container, affiliates, config),
     priceHistory: new PriceHistory(container, productInfo, config),
     webhookEndpoints: new WebhookEndpoints(eventStore, sinks, encryptionKey),
     scheduler: new LifecycleScheduler({
@@ -681,7 +706,7 @@ function eventSinks(
   );
 }
 
-/** @param alert An alert. @returns A key that repeats it at most once a day. */
-function dailyKey({ title, description }: OperatorAlert): string {
-  return `alert:${title}:${description}:${new Date().toISOString().slice(0, 10)}`;
+/** @param alert An alert. @param timeZone Where the store is. @returns A key that repeats it at most once a day. */
+function dailyKey({ title, description }: OperatorAlert, timeZone: string): string {
+  return `alert:${title}:${description}:${dayIn(timeZone, new Date())}`;
 }

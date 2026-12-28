@@ -11,7 +11,7 @@ moduleIntegrationTestRunner<AffiliatesModuleService>({
   moduleModels: Object.values(models),
   testSuite: ({ service }) => {
     let affiliateId: string;
-    const run = { minimumAmount: 50, providers: ["PAYPAL"] };
+    const run = { minimumAmount: 50, providers: ["paypal"] };
     const credit = (orderId: string, baseAmount = 1000, over = {}) =>
       service.creditOrder({
         orderId,
@@ -34,7 +34,7 @@ moduleIntegrationTestRunner<AffiliatesModuleService>({
         display_name: "Sample Creator",
         contact_email: "creator@example.com",
         commission_rate: 0.1,
-        payout_provider: "PAYPAL",
+        payout_provider: "paypal",
         payout_account: "creator@example.com",
         payout_ready_at: new Date(),
       });

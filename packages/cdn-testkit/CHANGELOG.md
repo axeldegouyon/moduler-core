@@ -1,4 +1,4 @@
-# @modulerjs/cdn-testkit
+# @moduler/cdn-testkit
 
 ## 1.0.0
 

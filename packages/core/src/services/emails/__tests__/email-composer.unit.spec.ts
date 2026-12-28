@@ -1,5 +1,5 @@
-import { EMAIL_TEMPLATES, type EmailTemplate, type StoreConfig } from "@modulerjs/config";
-import { type EmailLayout, html } from "@modulerjs/config/email";
+import { EMAIL_TEMPLATES, type EmailTemplate, type StoreConfig } from "@moduler/config";
+import { type EmailLayout, html } from "@moduler/config/email";
 import { EmailComposer } from "../email-composer";
 import { plainLayout } from "../plain-layout";
 
@@ -7,6 +7,7 @@ const config = {
   identity: {
     name: "Sample & Co",
     domain: "example.com",
+    timeZone: "Europe/Paris",
     supportEmail: "help@example.com",
     legalEntity: { name: "Sample SAS", address: "1 Sample Street", country: "fr" },
   },
@@ -88,6 +89,13 @@ describe("EmailComposer", () => {
   it("writes the dates in the language of the reader", () => {
     const data = { withdrawn_at: "2026-01-05T10:00:00Z", withdrawn_by: "Anna", order_number: 7 };
     expect(compose("withdrawal_acknowledged", data, "fr-BE").text).toContain("5 janvier 2026");
+  });
+
+  it("writes a time where the store is, and says which zone it is", () => {
+    const data = { withdrawn_at: "2026-01-05T23:30:00Z", withdrawn_by: "Anna", order_number: 7 };
+    const { text } = compose("withdrawal_acknowledged", data);
+    expect(text).toContain("January 6, 2026 at 12:30");
+    expect(text).toContain("GMT+1");
   });
 
   it("tells the design which email it is, so that it can choose", () => {

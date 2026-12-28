@@ -12,7 +12,7 @@ export const SAMPLES_SCRIPT = join(import.meta.dirname, "backend", "add-samples.
  */
 export async function loadSamples(root: string): Promise<void> {
   await run([commandOf(root, "@medusajs/cli", "medusa"), "exec", SAMPLES_SCRIPT], {
-    cwd: join(root, "apps/backend"),
+    cwd: join(root, "apps/core"),
     stdio: "inherit",
   });
 }

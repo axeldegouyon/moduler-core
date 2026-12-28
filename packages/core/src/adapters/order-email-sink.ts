@@ -5,7 +5,7 @@ import type {
   EventSink,
   OutboundEvent,
   StoreConfig,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import { moneyText } from "../lib/money";
 import type { Invoices } from "../services/invoices/invoices";
 import type { Emails } from "../services/notifications/emails";
@@ -50,7 +50,7 @@ export class OrderEmailSink implements EventSink {
     private readonly invoices: Pick<Invoices, "settle" | "file">,
   ) {}
 
-  /** @inheritdoc */
+  /** @inheritdoc @throws If the email cannot leave yet: the dispatcher logs it and tries again. */
   async send(event: OutboundEvent): Promise<DeliveryResult> {
     const template = templateFor(event);
     if (!template) return { status: "SENT" };
@@ -58,40 +58,36 @@ export class OrderEmailSink implements EventSink {
     if (!order?.email) return { status: "SKIPPED_NO_EMAIL" };
     const locale = order.locale ?? this.config.defaultLocale;
     const refunded = event.name === "order.refunded" && Number(event.properties.value);
-    try {
-      const document = await this.document(event, order.id);
-      await this.emails.send({
-        template,
-        to: order.email,
-        locale,
-        idempotencyKey: `${event.eventId}:${template}`,
-        data: {
-          store_name: this.config.identity.name,
-          order_number: order.number,
-          first_name: order.recipient.firstName,
-          items: order.lines.map(({ title, quantity, unitPrice }) => ({
-            title,
-            quantity,
-            unit_price: unitPrice,
-          })),
-          total: order.total,
-          total_text: moneyText(order.total, order.currencyCode, locale),
-          currency: order.currencyCode,
-          status_url: this.links.link(locale, "order-status", "order-status", order.id),
-          withdrawal_url: this.links.link(locale, "withdrawal", "withdrawal", order.id),
-          ...(refunded && {
-            refunded,
-            refunded_text: moneyText(refunded, order.currencyCode, locale),
-          }),
-          ...(await this.details.read(event, order.id)),
-        },
-        ...(document && { attachments: [document] }),
-      });
-      await this.details.onSent(event);
-      return { status: "SENT" };
-    } catch {
-      return { status: "RETRY" };
-    }
+    const document = await this.document(event, order.id);
+    await this.emails.send({
+      template,
+      to: order.email,
+      locale,
+      idempotencyKey: `${event.eventId}:${template}`,
+      data: {
+        store_name: this.config.identity.name,
+        order_number: order.number,
+        first_name: order.recipient.firstName,
+        items: order.lines.map(({ title, quantity, unitPrice }) => ({
+          title,
+          quantity,
+          unit_price: unitPrice,
+        })),
+        total: order.total,
+        total_text: moneyText(order.total, order.currencyCode, locale),
+        currency: order.currencyCode,
+        status_url: this.links.link(locale, "order-status", "order-status", order.id),
+        withdrawal_url: this.links.link(locale, "withdrawal", "withdrawal", order.id),
+        ...(refunded && {
+          refunded,
+          refunded_text: moneyText(refunded, order.currencyCode, locale),
+        }),
+        ...(await this.details.read(event, order.id)),
+      },
+      ...(document && { attachments: [document] }),
+    });
+    await this.details.onSent(event);
+    return { status: "SENT" };
   }
 
   /**

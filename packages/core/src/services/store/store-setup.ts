@@ -14,7 +14,7 @@ import {
 } from "@medusajs/medusa/core-flows";
 import type { MedusaContainer, RegionDTO, SalesChannelDTO } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
-import { editedLocales, paymentProviderId, type StoreConfig } from "@modulerjs/config";
+import { editedLocales, paymentProviderId, type StoreConfig } from "@moduler/config";
 import { SUPPLY_MODULE } from "../../modules/supply";
 import type SupplyModuleService from "../../modules/supply/service";
 

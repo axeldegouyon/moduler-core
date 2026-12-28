@@ -1,5 +1,7 @@
 {
-  "namespaces": ["public"],
+  "namespaces": [
+    "public"
+  ],
   "name": "public",
   "tables": [
     {
@@ -97,7 +99,11 @@
           "scale": null,
           "default": "'ACTIVE'",
           "comment": null,
-          "enumItems": ["ACTIVE", "PAUSED", "CLOSED"],
+          "enumItems": [
+            "ACTIVE",
+            "PAUSED",
+            "CLOSED"
+          ],
           "mappedType": "enum"
         },
         "payout_provider": {
@@ -113,8 +119,8 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": ["PAYPAL", "STRIPE"],
-          "mappedType": "enum"
+          "mappedType": "text",
+          "enumItems": []
         },
         "payout_account": {
           "name": "payout_account",
@@ -229,7 +235,9 @@
         },
         {
           "keyName": "affiliate_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -287,8 +295,8 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": ["MANUAL", "PAYPAL", "STRIPE"],
-          "mappedType": "enum"
+          "mappedType": "text",
+          "enumItems": []
         },
         "amount": {
           "name": "amount",
@@ -335,7 +343,13 @@
           "scale": null,
           "default": "'PENDING'",
           "comment": null,
-          "enumItems": ["PENDING", "APPROVED", "SENT", "PAID", "FAILED"],
+          "enumItems": [
+            "PENDING",
+            "APPROVED",
+            "SENT",
+            "PAID",
+            "FAILED"
+          ],
           "mappedType": "enum"
         },
         "idempotency_key": {
@@ -540,7 +554,9 @@
         },
         {
           "keyName": "affiliate_payout_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -551,9 +567,13 @@
       "foreignKeys": {
         "affiliate_payout_affiliate_id_foreign": {
           "constraintName": "affiliate_payout_affiliate_id_foreign",
-          "columnNames": ["affiliate_id"],
+          "columnNames": [
+            "affiliate_id"
+          ],
           "localTableName": "public.affiliate_payout",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.affiliate",
           "updateRule": "cascade"
         }
@@ -666,7 +686,9 @@
         },
         {
           "keyName": "affiliate_promotion_pkey",
-          "columnNames": ["promotion_id"],
+          "columnNames": [
+            "promotion_id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -677,9 +699,13 @@
       "foreignKeys": {
         "affiliate_promotion_affiliate_id_foreign": {
           "constraintName": "affiliate_promotion_affiliate_id_foreign",
-          "columnNames": ["affiliate_id"],
+          "columnNames": [
+            "affiliate_id"
+          ],
           "localTableName": "public.affiliate_promotion",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.affiliate",
           "updateRule": "cascade"
         }
@@ -733,7 +759,10 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": ["CODE", "LINK"],
+          "enumItems": [
+            "CODE",
+            "LINK"
+          ],
           "mappedType": "enum"
         },
         "captured_at": {
@@ -815,7 +844,9 @@
         },
         {
           "keyName": "cart_attribution_pkey",
-          "columnNames": ["cart_id"],
+          "columnNames": [
+            "cart_id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -985,7 +1016,12 @@
           "scale": null,
           "default": "'PENDING'",
           "comment": null,
-          "enumItems": ["PENDING", "APPROVED", "VOIDED", "PAID"],
+          "enumItems": [
+            "PENDING",
+            "APPROVED",
+            "VOIDED",
+            "PAID"
+          ],
           "mappedType": "enum"
         },
         "approve_after": {
@@ -1160,7 +1196,9 @@
         },
         {
           "keyName": "commission_entry_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1171,17 +1209,25 @@
       "foreignKeys": {
         "commission_entry_affiliate_id_foreign": {
           "constraintName": "commission_entry_affiliate_id_foreign",
-          "columnNames": ["affiliate_id"],
+          "columnNames": [
+            "affiliate_id"
+          ],
           "localTableName": "public.commission_entry",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.affiliate",
           "updateRule": "cascade"
         },
         "commission_entry_payout_id_foreign": {
           "constraintName": "commission_entry_payout_id_foreign",
-          "columnNames": ["payout_id"],
+          "columnNames": [
+            "payout_id"
+          ],
           "localTableName": "public.commission_entry",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.affiliate_payout",
           "deleteRule": "set null",
           "updateRule": "cascade"
@@ -1343,7 +1389,9 @@
         },
         {
           "keyName": "issued_coupon_pkey",
-          "columnNames": ["promotion_id"],
+          "columnNames": [
+            "promotion_id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1401,7 +1449,10 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": ["CODE", "LINK"],
+          "enumItems": [
+            "CODE",
+            "LINK"
+          ],
           "mappedType": "enum"
         },
         "attributed_at": {
@@ -1492,7 +1543,9 @@
         },
         {
           "keyName": "order_attribution_pkey",
-          "columnNames": ["order_id"],
+          "columnNames": [
+            "order_id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,

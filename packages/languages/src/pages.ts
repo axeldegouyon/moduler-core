@@ -1,4 +1,4 @@
-import type { PageRole } from "@modulerjs/config";
+import type { PageRole } from "@moduler/config";
 import { de } from "./languages/de/pages.js";
 import { en } from "./languages/en/pages.js";
 import { es } from "./languages/es/pages.js";

@@ -1,5 +1,6 @@
 "use client";
 
+import { subscriptionPrice } from "@moduler/config/browser";
 import Link from "next/link";
 import {
   createContext,
@@ -126,8 +127,11 @@ export function unitPrice(
   if (!price) return null;
   const tier = tiers.findLast(({ from }) => from <= quantity);
   const amount = Math.min(price.amount, tier?.amount ?? price.amount);
-  const discount = subscription ? subscription.discountPercent : 0;
-  return { ...price, amount: Math.round(amount * (100 - discount)) / 100 };
+  if (!subscription) return { ...price, amount };
+  return {
+    ...price,
+    amount: subscriptionPrice(amount, price.currency, subscription.discountPercent),
+  };
 }
 
 /** The price of what is chosen. */

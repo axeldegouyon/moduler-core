@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import type { TransactionalMailer, TransactionalMessage } from "@modulerjs/config";
-import { type ContractCase, contractOf } from "@modulerjs/config/contract";
+import type { TransactionalMailer, TransactionalMessage } from "@moduler/config";
+import { type ContractCase, contractOf } from "@moduler/config/contract";
 
-export type { ContractCase } from "@modulerjs/config/contract";
+export type { ContractCase } from "@moduler/config/contract";
 
 /** An email as the service received it. */
 export type ReceivedEmail = Pick<

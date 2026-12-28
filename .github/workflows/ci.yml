@@ -4,6 +4,10 @@ name: CI
 on:
   pull_request:
   workflow_call:
+    secrets:
+      STORE_REPOSITORY_TOKEN:
+        description: Reads the template when its repository is private.
+        required: false
 
 permissions:
   contents: read
@@ -50,7 +54,7 @@ jobs:
       - run: npm test
 
   # The template with the packages of this change. It runs once the repository variable
-  # STORE_REPOSITORY names the template, such as `owner/moduler-store`.
+  # STORE_REPOSITORY names the template, such as `owner/moduler`.
   store:
     if: vars.STORE_REPOSITORY != ''
     runs-on: ubuntu-24.04

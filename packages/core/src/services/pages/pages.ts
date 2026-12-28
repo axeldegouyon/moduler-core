@@ -10,20 +10,20 @@ import {
   type StoreConfig,
   translationFor,
   unknownPageSettings,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import type PagesModuleService from "../../modules/pages/service";
 import type { PageInput, PageRecord, PageTextInput } from "../../modules/pages/service";
 import type RedirectsModuleService from "../../modules/redirects/service";
 import type { MediaLibrary, Picture } from "../media/media-library";
 import type { StorefrontCache } from "../store/storefront-cache";
 
-const EVERY = { relations: ["texts"], take: null as never };
+const EVERY = { relations: ["texts"] };
 
 /** What the page editor sends. An address that is left empty is made from the title. */
 export type PageDraft = Omit<PageInput, "mediaIds">;
 
 /** A page as the storefront lists it, in every language. */
-export interface PublishedPage {
+interface PublishedPage {
   id: string;
   type: PageRecord["type"];
   role: string | null;

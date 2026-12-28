@@ -8,7 +8,7 @@ import {
 import { lockKey, sql } from "../../lib/sql";
 import { OperatorAccount, SignInThrottle } from "./models";
 
-export type OperatorAccountRecord = InferTypeOf<typeof OperatorAccount>;
+type OperatorAccountRecord = InferTypeOf<typeof OperatorAccount>;
 export type OperatorRole = OperatorAccountRecord["role"];
 
 /** Serializes the changes, so that two owners cannot remove each other at once. */
@@ -32,7 +32,7 @@ export default class AccountsModuleService extends MedusaService({
     @MedusaContext() sharedContext: Context = {},
   ): Promise<number> {
     await lockKey(sharedContext, LOCK);
-    const known = await this.listOperatorAccounts({}, { take: null as never }, sharedContext);
+    const known = await this.listOperatorAccounts({}, {}, sharedContext);
     const ids = new Set(known.map(({ user_id }) => user_id));
     const missing = users.filter(({ id }) => !ids.has(id));
     if (missing.length === 0) return 0;

@@ -1,7 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
-import type { StoreConfig } from "@modulerjs/config";
-import { addDays } from "../../modules/subscriptions/domain/renewal";
+import type { StoreConfig } from "@moduler/config";
+import { addDays, dayIn } from "../../lib/day";
 import type SubscriptionsModuleService from "../../modules/subscriptions/service";
 import type { OperatorAlerts } from "../alerts/operator-alerts";
 import type { EventPublisher } from "../events/event-publisher";
@@ -12,12 +12,13 @@ import {
   CardRefusedError,
 } from "../payments/card-payments";
 import type { SavedCards } from "../payments/saved-cards";
+import type { OrderReader } from "../store/order-reader";
 import type { SubscriptionNotices } from "./subscription-notices";
 import type { SubscriptionRecord, Subscriptions } from "./subscriptions";
 
 const LOCK_TIMEOUT_S = 60;
 const RENEWAL_KEY = "renewal_id";
-/** What Stripe answers when the bank wants the customer to confirm. */
+/** What a provider answers when the bank wants the customer to confirm. */
 const AUTHENTICATION = "authentication_required";
 
 type Renewal = Awaited<ReturnType<SubscriptionsModuleService["claimDueRenewals"]>>[number];
@@ -30,10 +31,11 @@ interface Dependencies {
   carts: AccountCarts;
   payments: CardPayments;
   cards: Pick<SavedCards, "list">;
+  orders: Pick<OrderReader, "read">;
   events: Pick<EventPublisher, "publish">;
   alerts: Pick<OperatorAlerts, "raise">;
   logger: { error(message: string, context?: object): void };
-  config: Pick<StoreConfig, "subscriptions">;
+  config: Pick<StoreConfig, "subscriptions" | "identity">;
 }
 
 /**
@@ -52,7 +54,7 @@ export class SubscriptionRenewals {
   async run(now: Date = new Date()): Promise<void> {
     const { store, config, logger } = this.deps;
     const { noticeDays } = config.subscriptions;
-    const today = now.toISOString().slice(0, 10);
+    const today = dayIn(config.identity.timeZone, now);
     await store.openRenewals(addDays(today, noticeDays));
     const unannounced = await store.listSubscriptionRenewals(
       { status: "PENDING", notified_at: null },
@@ -62,7 +64,12 @@ export class SubscriptionRenewals {
       const { subscription } = renewal;
       if (subscription.status !== "ACTIVE") continue;
       if (renewal.renewal_on !== subscription.next_renewal_on) continue;
-      await this.guard(renewal, () => this.announce(renewal));
+      try {
+        await this.guard(renewal, () => this.announce(renewal));
+      } catch (error) {
+        // It stays unannounced, so the next run tries again. The others go on.
+        logger.error("A renewal could not be announced", error as Error);
+      }
     }
     for (const renewal of await store.claimDueRenewals({ today, noticeDays }, now)) {
       try {
@@ -136,9 +143,8 @@ export class SubscriptionRenewals {
     const { payments, carts, subscriptions, store, events, notices } = this.deps;
     const { subscription } = renewal;
     const cards = await this.deps.cards.list(subscription.customer_id);
-    if (!cards.some((card) => card.id === subscription.payment_method_ref)) {
-      throw new CardRefusedError("card_removed");
-    }
+    const card = cards.find(({ id }) => id === subscription.payment_method_ref);
+    if (!card) throw new CardRefusedError("card_removed");
     let cartId = await this.startedCart(renewal.id);
     if (!cartId) {
       const { unitPrice } = await subscriptions.quote(subscription);
@@ -154,10 +160,11 @@ export class SubscriptionRenewals {
     const offered = await subscriptions.intervalsOf(subscription.variant_id);
     const result = await payments.pay(cartId, {
       customerId: subscription.customer_id,
-      paymentMethodId: subscription.payment_method_ref,
+      card,
       offSession,
     });
     if (result.status !== "PAID") return result;
+    const order = await this.deps.orders.read(result.orderId);
     const hasEnded = await store.markRenewalPaid(renewal.id, result.orderId, offered);
     await events.publish({
       name: "subscription.renewed",
@@ -168,7 +175,8 @@ export class SubscriptionRenewals {
         variant_id: subscription.variant_id,
         interval_days: subscription.interval_days,
         order_id: result.orderId,
-        value: Number(renewal.amount),
+        // The price may have gone down since the customer was told.
+        value: order?.total ?? Number(renewal.amount),
         currency: renewal.currency_code,
       },
     });

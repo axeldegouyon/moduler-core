@@ -1,8 +1,8 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CdnError, labelsOf, labelsToForget } from "@modulerjs/config";
-import { SandboxCdn } from "@modulerjs/module-cdn-sandbox/server";
+import { CdnError, labelsOf, labelsToForget } from "@moduler/config";
+import { SandboxCdn } from "@moduler/module-cdn-sandbox/server";
 import { afterAll, describe, expect, it } from "vitest";
 import { cdnContract, type CdnHarness } from "./contract.js";
 

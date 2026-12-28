@@ -1,5 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
-import { MedusaError, Modules } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
 import {
   checkSetup,
   editedLocales,
@@ -9,9 +9,9 @@ import {
   type StoreSetup,
   type ThemeContent,
   translationFor,
-} from "@modulerjs/config";
-import { languageOf } from "@modulerjs/languages";
-import { LANGUAGES } from "@modulerjs/languages/interface";
+} from "@moduler/config";
+import { languageOf } from "@moduler/languages";
+import { LANGUAGES } from "@moduler/languages/interface";
 import type PagesModuleService from "../../modules/pages/service";
 import type SettingsModuleService from "../../modules/settings/service";
 import type ShopModuleService from "../../modules/shop/service";
@@ -19,7 +19,19 @@ import type { ModuleRegistry } from "../modules/module-registry";
 import type { StorefrontCache } from "../store/storefront-cache";
 import type { StoreTheme } from "../themes/themes";
 
-const EVERY = { take: null as never };
+/** Counts the products on sale that no text translates. The database counts: there can be thousands. */
+const UNTRANSLATED = `
+  select count(*)::int as count from product
+  where status = 'published' and deleted_at is null and not exists (
+    select 1 from translation
+    where reference = 'product' and reference_id = product.id and locale_code = any(?)
+      and translation.deleted_at is null
+  )`;
+
+/** Runs a statement on the database of the store. */
+interface Connection {
+  raw(statement: string, values: readonly unknown[]): Promise<{ rows: { count: number }[] }>;
+}
 
 /** What a language still needs, for its visitors to read the whole store. */
 export interface LanguageState {
@@ -153,48 +165,39 @@ export class SetupDesk {
 
   /** @param setup A setup. @returns What each of its languages lacks. */
   private async languages(setup: StoreSetup): Promise<LanguageState[]> {
-    const { pages, shop, themes, container } = this.deps;
+    const { pages, shop, themes } = this.deps;
     const locales = editedLocales(setup);
     const content = Object.hasOwn(themes, setup.theme) ? themes[setup.theme].content : null;
-    const [rows, own, products, translations] = await Promise.all([
-      pages.listPages(
-        { role: [...PAGE_ROLES], status: "PUBLISHED" },
-        { relations: ["texts"], ...EVERY },
+    const main = languageOf(setup.defaultLocale);
+    const [rows, own, products] = await Promise.all([
+      pages.listPages({ role: [...PAGE_ROLES], status: "PUBLISHED" }, { relations: ["texts"] }),
+      shop.listShopTexts(),
+      Promise.all(
+        locales.map((locale) => (languageOf(locale) === main ? 0 : this.untranslated(locale))),
       ),
-      shop.listShopTexts({}, EVERY),
-      container.resolve(Modules.PRODUCT).listProducts(
-        { status: "published" },
-        {
-          select: ["id"],
-          ...EVERY,
-        },
-      ),
-      container
-        .resolve(Modules.TRANSLATION)
-        .listTranslations(
-          { reference: "product", locale_code: locales },
-          { select: ["reference_id", "locale_code"], ...EVERY },
-        ),
     ]);
-    return locales.map((locale) => {
+    return locales.map((locale, index) => {
       const isWritten = (role: PageRole) => {
         const page = rows.find((row) => row.role === role);
         return translationFor(byLocale(page?.texts ?? []), locale) !== undefined;
       };
-      const translated = new Set(
-        translations
-          .filter(({ locale_code }) => [locale, languageOf(locale)].includes(locale_code))
-          .map(({ reference_id }) => reference_id),
-      );
-      const isMain = languageOf(locale) === languageOf(setup.defaultLocale);
       return {
         locale,
         isLive: setup.locales.includes(locale),
         pages: PAGE_ROLES.filter((role) => !isWritten(role)),
         texts: content ? missingTexts(content, own, locale) : [],
-        products: isMain ? 0 : products.filter(({ id }) => !translated.has(id)).length,
+        products: products[index]!,
       };
     });
+  }
+
+  /** @param locale A language. @returns How many products on sale have no text in it. */
+  private async untranslated(locale: string): Promise<number> {
+    const connection = this.deps.container.resolve(
+      ContainerRegistrationKeys.PG_CONNECTION,
+    ) as unknown as Connection;
+    const { rows } = await connection.raw(UNTRANSLATED, [[locale, languageOf(locale)]]);
+    return rows[0]!.count;
   }
 }
 

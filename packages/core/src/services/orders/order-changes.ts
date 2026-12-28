@@ -8,8 +8,7 @@ import {
 } from "@medusajs/medusa/core-flows";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
-import { SupplierError } from "@modulerjs/config";
-import { cents } from "../../lib/money";
+import { roundMoney, SupplierError } from "@moduler/config";
 import { stableUuid } from "../../lib/subject";
 import type AffiliatesModuleService from "../../modules/affiliates/service";
 import type DisputesModuleService from "../../modules/disputes/service";
@@ -33,7 +32,7 @@ interface Dependencies {
   disputes: Pick<DisputesModuleService, "listPaymentDisputes">;
 }
 
-export interface ReturnItem {
+interface ReturnItem {
   id: string;
   quantity: number;
 }
@@ -160,8 +159,9 @@ export class OrderChanges {
     );
     let due = keptNothing ? paidTotal(order) : Math.max(-Number(row.summary.pending_difference), 0);
     for (const payment of order.payments.filter((candidate) => candidate.captured)) {
-      const refundable = cents(
+      const refundable = roundMoney(
         payment.amount - payment.refunds.reduce((sum, refund) => sum + refund.amount, 0),
+        order.currencyCode,
       );
       const amount = Math.min(due, refundable);
       if (amount <= 0) continue;
@@ -173,7 +173,7 @@ export class OrderChanges {
           idempotency_key: `return:${returnId}:${payment.id}`,
         },
       });
-      due = cents(due - amount);
+      due = roundMoney(due - amount, order.currencyCode);
     }
   }
 
@@ -187,7 +187,7 @@ export class OrderChanges {
     const { orders, events, affiliates, disputes } = this.deps;
     const [order, lost] = await Promise.all([
       orders.read(orderId),
-      disputes.listPaymentDisputes({ order_id: orderId, status: "LOST" }, { take: null as never }),
+      disputes.listPaymentDisputes({ order_id: orderId, status: "LOST" }),
     ]);
     // A cancelled order has a total of zero, so shares are computed on what was paid.
     const paid = order ? paidTotal(order) : 0;
@@ -199,8 +199,8 @@ export class OrderChanges {
       affiliates.reverseCommission({
         orderId,
         refundId: id,
-        refundedBase: cents((base * amount) / paid),
-        remainingBase: cents(base * Math.max(1 - returned / paid, 0)),
+        refundedBase: roundMoney((base * amount) / paid, order.currencyCode),
+        remainingBase: roundMoney(base * Math.max(1 - returned / paid, 0), order.currencyCode),
       });
     for (const { id, amount } of lost) await takeBack(id, Number(amount));
     for (const refund of refunds) {

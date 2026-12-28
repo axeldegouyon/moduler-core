@@ -1,4 +1,4 @@
-# @modulerjs/analytics-testkit
+# @moduler/analytics-testkit
 
 ## 1.0.0
 

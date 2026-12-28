@@ -5,7 +5,7 @@ import {
   categorySchema,
   type StoreFileInput,
   SUBSCRIPTION_INTERVALS_KEY,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import { PRODUCT_INFO_MODULE } from "../../modules/product-info";
 import type ProductInfoModuleService from "../../modules/product-info/service";
 import { SEO_MODULE } from "../../modules/seo";
@@ -27,7 +27,6 @@ interface Dependencies {
 }
 
 const PAGE = 100;
-const EVERY = { take: null as never };
 
 interface CategoryRow {
   id: string;
@@ -186,16 +185,13 @@ class CatalogExport {
     const [translations, seo, safety, claims, supplied] = await Promise.all([
       this.translations([...ids, ...variants.flatMap(translatedIds)]),
       this.seo("PRODUCT", ids),
-      info.listProductSafetyInfos({ product_id: ids }, EVERY),
-      info.listApprovedClaims(
-        { product_id: ids },
-        { ...EVERY, order: { locale: "ASC", claim_text: "ASC" } },
-      ),
+      info.listProductSafetyInfos({ product_id: ids }),
+      info.listApprovedClaims({ product_id: ids }, { order: { locale: "ASC", claim_text: "ASC" } }),
       supplier
-        ? supply.listSupplierProducts(
-            { supplier_id: supplier.id, variant_id: variants.map(({ id }) => id) },
-            EVERY,
-          )
+        ? supply.listSupplierProducts({
+            supplier_id: supplier.id,
+            variant_id: variants.map(({ id }) => id),
+          })
         : [],
     ]);
     const products: FileProduct[] = [];
@@ -325,7 +321,7 @@ class CatalogExport {
     if (ids.length === 0) return byId;
     const rows = await this.deps.container
       .resolve(Modules.TRANSLATION)
-      .listTranslations({ reference_id: [...new Set(ids)] }, EVERY);
+      .listTranslations({ reference_id: [...new Set(ids)] });
     for (const { reference_id, locale_code, translations } of rows) {
       const texts = { ...byId.get(reference_id), [locale_code]: translations as Texts };
       byId.set(reference_id, texts);
@@ -339,7 +335,7 @@ class CatalogExport {
     if (ids.length === 0) return byId;
     const rows = await this.deps.container
       .resolve<SeoModuleService>(SEO_MODULE)
-      .listSeoTexts({ kind, entity_id: ids }, EVERY);
+      .listSeoTexts({ kind, entity_id: ids });
     for (const { entity_id, locale, title, description } of rows) {
       byId.set(entity_id, { ...byId.get(entity_id), [locale]: { title, description } });
     }

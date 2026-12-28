@@ -5,7 +5,7 @@ import type LogsModuleService from "../../modules/logs/service";
 type AuditRow = InferTypeOf<typeof AuditLog>;
 type AuthRow = InferTypeOf<typeof AuthLog>;
 
-export type AuditEntry = Pick<AuditRow, "actor_type" | "actor_id" | "action" | "outcome"> & {
+type AuditEntry = Pick<AuditRow, "actor_type" | "actor_id" | "action" | "outcome"> & {
   actor_email?: string | null;
   resource_id?: string | null;
   changes?: string[];

@@ -1,6 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { Modules } from "@medusajs/framework/utils";
-import type { DisputeProvider, StoreConfig } from "@modulerjs/config";
+import type { DisputeProvider, StoreConfig } from "@moduler/config";
 import { moneyText } from "../../lib/money";
 import type AffiliatesModuleService from "../../modules/affiliates/service";
 import type DisputesModuleService from "../../modules/disputes/service";
@@ -13,7 +13,8 @@ import type { OrderReader } from "../store/order-reader";
 interface Dependencies {
   container: MedusaContainer;
   store: DisputesModuleService;
-  providers: readonly DisputeProvider[];
+  /** What reads the disputes of each payment module, by the name of the module. */
+  providers: ReadonlyMap<string, DisputeProvider>;
   events: Pick<EventsModuleService, "processWebhookOnce">;
   orders: Pick<OrderReader, "read" | "findIdByPayment">;
   affiliates: Pick<AffiliatesModuleService, "holdCommission">;
@@ -32,35 +33,37 @@ export class Disputes {
   constructor(private readonly deps: Dependencies) {}
 
   /**
-   * Find who sent a payment webhook, when it is about a dispute.
+   * Tell whether a payment webhook is about a dispute.
    *
+   * @param name The payment module that it is for.
    * @param body The webhook, not checked yet.
-   * @returns The provider, or null for any other webhook.
+   * @returns False for any other webhook, which Medusa handles.
    */
-  providerOf(body: unknown): DisputeProvider | null {
-    if (typeof body !== "object" || body === null) return null;
-    return this.deps.providers.find((entry) => entry.isAbout(body as never)) ?? null;
+  isAbout(name: string, body: unknown): boolean {
+    if (typeof body !== "object" || body === null) return false;
+    return this.deps.providers.get(name)?.isAbout(body as never) ?? false;
   }
 
   /**
    * Receive a webhook about a dispute. It is verified, then processed once.
    *
-   * @param provider Who sent it.
+   * @param name The payment module that it is for.
    * @param rawBody The exact body received.
    * @param headers The headers received.
    * @returns False when the provider did not sign it.
    */
   async receive(
-    provider: DisputeProvider,
+    name: string,
     rawBody: string,
     headers: Readonly<Record<string, unknown>>,
   ): Promise<boolean> {
-    const webhook = await provider.read(rawBody, headers);
-    if (!webhook) return false;
+    const provider = this.deps.providers.get(name);
+    const webhook = await provider?.read(rawBody, headers);
+    if (!provider || !webhook) return false;
     const { store, events } = this.deps;
-    await events.processWebhookOnce(`dispute:${provider.provider}`, webhook.eventId, async () => {
+    await events.processWebhookOnce(`dispute:${name}`, webhook.eventId, async () => {
       const payment = await this.findPayment(provider, webhook.paymentRef);
-      const { dispute, before } = await store.report(webhook.report, payment);
+      const { dispute, before } = await store.report(name, webhook.report, payment);
       await this.apply(dispute, before);
     });
     return true;
@@ -85,20 +88,16 @@ export class Disputes {
    * @param now The current time.
    */
   async remind(now: Date = new Date()): Promise<void> {
-    const due = await this.deps.store.listPaymentDisputes(
-      {
-        status: "OPEN",
-        due_by: { $gte: now, $lte: new Date(now.getTime() + REMINDER_DAYS * DAY_MS) },
-      } as never,
-      { take: null as never },
-    );
+    const due = await this.deps.store.listPaymentDisputes({
+      status: "OPEN",
+      due_by: { $gte: now, $lte: new Date(now.getTime() + REMINDER_DAYS * DAY_MS) },
+    } as never);
     for (const dispute of due) await this.alert("disputeDue", dispute);
   }
 
-  /** @param dispute A dispute. @returns Where the store answers it. */
+  /** @param dispute A dispute. @returns Where the store answers it, if anywhere. */
   portalUrl({ provider, provider_ref }: DisputeRecord): string | null {
-    const found = this.deps.providers.find((entry) => entry.provider === provider);
-    return found?.portalUrl(provider_ref) ?? null;
+    return this.deps.providers.get(provider)?.portalUrl(provider_ref) ?? null;
   }
 
   /**
@@ -125,7 +124,7 @@ export class Disputes {
   private async settle({ order_id }: DisputeRecord): Promise<void> {
     if (!order_id) return;
     const { store, affiliates, changes } = this.deps;
-    const all = await store.listPaymentDisputes({ order_id }, { take: null as never });
+    const all = await store.listPaymentDisputes({ order_id });
     // What is lost is taken off first, so that a commission is never released at its full amount.
     if (all.some(({ status }) => status === "LOST")) await changes.onRefunded(order_id);
     await affiliates.holdCommission(

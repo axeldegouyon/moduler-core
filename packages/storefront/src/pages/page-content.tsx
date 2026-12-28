@@ -1,4 +1,4 @@
-import { fillPageSettings, partsOfPage, type StorefrontConfig } from "@modulerjs/config";
+import { fillPageSettings, partsOfPage, type StorefrontConfig } from "@moduler/config";
 import Link from "next/link";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import { type ComponentProps, Fragment } from "react";

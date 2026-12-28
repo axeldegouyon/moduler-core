@@ -64,7 +64,7 @@ export const SETUP = {
 /** Everything loads from the built plugin, as in a store. */
 const built = <T>(file: string): T =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  require(`@modulerjs/core/${file}`) as T;
+  require(`@moduler/core/${file}`) as T;
 
 export const getRuntime = (container: MedusaContainer) =>
   built<typeof import("../../src/runtime")>("runtime").getRuntime(container);
@@ -88,7 +88,7 @@ export const SETTINGS = {
   "shipping.freeOver": { eur: 100 },
   "shipping.packagingAllowanceG": 100,
   "affiliates.payouts.minimumAmount": 1,
-  "affiliates.payouts.providers": ["PAYPAL", "STRIPE"],
+  "affiliates.payouts.providers": ["paypal", "stripe"],
   /** High, because every request of a test comes from one address. */
   "security.requestsPerMinute": 1000,
   "subscriptions.discountPercent": 10,
@@ -115,7 +115,7 @@ export const operators = () =>
   built<typeof import("../../src/services/store/operator")>("services/store/operator");
 
 /** The parts of the HTTP client the tests use. */
-export interface Api {
+interface Api {
   get(url: string, config?: object): Promise<{ status: number; data: any }>; // eslint-disable-line @typescript-eslint/no-explicit-any
   post(url: string, body?: unknown, config?: object): Promise<{ status: number; data: any }>; // eslint-disable-line @typescript-eslint/no-explicit-any
   delete(url: string, config?: object): Promise<{ status: number; data: any }>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -174,7 +174,7 @@ export async function adminHeaders(
 }
 
 /** The parts of the test's Stripe (`app/fake-stripe.js`) that tests read and change. */
-export interface FakeStripe {
+interface FakeStripe {
   intents: Map<string, { id: string; status: string; amount: number; payment_method: string }>;
   cards: Map<string, { id: string; customer: string }>;
   /** What the bank does with a card: refuse it, or ask the customer to confirm. */

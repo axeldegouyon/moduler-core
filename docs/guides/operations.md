@@ -73,7 +73,7 @@ loginctl enable-linger
 
 Run them from the folder of the store, as the user who deploys it. `./moduler installer` starts it by hand. Without this program, use [the commands](modules.md#add-update-or-remove-a-module) on the server.
 
-- By name, it installs only the packages of `@modulerjs` whose signature npm confirms. A file that an owner adds has no signature: it is checked, but nobody vouches for its code. The activity log keeps who asked, and the SHA-256 of the file.
+- By name, it installs only the packages of `@moduler` whose signature npm confirms. A file that an owner adds has no signature: it is checked, but nobody vouches for its code. The activity log keeps who asked, and the SHA-256 of the file.
 - It saves the data, then builds the new version while the store runs. If the build fails, nothing changes. The store then does not answer for the time it takes to start, less than a minute. If the new version does not start, the previous one comes back.
 - It asks npm for the new versions every night, an hour after `BACKUP_AT`, and when it starts. **Check now** asks at once.
 - **Automatic updates**, off by default, installs these versions right after, for the modules and for the themes of npm, never for those that came from a file. A major version waits for your click, and one that you changed is left as it is. When an update fails, the previous version comes back and the operators get an alert in the admin and by email.
@@ -245,7 +245,7 @@ The servers of your analytics and marketing tools are not in these backups: they
 - **Uptime.** The `monitoring` profile checks the storefront, the backend, the callbacks and the nightly backup, and emails `ALERT_TO`. It has an SMTP account of its own, `ALERT_SMTP_…`, because it must work when the store does not. Its page is not public: `ssh -L 8080:localhost:8080 <server>`, then <http://localhost:8080>.
 - **Errors.** Set `SENTRY_DSN` to send the errors to Sentry or a compatible tool. Personal data is removed first.
 - **Alerts of the store.** An order that cannot reach the supplier, a rate that jumps or a margin that falls appears in the admin's notifications, and by email once the store sends emails.
-- **Logs.** `docker compose logs backend worker`. They hold no personal data. To keep them 30 days, set `LOG_DRIVER=journald` in `.env` and `MaxRetentionSec=30day` in `/etc/systemd/journald.conf`.
+- **Logs.** `docker compose logs core worker`. They hold no personal data. To keep them 30 days, set `LOG_DRIVER=journald` in `.env` and `MaxRetentionSec=30day` in `/etc/systemd/journald.conf`.
 
 ## Operators
 
@@ -297,7 +297,7 @@ Without a bucket, uploaded pictures stay on the server and the storefront serves
 | Limit | What to do |
 |---|---|
 | The menu of the admin does not hide what a role cannot open | The pages say it, and the server refuses |
-| The rate limiter counts in one process | Run one `backend`, or limit the requests in Caddy |
+| The rate limiter counts in one process | Run one `core`, or limit the requests in Caddy |
 | The storefront keeps its pages in one process | Run one `storefront`: another one would not hear of the changes |
 | Visitors behind one address share a limit | Raise **Requests a minute from one address** in **Store settings**, **Security**. Two runs of `store-testkit` on the same store within a minute also reach it |
 | `store-testkit`, on a store of yours, cannot find an order any more after a few runs | Each run gives a wrong email on purpose, and an address that fails too often must wait. Wait an hour, or empty the table `sign_in_throttle` of the test database |

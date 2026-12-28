@@ -7,7 +7,7 @@ import { ErrorMessage, Field, Form, Status, useErrorText, useTask } from "../cli
 import { useCart, useOnce, useStore } from "../client/store.js";
 import { consent, writeCookie } from "../consent/manager.js";
 import type { AffiliateAccount } from "../data/types.js";
-import type { MessageKey } from "@modulerjs/languages/interface";
+import type { MessageKey } from "@moduler/languages/interface";
 import { parseHandle, REFERRAL_COOKIE } from "./referral.js";
 
 /**
@@ -169,7 +169,7 @@ export function AffiliatePortal() {
   );
 }
 
-/** Choose between PayPal and a bank account through Stripe. */
+/** Choose one of the ways the store pays with. */
 function PayoutMethod(props: {
   method: AffiliateAccount["payout_method"];
   onChange: () => Promise<void>;
@@ -191,13 +191,12 @@ function PayoutMethod(props: {
     }
   });
   if (method.available.length === 0) return null;
-  const names = { PAYPAL: "PayPal", STRIPE: "Stripe" };
   return (
     <section>
       <h3>{t("affiliate.method")}</h3>
       <p>
         {method.ready && method.provider
-          ? `${t("affiliate.methodReady", { provider: names[method.provider] })} ${method.account ?? ""}`
+          ? `${t("affiliate.methodReady", { provider: method.provider })} ${method.account ?? ""}`
           : t("affiliate.methodMissing")}
       </p>
       {mustSignIn && (
@@ -206,23 +205,30 @@ function PayoutMethod(props: {
           <Link href={href("/affiliates/sign-in")}>{t("affiliate.signIn")}</Link>
         </p>
       )}
-      {method.available.includes("PAYPAL") && (
-        <Form
-          submit={t("affiliate.usePaypal")}
-          onSubmit={({ email }) => task.run({ provider: "PAYPAL", email })}
-        >
-          <Field name="email" type="email" label={t("affiliate.paypalEmail")} />
-        </Form>
-      )}
-      {method.available.includes("STRIPE") && (
-        <button
-          type="button"
-          className="mk-button-secondary"
-          disabled={task.isRunning}
-          onClick={() => void task.run({ provider: "STRIPE" })}
-        >
-          {t("affiliate.useStripe")}
-        </button>
+      {method.available.map(({ name, title, asks_email }) =>
+        asks_email ? (
+          <Form
+            key={name}
+            submit={t("affiliate.useMethod", { provider: title })}
+            onSubmit={({ email }) => task.run({ provider: name, email })}
+          >
+            <Field
+              name="email"
+              type="email"
+              label={t("affiliate.payoutEmail", { provider: title })}
+            />
+          </Form>
+        ) : (
+          <button
+            key={name}
+            type="button"
+            className="mk-button-secondary"
+            disabled={task.isRunning}
+            onClick={() => void task.run({ provider: name })}
+          >
+            {t("affiliate.useMethod", { provider: title })}
+          </button>
+        ),
       )}
       <ErrorMessage>{task.error}</ErrorMessage>
     </section>

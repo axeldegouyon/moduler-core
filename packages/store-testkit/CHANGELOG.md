@@ -1,4 +1,4 @@
-# @modulerjs/store-testkit
+# @moduler/store-testkit
 
 ## 1.0.0
 

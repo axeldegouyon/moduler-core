@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/config",
+  "name": "@moduler/config",
   "version": "1.0.0",
   "description": "Store configuration schema and commerce event schema shared by the plugin and the storefront package.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/config"
   },
   "engines": {

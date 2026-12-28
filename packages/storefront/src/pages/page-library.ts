@@ -1,4 +1,4 @@
-import { BLOG_PATH, type PageRole, PAGE_ROLES, translationFor } from "@modulerjs/config";
+import { BLOG_PATH, type PageRole, PAGE_ROLES, translationFor } from "@moduler/config";
 import type { Backend } from "../data/backend.js";
 import { PAGES_TAG } from "../data/cache-tags.js";
 import type { LiveConfig } from "../data/live-config.js";

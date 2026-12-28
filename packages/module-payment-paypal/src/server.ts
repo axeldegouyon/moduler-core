@@ -1,4 +1,4 @@
-import { defineServer } from "@modulerjs/config";
+import { defineServer } from "@moduler/config";
 import { PayPalClient } from "./client.ts";
 import { PayPalDisputes } from "./disputes.ts";
 import paypal from "./index.ts";

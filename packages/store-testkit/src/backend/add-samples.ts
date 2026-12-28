@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { ExecArgs } from "@medusajs/framework/types";
-import type { SettingValues } from "@modulerjs/config";
-import type * as Runtime from "@modulerjs/core/runtime";
-import type * as Import from "@modulerjs/core/services/transfer/import";
+import type { SettingValues } from "@moduler/config";
+import type * as Runtime from "@moduler/core/runtime";
+import type * as Import from "@moduler/core/services/transfer/import";
 
 const SAMPLES = join(import.meta.dirname, "../../demo");
 
@@ -26,8 +26,8 @@ const SETTINGS: SettingValues = {
 export default async function addSamples({ container }: ExecArgs): Promise<void> {
   // The core of the store, and not another copy: it holds the services that Medusa started.
   const load = createRequire(join(process.cwd(), "package.json"));
-  const { getRuntime } = load("@modulerjs/core/runtime") as typeof Runtime;
-  const { importStoreFile } = load("@modulerjs/core/services/transfer/import") as typeof Import;
+  const { getRuntime } = load("@moduler/core/runtime") as typeof Runtime;
+  const { importStoreFile } = load("@moduler/core/services/transfer/import") as typeof Import;
 
   const [known] = await container.resolve("product").listProducts({}, { take: 1, select: ["id"] });
   if (known) throw new Error("This store has products: the samples only go in an empty one");

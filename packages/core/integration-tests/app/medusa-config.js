@@ -1,14 +1,16 @@
 const { defineConfig } = require("@medusajs/framework/utils");
-const { defineModule, defineServer, z } = require("@modulerjs/config");
-const { default: emailSandbox } = require("@modulerjs/module-email-sandbox");
-const { default: createMailer } = require("@modulerjs/module-email-sandbox/server");
-const { default: paypal } = require("@modulerjs/module-payment-paypal");
-const { default: createPayPal } = require("@modulerjs/module-payment-paypal/server");
-const { default: stripe } = require("@modulerjs/module-payment-stripe");
-const { default: createStripe } = require("@modulerjs/module-payment-stripe/server");
-const { default: supplierSandbox } = require("@modulerjs/module-supplier-sandbox");
-const { SandboxSupplierAdapter } = require("@modulerjs/module-supplier-sandbox/server");
-const { modulerMedusaConfig } = require("@modulerjs/core/config/medusa");
+const { defineModule, defineServer, z } = require("@moduler/config");
+const { default: emailSandbox } = require("@moduler/module-email-sandbox");
+const { default: createMailer } = require("@moduler/module-email-sandbox/server");
+const { default: paypal } = require("@moduler/module-payment-paypal");
+const { default: createPayPal } = require("@moduler/module-payment-paypal/server");
+const { default: paymentSandbox } = require("@moduler/module-payment-sandbox");
+const { default: createPaymentSandbox } = require("@moduler/module-payment-sandbox/server");
+const { default: stripe } = require("@moduler/module-payment-stripe");
+const { default: createStripe } = require("@moduler/module-payment-stripe/server");
+const { default: supplierSandbox } = require("@moduler/module-supplier-sandbox");
+const { SandboxSupplierAdapter } = require("@moduler/module-supplier-sandbox/server");
+const { modulerMedusaConfig } = require("@moduler/core/config/medusa");
 const { FakeStripeProvider } = require("./fake-stripe");
 
 const { DB_HOST, DB_PORT = "5432", DB_USERNAME, DB_PASSWORD, DB_TEMP_NAME } = process.env;
@@ -58,12 +60,17 @@ module.exports = defineConfig(
       {
         definition: emailSandbox,
         create: createMailer,
-        ...scriptsOf("@modulerjs/module-email-sandbox"),
+        ...scriptsOf("@moduler/module-email-sandbox"),
       },
       {
         definition: paypal,
         create: createPayPal,
-        ...scriptsOf("@modulerjs/module-payment-paypal"),
+        ...scriptsOf("@moduler/module-payment-paypal"),
+      },
+      {
+        definition: paymentSandbox,
+        create: createPaymentSandbox,
+        ...scriptsOf("@moduler/module-payment-sandbox"),
       },
       {
         definition: stripe,

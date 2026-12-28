@@ -1,5 +1,7 @@
 import type { BrowserEventName, EventProperties } from "./events.js";
 
+export { decimalsOf, roundMoney, subscriptionPrice } from "./price.js";
+
 /** A visitor's choice, kept in a cookie so that the server can read it too. */
 export interface ConsentChoice {
   /** Random pseudonymous id, created with the first choice. */
@@ -68,15 +70,15 @@ export interface PaymentRendererProps<Settings = never> {
   locale: string;
   /** Whether the amount is high enough for the methods that let the customer pay later. */
   offersPayLater: boolean;
-  /** The card must be saved, because the cart holds a subscription. */
-  mustSaveCard: boolean;
-  /** The visitor is signed in and may choose to save their card. */
-  canSaveCard: boolean;
+  /** Whether the card is kept for later charges, which only a payment with a `saveCard` can do. */
+  savesCard: boolean;
+  /** The text of the button, with the amount: the law wants it to say that the order is paid. */
+  payLabel: string;
   /**
    * Check that the visitor agreed to what the order needs, then open the payment.
    * Resolves to null when something is still missing.
    */
-  start: (options?: { saveCard?: boolean }) => Promise<{ data: Record<string, unknown> } | null>;
+  start: () => Promise<{ data: Record<string, unknown> } | null>;
   /** Place the order once the provider has accepted the payment. */
   finish: () => Promise<void>;
   /** Tell the visitor that the payment failed; null removes the message. */
@@ -84,6 +86,19 @@ export interface PaymentRendererProps<Settings = never> {
   /** Where a bank sends the visitor back. */
   returnUrl: string;
 }
+
+/**
+ * Shows what the bank asks when a saved card is charged. The browser part of a payment that keeps
+ * cards exports it as `confirmPayment`.
+ *
+ * @param settings What the provider's definition gives to the browser.
+ * @param clientSecret What the server part read in the payment.
+ * @returns Whether the customer confirmed.
+ */
+export type ConfirmPayment<Settings = never> = (
+  settings: Settings,
+  clientSecret: string,
+) => Promise<boolean>;
 
 /** @param event An event. @returns Its value and currency, when it has both. */
 export function worthOf(event: TrackingEvent): { value: number; currency: string } | null {

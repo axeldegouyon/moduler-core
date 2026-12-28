@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/module-payment-stripe",
+  "name": "@moduler/module-payment-stripe",
   "version": "1.0.0",
   "description": "Stripe for a Moduler store: cards, wallets, disputes and the payouts of affiliates.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/module-payment-stripe"
   },
   "engines": {
@@ -18,6 +18,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./server": "./src/server.ts",
+    "./browser": "./src/browser.tsx",
     "./install": "./src/install.ts",
     "./remove": "./src/remove.ts",
     "./package.json": "./package.json"
@@ -30,11 +31,14 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@medusajs/payment-stripe": "2.25.4"
+    "@medusajs/payment-stripe": "2.25.4",
+    "@stripe/react-stripe-js": "8.0.1",
+    "@stripe/stripe-js": "10.5.1"
   },
   "peerDependencies": {
-    "@modulerjs/config": "^1.0.0",
-    "@medusajs/framework": "2.25.4"
+    "@moduler/config": "^1.0.0",
+    "@medusajs/framework": "2.25.4",
+    "react": "^19.3.1"
   },
   "peerDependenciesMeta": {
     "@medusajs/framework": {
@@ -42,12 +46,17 @@
     }
   },
   "devDependencies": {
-    "@modulerjs/config": "1.0.0"
+    "@moduler/config": "1.0.0",
+    "@moduler/payment-testkit": "1.0.0",
+    "@medusajs/framework": "2.25.4",
+    "@types/react": "19.3.4",
+    "react": "19.3.1"
   },
   "typedocOptions": {
     "entryPoints": [
       "src/index.ts",
-      "src/server.ts"
+      "src/server.ts",
+      "src/browser.tsx"
     ]
   }
 }

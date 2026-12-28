@@ -11,7 +11,8 @@ export const Affiliate = model.define("affiliate", {
   contact_email: model.text().unique(),
   commission_rate: model.float(),
   status: model.enum(["ACTIVE", "PAUSED", "CLOSED"]).default("ACTIVE"),
-  payout_provider: model.enum(["PAYPAL", "STRIPE"]).nullable(),
+  /** The payment module that pays them, by its name. */
+  payout_provider: model.text().nullable(),
   payout_account: model.text().nullable(),
   payout_ready_at: model.dateTime().nullable(),
   promotions: model.hasMany(() => AffiliatePromotion, { mappedBy: "affiliate" }),

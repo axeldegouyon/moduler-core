@@ -1,6 +1,6 @@
 import type { Context, InferTypeOf } from "@medusajs/framework/types";
 import { InjectTransactionManager, MedusaContext, MedusaService } from "@medusajs/framework/utils";
-import { translationFor } from "@modulerjs/config";
+import { translationFor } from "@moduler/config";
 import { lockKey } from "../../lib/sql";
 import { SeoText } from "./models";
 
@@ -54,14 +54,11 @@ export default class SeoModuleService extends MedusaService({ SeoText }) {
    * @returns The texts, by id. A record without texts is not there.
    */
   async read(kind: SeoKind, locale: string, entityIds?: string[]): Promise<Record<string, Seo>> {
-    const rows = await this.listSeoTexts(
-      {
-        kind,
-        locale: [locale, locale.split("-")[0]!],
-        ...(entityIds && { entity_id: entityIds }),
-      },
-      { take: null as never },
-    );
+    const rows = await this.listSeoTexts({
+      kind,
+      locale: [locale, locale.split("-")[0]!],
+      ...(entityIds && { entity_id: entityIds }),
+    });
     const byEntity: Record<string, Record<string, Seo>> = {};
     for (const { entity_id, locale: language, title, description } of rows) {
       (byEntity[entity_id] ??= {})[language] = { title, description };

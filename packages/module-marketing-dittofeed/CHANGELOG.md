@@ -1,4 +1,4 @@
-# @modulerjs/module-marketing-dittofeed
+# @moduler/module-marketing-dittofeed
 
 ## 1.0.0
 

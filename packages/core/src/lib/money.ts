@@ -1,14 +1,4 @@
 /**
- * Round an amount to cents.
- *
- * @param amount The amount.
- * @returns The amount with at most two decimals, half rounded away from zero.
- */
-export function cents(amount: number): number {
-  return (Math.sign(amount) * Math.round((Math.abs(amount) + Number.EPSILON) * 100)) / 100;
-}
-
-/**
  * Write an amount for a customer.
  *
  * @param amount The amount.

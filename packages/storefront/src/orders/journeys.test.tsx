@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,14 +12,15 @@ import { OrderStatusPage } from "./order-status.js";
 import { ReviewFormPage } from "../reviews/review-form.js";
 import { WithdrawalPage } from "./withdrawal.js";
 
-const handleNextAction = vi.hoisted(() => vi.fn());
-vi.mock("@stripe/stripe-js/pure", () => ({ loadStripe: async () => ({ handleNextAction }) }));
+/** Shows what the bank asks. */
+const confirmPayment = vi.fn();
+const loadModule = async () => ({ default: null, confirmPayment });
 
 async function open(page: ReactElement, answers = {}, token?: string) {
   if (token) window.history.replaceState(null, "", `/en/page#token=${token}`);
   const api = fakeStoreApi(answers);
   vi.stubGlobal("fetch", api.fetch);
-  await act(async () => render(<Store>{page}</Store>));
+  await act(async () => render(<Store loadModule={loadModule}>{page}</Store>));
   return api;
 }
 const click = (name: string | RegExp) => userEvent.click(screen.getByRole("button", { name }));
@@ -256,13 +257,13 @@ describe("one-click purchase", () => {
     "GET cart": { cart: null, signed_in: true },
     "POST one-click": summary,
   };
-  beforeEach(() => handleNextAction.mockReset().mockResolvedValue({}));
+  beforeEach(() => confirmPayment.mockReset().mockResolvedValue(true));
 
   it("shows a summary, then asks the bank when it wants to", async () => {
     let attempts = 0;
     const pay = () =>
       ++attempts === 1
-        ? { status: "CONFIRMATION_REQUIRED", client_secret: "cs" }
+        ? { status: "CONFIRMATION_REQUIRED", provider: "bank", client_secret: "cs" }
         : { status: "PAID", order };
     const { calls } = await open(<AccountPage />, { ...answers, "POST one-click/cart_9/pay": pay });
     await click("Buy now in one click");
@@ -270,13 +271,13 @@ describe("one-click purchase", () => {
     expect(screen.getByRole("dialog").textContent).toContain("€44.90");
     await click("Order and pay");
     await waitFor(() => expect(attempts).toBe(2));
-    expect(handleNextAction).toHaveBeenCalledWith({ clientSecret: "cs" });
+    expect(confirmPayment).toHaveBeenCalledWith({ key: "pk_example" }, "cs");
     expect(calls.at(-1)!.body).toEqual({ card_id: "pm_1" });
   });
 
   it("offers the normal checkout when the card is refused", async () => {
-    handleNextAction.mockResolvedValue({ error: { message: "refused" } });
-    const pay = { status: "CONFIRMATION_REQUIRED", client_secret: "cs" };
+    confirmPayment.mockResolvedValue(false);
+    const pay = { status: "CONFIRMATION_REQUIRED", provider: "bank", client_secret: "cs" };
     await open(<AccountPage />, { ...answers, "POST one-click/cart_9/pay": pay });
     await click("Buy now in one click");
     await click("Order and pay");
@@ -306,21 +307,31 @@ describe("AffiliatePortal", () => {
     commission_rate: 0.125,
     link: "https://example.test/r/anna",
     codes: ["ANNA"],
-    payout_method: { available: ["PAYPAL", "STRIPE"], provider: null, ready: false, account: null },
+    payout_method: {
+      available: [
+        { name: "wallet", title: "Wallet", asks_email: true },
+        { name: "bank", title: "Bank", asks_email: false },
+      ],
+      provider: null,
+      ready: false,
+      account: null,
+    },
     totals: [{ currency_code: "eur", status: "PENDING", amount: 12 }],
     commissions: [],
     payouts: [],
   };
 
   it("shows what was earned, and asks to sign in again before changing the account", async () => {
-    await open(<AffiliatePortal />, {
+    const { calls } = await open(<AffiliatePortal />, {
       "GET affiliate": me,
       "POST affiliate/payout-method": 403,
     });
     expect(screen.getByText("Your commission: 12.5%")).toBeDefined();
     expect(screen.getByText(/€12.00/)).toBeDefined();
-    await type("Your PayPal email", "anna@example.test");
-    await click("Pay me with PayPal");
+    expect(screen.getByRole("button", { name: "Pay me with Bank" })).toBeDefined();
+    await type("Your email at Wallet", "anna@example.test");
+    await click("Pay me with Wallet");
+    expect(calls.at(-1)!.body).toMatchObject({ provider: "wallet", email: "anna@example.test" });
     expect((await screen.findByRole("alert")).textContent).toMatch("sign in again");
   });
 });
@@ -357,6 +368,24 @@ describe("forms", () => {
     window.history.replaceState(null, "", "/en/checkout");
     await open(<EmailCapture benefit="10 % off" source="home" />);
     expect(screen.queryByLabelText("Your email")).toBeNull();
+  });
+
+  it("gives the data in a file, which the browser then forgets", async () => {
+    const createObjectURL = vi.fn((_file: Blob) => "blob:data");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL, revokeObjectURL }));
+    await open(
+      <PrivacyRequestPage />,
+      { "POST privacy-requests/confirm": { kind: "EXPORT", data: { email: "ana@example.test" } } },
+      "abc",
+    );
+    await click("Confirm my request");
+    const link = await screen.findByRole("link");
+    expect(link.getAttribute("href")).toBe("blob:data");
+    expect(link.getAttribute("download")).toBe("my-data.json");
+    expect(createObjectURL.mock.calls.at(-1)![0].type).toBe("application/json");
+    cleanup();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:data");
   });
 
   it("deletes personal data only after a click", async () => {

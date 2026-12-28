@@ -1,4 +1,4 @@
-import { subscriptionIntervalsOf, translationFor } from "@modulerjs/config";
+import { subscriptionIntervalsOf, translationFor } from "@moduler/config";
 import type { Backend } from "./backend.js";
 import { CATALOG_TAG, categoryTag, LISTS_TAG, productTag } from "./cache-tags.js";
 import type { LiveConfig } from "./live-config.js";

@@ -1,4 +1,4 @@
-import type { Tracker } from "@modulerjs/config/browser";
+import type { Tracker } from "@moduler/config/browser";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,7 +38,7 @@ async function visit(page?: "landing" | "referred", overrides = EVERYTHING) {
   const { AffiliateLanding, ReferralNotice } = await import("../affiliates/affiliates.js");
   const { ProductProvider } = await import("../components/buy-area.js");
   const { StoreProvider } = await import("../client/store.js");
-  const { messagesFor } = await import("@modulerjs/languages/interface");
+  const { messagesFor } = await import("@moduler/languages/interface");
   const { toPublicConfig } = await import("../data/public-config.js");
   const { storeConfig } = await import("../testing/fixtures.js");
   const api = fakeStoreApi({

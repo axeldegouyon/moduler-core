@@ -1,5 +1,7 @@
 {
-  "namespaces": ["public"],
+  "namespaces": [
+    "public"
+  ],
   "name": "public",
   "tables": [
     {
@@ -33,8 +35,8 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": ["STRIPE", "PAYPAL"],
-          "mappedType": "enum"
+          "mappedType": "text",
+          "enumItems": []
         },
         "provider_ref": {
           "name": "provider_ref",
@@ -145,7 +147,12 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": ["OPEN", "UNDER_REVIEW", "WON", "LOST"],
+          "enumItems": [
+            "OPEN",
+            "UNDER_REVIEW",
+            "WON",
+            "LOST"
+          ],
           "mappedType": "enum"
         },
         "due_by": {
@@ -334,7 +341,9 @@
         },
         {
           "keyName": "payment_dispute_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,

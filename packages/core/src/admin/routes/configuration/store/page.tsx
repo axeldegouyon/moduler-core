@@ -1,7 +1,7 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk";
 import { Button, Switch, Text, usePrompt } from "@medusajs/ui";
-import type { SettingDefinition } from "@modulerjs/config";
-import type { AdminTextKey } from "@modulerjs/languages/admin";
+import type { SettingDefinition } from "@moduler/config";
+import type { AdminTextKey } from "@moduler/languages/admin";
 import { useId } from "react";
 import { api, useAction, useApi } from "../../../lib/ui/api";
 import { readField, SchemaFormField, SchemaValue } from "../../../lib/ui/schema-fields";
@@ -10,8 +10,10 @@ import { DataTable, FormDrawer, Panel, Ready } from "../../../lib/ui/components"
 
 interface Setting extends SettingDefinition {
   value: unknown;
-  locked: "NEEDS_STRIPE" | null;
+  locked: "NEEDS_CARDS" | null;
   updated_at: string | null;
+  /** The names of its options, when they are not words of Moduler. */
+  titles?: Record<string, string>;
 }
 
 interface Settings {
@@ -65,7 +67,7 @@ function Feature({ setting, isSaving, save }: { setting: Setting } & Omit<GroupP
         <label htmlFor={id}>{t(labelOf(key))}</label>
         {locked && (
           <Text id={`${id}-locked`} size="small" className="text-ui-fg-subtle">
-            {t("settings.needsStripe")}
+            {t("settings.needsCards")}
           </Text>
         )}
       </div>
@@ -104,6 +106,7 @@ function Group({ name, settings, currencies, isSaving, save }: GroupProps) {
               label={t(labelOf(setting.key))}
               value={setting.value}
               currencies={currencies}
+              optionLabel={setting.titles && ((option) => setting.titles![option]!)}
             />
           ))}
         </FormDrawer>
@@ -117,7 +120,9 @@ function Group({ name, settings, currencies, isSaving, save }: GroupProps) {
           { label: t("settings.setting"), cell: ({ key }) => t(labelOf(key)) },
           {
             label: t("settings.value"),
-            cell: (setting) => <SchemaValue field={setting} value={setting.value} />,
+            cell: (setting) => (
+              <SchemaValue field={setting} value={setting.value} titles={setting.titles} />
+            ),
           },
           { label: t("common.updated"), cell: ({ updated_at }) => dateTime(updated_at) },
           {

@@ -25,7 +25,7 @@ export interface MediaPage {
 const PAGE = 24;
 
 /** A button that adds pictures to the library, one after the other. */
-export function UploadButton({ onDone }: { onDone: () => void }) {
+function UploadButton({ onDone }: { onDone: () => void }) {
   const { t } = useText();
   const { isRunning, run } = useAction(onDone);
   const upload = async (files: File[]) => {

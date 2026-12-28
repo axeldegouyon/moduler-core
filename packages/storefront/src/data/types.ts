@@ -284,7 +284,12 @@ export interface OneClickSummary {
 /** A card payment that worked, or that the bank wants confirmed. */
 export type CardPayment =
   | { status: "PAID"; order: PlacedOrder }
-  | { status: "CONFIRMATION_REQUIRED"; client_secret: string };
+  | {
+      status: "CONFIRMATION_REQUIRED";
+      /** The payment module that asks the customer. */
+      provider: string;
+      client_secret: string;
+    };
 
 export interface AffiliateAccount {
   name: string;
@@ -293,8 +298,10 @@ export interface AffiliateAccount {
   link: string;
   codes: string[];
   payout_method: {
-    available: ("PAYPAL" | "STRIPE")[];
-    provider: "PAYPAL" | "STRIPE" | null;
+    /** What the store can pay with; some ask for the email to pay. */
+    available: { name: string; title: string; asks_email: boolean }[];
+    /** The name for people of the one the affiliate chose. */
+    provider: string | null;
     ready: boolean;
     account: string | null;
   };

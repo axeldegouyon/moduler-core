@@ -4,7 +4,7 @@ import {
   type PayoutRequest,
   type PayoutState,
   type PayoutWebhook,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import { type PayPalClient, PayPalError, toMoney } from "./client.ts";
 
 interface PayoutBatch {
@@ -24,8 +24,6 @@ const REFUSED_BATCHES = ["DENIED", "CANCELED"];
 
 /** Pays affiliates by PayPal email, with one batch per payout. */
 export class PayPalPayoutsGateway implements AffiliatePayoutGateway {
-  readonly provider = "PAYPAL";
-
   private readonly client: Pick<PayPalClient, "request" | "verifyWebhook">;
   private readonly webhookId: string;
 

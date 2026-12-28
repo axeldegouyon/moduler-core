@@ -4,7 +4,7 @@ import {
   type ShippingRateSpec,
   type StoreConfig,
   z,
-} from "@modulerjs/config";
+} from "@moduler/config";
 
 /** Heavier than any parcel a carrier takes from a shop. */
 const MAX_WEIGHT_G = 1_000_000;

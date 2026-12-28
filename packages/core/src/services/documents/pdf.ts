@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import PDFDocument from "pdfkit";
 
 export const MARGIN = 48;
-export const PAGE_WIDTH = 595.28;
+const PAGE_WIDTH = 595.28;
 export const WIDTH = PAGE_WIDTH - 2 * MARGIN;
 /** Under this height starts the footer. */
 const BOTTOM = 770;
@@ -10,7 +10,7 @@ export const GREY = "#595959";
 const BLACK = "#1a1a1a";
 const SIZE = 8.5;
 
-export interface TextStyle {
+interface TextStyle {
   bold?: boolean;
   size?: number;
   color?: string;

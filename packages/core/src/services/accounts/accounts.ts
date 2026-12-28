@@ -7,7 +7,7 @@ import {
   removeUserAccountWorkflow,
   updateUsersWorkflow,
 } from "@medusajs/medusa/core-flows";
-import type { StoreConfig } from "@modulerjs/config";
+import type { StoreConfig } from "@moduler/config";
 import { hashToken } from "../../lib/crypto";
 import type AccountsModuleService from "../../modules/accounts/service";
 import type { OperatorRole } from "../../modules/accounts/service";
@@ -22,7 +22,7 @@ interface Dependencies {
 }
 
 /** An account, as the admin shows it. */
-export interface AccountView {
+interface AccountView {
   id: string;
   user_id: string | null;
   email: string;
@@ -34,7 +34,7 @@ export interface AccountView {
   created_at: Date;
 }
 
-export interface AccountChanges {
+interface AccountChanges {
   email?: string;
   first_name?: string | null;
   last_name?: string | null;
@@ -67,8 +67,8 @@ export class Accounts {
   async list(): Promise<AccountView[]> {
     const { store, container } = this.deps;
     const [accounts, users] = await Promise.all([
-      store.listOperatorAccounts({}, { take: null as never, order: { created_at: "ASC" } }),
-      container.resolve(Modules.USER).listUsers({}, { take: null as never }),
+      store.listOperatorAccounts({}, { order: { created_at: "ASC" } }),
+      container.resolve(Modules.USER).listUsers({}),
     ]);
     const byId = new Map(users.map((user) => [user.id, user]));
     const byEmail = new Map(users.map((user) => [user.email.toLowerCase(), user]));

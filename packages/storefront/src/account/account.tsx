@@ -78,7 +78,7 @@ export function AccountPage() {
         <h2>{t("account.addresses")}</h2>
         <Addresses addresses={addresses} onChange={load} />
       </section>
-      {config.stripe && (
+      {Object.keys(config.cardKeepers).length > 0 && (
         <section>
           <h2>{t("account.cards")}</h2>
           <Cards cards={cards} onChange={load} />
@@ -185,7 +185,7 @@ function Addresses(props: { addresses: SavedAddress[]; onChange: () => Promise<v
   );
 }
 
-/** Cards kept at Stripe, which the customer can remove. */
+/** Cards kept by the payment providers, which the customer can remove. */
 function Cards({ cards, onChange }: { cards: SavedCard[]; onChange: () => Promise<void> }) {
   const { t } = useStore();
   const nameOf = useCardName();

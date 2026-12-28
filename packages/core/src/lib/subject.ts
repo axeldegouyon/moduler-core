@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { subjectIdSchema } from "@modulerjs/config";
+import { subjectIdSchema } from "@moduler/config";
 
 /** Key under which a cart, an order or a contact keeps the visitor's pseudonymous id. */
 export const SUBJECT_KEY = "moduler_subject_id";

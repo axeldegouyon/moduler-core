@@ -1,4 +1,4 @@
-import { defineModule, z } from "@modulerjs/config";
+import { defineModule, z } from "@moduler/config";
 
 /** Amazon CloudFront, when the domain of the store goes through it. */
 export const cloudfront = defineModule({

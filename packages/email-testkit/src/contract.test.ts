@@ -1,8 +1,8 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TransactionalMessage } from "@modulerjs/config";
-import { SandboxMailer } from "@modulerjs/module-email-sandbox/server";
+import type { TransactionalMessage } from "@moduler/config";
+import { SandboxMailer } from "@moduler/module-email-sandbox/server";
 import { afterAll, describe, expect, it } from "vitest";
 import { emailContract, type EmailHarness } from "./contract.js";
 

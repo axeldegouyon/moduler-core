@@ -1,6 +1,6 @@
 "use client";
 
-import type { PaymentRendererProps } from "@modulerjs/config/browser";
+import type { PaymentRendererProps } from "@moduler/config/browser";
 import { ErrorMessage, useTask } from "../client/form.js";
 import { useStore } from "../client/store.js";
 

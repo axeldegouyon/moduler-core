@@ -1,4 +1,4 @@
-import { defineModule, z } from "@modulerjs/config";
+import { defineModule, z } from "@moduler/config";
 
 /** What Stripe's form receives. */
 export interface StripeBrowserSettings {
@@ -23,6 +23,8 @@ export const stripe = defineModule({
   secrets: ["secretKey", "webhookSecret"],
   /** Of the webhook of Stripe Connect, for a store that pays its affiliates with Stripe. */
   optionalSecrets: ["connectWebhookSecret"],
+  payoutAccount: "page",
+  saveCard: { setup_future_usage: "off_session" },
   methods: ["Visa", "Mastercard", "Apple Pay", "Google Pay"],
   origins: () => ({
     script: STRIPE,

@@ -246,7 +246,7 @@ describe("the checkout", () => {
         currency_code: "eur",
         payment_sessions: [
           {
-            provider_id: "pp_stripe_stripe",
+            provider_id: "pp_bank_bank",
             amount: 20,
             data: { id: "pi_1", client_secret: "cs", customer: "cus_1", metadata: {} },
           },
@@ -255,18 +255,26 @@ describe("the checkout", () => {
     };
     const response = await send("POST checkout/payment", {
       cookies,
-      body: { provider: "stripe", save_card: true },
+      body: { provider: "bank", save_card: true },
     });
     expect(await response.json()).toEqual({
       session: {
-        provider_id: "pp_stripe_stripe",
+        provider_id: "pp_bank_bank",
         amount: 20,
         currency: "eur",
         data: { id: "pi_1", client_secret: "cs" },
       },
     });
     // A guest has nowhere to keep a card.
-    expect(calls.at(-1)!.request.body).toEqual({ provider_id: "pp_stripe_stripe" });
+    expect(calls.at(-1)!.request.body).toEqual({ provider_id: "pp_bank_bank" });
+    await send("POST checkout/payment", {
+      cookies: { ...cookies, moduler_customer: "token" },
+      body: { provider: "bank", save_card: true },
+    });
+    expect(calls.at(-1)!.request.body).toEqual({
+      provider_id: "pp_bank_bank",
+      data: { keep_card: true },
+    });
   });
 
   it("reports a purchase once, even when the page asks again", async () => {

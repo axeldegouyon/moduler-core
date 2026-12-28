@@ -1,3 +1,4 @@
+import type { PaymentRendererProps } from "@moduler/config/browser";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/navigation";
@@ -8,14 +9,15 @@ import { useCart } from "../client/store.js";
 import { Checkout, CheckoutReturn, OrderConfirmation } from "./checkout.js";
 import { renderersOf } from "./payment.js";
 import { startTrackers } from "../tracking/track.js";
-import { toMinorUnits } from "./stripe.js";
 
-vi.mock("./stripe.js", async (original) => ({
-  ...(await original<typeof import("./stripe.js")>()),
-  default: ({ start }: { start: () => Promise<unknown> }) => (
-    <button onClick={() => void start()}>Pay</button>
+/** The component of the payment that keeps cards. */
+const loadBank = async () => ({
+  default: ({ start, savesCard, payLabel }: PaymentRendererProps) => (
+    <button onClick={() => void start()}>
+      {payLabel} {savesCard ? "and keep the card" : ""}
+    </button>
   ),
-}));
+});
 
 const ADDRESS = {
   first_name: "Ana",
@@ -165,6 +167,38 @@ describe("Checkout", () => {
   });
 });
 
+describe("a card", () => {
+  const regions = storeConfig().regions.map((region) => ({
+    ...region,
+    paymentProviders: ["bank"],
+  }));
+  const pay = async (isSignedIn: boolean) => {
+    const api = fakeStoreApi({ ...ANSWERS, "GET cart": { cart, signed_in: isSignedIn } });
+    vi.stubGlobal("fetch", api.fetch);
+    await act(async () =>
+      render(
+        <Store overrides={{ setup: { regions } }} loadModule={loadBank}>
+          <Checkout termsPath="/terms" />
+        </Store>,
+      ),
+    );
+    await fillDetails();
+    const button = await screen.findByRole("button", { name: /€44.90/ });
+    const box = screen.queryByRole("checkbox", { name: /card/ });
+    if (box) await userEvent.click(box);
+    await userEvent.click(button);
+    return api.calls.at(-1)!.body;
+  };
+
+  it("is kept when a customer who is signed in asks for it", async () => {
+    expect(await pay(true)).toEqual({ provider: "bank", save_card: true });
+  });
+
+  it("is never kept for a guest, who has no account for it", async () => {
+    expect(await pay(false)).toEqual({ provider: "bank", save_card: false });
+  });
+});
+
 describe("a subscription", () => {
   const items = [{ ...cart.items[0]!, quantity: 1, unit_price: 18, interval_days: 30 }];
   const answers = {
@@ -176,20 +210,19 @@ describe("a subscription", () => {
   it("needs an explicit agreement, whose text is sent as shown", async () => {
     const regions = storeConfig().regions.map((region) => ({
       ...region,
-      paymentProviders: ["stripe", "system"],
+      paymentProviders: ["bank", "system"],
     }));
     const api = fakeStoreApi({ ...ANSWERS, ...answers });
     vi.stubGlobal("fetch", api.fetch);
     await act(async () =>
       render(
-        // Only cards can be charged again, so the test takes the place of Stripe.
-        <Store overrides={{ setup: { regions } }}>
+        <Store overrides={{ setup: { regions } }} loadModule={loadBank}>
           <Checkout termsPath="/terms" />
         </Store>,
       ),
     );
     await fillDetails();
-    const pay = await screen.findByRole("button", { name: "Pay" });
+    const pay = await screen.findByRole("button", { name: /and keep the card/ });
     expect(screen.queryByRole("button", { name: "Place a test order" })).toBeNull();
     await userEvent.click(pay);
     expect(screen.getByRole("alert").textContent).toMatch("Agree to the automatic payments");
@@ -205,11 +238,12 @@ describe("a subscription", () => {
 
   it("can only be paid by card", () => {
     const payments = { wallet: { folder: "payment-wallet", settings: {} } };
-    const load = vi.fn();
+    const bank = { folder: "payment-bank", settings: {} };
+    const config = { payments: { ...payments, bank }, cardKeepers: { bank: "Bank" } };
     const pick = (providers: string[], onlyCards: boolean) =>
-      renderersOf(providers, payments, load, onlyCards).map(({ provider }) => provider);
-    expect(pick(["wallet", "stripe"], true)).toEqual(["stripe"]);
-    expect(pick(["wallet", "stripe", "unknown"], false)).toEqual(["wallet", "stripe"]);
+      renderersOf(providers, config, vi.fn(), onlyCards).map(({ provider }) => provider);
+    expect(pick(["wallet", "bank"], true)).toEqual(["bank"]);
+    expect(pick(["wallet", "bank", "unknown"], false)).toEqual(["wallet", "bank"]);
   });
 });
 
@@ -260,15 +294,5 @@ describe("the cart", () => {
     expect(screen.getByText("We have brought your cart back.")).toBeDefined();
     expect(calls.find((call) => call.route === "POST cart/resume")!.body).toEqual({ token: "abc" });
     expect(window.location.hash).toBe("");
-  });
-});
-
-describe("toMinorUnits", () => {
-  it("follows the currency", () => {
-    expect(toMinorUnits(19.99, "eur")).toBe(1999);
-    expect(toMinorUnits(500, "jpy")).toBe(500);
-    expect(toMinorUnits(500, "vnd")).toBe(500);
-    expect(toMinorUnits(5.123, "kwd")).toBe(5130);
-    expect(toMinorUnits(5.4, "isk")).toBe(500);
   });
 });

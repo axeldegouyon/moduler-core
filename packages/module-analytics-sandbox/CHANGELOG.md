@@ -1,4 +1,4 @@
-# @modulerjs/module-analytics-sandbox
+# @moduler/module-analytics-sandbox
 
 ## 1.0.0
 

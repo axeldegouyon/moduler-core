@@ -1,4 +1,4 @@
-# @modulerjs/module-cdn-sandbox
+# @moduler/module-cdn-sandbox
 
 ## 1.0.0
 

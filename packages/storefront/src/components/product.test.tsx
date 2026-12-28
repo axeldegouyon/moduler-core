@@ -60,6 +60,8 @@ describe("unitPrice", () => {
     expect(unitPrice(small!, 2)!.amount).toBe(20);
     expect(unitPrice(small!, 3)!.amount).toBe(17);
     expect(unitPrice(small!, 4, { discountPercent: 10 })!.amount).toBe(15.3);
+    const cheap = { ...small!, tiers: [], price: { ...small!.price!, amount: 1.15 } };
+    expect(unitPrice(cheap, 1, { discountPercent: 10 })!.amount).toBe(1.04);
     expect(unitPrice({ ...small!, tiers: [{ from: 2, amount: 21 }] }, 2)!.amount).toBe(20);
     expect(unitPrice({ ...small!, price: null }, 1)).toBeNull();
   });

@@ -13,8 +13,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { databaseUrl } from "@modulerjs/config";
-import { listThemes } from "@modulerjs/config/theme";
+import { databaseUrl } from "@moduler/config";
+import { listThemes } from "@moduler/config/theme";
 import { Client } from "pg";
 import { commandOf, run } from "./run.js";
 import { SAMPLES_SCRIPT } from "./samples.js";
@@ -81,7 +81,7 @@ export class TestStore {
    */
   constructor({ root, log, env = process.env }: TestStoreOptions) {
     this.#root = root;
-    this.#backend = join(root, "apps/backend/.medusa/server");
+    this.#backend = join(root, "apps/core/.medusa/server");
     this.#log = log;
     const file = readEnvFile(join(root, ".env"));
     const url = new URL(databaseUrl(env.DATABASE_URL || file.DATABASE_URL));
@@ -138,7 +138,7 @@ export class TestStore {
     this.#forgetPages();
     const inApp = (folder: string) => ({ cwd: folder, env: this.#env });
     await Promise.all([
-      run([medusa, "build"], inApp(join(this.#root, "apps/backend"))),
+      run([medusa, "build"], inApp(join(this.#root, "apps/core"))),
       run([next, "build"], inApp(storefront)),
     ]);
     // The pictures of the samples stay in the build, and never reach those of the developer.

@@ -1,4 +1,4 @@
-import type { StorefrontConfig } from "@modulerjs/config";
+import type { StorefrontConfig } from "@moduler/config";
 import type { Backend } from "./backend.js";
 import { SETTINGS_TAG } from "./cache-tags.js";
 

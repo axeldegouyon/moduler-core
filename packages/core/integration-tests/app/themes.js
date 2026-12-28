@@ -1,4 +1,4 @@
-const { plainLayout } = require("@modulerjs/core/services/emails/plain-layout");
+const { plainLayout } = require("@moduler/core/services/emails/plain-layout");
 
 const texts = {
   "home.title": "Sample things",

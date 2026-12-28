@@ -1,4 +1,4 @@
-import { defineModule, z } from "@modulerjs/config";
+import { defineModule, z } from "@moduler/config";
 
 /** Any SMTP server: every email provider has one. */
 export const smtp = defineModule({

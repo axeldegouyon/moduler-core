@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/core",
+  "name": "@moduler/core",
   "version": "1.0.0",
   "description": "The backend of a Moduler store, as a Medusa plugin.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/core"
   },
   "engines": {
@@ -43,8 +43,8 @@
     "test:http": "TEST_TYPE=http NODE_OPTIONS=--experimental-vm-modules jest --forceExit"
   },
   "dependencies": {
-    "@modulerjs/config": "1.0.0",
-    "@modulerjs/languages": "1.0.0",
+    "@moduler/config": "1.0.0",
+    "@moduler/languages": "1.0.0",
     "dejavu-fonts-ttf": "2.37.3",
     "pdfkit": "0.21.0",
     "react-markdown": "10.1.0",
@@ -60,6 +60,7 @@
     "@medusajs/ui": "4.3.11",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-i18next": "18.0.1",
     "react-router-dom": "7.18.5"
   },
   "devDependencies": {
@@ -70,10 +71,11 @@
     "@medusajs/medusa": "2.25.4",
     "@medusajs/test-utils": "2.25.4",
     "@medusajs/ui": "4.3.11",
-    "@modulerjs/module-email-sandbox": "1.0.0",
-    "@modulerjs/module-payment-paypal": "1.0.0",
-    "@modulerjs/module-payment-stripe": "1.0.0",
-    "@modulerjs/module-supplier-sandbox": "1.0.0",
+    "@moduler/module-email-sandbox": "1.0.0",
+    "@moduler/module-payment-paypal": "1.0.0",
+    "@moduler/module-payment-sandbox": "1.0.0",
+    "@moduler/module-payment-stripe": "1.0.0",
+    "@moduler/module-supplier-sandbox": "1.0.0",
     "@swc/core": "1.16.32",
     "@swc/jest": "0.2.39",
     "@types/jest": "30.0.0",
@@ -81,8 +83,10 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "jest": "30.5.2",
+    "jsonwebtoken": "9.0.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-i18next": "18.0.1",
     "react-router-dom": "7.18.5",
     "ts-node": "10.9.2"
   },

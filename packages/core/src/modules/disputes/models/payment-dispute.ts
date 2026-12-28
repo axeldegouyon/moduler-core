@@ -1,10 +1,11 @@
 import { model } from "@medusajs/framework/utils";
 
-/** A payment that a customer contests at their bank or at PayPal. */
+/** A payment that a customer contests at their bank or at the provider. */
 export const PaymentDispute = model
   .define("payment_dispute", {
     id: model.id({ prefix: "disp" }).primaryKey(),
-    provider: model.enum(["STRIPE", "PAYPAL"]),
+    /** The payment module that reported it, by its name. */
+    provider: model.text(),
     /** The provider's id of the dispute. */
     provider_ref: model.text(),
     payment_id: model.text().nullable(),

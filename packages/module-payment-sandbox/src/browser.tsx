@@ -1,6 +1,6 @@
 "use client";
 
-import type { PaymentRendererProps } from "@modulerjs/config/browser";
+import type { PaymentRendererProps } from "@moduler/config/browser";
 
 /** Two buttons in the place of a bank. They are in English, because no customer sees them. */
 export default function SandboxPayment({ start, finish, fail }: PaymentRendererProps) {

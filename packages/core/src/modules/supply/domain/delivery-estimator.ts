@@ -1,4 +1,5 @@
-import type { DayRange } from "@modulerjs/config";
+import type { DayRange } from "@moduler/config";
+import { addDays } from "../../../lib/day";
 
 export interface DateRange {
   /** ISO dates, without a time. */
@@ -6,39 +7,37 @@ export interface DateRange {
   to: string;
 }
 
-const isoDate = (date: Date): string => date.toISOString().slice(0, 10);
-
 /**
- * Add working days (Monday to Friday) to a date.
+ * Add working days (Monday to Friday) to a day.
  *
  * @param start The first day, not counted.
  * @param workingDays How many working days to add.
- * @returns The resulting date, at midnight UTC.
+ * @returns The resulting day.
  */
-export function addWorkingDays(start: Date, workingDays: number): Date {
-  const date = new Date(`${isoDate(start)}T00:00:00Z`);
+export function addWorkingDays(start: string, workingDays: number): string {
+  let day = start;
   let remaining = workingDays;
   while (remaining > 0) {
-    date.setUTCDate(date.getUTCDate() + 1);
-    const weekday = date.getUTCDay();
+    day = addDays(day, 1);
+    const weekday = new Date(day).getUTCDay();
     if (weekday !== 0 && weekday !== 6) remaining -= 1;
   }
-  return date;
+  return day;
 }
 
 /**
  * Estimate when an order placed on a given day is delivered.
  *
- * @param orderedAt The day of the order.
+ * @param orderedOn The day of the order.
  * @param rate The supplier's handling and transit times.
  * @returns The first and last expected delivery dates.
  */
 export function estimateDelivery(
-  orderedAt: Date,
+  orderedOn: string,
   rate: { handlingDays: DayRange; transitDays: DayRange },
 ): DateRange {
   return {
-    from: isoDate(addWorkingDays(orderedAt, rate.handlingDays.min + rate.transitDays.min)),
-    to: isoDate(addWorkingDays(orderedAt, rate.handlingDays.max + rate.transitDays.max)),
+    from: addWorkingDays(orderedOn, rate.handlingDays.min + rate.transitDays.min),
+    to: addWorkingDays(orderedOn, rate.handlingDays.max + rate.transitDays.max),
   };
 }

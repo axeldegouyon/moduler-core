@@ -115,7 +115,7 @@ medusaIntegrationTestRunner({
 
     it("places a queued order by hand, then enters its tracking", async () => {
       const { sandbox } = globalThis as unknown as {
-        sandbox: import("@modulerjs/module-supplier-sandbox/server").SandboxSupplierAdapter;
+        sandbox: import("@moduler/module-supplier-sandbox/server").SandboxSupplierAdapter;
       };
       jest.spyOn(sandbox, "placeOrder").mockRejectedValue(new Error("down"));
       const order = await shopper.buy([{ sku: "SET", quantity: 1 }]);
@@ -233,7 +233,7 @@ medusaIntegrationTestRunner({
       expect((await shopper.get("/store/moduler/affiliate-portal/me")).status).toBe(401);
       const portal = await signIn(shopper, getContainer(), CREATOR, "affiliate");
       const method = await portal.post("/store/moduler/affiliate-portal/payout-method", {
-        provider: "PAYPAL",
+        provider: "paypal",
         email: "paypal@example.com",
         locale: "en",
       });
@@ -276,7 +276,7 @@ medusaIntegrationTestRunner({
       expect(me).toMatchObject({
         codes: ["CREATOR10"],
         totals: [{ currency_code: "eur", status: "PAID", amount: 1.5 }],
-        payout_method: { provider: "PAYPAL", ready: true, account: "p…@example.com" },
+        payout_method: { provider: "PayPal", ready: true, account: "p…@example.com" },
       });
       expect(JSON.stringify(me)).not.toMatch(/order_|shopper@/);
       const csv = await get("commissions?status=PAID&format=csv");
@@ -295,7 +295,7 @@ medusaIntegrationTestRunner({
       ).data;
       await runtime.affiliates.updateAffiliates({
         id,
-        payout_provider: "STRIPE",
+        payout_provider: "stripe",
         payout_account: "acct_1",
       });
       const body = JSON.stringify({

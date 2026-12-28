@@ -1,5 +1,5 @@
-import { sampleContext } from "@modulerjs/config/testing";
-import { marketingContract } from "@modulerjs/marketing-testkit";
+import { sampleContext } from "@moduler/config/testing";
+import { marketingContract } from "@moduler/marketing-testkit";
 import { describe, it } from "vitest";
 import dittofeed from "./index.ts";
 import { DittofeedClient, DittofeedMarketing } from "./server.ts";

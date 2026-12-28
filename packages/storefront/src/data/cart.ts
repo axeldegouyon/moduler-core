@@ -1,3 +1,4 @@
+import { roundMoney } from "@moduler/config";
 import type { Address, Cart } from "./types.js";
 
 /** What the storefront package reads of a Medusa cart. */
@@ -38,7 +39,7 @@ export interface RawCart {
 }
 
 /** Key under which the backend marks a subscription line. */
-export const INTERVAL_KEY = "subscription_interval_days";
+const INTERVAL_KEY = "subscription_interval_days";
 
 /**
  * Turn a Medusa cart into what the pages show.
@@ -90,6 +91,6 @@ export function toCart(raw: RawCart, freeOver: Readonly<Record<string, number>>)
     free_shipping_missing:
       threshold === undefined
         ? null
-        : Math.max(0, Math.round((threshold - raw.item_total) * 100) / 100),
+        : Math.max(0, roundMoney(threshold - raw.item_total, raw.currency_code)),
   };
 }

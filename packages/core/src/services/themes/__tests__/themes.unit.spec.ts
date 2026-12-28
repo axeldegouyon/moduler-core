@@ -27,7 +27,7 @@ describe("the themes of a store", () => {
     write("index.ts", "");
     write(
       "package.json",
-      '{ "name": "@modulerjs/theme-linen", "title": "Linen", "version": "1.0.0" }',
+      '{ "name": "@moduler/theme-linen", "title": "Linen", "version": "1.0.0" }',
     );
     write("email/index.ts", "module.exports = { default: () => 'drawn' };");
     writeContent({ en: TEXTS });

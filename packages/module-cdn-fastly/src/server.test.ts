@@ -1,6 +1,6 @@
-import { labelsOf } from "@modulerjs/config";
-import { sampleConfig, sampleContext } from "@modulerjs/config/testing";
-import { cdnContract } from "@modulerjs/cdn-testkit";
+import { labelsOf } from "@moduler/config";
+import { sampleConfig, sampleContext } from "@moduler/config/testing";
+import { cdnContract } from "@moduler/cdn-testkit";
 import { describe, expect, it } from "vitest";
 import fastly from "./index.ts";
 import { FastlyCdn } from "./server.ts";

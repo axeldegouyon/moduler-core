@@ -169,7 +169,8 @@ export function SubscriptionCard(props: {
 
 /** The page of a renewal email: skip, pay or cancel without signing in. */
 export function SubscriptionLinkPage() {
-  const { t, href, config } = useStore();
+  const store = useStore();
+  const { t, href } = store;
   const token = useLinkToken();
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -186,7 +187,7 @@ export function SubscriptionLinkPage() {
   );
   const payment = useTask(
     async () => {
-      const order = await payWithSavedCard(config.stripe!.publishableKey, () =>
+      const order = await payWithSavedCard(store, () =>
         storeApi<CardPayment>("subscriptions/link", {
           method: "POST",
           body: { token, action: "pay" },

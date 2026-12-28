@@ -58,7 +58,7 @@ export interface EmailValue {
   isEssential?: true;
 }
 
-/** What an email needs besides its words, which are in `@modulerjs/languages`. */
+/** What an email needs besides its words, which are in `@moduler/languages`. */
 export interface EmailModel {
   group: EmailGroup;
   /** Property that holds the address of the button. Without it, the email has no button. */

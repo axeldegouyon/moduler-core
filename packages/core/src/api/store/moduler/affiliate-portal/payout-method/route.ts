@@ -1,13 +1,13 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
-import { localeSchema } from "@modulerjs/config";
-import { z } from "zod";
-import { actorId, emailText, parseInput } from "../../../../../lib/http";
+import { localeSchema } from "@moduler/config";
+import { z } from "@medusajs/framework/zod";
+import { actorId, emailText, idText, parseInput } from "../../../../../lib/http";
 import { getRuntime } from "../../../../../runtime";
 
 const RECENT_SIGN_IN_S = 15 * 60;
 const schema = z.strictObject({
-  provider: z.enum(["PAYPAL", "STRIPE"]),
+  provider: idText,
   email: emailText.optional(),
   locale: localeSchema,
 });

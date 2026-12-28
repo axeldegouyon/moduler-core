@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/cdn-testkit",
+  "name": "@moduler/cdn-testkit",
   "version": "1.0.0",
   "description": "Contract tests for CDNs.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/cdn-testkit"
   },
   "engines": {
@@ -30,10 +30,10 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@modulerjs/config": "1.0.0"
+    "@moduler/config": "1.0.0"
   },
   "devDependencies": {
-    "@modulerjs/module-cdn-sandbox": "1.0.0"
+    "@moduler/module-cdn-sandbox": "1.0.0"
   },
   "typedocOptions": {
     "entryPoints": [

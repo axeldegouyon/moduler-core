@@ -5,8 +5,8 @@ import {
   FULFILMENT_STAGES,
   type SupplierGateway,
   type SupplierOrderRequest,
-} from "@modulerjs/config";
-import { type ContractCase, contractOf } from "@modulerjs/config/contract";
+} from "@moduler/config";
+import { type ContractCase, contractOf } from "@moduler/config/contract";
 
 export interface SignedCallback {
   rawBody: string;

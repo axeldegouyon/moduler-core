@@ -5,8 +5,8 @@ import {
   RatingSummary,
   Reviews,
   SafetyInfo,
-} from "@modulerjs/storefront";
-import type { LandingProps } from "@modulerjs/storefront/theme";
+} from "@moduler/storefront";
+import type { LandingProps } from "@moduler/storefront/theme";
 import { BuyArea } from "../parts/buy-area.tsx";
 import { ProductStory } from "../parts/product-story.tsx";
 import type { LinenText } from "../content/index.ts";

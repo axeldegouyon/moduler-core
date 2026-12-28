@@ -1,5 +1,5 @@
 import { paymentMethodsOf } from "../data/public-config.js";
-import type { RequiredText, ThemeContent } from "@modulerjs/config";
+import type { RequiredText, ThemeContent } from "@moduler/config";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";

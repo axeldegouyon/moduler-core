@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { type Contact, type EventSink, EVENT_NAMES, type OutboundEvent } from "@modulerjs/config";
-import type { ConsentChoice, Tracker, TrackingEvent } from "@modulerjs/config/browser";
-import { type ContractCase, contractOf } from "@modulerjs/config/contract";
+import { type Contact, type EventSink, EVENT_NAMES, type OutboundEvent } from "@moduler/config";
+import type { ConsentChoice, Tracker, TrackingEvent } from "@moduler/config/browser";
+import { type ContractCase, contractOf } from "@moduler/config/contract";
 
-export type { ContractCase } from "@modulerjs/config/contract";
+export type { ContractCase } from "@moduler/config/contract";
 
 /** Who the event of the contract is about: give it to a sink that asks. */
 export const sampleContact: Contact = {

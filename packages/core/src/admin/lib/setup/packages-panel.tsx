@@ -68,7 +68,7 @@ function Progress({ job, isWaiting }: Pick<InstallerState, "job" | "isWaiting">)
 }
 
 /** @param name A package. @returns The name that the commands and the guides use. */
-const shortName = (name: string) => name.replace("@modulerjs/", "");
+const shortName = (name: string) => name.replace("@moduler/", "");
 
 /** What a theme or a module is for. */
 function About({ name, description }: StorePackage) {

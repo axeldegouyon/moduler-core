@@ -44,7 +44,7 @@ PostgreSQL, the database Medusa runs on.
 | `cart_attribution` | The affiliate who referred a cart |
 | `order_attribution` | The affiliate credited for an order |
 | `commission_entry` | A commission owed to an affiliate for an order, or its reversal when a refund comes after payment |
-| `affiliate_payout` | A payment made to an affiliate, by hand or through PayPal or Stripe, covering one or more commissions |
+| `affiliate_payout` | A payment made to an affiliate, by hand or through a payment module, covering one or more commissions |
 | `issued_coupon` | A single-use promotion issued to one recipient |
 
 ### Events, consent, privacy
@@ -98,7 +98,7 @@ The intervals a product offers are in the metadata of Medusa's product, `subscri
 | `invoice_series` | The last number given, per type of document and year |
 | `invoice` | An invoice or a credit note, with everything it says |
 | `invoice_vat_line` | Its amounts at one VAT rate |
-| `payment_dispute` | A payment contested at Stripe or PayPal |
+| `payment_dispute` | A payment contested at its provider |
 
 ### Pages and search engines
 
@@ -138,7 +138,7 @@ The periods are the defaults of the `retention` settings; each store can change 
 | Address and content of the emails sent, except those about orders | Medusa `notification` | Showing the operator what was sent | After 30 days | Nightly job, erasure |
 | Hash of the requester's email | `privacy_request` | Proof of compliance | After 3 years | Nightly job |
 | Customer's name and confirmation email | `withdrawal_statement` | Legal proof of the withdrawal | With the order, after its legal retention | Nightly job when the store turns it on, or operator |
-| Customer's subscription, address reference, Stripe payment method id and mandate | `subscription`, `subscription_renewal` | Renewing the order and proving the mandate | 10 years after it was cancelled; an erasure cancels it | Nightly job when the store turns it on, or operator |
+| Customer's subscription, address reference, id of the card at its provider and mandate | `subscription`, `subscription_renewal` | Renewing the order and proving the mandate | 10 years after it was cancelled; an erasure cancels it | Nightly job when the store turns it on, or operator |
 | Review invitation token, hashed | `review_invite` | Checking the invitation, once per order | 30 days after expiry | Nightly job |
 | Reviewer's display name, title and review text | `review` | Publishing the review, with publish consent | On request | Operator, erasure |
 | Review photo | `review_photo` | Publishing the review | With the review | Operator, erasure |
@@ -157,13 +157,13 @@ The periods are the defaults of the `retention` settings; each store can change 
 | Identity of the staff member | `page`, `media_file`, `invoice`, `payment_dispute`, `operator_account`, `store_setting`, `store_module`, `shop_text`, `shop_picture`, `product_safety_info`, `approved_claim`, `order_stage_event`, `affiliate_payout`, `webhook_endpoint`, `review`, `pnl_day_note` | Knowing who made the change | - | - |
 | Cause of a day's result, free text that may name a person | `pnl_day_note` | Explaining a day's result | - | - |
 
-An erasure also anonymizes the customer in Medusa, deletes their open carts, detaches their saved cards at Stripe and deletes their profile in the marketing tool. Orders stay as invoices.
+An erasure also anonymizes the customer in Medusa, deletes their open carts, removes their saved cards at the providers and deletes their profile in the marketing tool. Orders stay as invoices.
 
 With `retention.orders.automatic`, the nightly job deletes the orders that have not changed for `retention.orders.years`, 10 by default. It deletes everything that belongs to them, in Moduler and in Medusa, and the guest customer when nothing else refers to them. It is off by default. No job deletes commissions, payouts or affiliates: that is up to the operator.
 
 Medusa also keeps the content of a checkout for 3 days in `workflow_execution`, then deletes it.
 
-**Never stored:** saved cards (kept by Stripe), customer details sent to the supplier (shared from the order), inbound webhook content, the evidence of a dispute, and EXIF and GPS metadata of pictures.
+**Never stored:** saved cards (kept by the payment provider), customer details sent to the supplier (shared from the order), inbound webhook content, the evidence of a dispute, and EXIF and GPS metadata of pictures.
 
 ## Security
 

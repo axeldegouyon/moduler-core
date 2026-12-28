@@ -5,7 +5,7 @@ import {
   html,
   type Html,
   renderText,
-} from "@modulerjs/config/email";
+} from "@moduler/config/email";
 import { COLORS, type EmailDesignOptions, FONT } from "./options.ts";
 
 /**

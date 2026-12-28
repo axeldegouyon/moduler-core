@@ -1,4 +1,4 @@
-# @modulerjs/module-marketing-sandbox
+# @moduler/module-marketing-sandbox
 
 ## 1.0.0
 

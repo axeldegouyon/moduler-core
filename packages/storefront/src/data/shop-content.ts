@@ -1,6 +1,6 @@
-import { type RequiredText, type ThemeContent, themeTexts } from "@modulerjs/config";
-import { type Text, translator } from "@modulerjs/languages";
-import { messagesFor } from "@modulerjs/languages/interface";
+import { type RequiredText, type ThemeContent, themeTexts } from "@moduler/config";
+import { type Text, translator } from "@moduler/languages";
+import { messagesFor } from "@moduler/languages/interface";
 import { inLanguage, type Picture, type RawPicture } from "../pages/picture.js";
 import type { ThemeTranslate } from "../theme/contract.js";
 import type { Backend } from "./backend.js";

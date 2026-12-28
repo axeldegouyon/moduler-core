@@ -1,6 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import type { StoreSetup } from "@modulerjs/config";
-import { z } from "zod";
+import type { StoreSetup } from "@moduler/config";
+import { z } from "@medusajs/framework/zod";
 import { actorId, parseInput } from "../../../../lib/http";
 import { getRuntime } from "../../../../runtime";
 import { noteChanges } from "../../../admin-guards";

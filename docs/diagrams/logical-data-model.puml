@@ -72,7 +72,7 @@ package "Medusa core  (referenced, owned by Medusa modules)" as MC #ECEFF1 {
     --
     *customer_id : identifier <<FK>>
     *provider_id : text
-    *external_id : text  ' Stripe customer id; cards stay at Stripe
+    *external_id : text  ' customer id at the provider, which keeps the cards
   }
   entity "promotion" as promotion {
     *id : identifier <<PK>>
@@ -254,8 +254,8 @@ package "Promotions and affiliates   personal data" as PA #FFEBEE {
     *contact_email : text <<unique>>  ' portal sign-in
     *commission_rate : decimal
     *status : text  ' ACTIVE | PAUSED | CLOSED
-    payout_provider : text  ' PAYPAL | STRIPE
-    payout_account : text  ' PayPal email or Stripe account id
+    payout_provider : text  ' name of a payment module
+    payout_account : text  ' email or account id at the provider
     payout_ready_at : datetime  ' set once onboarding is complete
     *created_at : datetime
   }
@@ -297,7 +297,7 @@ package "Promotions and affiliates   personal data" as PA #FFEBEE {
     *id : identifier <<PK>>
     --
     *affiliate_id : identifier <<FK>>
-    *provider : text  ' MANUAL | PAYPAL | STRIPE
+    *provider : text  ' MANUAL, or name of a payment module
     *amount : decimal
     *currency_code : text
     *status : text  ' PENDING | APPROVED | SENT | PAID | FAILED
@@ -412,7 +412,7 @@ package "Subscriptions   personal data" as SB #E3F2FD {
     *variant_id : identifier <<FK>>
     *shipping_method_id : identifier <<FK>>
     *shipping_address_id : identifier  ' Medusa customer address
-    *payment_method_ref : text  ' Stripe id; the card stays at Stripe
+    *payment_method_ref : text  ' id at the provider, which keeps the card
     *quantity : integer
     *interval_days : integer
     *next_renewal_on : date
@@ -554,7 +554,7 @@ package "Invoices and disputes   personal data" as IN #E3F2FD {
   entity "payment_dispute" as dispute {
     *id : identifier <<PK>>
     --
-    *provider : text  ' STRIPE | PAYPAL
+    *provider : text  ' name of a payment module
     *provider_ref : text <<unique per provider>>
     payment_id : identifier <<FK>>
     order_id : identifier <<FK>>

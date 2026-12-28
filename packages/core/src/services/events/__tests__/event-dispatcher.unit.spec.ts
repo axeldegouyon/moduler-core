@@ -24,8 +24,9 @@ const setup = (send: () => Promise<object>, outcome: object) => {
   };
   const alerts = { raise: jest.fn(async (..._args: unknown[]) => undefined) };
   const sinks = { forName: () => ({ purpose: null, send }), forEndpoint: jest.fn() };
-  const dispatcher = new EventDispatcher(events as never, sinks as never, alerts, 50);
-  return { dispatcher, events, alerts };
+  const logger = { warn: jest.fn() };
+  const dispatcher = new EventDispatcher(events as never, sinks as never, alerts, logger, 50);
+  return { dispatcher, events, alerts, logger };
 };
 
 describe("EventDispatcher", () => {
@@ -44,12 +45,20 @@ describe("EventDispatcher", () => {
       .fn()
       .mockRejectedValueOnce(new Error("bug"))
       .mockResolvedValue({ status: "SENT" });
-    const { dispatcher, events } = setup(send, { status: "PENDING", disabledEndpointId: null });
+    const { dispatcher, events, logger } = setup(send, {
+      status: "PENDING",
+      disabledEndpointId: null,
+    });
     await dispatcher.dispatchPending();
     expect(events.recordDelivery.mock.calls.map(([, result]) => result)).toEqual([
       { status: "RETRY" },
       { status: "SENT" },
     ]);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      "order.placed could not be sent to marketing",
+      new Error("bug"),
+    );
   });
 
   it("alerts once per sink with an order number, and once per disabled endpoint", async () => {

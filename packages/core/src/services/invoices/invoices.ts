@@ -1,11 +1,10 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
-import type { EmailAttachment, StoreConfig } from "@modulerjs/config";
-import { cents } from "../../lib/money";
+import { decimalsOf, type EmailAttachment, roundMoney, type StoreConfig } from "@moduler/config";
+import { dayIn } from "../../lib/day";
 import { runEach } from "../../lib/run-each";
 import type InvoicesModuleService from "../../modules/invoices/service";
 import {
-  dayIn,
   type InvoiceItem,
   type InvoiceParty,
   type InvoiceRecord,
@@ -25,8 +24,8 @@ interface Dependencies {
 /** The last days are looked at again, for an order or a refund whose event was lost. */
 const LOOKBACK_DAYS = 3;
 const PAGE = 100;
-/** Highest difference between the sum of rounded lines and the total, in the currency. */
-const ROUNDING = 0.05;
+/** Highest difference between the sum of rounded lines and the total, in cents or the like. */
+const ROUNDING = 5;
 
 interface RawAddress {
   first_name?: string | null;
@@ -82,7 +81,7 @@ export class Invoices {
    */
   async settle(orderId: string, now: Date = new Date()): Promise<InvoiceRecord[]> {
     const { store, orders, config } = this.deps;
-    const { timeZone } = config.invoices;
+    const { timeZone } = config.identity;
     const order = await orders.read(orderId);
     if (!order) return [];
     const issued = await this.ofOrder(orderId);
@@ -152,7 +151,7 @@ export class Invoices {
       (
         await store.listInvoices(
           { source: refunds.map(({ id }) => `refund:${id}`) },
-          { select: ["source"], take: null as never },
+          { select: ["source"] },
         )
       ).map(({ source }) => source),
     );
@@ -188,7 +187,7 @@ export class Invoices {
         comment: input.comment,
         issuedBy: input.operatorId,
       },
-      config.invoices.timeZone,
+      config.identity.timeZone,
     );
     if (!note) {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "The order has no invoice to correct");
@@ -200,7 +199,7 @@ export class Invoices {
   async ofOrder(orderId: string): Promise<InvoiceRecord[]> {
     return this.deps.store.listInvoices(
       { order_id: orderId },
-      { relations: ["vat_lines"], order: { created_at: "ASC" }, take: null as never },
+      { relations: ["vat_lines"], order: { created_at: "ASC" } },
     );
   }
 
@@ -235,16 +234,23 @@ export class Invoices {
       shipping_methods?: RawLine[];
     }[];
     const items = [
-      ...raw.items.map((item) => toItem(item)),
-      ...(raw.shipping_methods ?? []).map((method) => ({ ...toItem(method), isShipping: true })),
+      ...raw.items.map((item) => toItem(item, order.currencyCode)),
+      ...(raw.shipping_methods ?? []).map((method) => ({
+        ...toItem(method, order.currencyCode),
+        isShipping: true,
+      })),
     ].filter(({ isShipping, gross }) => !isShipping || gross > 0);
-    const difference = cents(order.total - items.reduce((sum, { gross }) => sum + gross, 0));
-    if (!(Math.abs(difference) <= ROUNDING)) {
+    const difference = roundMoney(
+      order.total - items.reduce((sum, { gross }) => sum + gross, 0),
+      order.currencyCode,
+    );
+    if (!(Math.abs(difference) * 10 ** decimalsOf(order.currencyCode) <= ROUNDING)) {
       throw new Error(`The lines of order ${order.number} do not add up to its total`);
     }
     // Medusa rounds once, on the total; the highest line takes the cent that is left.
     const highest = items.reduce((a, b) => (b.gross > a.gross ? b : a), items[0]!);
-    if (difference !== 0) highest.gross = cents(highest.gross + difference);
+    if (difference !== 0)
+      highest.gross = roundMoney(highest.gross + difference, order.currencyCode);
 
     const locale = order.locale ?? config.defaultLocale;
     const { name, legalEntity } = config.identity;
@@ -263,7 +269,7 @@ export class Invoices {
       content: {
         locale,
         orderNumber: order.number,
-        orderedOn: dayIn(config.invoices.timeZone, order.createdAt),
+        orderedOn: dayIn(config.identity.timeZone, order.createdAt),
         storeName: name,
         seller: {
           name: legalEntity.name,
@@ -286,16 +292,16 @@ function daysBefore(now: Date, days: number): Date {
   return new Date(now.getTime() - days * 86_400_000);
 }
 
-/** @param line An item or a shipping method. @returns How it is billed. */
-function toItem(line: RawLine): InvoiceItem {
+/** @param line An item or a shipping method. @param currency Its currency. @returns How it is billed. */
+function toItem(line: RawLine, currency: string): InvoiceItem {
   const title = line.name ?? line.product_title ?? line.title ?? "";
   const variant = line.variant_title && line.variant_title !== title ? line.variant_title : null;
   return {
     title: variant ? `${title} (${variant})` : title,
     quantity: Number(line.quantity ?? 1),
     rate: (line.tax_lines ?? []).reduce((sum, tax) => sum + Number(tax?.rate ?? 0), 0),
-    gross: cents(Number(line.total)),
-    discount: cents(Number(line.discount_total ?? 0)),
+    gross: roundMoney(Number(line.total), currency),
+    discount: roundMoney(Number(line.discount_total ?? 0), currency),
   };
 }
 

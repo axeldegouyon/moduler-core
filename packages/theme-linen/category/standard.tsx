@@ -1,5 +1,5 @@
-import { Breadcrumbs, Pagination, ProductGrid } from "@modulerjs/storefront";
-import type { CategoryProps } from "@modulerjs/storefront/theme";
+import { Breadcrumbs, Pagination, ProductGrid } from "@moduler/storefront";
+import type { CategoryProps } from "@moduler/storefront/theme";
 import type { LinenText } from "../content/index.ts";
 
 /** One page of the products of a category. */

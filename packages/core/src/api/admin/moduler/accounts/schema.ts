@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@medusajs/framework/zod";
 import { emailText } from "../../../../lib/http";
 
 const name = z.string().trim().max(100);

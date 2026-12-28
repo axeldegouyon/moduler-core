@@ -1,4 +1,4 @@
-import { defineModule, z } from "@modulerjs/config";
+import { defineModule, z } from "@moduler/config";
 
 /** What Google's script receives. */
 export interface GoogleTagBrowserSettings {

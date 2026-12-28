@@ -1,4 +1,4 @@
-import type { EmailAttachment, FulfilmentStage, StoreConfig } from "@modulerjs/config";
+import type { EmailAttachment, FulfilmentStage, StoreConfig } from "@moduler/config";
 import { isWithdrawalOpen } from "../../modules/orders/domain/withdrawal-period";
 import type SupplyModuleService from "../../modules/supply/service";
 import type { Invoices } from "../invoices/invoices";
@@ -10,7 +10,7 @@ const TIMELINE = ["RECEIVED", "PREPARING", "SHIPPED", "DELIVERED"] as const;
 const STAGES: readonly FulfilmentStage[] = [...TIMELINE, "CANCELLED"];
 
 /** What a customer sees of an order: a first name and a city, never the address. */
-export interface OrderStatusView {
+interface OrderStatusView {
   order_number: number;
   placed_at: string;
   first_name: string;
@@ -39,14 +39,14 @@ export class OrderStatusService {
    * @param supply The supplier orders.
    * @param orders Reads the orders.
    * @param links Checks the signed links.
-   * @param returns The store's return window.
+   * @param config The store's return window and its time zone.
    * @param invoices The documents of the orders.
    */
   constructor(
     private readonly supply: SupplyModuleService,
     private readonly orders: OrderReader,
     private readonly links: SignedLinks,
-    private readonly returns: StoreConfig["returns"],
+    private readonly config: Pick<StoreConfig, "returns" | "identity">,
     private readonly invoices: Pick<Invoices, "ofOrder" | "file">,
   ) {}
 
@@ -101,9 +101,13 @@ export class OrderStatusService {
    */
   async isWithdrawalOpen(orderId: string): Promise<boolean> {
     const { deliveredAt, stage } = await this.progress(orderId);
-    return (
-      stage !== "CANCELLED" && isWithdrawalOpen(deliveredAt, this.returns.windowDays, new Date())
-    );
+    return stage !== "CANCELLED" && this.isWindowOpen(deliveredAt);
+  }
+
+  /** @param deliveredAt When an order was delivered, if it was. @returns Whether the period is open. */
+  private isWindowOpen(deliveredAt: Date | null): boolean {
+    const { returns, identity } = this.config;
+    return isWithdrawalOpen(deliveredAt, returns.windowDays, identity.timeZone, new Date());
   }
 
   /**
@@ -168,7 +172,7 @@ export class OrderStatusService {
         product_id: line.productId,
       })),
       withdrawal: {
-        open: !cancelled && isWithdrawalOpen(deliveredAt, this.returns.windowDays, new Date()),
+        open: !cancelled && this.isWindowOpen(deliveredAt),
         token: this.links.sign("withdrawal", order.id, WITHDRAWAL_TOKEN_DAYS),
       },
     };

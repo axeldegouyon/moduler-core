@@ -1,7 +1,7 @@
-import type { StoreSetup } from "@modulerjs/config";
+import type { StoreSetup } from "@moduler/config";
 
 /** The setup of the store, without its id, which never changes. */
-export type EditableSetup = Omit<StoreSetup, "id">;
+type EditableSetup = Omit<StoreSetup, "id">;
 
 /** What each part of the page receives. */
 export interface SetupPanelProps {

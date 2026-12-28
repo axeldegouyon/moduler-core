@@ -1,7 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
-import { countryCodeSchema } from "@modulerjs/config";
-import { z } from "zod";
+import { countryCodeSchema } from "@moduler/config";
+import { z } from "@medusajs/framework/zod";
 import { idText, parseInput } from "../../../../lib/http";
 import { getRuntime } from "../../../../runtime";
 

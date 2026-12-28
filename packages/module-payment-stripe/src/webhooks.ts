@@ -2,34 +2,6 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 const TOLERANCE_S = 300;
 
-/** Currencies Stripe counts without decimals. It counts UGX with two, although it has none. */
-const WHOLE_CURRENCIES = new Set([
-  "bif",
-  "clp",
-  "djf",
-  "gnf",
-  "jpy",
-  "kmf",
-  "krw",
-  "mga",
-  "pyg",
-  "rwf",
-  "vnd",
-  "vuv",
-  "xaf",
-  "xof",
-  "xpf",
-]);
-
-/** Currencies Stripe counts with three decimals. */
-const THOUSANDTH_CURRENCIES = new Set(["bhd", "iqd", "jod", "kwd", "omr", "tnd"]);
-
-/** @param currency A currency, in lower case. @returns How many of Stripe's units make one. */
-export function stripeUnits(currency: string): number {
-  if (WHOLE_CURRENCIES.has(currency)) return 1;
-  return THOUSANDTH_CURRENCIES.has(currency) ? 1000 : 100;
-}
-
 /**
  * Tell whether Stripe signed a webhook.
  *

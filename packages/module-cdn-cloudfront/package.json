@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/module-cdn-cloudfront",
+  "name": "@moduler/module-cdn-cloudfront",
   "version": "1.0.0",
   "description": "Empties the cache Amazon CloudFront keeps in front of a Moduler store.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/module-cdn-cloudfront"
   },
   "engines": {
@@ -33,11 +33,11 @@
     "aws4fetch": "1.0.20"
   },
   "peerDependencies": {
-    "@modulerjs/config": "^1.0.0"
+    "@moduler/config": "^1.0.0"
   },
   "devDependencies": {
-    "@modulerjs/config": "1.0.0",
-    "@modulerjs/cdn-testkit": "1.0.0"
+    "@moduler/config": "1.0.0",
+    "@moduler/cdn-testkit": "1.0.0"
   },
   "typedocOptions": {
     "entryPoints": [

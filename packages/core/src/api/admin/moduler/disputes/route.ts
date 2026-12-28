@@ -1,5 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { z } from "zod";
+import { z } from "@medusajs/framework/zod";
 import { idText, parseInput } from "../../../../lib/http";
 import { getRuntime } from "../../../../runtime";
 
@@ -13,7 +13,7 @@ const schema = z.object({
 /** List the disputes, first those whose deadline is the nearest. */
 export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   const { order_id, open, limit, offset } = parseInput(schema, req.query);
-  const { disputes, disputeStore, orders } = await getRuntime(req.scope);
+  const { disputes, disputeStore, orders, paymentTitles } = await getRuntime(req.scope);
   const [rows, count] = await disputeStore.listAndCountPaymentDisputes(
     {
       ...(order_id && { order_id }),
@@ -28,7 +28,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
   res.json({
     disputes: rows.map((row) => ({
       id: row.id,
-      provider: row.provider,
+      provider: paymentTitles.get(row.provider) ?? row.provider,
       reference: row.provider_ref,
       order_id: row.order_id,
       order_number: row.order_id ? (numbers.get(row.order_id) ?? null) : null,

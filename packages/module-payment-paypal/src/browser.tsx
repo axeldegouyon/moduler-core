@@ -1,7 +1,7 @@
 "use client";
 
 import { PayPalButtons, PayPalScriptProvider } from "@paypal/react-paypal-js/sdk-v5";
-import type { PaymentRendererProps } from "@modulerjs/config/browser";
+import type { PaymentRendererProps } from "@moduler/config/browser";
 import type { PayPalBrowserSettings } from "./index.ts";
 import { paypalLocale } from "./locale.ts";
 
@@ -15,7 +15,7 @@ export default function PayPalPayment(props: PaymentRendererProps<PayPalBrowserS
         currency: currency.toUpperCase(),
         intent: "authorize",
         components: "buttons",
-        // Cards go through Stripe, so that customers see one card form.
+        // Cards go through another payment of the store, so that customers see one card form.
         disableFunding: offersPayLater ? "card,credit" : "card,credit,paylater",
         ...(offersPayLater && { enableFunding: "paylater" }),
         locale: paypalLocale(locale),

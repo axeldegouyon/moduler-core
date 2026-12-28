@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { CONSENT_PURPOSES, type ConsentPurpose } from "./events.js";
-import { findModule } from "./modules.js";
+import { cardModules, findModule } from "./modules.js";
 import { countryCodeSchema, currencyCodeSchema } from "./money.js";
-import { PAYOUT_PROVIDERS } from "./payments.js";
 import { describeFields, type SchemaField, setAt } from "./schema.js";
 import type { BaseConfig } from "./store-setup.js";
 
@@ -11,11 +10,22 @@ const amount = z.number().nonnegative();
 const days = z.number().int().positive();
 const hours = z.number().positive();
 
+/** @param zone A name such as `Europe/Paris`. @returns Whether it is a time zone. */
+function isTimeZone(zone: string): boolean {
+  try {
+    return Boolean(new Intl.DateTimeFormat("en", { timeZone: zone }));
+  } catch {
+    return false;
+  }
+}
+
 /** Who the store is. A new store has samples, which the operator replaces. */
 const identitySchema = z
   .strictObject({
     name: text.default("Sample Store"),
     supportEmail: z.email().default("support@example.com"),
+    /** Decides which day it is for the store: its reports, its invoices, its renewals. */
+    timeZone: text.refine(isTimeZone, "is not a time zone").default("Europe/Paris"),
     legalEntity: z
       .strictObject({
         name: text.default("Sample Company"),
@@ -76,7 +86,7 @@ const affiliatesSchema = z
         minimumAmount: amount.default(50),
         automatic: z.boolean().default(false),
         /** What pays the affiliates. Without any, an operator does. */
-        providers: z.array(z.enum(PAYOUT_PROVIDERS)).default([]),
+        providers: z.array(text).default([]),
       })
       .prefault({}),
   })
@@ -125,20 +135,9 @@ const economicsSchema = z
   })
   .prefault({});
 
-/** @param zone A name such as `Europe/Paris`. @returns Whether it is a time zone. */
-function isTimeZone(zone: string): boolean {
-  try {
-    return Boolean(new Intl.DateTimeFormat("en", { timeZone: zone }));
-  } catch {
-    return false;
-  }
-}
-
 /** What the invoices of the store say, besides its identity. */
 const invoicesSchema = z
   .strictObject({
-    /** Decides the date of an invoice, and so the year of its number. */
-    timeZone: text.refine(isTimeZone, "is not a time zone").default("Europe/Paris"),
     /** What the law asks for at the bottom of the document, such as a VAT exemption. */
     notes: text.max(500).optional(),
   })
@@ -389,25 +388,20 @@ function problemsOf(base: BaseConfig, settings: StoreSettings, changes: SettingV
   }
   const payers = (changes["affiliates.payouts.providers"] ?? []) as readonly string[];
   for (const provider of payers) {
-    if (!findModule(base, "payment", provider.toLowerCase())) {
-      problems.push(`affiliates.payouts.providers: the module of ${provider} is not turned on`);
+    if (!findModule(base, "payment", provider)?.payoutAccount) {
+      problems.push(`affiliates.payouts.providers: ${provider} is off, or cannot pay affiliates`);
     }
   }
-  for (const flag of STRIPE_FLAGS) {
-    if (changes[`flags.${flag}`] === true && !hasStripe(base)) {
-      problems.push(`flags.${flag}: needs Stripe`);
+  for (const flag of CARD_FLAGS) {
+    if (changes[`flags.${flag}`] === true && cardModules(base).length === 0) {
+      problems.push(`flags.${flag}: needs a payment that keeps cards`);
     }
   }
   return problems;
 }
 
-/** The features that charge a card later, which only Stripe does here. */
-export const STRIPE_FLAGS = ["subscriptions", "oneClickBuy"] as const;
-
-/** @param base What is known of the store. @returns Whether customers can pay with Stripe. */
-export function hasStripe(base: Pick<BaseConfig, "modules">): boolean {
-  return findModule(base, "payment", "stripe") !== undefined;
-}
+/** The features that charge a card later, which not every payment can do. */
+export const CARD_FLAGS = ["subscriptions", "oneClickBuy"] as const;
 
 /** Everything about a store: its regions, its languages, its modules and its settings. */
 export type StoreConfig = BaseConfig & StoreSettings;
@@ -455,8 +449,8 @@ export function publicSettings(settings: StoreSettings): PublicSettings {
 }
 
 /**
- * Put the settings together with the rest of the store. A feature that needs Stripe stays off
- * without it, whatever the database says.
+ * Put the settings together with the rest of the store. A feature that needs saved
+ * cards stays off without a payment that keeps them, whatever the database says.
  *
  * @param base What is known of the store besides its settings.
  * @param settings Its settings, all of them or those of the storefront.
@@ -466,7 +460,7 @@ export function withSettings<Settings extends PublicSettings>(
   base: BaseConfig,
   settings: Settings,
 ): BaseConfig & Settings {
-  const canChargeLater = hasStripe(base);
+  const canChargeLater = cardModules(base).length > 0;
   const { flags } = settings;
   return {
     ...base,

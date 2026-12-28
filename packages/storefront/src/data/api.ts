@@ -1,5 +1,5 @@
 import { serverPurposesOf } from "./public-config.js";
-import { hasStripe, paymentProviderId } from "@modulerjs/config";
+import { cardModules, findModule, paymentProviderId } from "@moduler/config";
 import { revalidateTag } from "next/cache";
 import { after } from "next/server";
 import { timingSafeEqual } from "node:crypto";
@@ -286,6 +286,8 @@ export class StoreApi {
     const { provider, save_card } = call.body as { provider: string; save_card?: boolean };
     const provider_id = paymentProviderId(provider);
     const token = call.cookies.get("customer");
+    const config = await this.options.config.read();
+    const saveCard = save_card && findModule(config, "payment", provider)?.saveCard;
     const { payment_collection } = await call.backend<{ payment_collection: { id: string } }>(
       "/store/payment-collections",
       { method: "POST", body: { cart_id: id }, token },
@@ -301,7 +303,7 @@ export class StoreApi {
       body: {
         provider_id,
         // Only a signed-in customer has somewhere to keep a card.
-        ...(save_card && token && { data: { setup_future_usage: "off_session" } }),
+        ...(saveCard && token && { data: saveCard }),
       },
     });
     const { currency_code, payment_sessions } = opened.payment_collection;
@@ -379,7 +381,7 @@ export class StoreApi {
             limit: 50,
           },
         }),
-        hasStripe(config)
+        cardModules(config).length > 0
           ? call.backend<{ cards: SavedCard[] }>("/store/moduler/cards", { token })
           : { cards: [] },
         flags.subscriptions

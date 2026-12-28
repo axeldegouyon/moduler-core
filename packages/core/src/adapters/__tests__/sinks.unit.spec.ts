@@ -1,4 +1,4 @@
-import type { MarketingGateway, OutboundEvent } from "@modulerjs/config";
+import type { MarketingGateway, OutboundEvent } from "@moduler/config";
 import { createHmac } from "node:crypto";
 import { encrypt } from "../../lib/crypto";
 import { SinkRegistry } from "../../services/events/sink-registry";

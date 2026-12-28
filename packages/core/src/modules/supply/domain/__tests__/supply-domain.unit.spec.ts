@@ -71,13 +71,13 @@ describe("fulfilment stage", () => {
 
 describe("delivery estimate", () => {
   it("skips weekends", () => {
-    const friday = new Date("2026-01-02T15:00:00Z");
-    expect(addWorkingDays(friday, 1).toISOString()).toBe("2026-01-05T00:00:00.000Z");
+    const friday = "2026-01-02";
+    expect(addWorkingDays(friday, 1)).toBe("2026-01-05");
   });
 
   it("adds handling and transit days", () => {
     expect(
-      estimateDelivery(new Date("2026-01-05T10:00:00Z"), {
+      estimateDelivery("2026-01-05", {
         handlingDays: { min: 1, max: 2 },
         transitDays: { min: 2, max: 4 },
       }),
@@ -92,6 +92,12 @@ describe("shipping price", () => {
     expect(shipping({ type: "pass_through" }).price(cost, 10).amount).toBe(4.99);
     expect(shipping({ type: "markup", percent: 10, fixed: 1 }).price(cost, 10).amount).toBe(6.49);
     expect(shipping({ type: "flat", amount: 3 }).price(cost, 10).amount).toBe(3);
+  });
+
+  it("asks for what the currency can pay", () => {
+    const yen = { amount: 731, currencyCode: "jpy" };
+    const markup = { type: "markup", percent: 10, fixed: 0 };
+    expect(shipping(markup).price(yen, 10)).toEqual({ amount: 804, currencyCode: "jpy" });
   });
 
   it("is free from the threshold of the cart's currency", () => {

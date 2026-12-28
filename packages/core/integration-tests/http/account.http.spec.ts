@@ -104,6 +104,7 @@ medusaIntegrationTestRunner({
       const first = await pay();
       expect(first.data).toEqual({
         status: "CONFIRMATION_REQUIRED",
+        provider: "stripe",
         client_secret: expect.any(String),
       });
       expect((await pay()).data.status).toBe("CONFIRMATION_REQUIRED");

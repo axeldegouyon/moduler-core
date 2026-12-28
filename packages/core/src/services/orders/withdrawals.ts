@@ -25,7 +25,7 @@ export interface WithdrawalForm {
   items: { id: string; title: string; quantity: number }[];
 }
 
-export interface WithdrawalRequest {
+interface WithdrawalRequest {
   customerName: string;
   confirmationEmail: string;
   /** The items withdrawn; every item when empty. */

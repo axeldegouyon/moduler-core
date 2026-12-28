@@ -1,4 +1,4 @@
-import type { MarketingGateway, StoreConfig } from "@modulerjs/config";
+import type { MarketingGateway, StoreConfig } from "@moduler/config";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import { hashEmail } from "../../lib/crypto";
@@ -16,7 +16,7 @@ import type { SignedLinks } from "../orders/order-links";
 import type { SavedCards } from "../payments/saved-cards";
 import type { ReviewDesk } from "../reviews/review-desk";
 
-export type PrivacyRequestKind = "EXPORT" | "ERASE";
+type PrivacyRequestKind = "EXPORT" | "ERASE";
 
 interface Dependencies {
   container: MedusaContainer;
@@ -159,10 +159,10 @@ export class PrivacyService {
         { contact_email: email },
         { relations: ["commissions", "payouts"] },
       ),
-      sign_ins: await this.deps.logs.listAuthLogs(
-        { ...VISITORS, email: email.trim().toLowerCase() },
-        { take: null as never },
-      ),
+      sign_ins: await this.deps.logs.listAuthLogs({
+        ...VISITORS,
+        email: email.trim().toLowerCase(),
+      }),
     };
   }
 
@@ -176,9 +176,7 @@ export class PrivacyService {
     const person = await this.find(email);
 
     await this.deps.marketing.erase(email);
-    const outbox = await events.listEventOutboxes(person.ownership as never, {
-      take: null as never,
-    });
+    const outbox = await events.listEventOutboxes(person.ownership as never, {});
     if (outbox.length > 0) await events.deleteEventOutboxes(outbox.map((row) => row.event_id));
     const consents = person.customerIds.length
       ? await events.listConsentRecords({ customer_id: person.customerIds })

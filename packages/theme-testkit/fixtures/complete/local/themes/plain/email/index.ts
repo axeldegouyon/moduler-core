@@ -1,4 +1,4 @@
-import { type EmailLayout, html, renderText } from "@modulerjs/config/email";
+import { type EmailLayout, html, renderText } from "@moduler/config/email";
 
 const layout: EmailLayout = (email) =>
   html`<!doctype html>

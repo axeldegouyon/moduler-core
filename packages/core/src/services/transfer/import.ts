@@ -8,7 +8,7 @@ import {
   type StoreFile,
   type StoreFileKind,
   storeFileSchema,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import { getRuntime } from "../../runtime";
 import { Pages } from "../pages/pages";
 import { setupStore } from "../store/setup";
@@ -18,7 +18,7 @@ import { CustomersImport } from "./customers-import";
 import { PagesImport } from "./pages-import";
 
 /** What an import did. */
-export interface ImportReport {
+interface ImportReport {
   products: Count;
   pages: Count;
   customers: Count;

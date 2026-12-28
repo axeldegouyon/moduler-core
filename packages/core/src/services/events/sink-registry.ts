@@ -1,10 +1,10 @@
-import type { ContactResolver, EventName, EventSink } from "@modulerjs/config";
+import type { ContactResolver, EventName, EventSink } from "@moduler/config";
 import { ConsentGuardSink } from "../../adapters/consent-guard-sink";
 import { OutgoingWebhookSink } from "../../adapters/outgoing-webhook-sink";
 import { decrypt } from "../../lib/crypto";
 import type { ConsentChecker } from "./ports";
 
-export interface WebhookTarget {
+interface WebhookTarget {
   url: string;
   purpose: "OPERATIONS" | "MARKETING";
   secret_encrypted: string;

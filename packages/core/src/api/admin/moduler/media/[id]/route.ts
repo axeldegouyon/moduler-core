@@ -1,7 +1,7 @@
-import { editedLocales } from "@modulerjs/config";
+import { editedLocales } from "@moduler/config";
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
-import { z } from "zod";
+import { z } from "@medusajs/framework/zod";
 import { idText, parseInput } from "../../../../../lib/http";
 import { getRuntime } from "../../../../../runtime";
 

@@ -4,8 +4,8 @@ import {
   type DeliveryResult,
   type EventSink,
   type OutboundEvent,
-} from "@modulerjs/config";
-import { SandboxLog } from "@modulerjs/config/sandbox";
+} from "@moduler/config";
+import { SandboxLog } from "@moduler/config/sandbox";
 import analyticsSandbox from "./index.ts";
 
 /** Receives the events of the store on the server, and writes them in `events.jsonl`. */

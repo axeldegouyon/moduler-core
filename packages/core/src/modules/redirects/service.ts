@@ -11,7 +11,7 @@ import { PathRecord } from "./models";
 export type PathKind = InferTypeOf<typeof PathRecord>["kind"];
 
 /** The address of a record now. */
-export interface CurrentPath {
+interface CurrentPath {
   entityId: string;
   /** Empty when the address is the same in every language. */
   locale?: string;
@@ -31,7 +31,7 @@ export interface Redirect {
 export default class RedirectsModuleService extends MedusaService({ PathRecord }) {
   /**
    * Record where things are now. What had another address keeps it as an old one. An old address
-   * that something else takes stops being one.
+   * that something else takes stops being one. Two of them never have the same address.
    *
    * @param kind What they are.
    * @param paths Their addresses.
@@ -46,23 +46,33 @@ export default class RedirectsModuleService extends MedusaService({ PathRecord }
     if (paths.length === 0) return;
     // One at a time, or two changes of the same addresses could wait for each other.
     await lockKey(sharedContext, `paths:${kind}`);
-    for (const { entityId, locale = "", path } of paths) {
-      await sql(
-        sharedContext,
-        `update path_record set is_current = false, updated_at = now()
-         where kind = ? and entity_id = ? and locale = ? and path <> ? and is_current`,
-        [kind, entityId, locale, path],
-      );
-      await sql(
-        sharedContext,
-        `insert into path_record (id, kind, entity_id, locale, path, is_current)
-         values (?, ?, ?, ?, ?, true)
-         on conflict (kind, locale, path) where deleted_at is null
-         do update set entity_id = excluded.entity_id, is_current = true, updated_at = now()
-         where path_record.entity_id <> excluded.entity_id or not path_record.is_current`,
-        [generateEntityId(undefined, "path"), kind, entityId, locale, path],
-      );
-    }
+    const rows = JSON.stringify(
+      paths.map(({ entityId, locale = "", path }) => ({
+        id: generateEntityId(undefined, "path"),
+        entity_id: entityId,
+        locale,
+        path,
+      })),
+    );
+    const given =
+      "jsonb_to_recordset(?::jsonb) as given(id text, entity_id text, locale text, path text)";
+    await sql(
+      sharedContext,
+      `update path_record known set is_current = false, updated_at = now()
+       from ${given}
+       where known.kind = ? and known.entity_id = given.entity_id and known.locale = given.locale
+         and known.path <> given.path and known.is_current`,
+      [rows, kind],
+    );
+    await sql(
+      sharedContext,
+      `insert into path_record (id, kind, entity_id, locale, path, is_current)
+       select distinct on (locale, path) id, ?, entity_id, locale, path, true from ${given}
+       on conflict (kind, locale, path) where deleted_at is null
+       do update set entity_id = excluded.entity_id, is_current = true, updated_at = now()
+       where path_record.entity_id <> excluded.entity_id or not path_record.is_current`,
+      [kind, rows],
+    );
   }
 
   /**

@@ -6,7 +6,7 @@ import type {
   EventName,
   EventSink,
   OutboundEvent,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import { ForbiddenDestinationError, postToPublicHttps } from "../lib/public-https";
 
 export const WEBHOOK_SIGNATURE_HEADER = "x-moduler-signature";
@@ -23,7 +23,7 @@ const NEEDS_CONTACT: readonly EventName[] = ["contact.captured"];
  * @param timestamp The time of the attempt, in seconds.
  * @returns The value of the signature header.
  */
-export function signWebhook(body: string, secret: string, timestamp: number): string {
+function signWebhook(body: string, secret: string, timestamp: number): string {
   const signature = createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
   return `t=${timestamp},v1=${signature}`;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ConsentChoice, TrackingPurpose } from "@modulerjs/config/browser";
+import type { ConsentChoice, TrackingPurpose } from "@moduler/config/browser";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useStore } from "../client/store.js";

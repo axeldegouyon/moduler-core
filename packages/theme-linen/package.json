@@ -1,12 +1,12 @@
 {
-  "name": "@modulerjs/theme-linen",
+  "name": "@moduler/theme-linen",
   "title": "Linen",
   "version": "1.0.0",
   "description": "A plain and light design for a Moduler store, the starting point of the others.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/theme-linen"
   },
   "files": [
@@ -28,18 +28,18 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "theme-testkit"
+    "test": "node ../theme-testkit/dist/main.js"
   },
   "peerDependencies": {
-    "@modulerjs/config": "^1.0.0",
-    "@modulerjs/storefront": "^1.0.0",
+    "@moduler/config": "^1.0.0",
+    "@moduler/storefront": "^1.0.0",
     "next": "^16.5.3",
     "react": "^19.3.1"
   },
   "devDependencies": {
-    "@modulerjs/config": "1.0.0",
-    "@modulerjs/storefront": "1.0.0",
-    "@modulerjs/theme-testkit": "1.0.0",
+    "@moduler/config": "1.0.0",
+    "@moduler/storefront": "1.0.0",
+    "@moduler/theme-testkit": "1.0.0",
     "@types/react": "19.3.4",
     "next": "16.5.3",
     "react": "19.3.1",

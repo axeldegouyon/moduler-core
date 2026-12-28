@@ -1,5 +1,5 @@
-import { type AlertName, adminTextsFor } from "@modulerjs/languages/admin";
-import { type TextValues, translator } from "@modulerjs/languages";
+import { type AlertName, adminTextsFor } from "@moduler/languages/admin";
+import { type TextValues, translator } from "@moduler/languages";
 
 /** An alert, as the operators read it. */
 export interface OperatorAlert {
@@ -25,7 +25,7 @@ export function isAlertDue(alertedAt: Date | null, now: Date): boolean {
 }
 
 /** Channel that shows an alert to the operators. */
-export type AlertChannel = (alert: OperatorAlert) => Promise<void>;
+type AlertChannel = (alert: OperatorAlert) => Promise<void>;
 
 /** Tells the operators that something needs them, in the logs and on every channel. */
 export class OperatorAlerts {

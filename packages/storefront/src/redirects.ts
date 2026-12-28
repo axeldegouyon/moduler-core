@@ -1,4 +1,4 @@
-import { translationFor } from "@modulerjs/config";
+import { translationFor } from "@moduler/config";
 
 /** An old address, as the backend lists it. */
 export interface RawRedirect {

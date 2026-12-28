@@ -1,5 +1,5 @@
 import { Text } from "@medusajs/ui";
-import type { SchemaField } from "@modulerjs/config";
+import type { SchemaField } from "@moduler/config";
 import { useId, useState } from "react";
 import { api, useAction } from "../ui/api";
 import { AccountFields, readAccount } from "../ui/account-fields";

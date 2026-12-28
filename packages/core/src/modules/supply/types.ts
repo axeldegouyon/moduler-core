@@ -1,4 +1,4 @@
-import type { FulfilmentStage, SupplierOrderSnapshot, Tracking } from "@modulerjs/config";
+import type { FulfilmentStage, SupplierOrderSnapshot, Tracking } from "@moduler/config";
 import type { DateRange } from "./domain/delivery-estimator";
 
 /** Who says that a stage is reached: `store` when the order never leaves for a supplier. */

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { listThemes, THEMES_FOLDER } from "@modulerjs/config/theme";
+import { listThemes, THEMES_FOLDER } from "@moduler/config/theme";
 import { startVitest } from "vitest/node";
 import type { ViteUserConfig } from "vitest/config";
 
@@ -13,7 +13,7 @@ declare module "vitest" {
 }
 
 /** What the themes and the checks must share with the store: two copies of React break each other. */
-const SHARED = ["react", "react-dom", "next", "@modulerjs/storefront", "@modulerjs/languages"];
+const SHARED = ["react", "react-dom", "next", "@moduler/storefront", "@moduler/languages"];
 
 /** @param root A theme, or a store. @returns The theme, or every theme of the store. */
 function themesOf(root: string): { name: string; folder: string }[] {
@@ -52,7 +52,7 @@ export async function checkThemes(folder: string): Promise<boolean> {
       environmentOptions: { jsdom: { url: "http://localhost:3000/en" } },
       provide: { themes },
       // Next's own files use imports that only a bundler resolves.
-      server: { deps: { inline: [/next/, /@modulerjs/, /theme-testkit/] } },
+      server: { deps: { inline: [/next/, /@moduler/, /theme-testkit/] } },
     },
   };
   const runner = await startVitest("test", [], { config: false, watch: false }, config);

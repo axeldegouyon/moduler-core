@@ -1,4 +1,4 @@
-# @modulerjs/core
+# @moduler/core
 
 ## 1.0.0
 
@@ -10,5 +10,5 @@
 ### Patch Changes
 
 - Updated dependencies
-  - @modulerjs/config@1.0.0
-  - @modulerjs/module-payment-paypal@1.0.0
+  - @moduler/config@1.0.0
+  - @moduler/module-payment-paypal@1.0.0

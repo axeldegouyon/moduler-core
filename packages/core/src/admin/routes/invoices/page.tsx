@@ -2,7 +2,6 @@ import { defineRouteConfig } from "@medusajs/admin-sdk";
 import { Button, Input, Label } from "@medusajs/ui";
 import { useState } from "react";
 import { useApi } from "../../lib/ui/api";
-import { isoDay } from "../../lib/ui/format";
 import { type InvoiceRow, InvoiceTable } from "../../lib/orders/invoices";
 import { LOG_PAGE, LogSearch, useLogSearch } from "../../lib/ui/log-search";
 import { useText } from "../../lib/ui/text";
@@ -16,20 +15,15 @@ interface VatRow {
   vat: number;
 }
 
-/** @returns The first and the last day of the month before, which is the next one to declare. */
-function lastMonth(): { from: string; to: string } {
-  const now = new Date();
-  const day = (month: number, date: number) =>
-    isoDay(new Date(Date.UTC(now.getFullYear(), month, date)));
-  return { from: day(now.getMonth() - 1, 1), to: day(now.getMonth(), 0) };
-}
-
 /** The VAT to declare in each country, for a period. */
 function Vat() {
   const { t, money } = useText();
-  const [period, setPeriod] = useState(lastMonth);
-  const query = `vat?from=${period.from}&to=${period.to}`;
-  const totals = useApi<{ totals: VatRow[] }>(query);
+  // The server knows which day it is for the store, so it chooses the first period.
+  const [chosen, setChosen] = useState<{ from: string; to: string } | null>(null);
+  const query = chosen ? `from=${chosen.from}&to=${chosen.to}&` : "";
+  const totals = useApi<{ from: string; to: string; totals: VatRow[] }>(`vat?${query}`);
+  const { from, to } = chosen ?? totals.data ?? { from: "", to: "" };
+  const period = { from, to };
   return (
     <Panel
       title={t("invoices.vat")}
@@ -43,13 +37,13 @@ function Vat() {
                 size="small"
                 value={period[name]}
                 onChange={({ target }) =>
-                  target.value && setPeriod({ ...period, [name]: target.value })
+                  target.value && setChosen({ ...period, [name]: target.value })
                 }
               />
             </Label>
           ))}
           <Button size="small" variant="secondary" asChild>
-            <a href={`/admin/moduler/${query}&format=csv`} download>
+            <a href={`/admin/moduler/vat?${query}format=csv`} download>
               {t("common.exportCsv")}
             </a>
           </Button>

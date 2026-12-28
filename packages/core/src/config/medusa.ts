@@ -1,5 +1,5 @@
 import type { InputConfigWithArrayModules } from "@medusajs/framework/types";
-import { assertEnvironment, databaseUrl, storeDomain, storeUrl } from "@modulerjs/config";
+import { assertEnvironment, databaseUrl, storeDomain, storeUrl } from "@moduler/config";
 import { EMAILS_MODULE } from "../modules/emails";
 import { SETTINGS_MODULE } from "../modules/settings";
 import { SUPPLY_MODULE } from "../modules/supply";

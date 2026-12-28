@@ -1,4 +1,4 @@
-import type { ThemeContent } from "@modulerjs/config/theme";
+import type { ThemeContent } from "@moduler/config/theme";
 import plain from "../../../../../complete/local/themes/plain/content/index.js";
 
 /** Forgets a text in French. */

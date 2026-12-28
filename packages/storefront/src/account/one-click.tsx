@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { stripeClient } from "../checkout/stripe-client.js";
+import type { ConfirmPayment } from "@moduler/config/browser";
 import { storeApi } from "../client/api.js";
 import { ErrorMessage, useTask } from "../client/form.js";
-import { useCart, useStore } from "../client/store.js";
+import { type StoreContextValue, useCart, useStore } from "../client/store.js";
 import type { CardPayment, OneClickSummary, PlacedOrder } from "../data/types.js";
 import { countryName } from "../client/format.js";
 import { trackPurchase } from "../tracking/track.js";
@@ -15,19 +15,23 @@ import { useCardName } from "./account.js";
 /**
  * Pay with a saved card, showing the bank's confirmation in place when it asks for one.
  *
- * @param publishableKey The store's Stripe key.
+ * @param store The payment modules, and what loads them.
  * @param pay Asks the server to pay; asking again never charges twice.
  * @returns The order, or null when the bank refused.
  */
 export async function payWithSavedCard(
-  publishableKey: string,
+  { config, loadModule }: Pick<StoreContextValue, "config" | "loadModule">,
   pay: () => Promise<CardPayment>,
 ): Promise<PlacedOrder | null> {
   const first = await pay();
   if (first.status === "PAID") return first.order;
-  const stripe = await stripeClient(publishableKey);
-  const { error } = await stripe!.handleNextAction({ clientSecret: first.client_secret });
-  if (error) return null;
+  const { folder, settings } = config.payments[first.provider]!;
+  const { confirmPayment } = await loadModule(folder);
+  const isConfirmed = await (confirmPayment as ConfirmPayment)(
+    settings as never,
+    first.client_secret,
+  );
+  if (!isConfirmed) return null;
   const second = await pay();
   return second.status === "PAID" ? second.order : null;
 }
@@ -39,7 +43,8 @@ export async function payWithSavedCard(
  * @param props What is bought.
  */
 export function OneClickBuy({ items }: { items: { variant_id: string; quantity: number }[] }) {
-  const { t, locale, money, href, config } = useStore();
+  const store = useStore();
+  const { t, locale, money, href, config } = store;
   const { isSignedIn } = useCart();
   const router = useRouter();
   const nameOf = useCardName();
@@ -65,7 +70,7 @@ export function OneClickBuy({ items }: { items: { variant_id: string; quantity: 
   );
   const payment = useTask(
     async () => {
-      const order = await payWithSavedCard(config.stripe!.publishableKey, () =>
+      const order = await payWithSavedCard(store, () =>
         storeApi(`one-click/${summary!.cart.id}/pay`, {
           method: "POST",
           body: { card_id: cardId },

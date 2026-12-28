@@ -14,7 +14,7 @@ import {
   Modules,
   ProductStatus,
 } from "@medusajs/framework/utils";
-import { type Catalog, SUBSCRIPTION_INTERVALS_KEY } from "@modulerjs/config";
+import { type Catalog, SUBSCRIPTION_INTERVALS_KEY } from "@moduler/config";
 import type { CatalogPictures, UploadedPictures } from "./catalog-pictures";
 import { CatalogTranslations } from "./catalog-translations";
 import { PRODUCT_INFO_MODULE } from "../../modules/product-info";
@@ -31,7 +31,7 @@ export const UNLIMITED_STOCK = 1_000_000;
 type SeedProduct = Catalog["products"][number];
 type SeedVariant = SeedProduct["variants"][number];
 
-export interface Targets {
+interface Targets {
   salesChannelId: string;
   locationId: string;
   shippingProfileId: string;

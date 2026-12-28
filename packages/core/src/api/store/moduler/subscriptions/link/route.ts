@@ -1,7 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { MedusaError } from "@medusajs/framework/utils";
 import { describeOrder } from "../../../../../lib/order-reference";
-import { z } from "zod";
+import { z } from "@medusajs/framework/zod";
 import { localeOf, parseInput, tokenText } from "../../../../../lib/http";
 import { getRuntime } from "../../../../../runtime";
 
@@ -24,7 +24,11 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     res.json(
       result.status === "PAID"
         ? { status: "PAID", order: await describeOrder(req.scope, result.orderId) }
-        : { status: result.status, client_secret: result.clientSecret },
+        : {
+            status: result.status,
+            provider: result.provider,
+            client_secret: result.clientSecret,
+          },
     );
     return;
   }

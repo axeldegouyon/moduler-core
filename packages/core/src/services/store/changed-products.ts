@@ -31,7 +31,7 @@ export async function findChangedProducts(
   { productIds = [], variantIds = [] }: CatalogChange,
 ): Promise<ChangedProducts | null> {
   const catalog = container.resolve(Modules.PRODUCT);
-  const all = { withDeleted: true, take: null as never };
+  const all = { withDeleted: true };
   const variants = variantIds.length
     ? await catalog.listProductVariants(
         { id: [...variantIds] },

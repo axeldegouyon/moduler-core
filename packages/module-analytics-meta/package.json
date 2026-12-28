@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/module-analytics-meta",
+  "name": "@moduler/module-analytics-meta",
   "version": "1.0.0",
   "description": "Meta for a Moduler store: the Pixel and the Conversions API.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/module-analytics-meta"
   },
   "engines": {
@@ -31,11 +31,11 @@
     "test": "vitest run --coverage"
   },
   "peerDependencies": {
-    "@modulerjs/config": "^1.0.0"
+    "@moduler/config": "^1.0.0"
   },
   "devDependencies": {
-    "@modulerjs/config": "1.0.0",
-    "@modulerjs/analytics-testkit": "1.0.0",
+    "@moduler/config": "1.0.0",
+    "@moduler/analytics-testkit": "1.0.0",
     "jsdom": "31.3.0"
   },
   "typedocOptions": {

@@ -1,4 +1,4 @@
-# @modulerjs/module-email-sandbox
+# @moduler/module-email-sandbox
 
 ## 1.0.0
 

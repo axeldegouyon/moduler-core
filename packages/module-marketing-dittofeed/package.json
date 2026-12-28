@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/module-marketing-dittofeed",
+  "name": "@moduler/module-marketing-dittofeed",
   "version": "1.0.0",
   "description": "Campaigns of a Moduler store through Dittofeed.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/module-marketing-dittofeed"
   },
   "engines": {
@@ -30,14 +30,14 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@modulerjs/languages": "1.0.0"
+    "@moduler/languages": "1.0.0"
   },
   "peerDependencies": {
-    "@modulerjs/config": "^1.0.0"
+    "@moduler/config": "^1.0.0"
   },
   "devDependencies": {
-    "@modulerjs/config": "1.0.0",
-    "@modulerjs/marketing-testkit": "1.0.0"
+    "@moduler/config": "1.0.0",
+    "@moduler/marketing-testkit": "1.0.0"
   },
   "typedocOptions": {
     "entryPoints": [

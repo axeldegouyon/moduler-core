@@ -1,4 +1,4 @@
-# @modulerjs/module-supplier-sandbox
+# @moduler/module-supplier-sandbox
 
 ## 1.0.0
 

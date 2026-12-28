@@ -1,4 +1,4 @@
-# @modulerjs/module-email-smtp
+# @moduler/module-email-smtp
 
 ## 1.0.0
 

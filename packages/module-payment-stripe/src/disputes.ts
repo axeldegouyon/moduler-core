@@ -1,5 +1,6 @@
-import type { DisputeProvider, DisputeStatus, DisputeWebhook } from "@modulerjs/config";
-import { isSignedByStripe, stripeUnits } from "./webhooks.ts";
+import type { DisputeProvider, DisputeStatus, DisputeWebhook } from "@moduler/config";
+import { stripeUnits } from "./units.ts";
+import { isSignedByStripe } from "./webhooks.ts";
 
 /** What each of Stripe's statuses means for the store. */
 const STATUSES: Readonly<Record<string, DisputeStatus>> = {
@@ -30,7 +31,6 @@ interface StripeDispute {
 
 /** Reads the disputes of card payments, from the webhook that Medusa already uses. */
 export class StripeDisputes implements DisputeProvider {
-  readonly provider = "STRIPE";
   /** Where a payment keeps the id that a dispute names. */
   readonly paymentKey = "id";
 
@@ -67,7 +67,6 @@ export class StripeDisputes implements DisputeProvider {
       eventId: event.id,
       paymentRef: (typeof intent === "string" ? intent : intent?.id) ?? null,
       report: {
-        provider: "STRIPE",
         ref: object.id,
         amount: object.amount / stripeUnits(currency),
         currencyCode: currency,

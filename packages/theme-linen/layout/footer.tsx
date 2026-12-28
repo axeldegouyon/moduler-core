@@ -1,5 +1,5 @@
-import { ConsentSettingsButton, LocaleSwitcher } from "@modulerjs/storefront";
-import type { LogoProps } from "@modulerjs/storefront/theme";
+import { ConsentSettingsButton, LocaleSwitcher } from "@moduler/storefront";
+import type { LogoProps } from "@moduler/storefront/theme";
 import Link from "next/link";
 import type { LinenText } from "../content/index.ts";
 

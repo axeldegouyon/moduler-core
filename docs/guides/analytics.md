@@ -31,7 +31,7 @@ The revenue and attribution reports read the value of `purchase`. No event holds
 2. Check the events in Meta's test tool: put its test code in the module, and remove it afterwards. The browser and the server send the same `event_id`, so Meta counts each event once.
 3. Meta retires each version of its API after about two years. An update of the module brings the new one; a field of the module sets it by hand.
 
-Never add health or skin data to an event. Events accept only the properties listed in `@modulerjs/config`.
+Never add health or skin data to an event. Events accept only the properties listed in `@moduler/config`.
 
 ## Google Ads
 
@@ -48,4 +48,4 @@ Without any code, **Configuration**, **Outgoing webhooks** sends chosen events t
 
 ## After each change of theme or app
 
-`npx @modulerjs/store-testkit` buys a product and checks that the store records its steps for a visitor who agrees, and nothing for one who refuses. Run it on staging too, with `STORE_URL=https://<staging address>` and the [sample products](open-a-store.md#1-run-the-store) in that store, then look at your analytics tools: the tests have no access to them.
+`npx @moduler/store-testkit` buys a product and checks that the store records its steps for a visitor who agrees, and nothing for one who refuses. Run it on staging too, with `STORE_URL=https://<staging address>` and the [sample products](open-a-store.md#1-run-the-store) in that store, then look at your analytics tools: the tests have no access to them.

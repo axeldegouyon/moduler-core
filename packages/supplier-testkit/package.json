@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/supplier-testkit",
+  "name": "@moduler/supplier-testkit",
   "version": "1.0.0",
   "description": "Contract tests for supplier adapters.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/supplier-testkit"
   },
   "engines": {
@@ -30,10 +30,10 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@modulerjs/config": "1.0.0"
+    "@moduler/config": "1.0.0"
   },
   "devDependencies": {
-    "@modulerjs/module-supplier-sandbox": "1.0.0"
+    "@moduler/module-supplier-sandbox": "1.0.0"
   },
   "typedocOptions": {
     "entryPoints": [

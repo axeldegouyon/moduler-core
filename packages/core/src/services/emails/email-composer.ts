@@ -6,15 +6,15 @@ import {
   type StoreConfig,
   storeUrl,
   valuesOf,
-} from "@modulerjs/config";
-import type { EmailContent, EmailLayout } from "@modulerjs/config/email";
-import { directionOf } from "@modulerjs/languages";
-import { copiesFor, type EmailCopy, PLACEHOLDER } from "@modulerjs/languages/emails";
+} from "@moduler/config";
+import type { EmailContent, EmailLayout } from "@moduler/config/email";
+import { directionOf } from "@moduler/languages";
+import { copiesFor, type EmailCopy, PLACEHOLDER } from "@moduler/languages/emails";
 import type { EmailWords } from "../../modules/emails/service";
 import { mapText, parseText, plainText } from "./email-text";
 
 /** An email to write. */
-export interface EmailRequest {
+interface EmailRequest {
   template: EmailTemplate;
   locale: string;
   data: Readonly<Record<string, unknown>>;
@@ -41,9 +41,12 @@ interface Parcel {
   url?: string | null;
 }
 
-const DATE_STYLES: Readonly<Record<string, Intl.DateTimeFormatOptions>> = {
-  date: { dateStyle: "long", timeZone: "UTC" },
-  datetime: { dateStyle: "long", timeStyle: "short", timeZone: "UTC" },
+/** A day is a text without a time, so it must not move with a time zone. */
+const DAY: Intl.DateTimeFormatOptions = { dateStyle: "long", timeZone: "UTC" };
+/** The reader may live elsewhere, so a time says its zone. */
+const DAY_AND_TIME: Intl.DateTimeFormatOptions = {
+  ...{ year: "numeric", month: "long", day: "numeric" },
+  ...{ hour: "numeric", minute: "2-digit", timeZoneName: "short" },
 };
 const LINE_BREAKS = /\s+/g;
 
@@ -80,7 +83,7 @@ export class EmailComposer {
     const { subject, body, action } = words ?? this.defaultWords(template, locale);
     const { link, blocks = [], replyTo } = EMAIL_MODELS[template];
     const values = { store_name: identity.name, support_email: identity.supportEmail, ...data };
-    const fill = fillerOf(template, values, locale);
+    const fill = fillerOf(template, values, locale, identity.timeZone);
     const buttonUrl = link && webAddress(data[link]);
     // The right to withdraw must be one click away from every email about an order.
     const withdrawalUrl = webAddress(data.withdrawal_url);
@@ -125,9 +128,10 @@ export class EmailComposer {
  * @param template The email.
  * @param data The values.
  * @param locale The language of the dates.
+ * @param timeZone Where the store is.
  * @returns It: given a text, the text with its values, or null when an optional one is missing.
  */
-function fillerOf(template: EmailTemplate, data: Data, locale: string) {
+function fillerOf(template: EmailTemplate, data: Data, locale: string, timeZone: string) {
   const known: Readonly<Record<string, EmailValue>> = valuesOf(template);
   return (text: string): string | null => {
     let isMissing = false;
@@ -140,7 +144,8 @@ function fillerOf(template: EmailTemplate, data: Data, locale: string) {
       }
       if (!format) return String(value);
       const date = new Date(value as string | Date);
-      return new Intl.DateTimeFormat(locale, DATE_STYLES[format]).format(date);
+      const style = format === "date" ? DAY : { ...DAY_AND_TIME, timeZone };
+      return new Intl.DateTimeFormat(locale, style).format(date);
     });
     return isMissing ? null : filled;
   };

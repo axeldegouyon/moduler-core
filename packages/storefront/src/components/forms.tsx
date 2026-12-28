@@ -107,14 +107,7 @@ export function PrivacyRequestPage() {
     (error) => (error.status === 404 ? t("privacy.invalid") : undefined),
   );
   if (result?.kind === "ERASE") return <Status>{t("privacy.erased")}</Status>;
-  if (result) {
-    const file = new Blob([JSON.stringify(result.data, null, 2)], { type: "application/json" });
-    return (
-      <a href={URL.createObjectURL(file)} download="my-data.json" className="mk-button">
-        {t("privacy.download")}
-      </a>
-    );
-  }
+  if (result) return <DataFile data={result.data} />;
   if (token && !confirmation.error) {
     return (
       <button
@@ -151,6 +144,24 @@ export function PrivacyRequestPage() {
         </fieldset>
       </Form>
     </>
+  );
+}
+
+/** @param props The personal data of the visitor. @returns The link that saves it in a file. */
+function DataFile({ data }: { data: unknown }) {
+  const { t } = useStore();
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    const file = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const address = URL.createObjectURL(file);
+    setUrl(address);
+    // The browser keeps the file until then.
+    return () => URL.revokeObjectURL(address);
+  }, [data]);
+  return (
+    <a href={url} download="my-data.json" className="mk-button">
+      {t("privacy.download")}
+    </a>
   );
 }
 

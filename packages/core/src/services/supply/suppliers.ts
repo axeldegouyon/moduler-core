@@ -1,5 +1,5 @@
 import { MedusaError } from "@medusajs/framework/utils";
-import { SupplierError, type SupplierGateway } from "@modulerjs/config";
+import { SupplierError, type SupplierGateway } from "@moduler/config";
 import type SupplyModuleService from "../../modules/supply/service";
 import type { SupplierRecord } from "../../modules/supply/service";
 import { MANUAL, OWN, type SupplierGatewayRegistry } from "./gateway-registry";

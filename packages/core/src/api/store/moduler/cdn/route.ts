@@ -1,6 +1,6 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { CdnError } from "@modulerjs/config";
-import { z } from "zod";
+import { CdnError } from "@moduler/config";
+import { z } from "@medusajs/framework/zod";
 import { parseInput } from "../../../../lib/http";
 import { getRuntime } from "../../../../runtime";
 

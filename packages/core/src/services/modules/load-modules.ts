@@ -1,5 +1,4 @@
 import { existsSync, readdirSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import {
   type InstalledModule,
@@ -8,7 +7,8 @@ import {
   MODULES_FOLDER,
   type ModuleServer,
   type PackageScript,
-} from "@modulerjs/config";
+} from "@moduler/config";
+import { defaultOf } from "../../lib/default-of";
 
 /**
  * Read the modules of a store: the files `src/index.ts`, `src/server.ts`, `src/install.ts` and
@@ -48,11 +48,4 @@ function loadModule(directory: string, name: string): InstalledModule {
     );
   });
   return { definition, install, remove, ...(create && { create }) };
-}
-
-/** @param file A file. @returns What it exports by default; nothing when it does not exist. */
-function defaultOf(file: string): unknown {
-  return existsSync(file)
-    ? (createRequire(file)(file) as { default?: unknown }).default
-    : undefined;
 }

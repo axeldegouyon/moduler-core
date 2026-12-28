@@ -56,6 +56,7 @@ export const fr: AdminTexts = {
   "code.SKIPPED_NO_EMAIL": "Non envoyé : pas d’e-mail",
   "code.SUBMITTED": "Transmis au fournisseur",
   "code.IN_MANUAL_QUEUE": "À passer à la main",
+  "code.MANUAL": "À la main",
   "code.RECEIVED": "Reçue",
   "code.PREPARING": "En préparation",
   "code.SHIPPED": "Expédiée",
@@ -127,8 +128,7 @@ export const fr: AdminTexts = {
   "code.sandbox": "Test",
   "code.accept": "Accepté",
   "code.decline": "Refusé",
-  "code.PAYPAL": "PayPal",
-  "code.STRIPE": "Stripe",
+  "code.contest": "Accepté, puis contesté par le client",
 
   "menu.toShip": "À expédier",
   "menu.content": "Contenu",
@@ -297,7 +297,8 @@ export const fr: AdminTexts = {
   "settings.on": "Activé",
   "settings.off": "Désactivé",
   "settings.turnOff": "Désactiver",
-  "settings.needsStripe": "Nécessite Stripe : activez-le d’abord dans les modules.",
+  "settings.needsCards":
+    "Nécessite un paiement qui garde les cartes, comme Stripe : activez-le d’abord dans les modules.",
   "settings.subscriptionsOffTitle": "Désactiver les abonnements ?",
   "settings.subscriptionsOff":
     "Chaque abonné reçoit une dernière livraison, annoncée par email, puis l’abonnement prend fin.",
@@ -331,6 +332,8 @@ export const fr: AdminTexts = {
 
   "setting.identity.name": "Nom de la boutique",
   "setting.identity.supportEmail": "Email du service client",
+  "setting.identity.timeZone":
+    "Fuseau horaire de la boutique, par exemple Europe/Paris : il décide du jour des rapports, des factures et des renouvellements",
   "setting.identity.legalEntity.name": "Nom de l’entreprise",
   "setting.identity.legalEntity.address": "Adresse de l’entreprise",
   "setting.identity.legalEntity.country": "Pays de l’entreprise (deux lettres)",
@@ -346,7 +349,6 @@ export const fr: AdminTexts = {
   "setting.shipping.packagingAllowanceG": "Poids de l’emballage (g)",
   "setting.shipping.rateChangeAlertPercent": "Alerte quand un tarif du fournisseur change de (%)",
   "setting.returns.windowDays": "Jours pour retourner une commande (14 au moins)",
-  "setting.invoices.timeZone": "Fuseau horaire des dates de facture, par exemple Europe/Paris",
   "setting.invoices.notes": "Mention légale au bas des factures",
   "setting.payments.payLaterMinimum": "Paiement différé à partir d’un panier de",
   "setting.promotions.secondCode": "Quand un client saisit un second code",

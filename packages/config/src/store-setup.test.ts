@@ -24,11 +24,14 @@ const problemsOf = (change: (setup: any) => void): readonly string[] => {
 const payment = (name: string): ActiveModule => ({
   family: "payment",
   name,
+  title: name,
   purposes: [],
   receivesEvents: false,
   origins: {},
   pageLabels: null,
   methods: [],
+  saveCard: null,
+  payoutAccount: null,
   browserSettings: null,
 });
 

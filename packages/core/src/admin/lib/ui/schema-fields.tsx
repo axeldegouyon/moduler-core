@@ -1,5 +1,5 @@
 import { Checkbox, Label, Text } from "@medusajs/ui";
-import type { SchemaField } from "@modulerjs/config";
+import type { SchemaField } from "@moduler/config";
 import { useId, useState } from "react";
 import { useText } from "./text";
 import { FormField } from "./components";
@@ -47,7 +47,14 @@ function ShippingPriceField({ field, label, value }: FieldProps) {
   const [type, setType] = useState<ShippingPrice["type"]>(price.type);
   const number = (name: string, text: string, amount: number) => (
     <FormField
-      field={{ name: `${field.key}.${name}`, label: text, value: amount, type: "number", min: 0 }}
+      field={{
+        name: `${field.key}.${name}`,
+        label: text,
+        value: amount,
+        type: "number",
+        min: 0,
+        step: "any",
+      }}
     />
   );
   return (
@@ -202,7 +209,13 @@ export function readField(
 }
 
 /** A value as the operator reads it. */
-export function SchemaValue({ field, value }: { field: SchemaField; value: unknown }) {
+export function SchemaValue(props: {
+  field: SchemaField;
+  value: unknown;
+  /** The names of its options, when they are not words of Moduler. */
+  titles?: Readonly<Record<string, string>>;
+}) {
+  const { field, value, titles = {} } = props;
   const { t, words, money } = useText();
   const empty = <Text className="text-ui-fg-subtle">{t("settings.empty")}</Text>;
   if (value === null || value === undefined) return empty;
@@ -214,7 +227,7 @@ export function SchemaValue({ field, value }: { field: SchemaField; value: unkno
     case "numbers":
       return (value as number[]).join(", ");
     case "choices": {
-      const names = (value as string[]).map(words);
+      const names = (value as string[]).map((name) => titles[name] ?? words(name));
       return names.length > 0 ? names.join(", ") : empty;
     }
     case "amounts": {

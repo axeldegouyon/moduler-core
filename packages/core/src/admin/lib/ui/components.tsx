@@ -41,7 +41,7 @@ export function Ready<T>(props: { of: Loaded<T>; children: (data: T) => ReactNod
   );
 }
 
-export interface Column<T> {
+interface Column<T> {
   label: string;
   cell: (row: T) => ReactNode;
 }

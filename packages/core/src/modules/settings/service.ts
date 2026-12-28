@@ -14,7 +14,7 @@ import {
   type StoreSettings,
   type StoreSetup,
   type StoreSetupInput,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import { lockKey, sql } from "../../lib/sql";
 import { StoreModule, StoreSetting } from "./models";
 
@@ -60,7 +60,7 @@ export interface FirstState {
 }
 
 /** A setting as the database holds it. */
-export interface SettingRow {
+interface SettingRow {
   key: string;
   value: unknown;
   updated_by: string | null;

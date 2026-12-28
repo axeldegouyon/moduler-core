@@ -1,20 +1,30 @@
 import { MedusaError } from "@medusajs/framework/utils";
+import { dayIn } from "../../lib/day";
 import type AffiliatesModuleService from "../../modules/affiliates/service";
 import type { OperatorAlerts } from "../alerts/operator-alerts";
 import type { Emails } from "../notifications/emails";
 import type { SignedLinks } from "../orders/order-links";
 import {
   type AffiliatePayoutGateway,
-  type PayoutProvider,
   PayoutRefusedError,
   type PayoutState,
   type PayoutWebhook,
   type StoreConfig,
-} from "@modulerjs/config";
+} from "@moduler/config";
+
+/** A payment module that pays affiliates. */
+export interface PayoutGateway {
+  /** Its name for people. */
+  title: string;
+  /** Whether affiliates type in the email to pay; otherwise the provider has its own page. */
+  asksEmail: boolean;
+  gateway: AffiliatePayoutGateway;
+}
 
 interface Dependencies {
   affiliates: AffiliatesModuleService;
-  gateways: ReadonlyMap<PayoutProvider, AffiliatePayoutGateway>;
+  /** What pays through each payment module, by the name of the module. */
+  gateways: ReadonlyMap<string, PayoutGateway>;
   emails: Pick<Emails, "send">;
   alerts: Pick<OperatorAlerts, "raise">;
   links: Pick<SignedLinks, "storeUrl">;
@@ -33,8 +43,10 @@ export class AffiliatePayouts {
    * @param now The current time.
    */
   async runOnSchedule(now: Date = new Date()): Promise<void> {
-    const { schedule } = this.deps.config.affiliates.payouts;
-    const due = schedule === "weekly" ? now.getUTCDay() === 1 : now.getUTCDate() === 1;
+    const { affiliates, identity } = this.deps.config;
+    const today = dayIn(identity.timeZone, now);
+    const isMonday = new Date(today).getUTCDay() === 1;
+    const due = affiliates.payouts.schedule === "weekly" ? isMonday : today.endsWith("-01");
     if (this.deps.gateways.size > 0 && due) await this.prepareRun();
   }
 
@@ -83,7 +95,7 @@ export class AffiliatePayouts {
       { relations: ["affiliate"] },
     );
     for (const payout of payouts) {
-      const gateway = gateways.get(payout.provider as PayoutProvider);
+      const gateway = gateways.get(payout.provider)?.gateway;
       if (!gateway || !payout.affiliate.payout_account) continue;
       try {
         const { providerRef, result } = await gateway.send({
@@ -110,7 +122,7 @@ export class AffiliatePayouts {
   async pollSent(): Promise<void> {
     const { affiliates, gateways, logger } = this.deps;
     for (const payout of await affiliates.listAffiliatePayouts({ status: "SENT" })) {
-      const gateway = gateways.get(payout.provider as PayoutProvider);
+      const gateway = gateways.get(payout.provider)?.gateway;
       if (!gateway || !payout.provider_ref) continue;
       try {
         await this.settle(payout.id, await gateway.getStatus(payout.provider_ref));
@@ -126,7 +138,7 @@ export class AffiliatePayouts {
    * @param provider The provider.
    * @param webhook A verified webhook.
    */
-  async onWebhook(provider: PayoutProvider, webhook: PayoutWebhook): Promise<void> {
+  async onWebhook(provider: string, webhook: PayoutWebhook): Promise<void> {
     const { affiliates } = this.deps;
     if (webhook.kind === "account") {
       const [affiliate] = await affiliates.listAffiliates({
@@ -151,24 +163,25 @@ export class AffiliatePayouts {
    * Choose how an affiliate is paid, and tell them by email.
    *
    * @param affiliateId The signed-in affiliate.
-   * @param method The provider, and the email for PayPal.
+   * @param method The provider, and the email to pay, for one that asks for it.
    * @param locale The language of the portal.
    * @returns The provider's page where the affiliate finishes, if any.
    * @throws {MedusaError} If the store does not pay through this provider.
    */
   async chooseMethod(
     affiliateId: string,
-    method: { provider: PayoutProvider; email?: string },
+    method: { provider: string; email?: string },
     locale: string,
   ): Promise<{ url: string | null }> {
     const { affiliates, gateways, links, emails, config } = this.deps;
-    const gateway = gateways.get(method.provider);
-    if (!gateway) {
+    const chosen = gateways.get(method.provider);
+    if (!chosen) {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This payout method is not offered");
     }
     const affiliate = await affiliates.retrieveAffiliate(affiliateId);
     const sameProvider = affiliate.payout_provider === method.provider;
-    const given = method.provider === "PAYPAL" ? method.email?.trim().toLowerCase() : undefined;
+    const { gateway, title, asksEmail } = chosen;
+    const given = asksEmail ? method.email?.trim().toLowerCase() : undefined;
     const { account, ready, url } = await gateway.onboard(
       {
         id: affiliate.id,
@@ -193,7 +206,7 @@ export class AffiliatePayouts {
         data: {
           store_name: config.identity.name,
           first_name: affiliate.display_name,
-          provider: method.provider,
+          provider: title,
           support_email: config.identity.supportEmail,
         },
       });

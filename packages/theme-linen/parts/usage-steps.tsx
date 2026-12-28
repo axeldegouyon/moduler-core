@@ -1,5 +1,5 @@
-import { HowTo } from "@modulerjs/storefront";
-import type { ThemeContext } from "@modulerjs/storefront/theme";
+import { HowTo } from "@moduler/storefront";
+import type { ThemeContext } from "@moduler/storefront/theme";
 import type { LinenText } from "../content/index.ts";
 
 /** How to use the products, before and after the purchase. */

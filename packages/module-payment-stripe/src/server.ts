@@ -1,6 +1,7 @@
-import { defineServer } from "@modulerjs/config";
+import { defineServer } from "@moduler/config";
 // Medusa's package has one class per payment method; this one offers them all in one form.
 import { StripeProviderService } from "@medusajs/payment-stripe/dist/services/index.js";
+import { stripeCards } from "./cards.ts";
 import { StripeDisputes } from "./disputes.ts";
 import stripe from "./index.ts";
 import { StripeConnectGateway } from "./payouts.ts";
@@ -20,6 +21,7 @@ export default defineServer(stripe, ({ settings, secrets }) => {
         capture: true,
         paymentMethodConfiguration: settings.paymentMethodConfiguration,
       }),
+    cards: stripeCards,
     disputes: new StripeDisputes({ apiKey, webhookSecret: webhookSecret! }),
     ...(connectWebhookSecret && {
       payouts: new StripeConnectGateway({ apiKey, webhookSecret: connectWebhookSecret }),

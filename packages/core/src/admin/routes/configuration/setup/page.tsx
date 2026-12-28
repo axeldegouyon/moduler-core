@@ -1,6 +1,6 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk";
 import { Text } from "@medusajs/ui";
-import type { StoreSetup } from "@modulerjs/config";
+import type { StoreSetup } from "@moduler/config";
 import { LanguagesPanel, type LanguageState } from "../../../lib/setup/languages-panel";
 import { RegionsPanel } from "../../../lib/setup/regions-panel";
 import { type Theme, ThemesPanel } from "../../../lib/setup/themes-panel";

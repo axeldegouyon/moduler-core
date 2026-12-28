@@ -14,6 +14,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
   const file = await renderPackingSlip({
     order,
     storeName: config.identity.name,
+    timeZone: config.identity.timeZone,
     shippingMethod: method?.name ?? order.shippingMethodCode,
     locale: order.locale ?? config.defaultLocale,
   });

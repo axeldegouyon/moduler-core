@@ -1,5 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
+import { dayIn } from "../../lib/day";
 import { type DateRange, estimateDelivery } from "../../modules/supply/domain/delivery-estimator";
 import { ownRatesSchema } from "../../modules/supply/domain/own-rates";
 import type SupplyModuleService from "../../modules/supply/service";
@@ -22,11 +23,12 @@ export interface OwnOrderParts {
  * a product or a method that is not known yet is added.
  */
 export class OwnDelivery {
-  /** @param container Medusa's container. @param supply The supplier orders. @param suppliers Finds the store among the suppliers. */
+  /** @param container Medusa's container. @param supply The supplier orders. @param suppliers Finds the store among the suppliers. @param timeZone Where the store is. */
   constructor(
     private readonly container: MedusaContainer,
     private readonly supply: SupplyModuleService,
     private readonly suppliers: Pick<Suppliers, "own">,
+    private readonly timeZone: string,
   ) {}
 
   /**
@@ -44,7 +46,7 @@ export class OwnDelivery {
       this.methodOf(store, order.shippingMethodCode || method.code),
       this.productsOf(store, order),
     ]);
-    const estimate = estimateDelivery(new Date(), {
+    const estimate = estimateDelivery(dayIn(this.timeZone, new Date()), {
       handlingDays: method.handling,
       transitDays: method.transit,
     });
@@ -59,10 +61,7 @@ export class OwnDelivery {
    */
   async copyCosts(supplierId: string): Promise<void> {
     const store = await this.suppliers.own();
-    const products = await this.supply.listSupplierProducts(
-      { supplier_id: supplierId },
-      { take: null as never },
-    );
+    const products = await this.supply.listSupplierProducts({ supplier_id: supplierId });
     await this.addProducts(
       store.id,
       products.map(({ variant_id, unit_cost, currency_code }) => ({
@@ -129,10 +128,7 @@ export class OwnDelivery {
   ) {
     const variantIds = products.map(({ variant_id }) => variant_id);
     const read = () =>
-      this.supply.listSupplierProducts(
-        { supplier_id: storeId, variant_id: variantIds },
-        { take: null as never },
-      );
+      this.supply.listSupplierProducts({ supplier_id: storeId, variant_id: variantIds });
     const known = await read();
     const found = new Set(known.map(({ variant_id }) => variant_id));
     const missing = products.filter(({ variant_id }) => !found.has(variant_id));

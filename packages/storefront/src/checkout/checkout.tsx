@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, Suspense, useEffect, useState } from "react";
+import { Fragment, type ReactNode, Suspense, useEffect, useState } from "react";
 import { storeApi, StoreApiError } from "../client/api.js";
 import {
   CheckField,
@@ -285,21 +285,21 @@ function ShippingForm({ onReady }: { onReady: () => void }) {
 /** Every way to pay, and the agreements the order needs. */
 function PaymentStep(props: { cart: Cart; termsPath: string | null; onPlaced: () => void }) {
   const { cart, termsPath, onPlaced } = props;
-  const { region, loadModule, config, locale, t, href } = useStore();
+  const { region, loadModule, config, locale, t, money, href } = useStore();
   const { isSignedIn } = useCart();
   const place = usePlaceOrder();
   const [hasAgreed, setAgreed] = useState(false);
+  const [saveCard, setSaveCard] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isSubscription = cart.items.some((item) => item.interval_days);
   const agreement = useAgreementText(cart);
-  const renderers = renderersOf(
-    region.paymentProviders,
-    config.payments,
-    loadModule,
-    isSubscription,
-  );
+  const renderers = renderersOf(region.paymentProviders, config, loadModule, isSubscription);
 
-  const start = (provider: string) => async (options?: { saveCard?: boolean }) => {
+  /** Whether to keep the card, with a payment that can. */
+  const savesCard = (provider: string) =>
+    provider in config.cardKeepers && (isSubscription || (isSignedIn && saveCard));
+
+  const start = (provider: string) => async () => {
     setError(null);
     if (isSubscription && !hasAgreed) {
       setError(t("checkout.agreementNeeded"));
@@ -314,7 +314,7 @@ function PaymentStep(props: { cart: Cart; termsPath: string | null; onPlaced: ()
     const { session } = await storeApi<{ session: PaymentSession }>("checkout/payment", {
       method: "POST",
       query: { locale },
-      body: { provider, save_card: options?.saveCard },
+      body: { provider, save_card: savesCard(provider) },
     });
     return session;
   };
@@ -342,26 +342,57 @@ function PaymentStep(props: { cart: Cart; termsPath: string | null; onPlaced: ()
       <ErrorMessage>{error}</ErrorMessage>
       <Suspense fallback={<Status>{t("common.loading")}</Status>}>
         {renderers.map(({ provider, Renderer }) => (
-          <Renderer
-            key={provider}
-            settings={config.payments[provider]?.settings as never}
-            amount={cart.total}
-            currency={cart.currency}
-            locale={locale}
-            offersPayLater={cart.total >= (config.payLaterMinimum ?? 0)}
-            mustSaveCard={isSubscription}
-            canSaveCard={isSignedIn}
-            start={start(provider)}
-            finish={async () => {
-              if (await place()) onPlaced();
-              else setError(t("checkout.failed"));
-            }}
-            fail={(reason = t("checkout.failed")) => setError(reason)}
-            returnUrl={`${window.location.origin}${href("/checkout/return")}`}
-          />
+          <Fragment key={provider}>
+            {provider in config.cardKeepers && (
+              <CardKeeping
+                title={config.cardKeepers[provider]!}
+                isNeeded={isSubscription}
+                isChecked={saveCard}
+                onChange={setSaveCard}
+              />
+            )}
+            <Renderer
+              settings={config.payments[provider]?.settings as never}
+              amount={cart.total}
+              currency={cart.currency}
+              locale={locale}
+              offersPayLater={cart.total >= (config.payLaterMinimum ?? 0)}
+              savesCard={savesCard(provider)}
+              payLabel={t("checkout.pay", { amount: money(cart.total, cart.currency) })}
+              start={start(provider)}
+              finish={async () => {
+                if (await place()) onPlaced();
+                else setError(t("checkout.failed"));
+              }}
+              fail={(reason = t("checkout.failed")) => setError(reason)}
+              returnUrl={`${window.location.origin}${href("/checkout/return")}`}
+            />
+          </Fragment>
         ))}
       </Suspense>
     </div>
+  );
+}
+
+/** Says that the card is kept, or lets a customer who is signed in choose it. */
+function CardKeeping(props: {
+  /** Who keeps it. */
+  title: string;
+  isNeeded: boolean;
+  isChecked: boolean;
+  onChange: (isChecked: boolean) => void;
+}) {
+  const { t } = useStore();
+  const { isSignedIn } = useCart();
+  if (props.isNeeded) return <p>{t("checkout.saveNeeded", { provider: props.title })}</p>;
+  if (!isSignedIn) return null;
+  return (
+    <CheckField
+      name="save-card"
+      label={t("checkout.saveCard")}
+      checked={props.isChecked}
+      onChange={props.onChange}
+    />
   );
 }
 

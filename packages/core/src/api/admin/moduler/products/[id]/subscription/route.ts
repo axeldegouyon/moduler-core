@@ -1,7 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { Modules } from "@medusajs/framework/utils";
-import { subscriptionIntervalsOf, subscriptionIntervalsSchema } from "@modulerjs/config";
-import { z } from "zod";
+import { subscriptionIntervalsOf, subscriptionIntervalsSchema } from "@moduler/config";
+import { z } from "@medusajs/framework/zod";
 import { parseInput } from "../../../../../../lib/http";
 import { getRuntime } from "../../../../../../runtime";
 

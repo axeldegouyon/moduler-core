@@ -1,5 +1,5 @@
 import { moduleIntegrationTestRunner } from "@medusajs/test-utils";
-import { type BaseConfig, defaultSettings, SETTINGS, SettingsError } from "@modulerjs/config";
+import { type BaseConfig, defaultSettings, SETTINGS, SettingsError } from "@moduler/config";
 import { SETTINGS_MODULE } from "..";
 import { StoreModule, StoreSetting } from "../models";
 import type SettingsModuleService from "../service";

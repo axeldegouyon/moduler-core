@@ -1,6 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, QueryContext } from "@medusajs/framework/utils";
-import type { StoreConfig } from "@modulerjs/config";
+import type { StoreConfig } from "@moduler/config";
+import { dayIn } from "../../lib/day";
 import type ProductInfoModuleService from "../../modules/product-info/service";
 import { regionIds } from "./regions";
 
@@ -16,11 +17,11 @@ const PAGE = 200;
 
 /** Records what each variant costs, day by day, as the Omnibus directive requires. */
 export class PriceHistory {
-  /** @param container Medusa's container. @param info Where prices are kept. @param config The regions. */
+  /** @param container Medusa's container. @param info Where prices are kept. @param config The regions and the time zone. */
   constructor(
     private readonly container: MedusaContainer,
     private readonly info: Pick<ProductInfoModuleService, "recordPrices">,
-    private readonly config: Pick<StoreConfig, "regions">,
+    private readonly config: Pick<StoreConfig, "regions" | "identity">,
   ) {}
 
   /**
@@ -31,7 +32,7 @@ export class PriceHistory {
   async record(now: Date = new Date()): Promise<void> {
     const query = this.container.resolve(ContainerRegistrationKeys.QUERY);
     const regions = await regionIds(this.container);
-    const day = now.toISOString().slice(0, 10);
+    const day = dayIn(this.config.identity.timeZone, now);
     const currencies = new Map(this.config.regions.map((region) => [region.currency, region.id]));
     for (const [currencyCode, regionKey] of currencies) {
       for (let skip = 0; ; skip += PAGE) {

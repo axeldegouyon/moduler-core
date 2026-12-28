@@ -3,7 +3,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { subjectOf, USER_AGENT_KEY } from "../../lib/subject";
 import type { PaidOrder, PaidOrderReader } from "../supply/paid-order";
 
-export interface OrderLine {
+interface OrderLine {
   id: string;
   productId: string;
   variantId: string;
@@ -20,7 +20,7 @@ export interface OrderLine {
   netTotal: number;
 }
 
-export interface OrderPayment {
+interface OrderPayment {
   id: string;
   providerId: string;
   amount: number;
@@ -152,6 +152,32 @@ export class OrderReader implements PaidOrderReader {
   async listIds(filters: Record<string, unknown>): Promise<string[]> {
     const { data } = await this.query().graph({ entity: "order", fields: ["id"], filters });
     return data.map(({ id }) => id);
+  }
+
+  /**
+   * List who placed orders and when, without reading what the orders hold.
+   *
+   * @param filters Medusa's order filters.
+   * @returns One entry per order.
+   */
+  async listBuyers(
+    filters: Record<string, unknown>,
+  ): Promise<Pick<StoreOrder, "email" | "customerId" | "createdAt">[]> {
+    const { data } = await this.query().graph({
+      entity: "order",
+      fields: ["email", "customer_id", "created_at"],
+      filters,
+    });
+    const rows = data as unknown as {
+      email: string | null;
+      customer_id: string | null;
+      created_at: string;
+    }[];
+    return rows.map(({ email, customer_id, created_at }) => ({
+      email: email ?? "",
+      customerId: customer_id,
+      createdAt: new Date(created_at),
+    }));
   }
 
   /**

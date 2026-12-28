@@ -56,6 +56,7 @@ export const es: AdminTexts = {
   "code.SKIPPED_NO_EMAIL": "No enviado: sin correo electrónico",
   "code.SUBMITTED": "Enviado al proveedor",
   "code.IN_MANUAL_QUEUE": "Por tramitar a mano",
+  "code.MANUAL": "A mano",
   "code.RECEIVED": "Recibido",
   "code.PREPARING": "En preparación",
   "code.SHIPPED": "Enviado",
@@ -127,8 +128,7 @@ export const es: AdminTexts = {
   "code.sandbox": "Prueba",
   "code.accept": "Aceptado",
   "code.decline": "Rechazado",
-  "code.PAYPAL": "PayPal",
-  "code.STRIPE": "Stripe",
+  "code.contest": "Aceptado, y luego disputado por el cliente",
 
   "menu.toShip": "Por enviar",
   "menu.content": "Contenido",
@@ -294,7 +294,8 @@ export const es: AdminTexts = {
   "settings.on": "Activado",
   "settings.off": "Desactivado",
   "settings.turnOff": "Desactivar",
-  "settings.needsStripe": "Necesita Stripe: actívelo primero en los módulos.",
+  "settings.needsCards":
+    "Necesita un pago que guarde las tarjetas, como Stripe: actívelo primero en los módulos.",
   "settings.subscriptionsOffTitle": "¿Desactivar las suscripciones?",
   "settings.subscriptionsOff":
     "Cada suscriptor recibe una última entrega, anunciada por correo, y después la suscripción termina.",
@@ -328,6 +329,8 @@ export const es: AdminTexts = {
 
   "setting.identity.name": "Nombre de la tienda",
   "setting.identity.supportEmail": "Correo de atención al cliente",
+  "setting.identity.timeZone":
+    "Zona horaria de la tienda, por ejemplo Europe/Paris: decide el día de los informes, las facturas y las renovaciones",
   "setting.identity.legalEntity.name": "Nombre de la empresa",
   "setting.identity.legalEntity.address": "Dirección de la empresa",
   "setting.identity.legalEntity.country": "País de la empresa (dos letras)",
@@ -344,7 +347,6 @@ export const es: AdminTexts = {
   "setting.shipping.packagingAllowanceG": "Peso del embalaje (g)",
   "setting.shipping.rateChangeAlertPercent": "Aviso cuando una tarifa del proveedor cambia un (%)",
   "setting.returns.windowDays": "Días para devolver un pedido (14 como mínimo)",
-  "setting.invoices.timeZone": "Zona horaria de las fechas de factura, por ejemplo Europe/Paris",
   "setting.invoices.notes": "Mención legal al pie de las facturas",
   "setting.payments.payLaterMinimum": "Pago aplazado a partir de un carrito de",
   "setting.promotions.secondCode": "Cuando un cliente introduce un segundo código",

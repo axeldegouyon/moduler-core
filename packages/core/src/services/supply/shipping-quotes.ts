@@ -1,4 +1,5 @@
-import type { StoreConfig } from "@modulerjs/config";
+import type { StoreConfig } from "@moduler/config";
+import { dayIn } from "../../lib/day";
 import type SupplyModuleService from "../../modules/supply/service";
 import { type DateRange, estimateDelivery } from "../../modules/supply/domain/delivery-estimator";
 import {
@@ -37,10 +38,11 @@ export class ShippingQuoteService {
   /** The prices that a store writes itself are what its customers pay. */
   readonly #ownPolicy: ShippingPricePolicy;
 
-  /** @param supply The local rates. @param shipping The store's shipping settings. */
+  /** @param supply The local rates. @param shipping The store's shipping settings. @param timeZone Where the store is. */
   constructor(
     private readonly supply: Pick<SupplyModuleService, "listShippingRates">,
     private readonly shipping: StoreConfig["shipping"],
+    private readonly timeZone: string,
   ) {
     this.#policy = createShippingPricePolicy(shipping);
     this.#ownPolicy = createShippingPricePolicy({ ...shipping, price: { type: "pass_through" } });
@@ -50,11 +52,12 @@ export class ShippingQuoteService {
    * List the methods that can deliver a parcel.
    *
    * @param parcel The destination, weight and value.
-   * @param now The day of the order.
+   * @param now When the order is placed.
    * @returns One quote per method, cheapest first; empty when none delivers there.
    */
   async availableMethods(parcel: Parcel, now: Date = new Date()): Promise<ShippingQuote[]> {
     const weight = parcel.weightG + this.shipping.packagingAllowanceG;
+    const today = dayIn(this.timeZone, now);
     const rates = await this.supply.listShippingRates(
       {
         ...OFFERED,
@@ -80,7 +83,7 @@ export class ShippingQuoteService {
           price: price.amount,
           currencyCode: rate.currency_code,
           cost,
-          estimate: estimateDelivery(now, {
+          estimate: estimateDelivery(today, {
             handlingDays: { min: rate.handling_days_min, max: rate.handling_days_max },
             transitDays: { min: rate.transit_days_min, max: rate.transit_days_max },
           }),
@@ -94,7 +97,7 @@ export class ShippingQuoteService {
    *
    * @param parcel The destination, weight and value.
    * @param methodCode The supplier's code of the method.
-   * @param now The day of the order.
+   * @param now When the order is placed.
    * @returns The quote, or null when the method cannot deliver the parcel.
    */
   async quote(

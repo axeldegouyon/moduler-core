@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { CustomerDTO, MedusaContainer } from "@medusajs/framework/types";
 import { Modules } from "@medusajs/framework/utils";
-import type { MarketingGateway, StoreFile } from "@modulerjs/config";
+import type { MarketingGateway, StoreFile } from "@moduler/config";
 import { hashEmail } from "../../lib/crypto";
 import { SUBJECT_KEY } from "../../lib/subject";
 import type EventsModuleService from "../../modules/events/service";
@@ -20,6 +20,8 @@ interface Dependencies {
 }
 
 const PAGE = 200;
+/** How many contacts the marketing tool receives at the same time. */
+const CONTACTS = 5;
 
 /**
  * Loads the customers of a file. Nobody needs a password: a customer gets an account by signing in
@@ -45,6 +47,7 @@ export class CustomersImport {
       const page = customers.slice(start, start + PAGE);
       const known = await this.known(page);
       const isErased = await this.erased(page.filter(({ email }) => !known.has(email)));
+      const added: FileCustomer[] = [];
       for (const customer of page) {
         const current = known.get(customer.email);
         if (current) {
@@ -53,10 +56,11 @@ export class CustomersImport {
         } else if (isErased.has(customer.email)) {
           erased += 1;
         } else {
-          refused += (await this.create(customer)) ? 0 : 1;
-          count.created += 1;
+          added.push(customer);
         }
       }
+      refused += await this.create(added);
+      count.created += added.length;
     }
     if (erased > 0) leftOut.push(`${erased} customers asked this store to erase their data`);
     if (refused > 0) {
@@ -69,7 +73,7 @@ export class CustomersImport {
   private async known(page: readonly FileCustomer[]): Promise<Map<string, CustomerDTO>> {
     const rows = await this.customers().listCustomers(
       { email: page.map(({ email }) => email) },
-      { relations: ["addresses"], take: null as never, order: { has_account: "ASC" } },
+      { relations: ["addresses"], order: { has_account: "ASC" } },
     );
     return new Map(rows.map((row) => [row.email, row]));
   }
@@ -79,41 +83,33 @@ export class CustomersImport {
     const { eventStore, signingSecret } = this.deps;
     if (page.length === 0) return new Set();
     const byHash = new Map(page.map(({ email }) => [hashEmail(email, signingSecret), email]));
-    const requests = await eventStore.listPrivacyRequests(
-      { kind: "ERASE", email_hash: [...byHash.keys()], completed_at: { $ne: null } } as never,
-      { take: null as never },
-    );
+    const requests = await eventStore.listPrivacyRequests({
+      kind: "ERASE",
+      email_hash: [...byHash.keys()],
+      completed_at: { $ne: null },
+    } as never);
     return new Set(requests.map(({ email_hash }) => byHash.get(email_hash)!));
   }
 
-  /** @returns Whether the marketing tool knows them, when they accept offers. */
-  private async create(customer: FileCustomer): Promise<boolean> {
-    const { email, locale, marketing, addresses } = customer;
-    await this.customers().createCustomers({
-      email,
-      ...detailsOf(customer),
-      addresses: once(addresses).map((address) => rowOf(address)),
-      metadata: {
-        [SUBJECT_KEY]: randomUUID(),
-        ...(locale && { locale }),
-        ...(marketing && {
-          marketing_opt_in: true,
-          ...(marketing.agreedAt && { marketing_opt_in_at: marketing.agreedAt }),
-          ...(marketing.policyVersion && { marketing_policy_version: marketing.policyVersion }),
-        }),
-      },
-    });
-    if (!marketing) return true;
-    try {
-      await this.deps.marketing.identify({
-        email,
-        locale: locale ?? this.deps.defaultLocale,
-        optIn: true,
-      });
-      return true;
-    } catch {
-      return false;
+  /** @returns How many of those who accept offers did not reach the marketing tool. */
+  private async create(customers: readonly FileCustomer[]): Promise<number> {
+    if (customers.length === 0) return 0;
+    await this.customers().createCustomers(customers.map((customer) => newCustomer(customer)));
+    const contacts = customers.filter(({ marketing }) => marketing);
+    let refused = 0;
+    for (let start = 0; start < contacts.length; start += CONTACTS) {
+      const sent = await Promise.allSettled(
+        contacts.slice(start, start + CONTACTS).map(async ({ email, locale }) =>
+          this.deps.marketing.identify({
+            email,
+            locale: locale ?? this.deps.defaultLocale,
+            optIn: true,
+          }),
+        ),
+      );
+      refused += sent.filter(({ status }) => status === "rejected").length;
     }
+    return refused;
   }
 
   /** Update what the file says of a customer, and add the addresses that they do not have. */
@@ -139,6 +135,25 @@ export class CustomersImport {
   private customers() {
     return this.deps.container.resolve(Modules.CUSTOMER);
   }
+}
+
+/** @param customer A customer of a file. @returns Their account, as Medusa creates it. */
+function newCustomer(customer: FileCustomer) {
+  const { email, locale, marketing, addresses } = customer;
+  return {
+    email,
+    ...detailsOf(customer),
+    addresses: once(addresses).map((address) => rowOf(address)),
+    metadata: {
+      [SUBJECT_KEY]: randomUUID(),
+      ...(locale && { locale }),
+      ...(marketing && {
+        marketing_opt_in: true,
+        ...(marketing.agreedAt && { marketing_opt_in_at: marketing.agreedAt }),
+        ...(marketing.policyVersion && { marketing_policy_version: marketing.policyVersion }),
+      }),
+    },
+  };
 }
 
 /** @param customer A customer of a file. @returns What the file says of them. */

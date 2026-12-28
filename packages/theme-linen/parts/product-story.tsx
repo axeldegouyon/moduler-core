@@ -1,5 +1,5 @@
-import { Benefits, ClosingCta, Faq, FaqItem, Guarantee } from "@modulerjs/storefront";
-import type { ThemeContext } from "@modulerjs/storefront/theme";
+import { Benefits, ClosingCta, Faq, FaqItem, Guarantee } from "@moduler/storefront";
+import type { ThemeContext } from "@moduler/storefront/theme";
 import type { LinenText } from "../content/index.ts";
 import { UsageSteps } from "./usage-steps.tsx";
 

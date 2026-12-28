@@ -4,8 +4,8 @@ import {
   CdnError,
   type ContentDeliveryNetwork,
   type OutdatedPages,
-} from "@modulerjs/config";
-import { SandboxLog } from "@modulerjs/config/sandbox";
+} from "@moduler/config";
+import { SandboxLog } from "@moduler/config/sandbox";
 import cdnSandbox from "./index.ts";
 
 /** Writes each purge in `cdn.jsonl`. */

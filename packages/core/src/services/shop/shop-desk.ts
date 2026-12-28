@@ -6,13 +6,11 @@ import {
   type ThemeContent,
   themeTexts,
   translationFor,
-} from "@modulerjs/config";
+} from "@moduler/config";
 import type ShopModuleService from "../../modules/shop/service";
 import type { ShopChanges } from "../../modules/shop/service";
 import type { MediaLibrary, Picture } from "../media/media-library";
 import type { StorefrontCache } from "../store/storefront-cache";
-
-const EVERY = { take: null as never };
 
 interface Dependencies {
   store: ShopModuleService;
@@ -48,10 +46,7 @@ export class ShopDesk {
   /** @returns Everything that the theme asks for, with what the store has. */
   async read(): Promise<ShopForm> {
     const { store, media, config, content } = this.deps;
-    const [rows, chosen] = await Promise.all([
-      store.listShopTexts({}, EVERY),
-      store.listShopPictures({}, EVERY),
-    ]);
+    const [rows, chosen] = await Promise.all([store.listShopTexts(), store.listShopPictures()]);
     return {
       locales: editedLocales(config),
       texts: Object.entries(content.texts.en).map(([name, text]) => ({
@@ -106,10 +101,7 @@ export class ShopDesk {
     locale: string,
   ): Promise<{ texts: Record<string, string>; pictures: Record<string, Picture> }> {
     const { store, media } = this.deps;
-    const [rows, chosen] = await Promise.all([
-      store.listShopTexts({}, EVERY),
-      store.listShopPictures({}, EVERY),
-    ]);
+    const [rows, chosen] = await Promise.all([store.listShopTexts(), store.listShopPictures()]);
     const byName: Record<string, Record<string, string>> = {};
     for (const { name, locale: language, text } of rows) (byName[name] ??= {})[language] = text;
     const found = await media.pictures(chosen.map((row) => row.media_id));

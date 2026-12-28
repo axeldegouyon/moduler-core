@@ -1,5 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
-import type { ModuleAccount, ModuleFamily, SettingValues } from "@modulerjs/config";
+import type { ModuleAccount, ModuleFamily, SettingValues } from "@moduler/config";
 import type { FirstState } from "../../modules/settings/service";
 import { SETTINGS_MODULE } from "../../modules/settings";
 import type SettingsModuleService from "../../modules/settings/service";
@@ -7,7 +7,7 @@ import { getRuntime } from "../../runtime";
 import { addSamplePages } from "../pages/sample-pages";
 import { StoreSetup } from "./store-setup";
 
-export interface StoreTargets {
+interface StoreTargets {
   /** The key that identifies the storefront; it is public by design. */
   publishableKey: string;
   salesChannelId: string;

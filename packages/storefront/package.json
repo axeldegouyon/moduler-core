@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/storefront",
+  "name": "@moduler/storefront",
   "version": "1.0.0",
   "description": "Next.js storefront package: data helpers, checkout, consent, tracking and unstyled components.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/storefront"
   },
   "type": "module",
@@ -50,10 +50,8 @@
   },
   "dependencies": {
     "@medusajs/js-sdk": "2.25.4",
-    "@modulerjs/config": "1.0.0",
-    "@modulerjs/languages": "1.0.0",
-    "@stripe/react-stripe-js": "8.0.1",
-    "@stripe/stripe-js": "10.5.1",
+    "@moduler/config": "1.0.0",
+    "@moduler/languages": "1.0.0",
     "next-mdx-remote": "6.0.0",
     "remark-gfm": "4.0.1",
     "unist-util-visit": "5.1.0"

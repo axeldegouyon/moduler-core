@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/store-testkit",
+  "name": "@moduler/store-testkit",
   "version": "1.0.0",
   "description": "Tests a whole store in a real browser, on a database of its own, with sample products.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/store-testkit"
   },
   "type": "module",
@@ -36,14 +36,14 @@
   },
   "dependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@modulerjs/config": "1.0.0",
+    "@moduler/config": "1.0.0",
     "@playwright/test": "1.66.1",
     "lighthouse": "13.9.1",
     "pg": "8.23.1"
   },
   "devDependencies": {
     "@medusajs/framework": "2.25.4",
-    "@modulerjs/core": "1.0.0",
+    "@moduler/core": "1.0.0",
     "@types/pg": "8.23.1"
   },
   "typedocOptions": {

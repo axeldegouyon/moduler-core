@@ -4,7 +4,7 @@ You get a store that takes a test order on your computer, then replace what is s
 
 ## Before you start
 
-You need Node.js 22.23.4 or later, Docker, and a repository of your own: open `moduler-store` on GitHub and choose **Use this template**.
+You need Node.js 22.23.4 or later, Docker, and a repository of your own: open `moduler` on GitHub and choose **Use this template**.
 
 ## 1. Run the store
 
@@ -14,13 +14,13 @@ npm ci
 npm run services   # starts PostgreSQL in Docker
 npm run migrate
 npm run configure  # settings, regions, languages, drafts of the pages, public key
-npx @modulerjs/store-testkit samples   # optional: sample products, only in an empty store
+npx @moduler/store-testkit samples   # optional: sample products, only in an empty store
 npm run dev
 ```
 
 The storefront is on <http://localhost:3000> and the admin on <http://localhost:9000/app>. Orders are placed without money.
 
-Each service has a [sandbox](modules.md#sandboxes) for development, which `./moduler setup` offers and which you turn on in the admin, under **Configuration**, **Modules**. With the one of the emails, those of the store are pages in `apps/backend/.sandbox/emails`.
+Each service has a [sandbox](modules.md#sandboxes) for development, which `./moduler setup` offers and which you turn on in the admin, under **Configuration**, **Modules**. With the one of the emails, those of the store are pages in `apps/core/.sandbox/emails`.
 
 Create your account, then set up a second factor in your profile: the admin stays closed without one.
 
@@ -55,14 +55,14 @@ The backend and the storefront refuse to start when a secret of `.env` is missin
 
 ```sh
 ./moduler add module-payment-sandbox module-analytics-sandbox module-supplier-sandbox
-npx @modulerjs/store-testkit
+npx @moduler/store-testkit
 ```
 
 The tests use these sandboxes. The second command builds the store, starts it on ports 3100 and 9100 with sample products, and tests it in a browser: a purchase, a withdrawal, accessibility, speed. It uses a database of its own, on the PostgreSQL server of the store, and none of the outside services of `.env`. At the end it deletes this database and the pages it built, so nothing of the test reaches your store. When a test fails, it says where the logs are.
 
 ### Sell by subscription
 
-1. In the admin, under **Store settings**, turn **Subscriptions** on. They need [Stripe](#3-take-real-payments), which saves the customer's card.
+1. In the admin, under **Store settings**, turn **Subscriptions** on. They need a [payment](#3-take-real-payments) that keeps the customer's card, such as Stripe.
 2. On the page of a product in the admin, open **Subscription**, tick **Offer this product by subscription** and give its intervals in days, such as `14, 30, 45`. Each product has its own, and each interval must be longer than the notice before a charge, 3 days by default.
 
 In [a file to import](import-export.md), the same list is `"subscriptionIntervalsDays": [14, 30, 45]`. A product without it is sold once only, and an import replaces what was chosen in the admin.
@@ -71,7 +71,7 @@ In [a file to import](import-export.md), the same list is `"subscriptionInterval
 
 **When you turn subscriptions off**, every subscriber gets this last delivery and its email. To stop all payments at once instead, cancel the subscriptions in the admin first.
 
-The terms of sale of the starter have a sample section about subscriptions: have it checked, or remove it when you sell none.
+The terms of sale of the template have a sample section about subscriptions: have it checked, or remove it when you sell none.
 
 ## 3. Take real payments
 

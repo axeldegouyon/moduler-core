@@ -1,4 +1,4 @@
-import { type StoreConfig, SupplierError, type SupplierOrderRequest } from "@modulerjs/config";
+import { type StoreConfig, SupplierError, type SupplierOrderRequest } from "@moduler/config";
 import { MedusaError } from "@medusajs/framework/utils";
 import type SupplyModuleService from "../../modules/supply/service";
 import type { SupplierOrderRecord } from "../../modules/supply/service";
@@ -130,11 +130,13 @@ export class OrderRouting {
     supplierRef: string,
     operatorId: string,
   ): Promise<void> {
-    const saved = await this.deps.supply.markSubmitted(supplierOrderId, supplierRef, {
-      source: "operator",
-      operatorId,
-    });
-    await this.publishReceived(await this.readOrder(saved.order_id));
+    const { supply, lock } = this.deps;
+    const { order_id: orderId } = await supply.retrieveSupplierOrder(supplierOrderId);
+    // The same lock as routing: an order is never sent while an operator places it.
+    await lock.run(orderId, () =>
+      supply.markSubmitted(supplierOrderId, supplierRef, { source: "operator", operatorId }),
+    );
+    await this.publishReceived(await this.readOrder(orderId));
   }
 
   /**

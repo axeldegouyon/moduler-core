@@ -1,9 +1,13 @@
-import { findModule, labelsOf, type StorefrontConfig } from "@modulerjs/config";
+import { findModule, labelsOf, type StorefrontConfig } from "@moduler/config";
 import { type NextRequest, NextResponse } from "next/server";
 import { LOCALE_COOKIE } from "./data/cookies.js";
 import { type BackendSource, Polled } from "./polled.js";
 import { movedTo, type RawRedirect, toAddresses } from "./redirects.js";
-import { securityPolicy, type SecurityPolicyOptions } from "./security-policy.js";
+import {
+  permissionsPolicy,
+  securityPolicy,
+  type SecurityPolicyOptions,
+} from "./security-policy.js";
 
 /** Where the config of the store is, and what the security policy allows besides its modules. */
 export interface StoreProxyOptions extends SecurityPolicyOptions, BackendSource {}
@@ -11,7 +15,7 @@ export interface StoreProxyOptions extends SecurityPolicyOptions, BackendSource 
 /**
  * Build what runs before each page: it sends an address without a language to the one the
  * visitor chose, or else their browser's, for example `/r/anna` to `/fr/r/anna`. It sends the old
- * address of a product, a category or a page to the new one, for good. It adds the security policy
+ * address of a product, a category or a page to the new one, for good. It adds the security policies
  * of the store, and the labels by which its CDN forgets a page, when it needs them. The app calls it
  * from its `proxy.ts`.
  *
@@ -41,12 +45,14 @@ export function storeProxy(options: StoreProxyOptions) {
 /** @param config The config. @param options The security policy. @returns What each page needs. */
 function prepare(config: StorefrontConfig, options: SecurityPolicyOptions) {
   const policy = securityPolicy(config, options);
+  const permissions = permissionsPolicy(config);
   const labels = findModule(config, "cdn")?.pageLabels;
   const isLocal = config.identity.domain.startsWith("localhost");
   return {
     config,
     headers: (pathname: string): [string, string][] => [
       ["Content-Security-Policy", policy],
+      ["Permissions-Policy", permissions],
       ...(labels
         ? [[labels.header, labelsOf(pathname).join(labels.separator)] as [string, string]]
         : []),

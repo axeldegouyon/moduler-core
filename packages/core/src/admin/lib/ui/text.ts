@@ -1,5 +1,5 @@
-import { translator } from "@modulerjs/languages";
-import { type AdminTextKey, adminTextsFor } from "@modulerjs/languages/admin";
+import { translator } from "@moduler/languages";
+import { type AdminTextKey, adminTextsFor } from "@moduler/languages/admin";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 

@@ -170,7 +170,7 @@ export const en = {
       "I authorise {store} to charge this card {amount} every {days} days, until I cancel online. The next charge is on {date}.",
   },
   "checkout.agreementNeeded": "Agree to the automatic payments to subscribe.",
-  "checkout.saveNeeded": "Stripe saves your card for the next payments.",
+  "checkout.saveNeeded": "{provider} keeps your card for the next payments.",
   "checkout.subscriptionTotal": "Next deliveries",
 
   "confirmation.title": "Thank you for your order",
@@ -322,9 +322,8 @@ export const en = {
   "affiliate.method": "How you are paid",
   "affiliate.methodReady": "Paid with {provider}",
   "affiliate.methodMissing": "Choose how you want to be paid.",
-  "affiliate.paypalEmail": "Your PayPal email",
-  "affiliate.usePaypal": "Pay me with PayPal",
-  "affiliate.useStripe": "Pay me into my bank account, with Stripe",
+  "affiliate.payoutEmail": "Your email at {provider}",
+  "affiliate.useMethod": "Pay me with {provider}",
   "affiliate.signInAgain": "For your security, sign in again to change how you are paid.",
 
   "nav.main": "Main",

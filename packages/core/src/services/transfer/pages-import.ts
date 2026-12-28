@@ -1,5 +1,5 @@
 import { MedusaError } from "@medusajs/framework/utils";
-import type { StoreFile } from "@modulerjs/config";
+import type { StoreFile } from "@moduler/config";
 import type MediaModuleService from "../../modules/media/service";
 import type PagesModuleService from "../../modules/pages/service";
 import type { PageRecord, PageTextInput } from "../../modules/pages/service";
@@ -53,9 +53,7 @@ export class PagesImport {
     await this.importPictures(file.pictures);
     const count: Count = { created: 0, updated: 0 };
     if (file.pages.length === 0) return count;
-    const known = new Set(
-      await this.deps.store.listPages({}, { relations: ["texts"], take: null as never }),
-    );
+    const known = new Set(await this.deps.store.listPages({}, { relations: ["texts"] }));
     for (const page of file.pages) {
       const current = sameAs(page, [...known]);
       // Two pages of a file never replace the same one.
@@ -108,7 +106,7 @@ export class PagesImport {
     if (pictures.length === 0) return;
     const rows = await media.listMediaFiles(
       { id: pictures.map(({ id }) => id) },
-      { select: ["id"], take: null as never },
+      { select: ["id"] },
     );
     const known = new Set(rows.map(({ id }) => id));
     for (const { id, file, name = file, alt } of pictures.filter((one) => !known.has(one.id))) {

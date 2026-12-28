@@ -1,4 +1,4 @@
-import type { DeliveryResult, EventName, OutboundEvent } from "@modulerjs/config";
+import type { DeliveryResult, EventName, OutboundEvent } from "@moduler/config";
 import type EventsModuleService from "../../modules/events/service";
 import type { DeliveryRecord } from "../../modules/events/service";
 import type { OperatorAlerts } from "../alerts/operator-alerts";
@@ -14,12 +14,14 @@ export class EventDispatcher {
    * @param events The outbox.
    * @param sinks The sinks.
    * @param alerts The operator alerts.
+   * @param logger Tells why a delivery failed.
    * @param maxFailures Failures in a row after which a webhook endpoint is disabled.
    */
   constructor(
     private readonly events: Pick<EventsModuleService, "claimDueDeliveries" | "recordDelivery">,
     private readonly sinks: Pick<SinkRegistry, "forName" | "forEndpoint">,
     private readonly alerts: Pick<OperatorAlerts, "raise">,
+    private readonly logger: { warn(message: string, context?: object): void },
     private readonly maxFailures: number,
   ) {}
 
@@ -72,7 +74,9 @@ export class EventDispatcher {
         userAgent: event.user_agent,
       };
       result = sink ? await sink.send(outbound) : { status: "RETRY" };
-    } catch {
+    } catch (error) {
+      // The alert comes once the last try has failed.
+      this.logger.warn(`${event.name} could not be sent to ${delivery.sink}`, error as Error);
       result = { status: "RETRY" };
     }
     const outcome = await this.events.recordDelivery(delivery.id, result, this.maxFailures);

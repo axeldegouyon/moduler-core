@@ -1,5 +1,5 @@
-import type { SupplierCapabilities } from "@modulerjs/config";
-import { SandboxSupplierAdapter } from "@modulerjs/module-supplier-sandbox/server";
+import type { SupplierCapabilities } from "@moduler/config";
+import { SandboxSupplierAdapter } from "@moduler/module-supplier-sandbox/server";
 import { describe, expect, it } from "vitest";
 import { supplierContract, type SupplierHarness } from "./contract.js";
 

@@ -5,24 +5,12 @@ import {
   MedusaError,
   MedusaService,
 } from "@medusajs/framework/utils";
+import type { DisputeReport } from "@moduler/config";
 import { lockKey } from "../../lib/sql";
 import { PaymentDispute } from "./models";
 
 export type DisputeRecord = InferTypeOf<typeof PaymentDispute>;
 export type DisputeStatus = DisputeRecord["status"];
-
-/** What a provider says about a dispute, in the same words for every provider. */
-export interface DisputeReport {
-  provider: DisputeRecord["provider"];
-  ref: string;
-  amount: number;
-  currencyCode: string;
-  reason: string;
-  status: DisputeStatus;
-  dueBy: Date | null;
-  openedAt: Date;
-  reportedAt: Date;
-}
 
 /** @param status A status. @returns Whether the dispute has a result. */
 export function isClosed(status: DisputeStatus): status is "WON" | "LOST" {
@@ -34,6 +22,7 @@ export default class DisputesModuleService extends MedusaService({ PaymentDisput
   /**
    * Store what a provider reports. Its messages may come twice, or in the wrong order.
    *
+   * @param provider The payment module that sent it, by its name.
    * @param report The report.
    * @param payment The payment and the order it is about, when the store knows them.
    * @param sharedContext Medusa's transaction context.
@@ -41,11 +30,12 @@ export default class DisputesModuleService extends MedusaService({ PaymentDisput
    */
   @InjectTransactionManager()
   async report(
+    provider: string,
     report: DisputeReport,
     payment: { paymentId: string | null; orderId: string | null },
     @MedusaContext() sharedContext: Context = {},
   ): Promise<{ dispute: DisputeRecord; before: DisputeStatus | null }> {
-    const { provider, ref, status } = report;
+    const { ref, status } = report;
     await lockKey(sharedContext, `dispute:${provider}:${ref}`);
     const [known] = await this.listPaymentDisputes(
       { provider, provider_ref: ref },

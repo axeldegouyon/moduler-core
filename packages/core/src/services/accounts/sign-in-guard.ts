@@ -26,7 +26,7 @@ export interface Attempt {
 }
 
 /** What an attempt must do before it is tried. */
-export interface Verdict {
+interface Verdict {
   /** Seconds until the address may try again; 0 when it may now. */
   refusedForSeconds: number;
   /** Seconds to hold the attempt back; it is then tried like any other. */

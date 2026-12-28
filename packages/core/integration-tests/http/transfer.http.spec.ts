@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Modules } from "@medusajs/framework/utils";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
-import type { StoreFile, StoreFileInput } from "@modulerjs/config";
+import type { StoreFile, StoreFileInput } from "@moduler/config";
 import sharp from "sharp";
 import catalog from "../app/catalog.json";
 import {
@@ -220,6 +220,19 @@ medusaIntegrationTestRunner({
       await expect(load({ pictures: [{ id: "lost", file: "lost.png" }] })).rejects.toThrow(
         "lost.png is not next to the file",
       );
+    });
+
+    it("imports many customers together, new and known", async () => {
+      await load({ customers: [ada] });
+      const person = (n: number) => ({ email: `person-${n}@example.com`, firstName: `P${n}` });
+      const many = [person(1), { ...ada, lastName: "Durand" }, person(2), person(3)];
+      const report = await load({ customers: many });
+      expect(report.customers).toEqual({ created: 3, updated: 1 });
+      const known = await customers().listCustomers({}, { order: { email: "ASC" } });
+      expect(known.map(({ email, last_name }) => [email, last_name])).toEqual([
+        [ADA, "Durand"],
+        ...[1, 2, 3].map((n) => [`person-${n}@example.com`, null]),
+      ]);
     });
 
     it("never changes what a customer chose, nor brings back whom the store erased", async () => {

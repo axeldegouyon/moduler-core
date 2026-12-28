@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { MedusaError } from "@medusajs/framework/utils";
-import { z } from "zod";
+import { z } from "@medusajs/framework/zod";
 import type { OperatorAlerts } from "../alerts/operator-alerts";
 
 /** The service writes its state every ten seconds: after this long, it is not there. */
@@ -72,7 +72,7 @@ export type StorePackage = State["packages"][number] & {
 };
 
 /** What the admin shows of the themes and the modules, and of the service that installs them. */
-export interface InstallerView extends Pick<State, "job" | "checkedAt" | "isAutomatic"> {
+interface InstallerView extends Pick<State, "job" | "checkedAt" | "isAutomatic"> {
   /** Whether the service runs on the server. */
   isAvailable: boolean;
   /** Whether a request waits for it. */

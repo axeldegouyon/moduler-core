@@ -4,7 +4,7 @@
 
 | Guide | Content |
 | --- | --- |
-| [Open a store](guides/open-a-store.md) | From the starter to a store of your brand that takes payments |
+| [Open a store](guides/open-a-store.md) | From the template to a store of your brand that takes payments |
 | [Change the settings](guides/settings.md) | Where each setting is: the admin, and what stays in `.env` |
 | [Pages, blog and pictures](guides/pages.md) | The page editor, legal pages, the texts of the shop, the media library, search engines, old addresses |
 | [Import and export](guides/import-export.md) | Products, pages and customers, to a file and from a file |

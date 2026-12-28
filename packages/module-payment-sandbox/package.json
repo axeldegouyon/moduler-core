@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/module-payment-sandbox",
+  "name": "@moduler/module-payment-sandbox",
   "version": "1.0.0",
   "description": "Payments without money for a Moduler store, for development.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/module-payment-sandbox"
   },
   "engines": {
@@ -30,7 +30,7 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@modulerjs/config": "^1.0.0",
+    "@moduler/config": "^1.0.0",
     "@medusajs/framework": "2.25.4",
     "react": "^19.3.1"
   },
@@ -40,7 +40,7 @@
     }
   },
   "devDependencies": {
-    "@modulerjs/config": "1.0.0",
+    "@moduler/config": "1.0.0",
     "@medusajs/framework": "2.25.4",
     "@types/react": "19.3.4",
     "react": "19.3.1"

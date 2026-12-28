@@ -1,11 +1,11 @@
 {
-  "name": "@modulerjs/languages",
+  "name": "@moduler/languages",
   "version": "1.0.0",
   "description": "Every text of Moduler, by language: the storefront's interface, the emails and the admin.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/axeldegouyon/moduler.git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
     "directory": "packages/languages"
   },
   "engines": {
@@ -50,7 +50,7 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@modulerjs/config": "1.0.0"
+    "@moduler/config": "1.0.0"
   },
   "typedocOptions": {
     "entryPoints": [

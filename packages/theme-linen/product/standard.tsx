@@ -10,8 +10,8 @@ import {
   RelatedProducts,
   Reviews,
   SafetyInfo,
-} from "@modulerjs/storefront";
-import type { ProductProps } from "@modulerjs/storefront/theme";
+} from "@moduler/storefront";
+import type { ProductProps } from "@moduler/storefront/theme";
 import { BuyArea } from "../parts/buy-area.tsx";
 import { ProductStory } from "../parts/product-story.tsx";
 import type { LinenText } from "../content/index.ts";
