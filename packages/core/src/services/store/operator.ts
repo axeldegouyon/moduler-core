@@ -4,6 +4,13 @@ import { createUsersWorkflow } from "@medusajs/medusa/core-flows";
 import { getRuntime } from "../../runtime";
 import { PASSWORD_PROVIDER } from "../accounts/accounts";
 
+/** @param container Medusa's container. @returns Whether somebody can open the whole admin. */
+export async function hasOwner(container: MedusaContainer): Promise<boolean> {
+  const { accountStore } = await getRuntime(container);
+  const [owner] = await accountStore.listOperatorAccounts({ role: "OWNER" }, { take: 1 });
+  return Boolean(owner);
+}
+
 /**
  * Create the owner of a store, who signs in with a password. An account that exists is left as it
  * is, so that a deployment can run again; it only becomes an owner when the store has none.
@@ -29,8 +36,7 @@ export async function createOperator(
   const auth = container.resolve(Modules.AUTH);
   const [known] = await users.listUsers({ email });
   if (known) {
-    const [owner] = await accountStore.listOperatorAccounts({ role: "OWNER" }, { take: 1 });
-    if (!owner) await accountStore.makeOwners([known]);
+    if (!(await hasOwner(container))) await accountStore.makeOwners([known]);
     return false;
   }
 

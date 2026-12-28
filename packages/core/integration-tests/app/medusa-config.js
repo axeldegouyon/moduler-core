@@ -51,40 +51,41 @@ const scriptsOf = (name) => ({
   remove: require(`${name}/remove`).default,
 });
 
-module.exports = defineConfig(
-  modulerMedusaConfig({
-    themes: require("./themes"),
-    modules: [
-      { definition: supplierSandbox, create: () => globalThis.sandbox },
-      { definition: second, create: defineServer(second, () => globalThis.secondSandbox) },
-      {
-        definition: emailSandbox,
-        create: createMailer,
-        ...scriptsOf("@moduler/module-email-sandbox"),
-      },
-      {
-        definition: paypal,
-        create: createPayPal,
-        ...scriptsOf("@moduler/module-payment-paypal"),
-      },
-      {
-        definition: paymentSandbox,
-        create: createPaymentSandbox,
-        ...scriptsOf("@moduler/module-payment-sandbox"),
-      },
-      {
-        definition: stripe,
-        // Its payments stay on this computer; the disputes and the payouts are the real ones.
-        create: (context) => ({
-          ...createStripe(context),
-          createProvider: (cradle) => new FakeStripeProvider(cradle),
-        }),
-      },
-    ],
-    env: {
-      ...process.env,
-      LOG_LEVEL: process.env.TEST_LOG_LEVEL ?? "error",
-      DISABLE_ADMIN: "true",
+const config = modulerMedusaConfig({
+  themes: require("./themes"),
+  modules: [
+    { definition: supplierSandbox, create: () => globalThis.sandbox },
+    { definition: second, create: defineServer(second, () => globalThis.secondSandbox) },
+    {
+      definition: emailSandbox,
+      create: createMailer,
+      ...scriptsOf("@moduler/module-email-sandbox"),
     },
-  }),
-);
+    {
+      definition: paypal,
+      create: createPayPal,
+      ...scriptsOf("@moduler/module-payment-paypal"),
+    },
+    {
+      definition: paymentSandbox,
+      create: createPaymentSandbox,
+      ...scriptsOf("@moduler/module-payment-sandbox"),
+    },
+    {
+      definition: stripe,
+      // Its payments stay on this computer; the disputes and the payouts are the real ones.
+      create: (context) => ({
+        ...createStripe(context),
+        createProvider: (cradle) => new FakeStripeProvider(cradle),
+      }),
+    },
+  ],
+  env: {
+    ...process.env,
+    LOG_LEVEL: process.env.TEST_LOG_LEVEL ?? "error",
+    DISABLE_ADMIN: "true",
+  },
+});
+// Only for the limits of the requests: the tests run side by side, and would share the rest.
+config.projectConfig.redisUrl = process.env.LIMITS_REDIS_URL;
+module.exports = defineConfig(config);

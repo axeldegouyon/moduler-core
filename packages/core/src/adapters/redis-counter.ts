@@ -1,8 +1,10 @@
 import { createHmac } from "node:crypto";
 import { Redis } from "ioredis";
 import { deriveKey } from "../lib/crypto";
-import { type RequestCounter, WINDOW_MS } from "../lib/rate-limit";
+import type { RequestCounter } from "../lib/rate-limit";
 
+/** How long a count lasts, from the first request. */
+const WINDOW_MS = 60_000;
 /** The longest that a request waits for Redis. */
 const PATIENCE_MS = 500;
 

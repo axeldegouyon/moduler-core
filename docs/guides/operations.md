@@ -59,7 +59,6 @@ On another system than Debian and Ubuntu, install Docker with Compose, Git and N
 | `import`, `export` | [Content, in files](import-export.md) |
 | `backup`, `restore` | [The whole store](#backups) |
 | `pack` | [Share a module or a theme](modules.md#share-it) |
-| `apply` | What the admin asks for. The server runs it by itself |
 
 A flag can be repeated, and everything that is named comes with one build: `./moduler update -m email-smtp -m payment-stripe -t linen`.
 
@@ -104,7 +103,7 @@ In **Configuration**, **Modules and themes**, an owner chooses the theme, turns 
 | Only on or off, the accounts, the theme in use | The store follows at once, without a deployment |
 | Something to install, to update or to remove | The store is built and deployed again, once for everything. It takes a few minutes |
 
-The admin never controls the server. It leaves a request in a folder, which makes the server run `./moduler apply`: the command does what is asked, then stops. `./moduler setup --server` prepares this, with three units of systemd whose names start with `moduler-`. Without it, use [the commands](modules.md#add-update-or-remove-a-module), or run `./moduler apply` by hand.
+The admin never controls the server. It leaves a request in a folder, which makes the server run a script, `infra/server/apply.mjs`: it does what is asked, then stops. `./moduler setup --server` prepares this, with three units of systemd whose names start with `moduler-`. Without it, use [the commands](modules.md#add-update-or-remove-a-module), or run `node infra/server/apply.mjs` by hand.
 
 - By name, it installs only the packages of `@moduler` whose signature npm confirms. A file that an owner adds has no signature: it is checked, but nobody vouches for its code. The activity log keeps who asked, and the SHA-256 of the file.
 - It saves the data, then builds the new version while the store runs. If the build fails, nothing changes. The store then does not answer for the time it takes to start, less than a minute. If the new version does not start, the previous one comes back.

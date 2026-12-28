@@ -1,7 +1,3 @@
-/** How long a count lasts, from the first request. */
-export const WINDOW_MS = 60_000;
-const MAX_KEYS = 50_000;
-
 /** Counts requests in windows of one minute. */
 export interface RequestCounter {
   /**
@@ -13,47 +9,19 @@ export interface RequestCounter {
   count(key: string): Promise<number>;
 }
 
-/** Counts in this process only. */
-export class MemoryCounter implements RequestCounter {
-  readonly #windows = new Map<string, { startedAt: number; count: number }>();
-
-  /** @inheritdoc */
-  async count(key: string): Promise<number> {
-    const now = Date.now();
-    const window = this.#windows.get(key);
-    if (window && now - window.startedAt < WINDOW_MS) return ++window.count;
-    if (this.#windows.size >= MAX_KEYS) this.#discardExpired(now);
-    this.#windows.set(key, { startedAt: now, count: 1 });
-    return 1;
-  }
-
-  /**
-   * Free the memory of past windows, or of every window during a flood of new addresses.
-   *
-   * @param now The current time.
-   */
-  #discardExpired(now: number): void {
-    for (const [key, window] of this.#windows) {
-      if (now - window.startedAt >= WINDOW_MS) this.#windows.delete(key);
-    }
-    if (this.#windows.size >= MAX_KEYS) this.#windows.clear();
-  }
-}
-
 /**
- * Tells who makes too many requests. Several backends share their counts through Redis. While it
- * does not answer, or without it in development, each one counts by itself.
+ * Tells who makes too many requests. While the counts do not answer, every request passes: a store
+ * that sells without this limit is better than one that is closed.
  */
 export class RateLimiter {
-  readonly #memory = new MemoryCounter();
-  #isShared = true;
+  #isCounting = true;
 
   /**
-   * @param shared What the backends share, if anything.
+   * @param counter What counts; without it, in development, there is no limit.
    * @param onFailure Told once why it stopped answering, until it answers again.
    */
   constructor(
-    private readonly shared?: RequestCounter,
+    private readonly counter?: RequestCounter,
     private readonly onFailure: (error: Error) => void = () => undefined,
   ) {}
 
@@ -65,20 +33,15 @@ export class RateLimiter {
    * @returns False when the limit is exceeded.
    */
   async accept(key: string, limit: number): Promise<boolean> {
-    return (await this.#count(key)) <= limit;
-  }
-
-  /** @param key What is counted. @returns The count of all the backends, or of this one. */
-  async #count(key: string): Promise<number> {
-    if (!this.shared) return this.#memory.count(key);
+    if (!this.counter) return true;
     try {
-      const count = await this.shared.count(key);
-      this.#isShared = true;
-      return count;
+      const count = await this.counter.count(key);
+      this.#isCounting = true;
+      return count <= limit;
     } catch (error) {
-      if (this.#isShared) this.onFailure(error as Error);
-      this.#isShared = false;
-      return this.#memory.count(key);
+      if (this.#isCounting) this.onFailure(error as Error);
+      this.#isCounting = false;
+      return true;
     }
   }
 }

@@ -1015,7 +1015,7 @@ export const fr: AdminTexts = {
   "packages.nothingToAdd": "La boutique a déjà tout.",
   "packages.asked": "Le serveur a reçu votre demande",
   "packages.waiting":
-    "Votre demande attend le serveur. Si rien ne se passe après quelques minutes, lancez-y « ./moduler apply ».",
+    "Votre demande attend le serveur. Si rien ne se passe après quelques minutes, lancez-y « ./moduler setup --server ».",
   "packages.running": "{name} : en cours",
   "packages.done":
     "{name} : terminé. Vous pouvez maintenant activer un nouveau module, ou choisir un nouveau thème.",

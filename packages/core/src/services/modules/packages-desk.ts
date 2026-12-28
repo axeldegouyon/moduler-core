@@ -79,7 +79,7 @@ export type StorePackage = State["packages"][number] & {
 
 /** What the admin shows of the themes and the modules, and of the server that installs them. */
 interface PackagesView extends Pick<State, "job" | "checkedAt" | "isAutomatic"> {
-  /** Whether the server takes requests: `moduler apply` ran there. */
+  /** Whether the server takes requests: its script ran there. */
   isAvailable: boolean;
   /** Whether a request waits for it. */
   isWaiting: boolean;
@@ -106,7 +106,7 @@ const NOTHING: PackagesView = {
 
 /**
  * Asks the server to change the themes and the modules. The two only share folders: the store
- * writes a request in one, which makes systemd start `moduler apply`, and can only read the other.
+ * writes a request in one, which makes systemd start a script, and can only read the other.
  * So it controls neither the server nor Docker, even when somebody breaks into it.
  */
 export class PackagesDesk {
@@ -207,7 +207,7 @@ export class PackagesDesk {
     });
   }
 
-  /** @returns What the server last wrote; null when `moduler apply` never ran there. */
+  /** @returns What the server last wrote; null when its script never ran there. */
   async #read(): Promise<State | null> {
     if (!this.deps.folder) return null;
     try {

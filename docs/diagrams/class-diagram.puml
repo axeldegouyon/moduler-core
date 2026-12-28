@@ -80,7 +80,7 @@ package "Commands of the store  (cli/, outside of the containers)" as SV #ECEFF1
   class Archive <<.zip of any author>> {
     +pack(folder) / unpack(content)
   }
-  class Applier <<moduler apply, started by systemd>> {
+  class Applier <<infra/server/apply.mjs, started by systemd>> {
     +run() / check()
   }
 }

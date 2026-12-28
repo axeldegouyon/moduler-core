@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import type { FirstModule, StoreAnswers } from "../../src/services/store/setup";
@@ -13,6 +14,12 @@ export const TEST_ENV = {
   MODULER_ENCRYPTION_KEY: "test-encryption-key",
   ADMIN_URL: "http://localhost:9000",
   STORE_DOMAIN: "localhost:8000",
+};
+
+/** For the tests of the limits, which need Redis. The key is new, so that each run counts from 0. */
+export const LIMITS_ENV = {
+  LIMITS_REDIS_URL: process.env.TEST_REDIS_URL ?? "redis://localhost:6379",
+  MODULER_SIGNING_SECRET: randomUUID(),
 };
 
 /** The accounts of the test application at its payment services. */

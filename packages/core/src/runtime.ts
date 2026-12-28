@@ -205,7 +205,8 @@ function createLimiter(
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
   return new RateLimiter(
     new RedisCounter(openRedis(redisUrl), env.MODULER_SIGNING_SECRET!),
-    ({ message }) => logger.warn(`The requests are counted without Redis: ${message}`),
+    ({ message }) =>
+      logger.warn(`The requests of the visitors have no limit until Redis answers: ${message}`),
   );
 }
 

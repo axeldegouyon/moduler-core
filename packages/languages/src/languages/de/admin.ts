@@ -1013,7 +1013,7 @@ export const de: AdminTexts = {
   "packages.nothingToAdd": "Der Shop hat schon alles.",
   "packages.asked": "Der Server hat Ihre Anfrage erhalten",
   "packages.waiting":
-    "Ihre Anfrage wartet auf den Server. Wenn nach einigen Minuten nichts geschieht, führen Sie dort „./moduler apply“ aus.",
+    "Ihre Anfrage wartet auf den Server. Wenn nach einigen Minuten nichts geschieht, führen Sie dort „./moduler setup --server“ aus.",
   "packages.running": "{name}: in Arbeit",
   "packages.done":
     "{name}: fertig. Sie können jetzt ein neues Modul einschalten oder ein neues Design wählen.",

@@ -39,7 +39,7 @@
 | Storefront: `/api/store/*` | Internal | Calls us | The same APIs from its route handler; publishable key + cart id, customer or affiliate session where an account is needed, signed tokens for email links |
 | Backend: catalog or setting changed | Internal | Calls the storefront | `POST /api/store/revalidate?what=catalog`, `settings` or `pages`, with the products that changed when they are known; shared secret |
 | Backend: a module of a CDN | Internal | Called by the storefront | `POST /store/moduler/cdn` with the pages to forget: the backend has the key of the CDN, and calls it; shared secret |
-| `moduler apply`, a command of the server | Internal | Reads the requests of the backend | One file in a shared folder, which makes systemd start the command: the names of the packages and what to do with them, the archives of other authors next to it, a question about new versions, or the switch of the automatic updates. The backend can only read the answers |
+| `infra/server/apply.mjs`, a script of the server | Internal | Reads the requests of the backend | One file in a shared folder, which makes systemd start the script: the names of the packages and what to do with them, the archives of other authors next to it, a question about new versions, or the switch of the automatic updates. The backend can only read the answers |
 | npm registry | Third party | Called by the commands of the store | Search, versions, download and signature of the packages of `@moduler`; once a night, or when someone asks. Also the names that an archive cannot take |
 | Command line: end of a deployment | Internal | Calls the storefront | `POST /api/store/prepare`, from the container of the storefront, which holds the shared secret |
 | CDN: Cloudflare, Fastly or Amazon CloudFront | Third party, optional | Both | Passes the visitors on to Caddy, and keeps the pages. The backend asks its API to forget them; a token that can only do this |
@@ -79,7 +79,7 @@
 | A module or a theme only names variables that start with its own name, and the containers receive no other one | A package cannot replace a secret of the store |
 | The storefront receives the settings of a list, without costs, margins or promotion names | A new setting stays private until someone adds it to the list |
 | Every change made in the admin, Medusa's screens included, is a row of `audit_log`, with the names of the fields and no personal value; the database refuses to change a log or an invoice | We can tell who changed what, and nobody can hide it |
-| The delays of failed sign-ins are in the database, under a keyed hash. The rate limiter counts in Redis for one minute, under a keyed hash too, and an IPv6 network counts as one address | Several backends share one limit, and the address of a visitor is not readable on the disk. When Redis does not answer, each backend counts in its own memory, so there is always a limit |
+| The delays of failed sign-ins are in the database, under a keyed hash. The rate limiter counts in Redis for one minute, under a keyed hash too, and an IPv6 network counts as one address | Several backends share one limit, and the address of a visitor is not readable on the disk. When Redis does not answer within half a second, the requests pass without this limit, so that the store keeps selling: the delays of the sign-ins and of the order lookups still protect them |
 | The browser learns whether a variant is in stock, never how many are left | A competitor could follow the sales |
 | Logs hold no email, phone, address or payment data; the logger removes them | Logs are read and kept more widely than the database |
 
@@ -199,7 +199,7 @@ What serves several features keeps its own folder: `services/payouts/` sends mon
 | Port + fakes | `Prompter`, `Runner` in the commands of the store | The same deployment asks a person or reads variables, and its tests need neither a terminal nor Docker |
 | Allow-list decorator | `catalogOnly` | Medusa has one switch to cache all its queries, customers and rights included; this keeps the catalog and refuses the rest, even what Medusa adds later. Only the sign-ins that wait for a second factor are let through: Medusa keeps them nowhere else |
 | Composition root | `runtime.ts`, `StoreConfig` | Single entry point for the settings and the adapters. What is known at start is checked at start, and a changed setting is checked before it is saved |
-| Mailbox | `PackagesDesk` in the core, `Applier` in the commands of the store | The backend writes a request, a command outside of the containers does it, then stops: the backend has no right on the server |
+| Mailbox | `PackagesDesk` in the core, `Applier` in the commands of the store | The backend writes a request, a script outside of the containers does it, then stops: the backend has no right on the server |
 | Command object | `commandSchema` and `runCommand` in the core, `Backend` in the commands of the store | The commands of a store send one checked object to the backend, on a computer or in a container. The rules on products, pages and accounts are in the core, once |
 | Contract | `Theme` and `defineTheme` in the storefront package | The storefront package prepares what a page needs, the theme draws it: each one changes without the other |
 | Append-only table | `audit_log`, `auth_log`, `invoice` | A trigger of the database refuses an update, whatever the code does |
@@ -275,16 +275,16 @@ moduler-core/
 
 moduler/                   the template, in its own repository, copied to open a store
   moduler                  starts the commands of the store: `./moduler <command>`
-  cli/                     these commands. `commands.ts` lists them, with their flags and their help
+  cli/                     these commands. `commands.ts` lists them, with their flags and their help. `develop.ts` is behind `npm run dev`, `npm start` and `npm stop`
   local/                   what belongs to this store; Git ignores everything but its themes and its modules
     .env                   variables of the store, with its secrets
     backups/, state/       copies of its data; what the commands keep for themselves
     themes/<name>/         design of the shop and of the emails, with its words: Linen at first, downloaded from npm; the admin chooses one
     modules/<family>-<name>/ the outside services, downloaded from npm; empty at first, and the admin turns them on
   apps/
-    core/                  Medusa app: core, and its scripts: prepare the database, run a command of the store, create an operator
+    core/                  Medusa app: core, and its scripts: prepare the database, run a command of the store, create an operator, prepare the store of a developer
     storefront/            Next.js app: pages that load the data and give it to the theme, list of the themes and of the browser parts of the modules
-  infra/                   Caddy, Postgres, backup, uptime checks, preparation of a server
+  infra/                   Caddy, Postgres, backup, uptime checks, and `server/`: its preparation, and the script that does what the admin asks for
   compose.yaml             one stack per store
   .env.example             names of the variables, without the secret values
 ```

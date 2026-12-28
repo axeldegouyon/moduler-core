@@ -994,7 +994,7 @@ export const en = {
   "packages.nothingToAdd": "The store has everything.",
   "packages.asked": "The server received your request",
   "packages.waiting":
-    "Your request waits for the server. If nothing happens after a few minutes, run “./moduler apply” there.",
+    "Your request waits for the server. If nothing happens after a few minutes, run “./moduler setup --server” there.",
   "packages.running": "{name}: in progress",
   "packages.done": "{name}: done. You can now turn a new module on, or choose a new theme.",
   "packages.failed": "{name}: not changed. The store runs as before.",

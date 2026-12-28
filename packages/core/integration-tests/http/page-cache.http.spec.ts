@@ -2,7 +2,16 @@ import { createServer, type Server } from "node:http";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
 import { Modules } from "@medusajs/framework/utils";
 import catalog from "../app/catalog.json";
-import { adminHeaders, APP, eventually, seedStore, SETTINGS, Shopper, TEST_ENV } from "./helpers";
+import {
+  adminHeaders,
+  APP,
+  eventually,
+  LIMITS_ENV,
+  seedStore,
+  SETTINGS,
+  Shopper,
+  TEST_ENV,
+} from "./helpers";
 
 const PORT = 45_871;
 const SECRET = "a-secret-shared-with-the-storefront";
@@ -21,6 +30,7 @@ medusaIntegrationTestRunner({
   medusaConfigFile: APP,
   env: {
     ...TEST_ENV,
+    ...LIMITS_ENV,
     STOREFRONT_URL: `http://127.0.0.1:${PORT}`,
     STOREFRONT_REVALIDATE_SECRET: SECRET,
   },

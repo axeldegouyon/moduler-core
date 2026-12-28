@@ -12,8 +12,7 @@ You need Node.js 22.23.4 or later, Docker, and a repository of your own: open `m
 npm ci
 ./moduler setup --store   # asks a few questions, writes local/.env, and downloads a theme and the modules you choose
 npm run services          # starts PostgreSQL and Redis in Docker
-npm run migrate
-npm run configure         # settings, regions, languages, drafts of the pages, public key
+npm run setup             # the database, what a new store starts with, and your account
 npx @moduler/store-testkit samples   # optional: sample products, only in an empty store
 npm run dev
 ```
@@ -22,13 +21,26 @@ The storefront is on <http://localhost:3000> and the admin on <http://localhost:
 
 Each service has a [sandbox](modules.md#sandboxes) for development, which `./moduler setup --store` offers and which you turn on in the admin, under **Configuration**, **Modules and themes**. With the one of the emails, those of the store are pages in `apps/core/.sandbox/emails`.
 
-Create your account, then set up a second factor in your profile: the admin stays closed without one.
+`npm run setup` asks for your email and a password when the store has no owner. Then set up a second factor in your profile: the admin stays closed without one. Do not use `medusa user`: its accounts have no role, and the admin refuses them.
+
+### Commands on your computer
+
+| Command | What it does |
+|---|---|
+| `npm run services` | Starts PostgreSQL and Redis, in Docker |
+| `npm run setup` | Prepares the database, and creates the owner when there is none. Run it again after an update: it keeps what is there |
+| `npm run dev` | Starts the store from its code, and follows each change |
+| `npm start` | Builds the store, then starts it as on a server. Each build deletes the pictures uploaded during the one before: add yours with `npm run dev` |
+| `npm stop` | Stops the store, PostgreSQL and Redis, from any terminal. The data stays. **Ctrl+C** only stops the store |
+| `npm restart` | `npm stop`, `npm run services`, then `npm start` |
+
+You can no longer sign in? This creates another owner:
 
 ```sh
-OPERATOR_EMAIL=you@example.com OPERATOR_PASSWORD="at least 12 characters" npm run operator
+MODULER_OPERATOR_EMAIL=you@example.com MODULER_OPERATOR_PASSWORD="at least 12 characters" npm run setup
 ```
 
-It makes you an owner. Do not use `medusa user`: its accounts have no role, and the admin refuses them.
+A server only uses [`./moduler`](operations.md#commands).
 
 ## 2. Make it yours
 
@@ -49,7 +61,7 @@ Only the design is code: colours, fonts, header, layouts. See [Themes](themes.md
 
 The backend and the storefront refuse to start when a secret of `local/.env` is missing, and name it.
 
-Redis holds what waits to be done, and keeps the answers about the catalog. A server needs it. On your computer, empty `REDIS_URL` in `local/.env` to work without it.
+Redis holds what waits to be done, and keeps the answers about the catalog. A server needs it. On your computer, empty `REDIS_URL` in `local/.env` to work without it: nothing then limits the requests of a visitor.
 
 **Before you open**, publish the legal pages. A new store has drafts of them with a sample text: complete them, and have them checked by counsel. **Pages and articles** says which ones are missing.
 

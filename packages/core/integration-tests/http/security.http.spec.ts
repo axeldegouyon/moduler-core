@@ -7,6 +7,7 @@ import {
   APP,
   eventually,
   getRuntime,
+  LIMITS_ENV,
   operators,
   seedStore,
   SETTINGS,
@@ -17,7 +18,7 @@ import {
 medusaIntegrationTestRunner({
   cwd: APP,
   medusaConfigFile: APP,
-  env: TEST_ENV,
+  env: { ...TEST_ENV, ...LIMITS_ENV },
   testSuite: ({ api, getContainer }) => {
     let shopper: Shopper;
     beforeEach(async () => {
@@ -56,12 +57,14 @@ medusaIntegrationTestRunner({
 
     it("creates the operator of a deployment once, who can sign in", async () => {
       const container = getContainer();
-      const { createOperator } = operators();
+      const { createOperator, hasOwner } = operators();
       const operator = { email: "first@example.com", password: "a long password" };
       await expect(createOperator(container, { ...operator, password: "short" })).rejects.toThrow(
         "at least 12 characters",
       );
+      expect(await hasOwner(container)).toBe(false);
       expect(await createOperator(container, operator)).toBe(true);
+      expect(await hasOwner(container)).toBe(true);
       expect(await createOperator(container, { ...operator, password: "another password" })).toBe(
         false,
       );
