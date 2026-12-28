@@ -3,7 +3,7 @@ import { StandardCategory } from "./category/standard.tsx";
 import { Logo } from "./layout/logo.tsx";
 import { StandardLayout } from "./layout/standard.tsx";
 import { AfterPurchase } from "./pages/after-purchase.tsx";
-import { Blog } from "./pages/blog.tsx";
+import { Articles } from "./pages/articles.tsx";
 import { Content } from "./pages/content.tsx";
 import { Home } from "./pages/home.tsx";
 import { Landing } from "./pages/landing.tsx";
@@ -25,7 +25,7 @@ export default defineTheme<LinenText>({
   Logo,
   Layout: StandardLayout,
   Home,
-  Blog,
+  Articles,
   Content,
   Landing,
   AfterPurchase,

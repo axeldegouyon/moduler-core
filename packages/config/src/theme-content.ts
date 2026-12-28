@@ -4,8 +4,8 @@ import { translationFor } from "./catalog.js";
 export const REQUIRED_TEXTS = [
   "home.title",
   "home.description",
-  "blog.title",
-  "blog.description",
+  "articles.title",
+  "articles.description",
 ] as const;
 export type RequiredText = (typeof REQUIRED_TEXTS)[number];
 

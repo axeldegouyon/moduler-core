@@ -2,7 +2,7 @@
 
 A theme is the design of a store, all in code: header, navigation, footer, colours, fonts, logo, and the layout of each kind of page. The admin chooses the theme, and writes the texts and the home picture that it shows.
 
-The themes are in the store, in `local/themes/`, one folder each. `./moduler setup` and `./moduler deploy` download the first one when the store has none: Linen, plain and light.
+The themes are in the store, in `local/themes/`, one folder each. `./moduler setup --store` and `./moduler deploy` download the first one when the store has none: Linen, plain and light.
 
 ## Change the theme
 
@@ -18,12 +18,12 @@ The checkout takes the same values. Keep text at a contrast of 4.5:1 or more; [t
 
 ## Choose the theme
 
-In the admin, **Configuration**, **Regions and theme**, **Theme**: the shop and the emails follow at once, without a deployment. Every folder of `local/themes/` is in the store, so you can come back.
+In the admin, **Configuration**, **Modules and themes**, **Theme**, then **Apply**: the shop and the emails follow at once, without a deployment. On the server, `./moduler activate -t linen` does the same. Every folder of `local/themes/` is in the store, so you can come back.
 
 A new folder needs a deployment first, or a restart of `npm run dev`. To get a theme of Moduler, search it [in the admin](operations.md#modules-from-the-admin), or:
 
 ```sh
-./moduler add theme-linen
+./moduler add -t linen
 ```
 
 `package.json` holds what the admin and npm read:
@@ -51,7 +51,7 @@ One file is one design. `index.ts` lists them, and says which one is used.
 |---|---|
 | `index.ts` | The designs in use, and the choice between them |
 | `layout/` | The logo, the header, the footer, and how they go around a page |
-| `pages/` | Home, blog, content page, landing page of a bundle, and what follows an order |
+| `pages/` | Home, articles, content page, landing page of a bundle, and what follows an order |
 | `product/` | The designs of a product page |
 | `category/` | The designs of a category page |
 | `email/` | The designs of the emails |
@@ -90,7 +90,7 @@ productLayout: ({ categories }) =>
 | `Logo` | Also shown above the checkout |
 | `Layout` | Header, navigation and footer around a page |
 | `Home` | The home page |
-| `Blog` | The list of the articles |
+| `Articles` | The list of the articles |
 | `Content` | A legal page, an article or any other page |
 | `Landing` | The page of a bundle for emails and advertising, without navigation |
 | `AfterPurchase` | What follows the thanks after an order |
@@ -113,7 +113,7 @@ Every part receives `context`:
 | `paymentMethods` | The names of the payment methods |
 | `href(path)` | The address of a page in the language of the visitor |
 
-Then what its page needs: `product`, `reviews`, `related`, `bundle` and `parts` for a product; `category`, `products`, `page` and `pageCount` for a category; `articles` for the home page and the blog; `page`, `suggestions`, `products` and `children`, the text, for a content page. The types in `@moduler/storefront/theme` describe each field.
+Then what its page needs: `product`, `reviews`, `related`, `bundle` and `parts` for a product; `category`, `products`, `page` and `pageCount` for a category; `articles` for the home page and the list of the articles; `page`, `suggestions`, `products` and `children`, the text, for a content page. The types in `@moduler/storefront/theme` describe each field.
 
 ### Texts and pictures
 
@@ -170,7 +170,7 @@ export default layout;
 
 A new version of Moduler can give a theme more. It never removes or renames a part, a field or a variable without a new major version, so a theme keeps working.
 
-`./moduler update theme-linen` moves Linen to its last version for your store. An update never erases your changes: a theme that you changed is refused, which is why yours has another name. The cart, the checkout and the components are in `@moduler/storefront`, and come with its updates.
+`./moduler update -t linen` moves Linen to its last version for your store. An update never erases your changes: a theme that you changed is refused, which is why yours has another name. The cart, the checkout and the components are in `@moduler/storefront`, and come with its updates.
 
 To give your theme to another store, [make an archive of it](modules.md#share-it).
 

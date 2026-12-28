@@ -4,7 +4,7 @@ English, French, Spanish and German are ready. Turn on only the languages in whi
 
 ## Choose the languages of a store
 
-In the admin, **Configuration**, **Regions and theme**, **Languages**:
+In the admin, **Configuration**, **Regions and languages**, **Languages**:
 
 1. **Add a language.** Visitors do not see it yet.
 2. The column **Still to write** lists what it lacks: the legal pages, the texts that the theme does not have in this language, and the products.
@@ -19,8 +19,8 @@ In the admin, **Configuration**, **Regions and theme**, **Languages**:
 
 | Text | Where to change it |
 |---|---|
-| Pages, guides and legal texts | The admin, **Content**, **Pages and blog** |
-| Home page, blog, product page | The admin, **Content**, **Shop texts** |
+| Pages, guides and legal texts | The admin, **Content**, **Pages and articles** |
+| Home page, articles, product page | The admin, **Content**, **Shop texts** |
 | Emails | The admin, **Content**, **Emails** |
 | Products, categories and options | The admin, or [a file to import](import-export.md) |
 | Small texts: cart, checkout, account, errors | `@moduler/languages`, in Moduler. A store does not change them |

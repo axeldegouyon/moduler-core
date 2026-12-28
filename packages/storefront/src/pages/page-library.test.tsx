@@ -27,26 +27,37 @@ const WRITTEN = [
     texts: [text("fr", "politique-cookies", "Politique")],
   },
   {
-    id: "page_blog",
-    type: "BLOG",
+    id: "page_article",
+    type: "ARTICLE",
     role: null,
     tags: ["light"],
     hero: picture,
     published_at: "2026-12-26T10:00:00.000Z",
-    texts: [text("en", "blog/lamp", "Lamp"), text("fr", "blog/lampe", "Lampe")],
+    texts: [text("en", "lamp", "Lamp"), text("fr", "lampe", "Lampe")],
   },
 ];
 
-/** @returns The pages of a store with these files and pages of the admin. */
+/** What the backend knows of the addresses, whatever the language that is asked. */
+const ADDRESSES: Record<string, object> = {
+  lampe: { id: "page_article", locale: "fr" },
+  "old-lamp": { id: "page_article", locale: "en" },
+  "politique-cookies": { id: "page_terms", locale: "fr" },
+};
+
+/** @returns The pages of a store with these pages of the admin. */
 function library(pages: object[] = WRITTEN) {
-  const call = vi.fn(async (path: string, _request?: object) =>
-    path === "/store/moduler/pages" ? { pages } : { content: "Bonjour", media: { m1: picture } },
-  );
+  const call = vi.fn(async (path: string, _request?: object) => {
+    if (path === "/store/moduler/pages") return { pages };
+    if (path.includes("/addresses/")) {
+      return { found: ADDRESSES[path.split("/").at(-1)!] ?? null };
+    }
+    return { content: "Bonjour", media: { m1: picture } };
+  });
   return {
     call,
     pages: new PageLibrary(
       { call: call as never },
-      { read: async () => ({ locales: ["en", "fr", "fr-BE"] }) as never },
+      { read: async () => ({ locales: ["en", "fr", "fr-BE"], defaultLocale: "en" }) as never },
     ),
   };
 }
@@ -55,8 +66,8 @@ describe("PageLibrary", () => {
   it("lists the pages of a language, and knows what the store uses each one for", async () => {
     const { pages } = library();
     const slugs = async (locale: string) => (await pages.list(locale)).map(({ slug }) => slug);
-    expect(await slugs("fr")).toEqual(["politique-cookies", "blog/lampe"]);
-    expect(await slugs("en")).toEqual(["blog/lamp"]);
+    expect(await slugs("fr")).toEqual(["politique-cookies", "article/lampe"]);
+    expect(await slugs("en")).toEqual(["article/lamp"]);
     expect(await pages.pathOf("fr", "cookies")).toBe("/politique-cookies");
     expect(await pages.policyVersion("fr")).toBe("2026-12-26.2");
   });
@@ -69,29 +80,42 @@ describe("PageLibrary", () => {
 
   it("gives a country the page of its language, with its pictures described", async () => {
     const { pages, call } = library();
-    const page = await pages.find("fr-BE", "blog/lampe");
+    const page = await pages.find("fr-BE", "article/lampe");
     expect(page).toMatchObject({
       locale: "fr-BE",
-      kind: "blog",
+      kind: "article",
       footer: false,
       source: "Bonjour",
       hero: { alt: "Une lampe" },
       media: { m1: { alt: "Une lampe" } },
-      paths: { en: "blog/lamp", fr: "blog/lampe", "fr-BE": "blog/lampe" },
+      paths: { en: "article/lamp", fr: "article/lampe", "fr-BE": "article/lampe" },
     });
-    expect(call).toHaveBeenLastCalledWith("/store/moduler/pages/page_blog/content", {
+    expect(call).toHaveBeenLastCalledWith("/store/moduler/pages/page_article/content", {
       query: { locale: "fr-BE" },
       cacheTags: ["pages"],
     });
     expect(await pages.find("en", "none")).toBeNull();
   });
 
-  it("finds a page from its address in another language, or from the name of its role", async () => {
+  it("finds a page from an old address, whatever its type was, or the name of its role", async () => {
+    const { pages, call } = library();
+    const moved = async (locale: string, slug: string) => {
+      const page = await pages.moved(locale, slug);
+      return page && `${page.locale} ${page.slug}`;
+    };
+    expect(await moved("fr", "article/old-lamp")).toBe("fr article/lampe");
+    expect(await moved("en", "old-lamp")).toBe("en article/lamp");
+    expect(await moved("fr", "cookies")).toBe("fr politique-cookies");
+    expect(await moved("en", "none")).toBeNull();
+    call.mockClear();
+    expect(await moved("en", "a/b")).toBeNull();
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it("reads an address without a language in the one that was the main language", async () => {
     const { pages } = library();
-    expect(await pages.moved("fr", "blog/lamp")).toBe("blog/lampe");
-    expect(await pages.moved("fr", "cookies")).toBe("politique-cookies");
-    expect(await pages.moved("en", "politique-cookies")).toBeNull();
-    expect(await pages.moved("en", "none")).toBeNull();
+    expect(await pages.moved("en", "article/lampe")).toMatchObject({ locale: "fr" });
+    expect(await pages.moved("en", "politique-cookies")).toMatchObject({ locale: "fr" });
   });
 });
 
@@ -122,7 +146,7 @@ describe("a page written in the admin", () => {
       ...over,
     } as Page;
     const catalog = {
-      getCategory: async (handle: string) => (handle === "lamps" ? { id: "cat_1" } : null),
+      listCategories: async () => [{ id: "cat_1", handle: "lamps" }],
       listProducts: async () => ({ products: [product], count: 1 }),
     };
     return render(
@@ -154,11 +178,15 @@ describe("a page written in the admin", () => {
 
   it("shows the settings, the pictures of the library, tables and links of its language", async () => {
     const { container } = await show(
-      "{{returns.windowDays}} jours, {{economics.marginFloorPercent}}. [CGV](/terms)\n\n" +
+      "{{returns.windowDays}} jours, {{economics.marginFloorPercent}}. [CGV](/terms) " +
+        "[Lampe](/products/lampe) [Lamp](/en/products/lamp)\n\n" +
         "![](media:m1) ![Autre](media:m1) ![](media:none)\n\n| a | b |\n|---|---|\n| 1 | 2 |",
     );
     expect(container.textContent).toContain(`${storeConfig().returns.windowDays} jours, –.`);
-    expect(screen.getByRole("link", { name: "CGV" }).getAttribute("href")).toBe("/fr/terms");
+    const target = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
+    expect([target("CGV"), target("Lampe")]).toEqual(["/fr/terms", "/fr/produits/lampe"]);
+    // It names its language.
+    expect(target("Lamp")).toBe("/en/products/lamp");
     expect([...container.querySelectorAll("img")].map((image) => image.alt)).toEqual([
       "Une lampe",
       "Autre",

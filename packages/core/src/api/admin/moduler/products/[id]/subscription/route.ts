@@ -7,14 +7,15 @@ import { getRuntime } from "../../../../../../runtime";
 
 const schema = z.strictObject({ intervals_days: subscriptionIntervalsSchema });
 
-/** Read how often a product can be delivered by subscription. */
+/** Read how often a product can be delivered by subscription, and how many subscriptions it has. */
 export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {
-  const { config } = await getRuntime(req.scope);
+  const { config, subscriptions } = await getRuntime(req.scope);
   const { metadata } = await req.scope.resolve(Modules.PRODUCT).retrieveProduct(req.params.id);
   res.json({
     intervals_days: subscriptionIntervalsOf(metadata),
     notice_days: config.subscriptions.noticeDays,
     is_enabled: config.flags.subscriptions,
+    subscribers: await subscriptions.subscribersOf(req.params.id),
   });
 }
 

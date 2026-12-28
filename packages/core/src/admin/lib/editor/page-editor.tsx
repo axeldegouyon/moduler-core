@@ -1,4 +1,5 @@
 import { Button, Tabs } from "@medusajs/ui";
+import { publicPath } from "@moduler/languages/addresses";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, useAction } from "../ui/api";
@@ -25,6 +26,7 @@ export interface EditorData {
   page?: SavedPage;
   media?: Record<string, { url: string }>;
   locales: string[];
+  default_locale: string;
   roles: string[];
   store_url?: string;
 }
@@ -45,8 +47,7 @@ function textsOf(page: SavedPage | undefined): Record<string, PageText> {
       row.locale,
       {
         title: row.title ?? "",
-        // The label of the field shows the start of the address.
-        path: (row.path ?? "").replace(/^blog\//, ""),
+        path: row.path ?? "",
         description: row.description ?? "",
         content: row.content ?? "",
         seo_title: row.seo_title ?? "",
@@ -66,7 +67,7 @@ export function PageEditor({ data, onSaved }: { data: EditorData; onSaved: () =>
   const [locale, setLocale] = useState(page?.texts[0]?.locale ?? locales[0]!);
   const [texts, setTexts] = useState(() => textsOf(page));
   const [values, setValues] = useState<PageSettings>({
-    type: page?.type ?? "BLOG",
+    type: page?.type ?? "ARTICLE",
     status: page?.status ?? "DRAFT",
     role: page?.role ?? NO_ROLE,
     tags: page?.tags.join(", ") ?? "",
@@ -121,6 +122,9 @@ export function PageEditor({ data, onSaved }: { data: EditorData; onSaved: () =>
   };
 
   const saved = page?.texts.find((row) => row.locale === locale);
+  const store = { defaultLocale: data.default_locale };
+  const addressOf = (type: string, path: string) =>
+    publicPath(store, locale, type === "ARTICLE" ? `/article/${path}` : `/${path}`);
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <Panel
@@ -132,7 +136,11 @@ export function PageEditor({ data, onSaved }: { data: EditorData; onSaved: () =>
             </Button>
             {page?.status === "PUBLISHED" && saved && (
               <Button size="small" variant="secondary" asChild>
-                <a href={`${storeUrl}/${locale}/${saved.path}`} target="_blank" rel="noreferrer">
+                <a
+                  href={`${storeUrl}${addressOf(page.type, saved.path ?? "")}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   {t("pages.view")}
                 </a>
               </Button>
@@ -176,7 +184,7 @@ export function PageEditor({ data, onSaved }: { data: EditorData; onSaved: () =>
           <Tabs.Content value={locale} key={locale} className="pt-4">
             <PageTextFields
               text={texts[locale] ?? EMPTY}
-              prefix={`/${locale}/${values.type === "BLOG" ? "blog/" : ""}`}
+              address={addressOf(values.type, "…")}
               pictures={pictures}
               onChange={changeText}
               onPicture={addPicture}

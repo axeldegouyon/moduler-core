@@ -9,7 +9,7 @@ test("a guest buys a product, follows the order and withdraws from it", async ({
   expect([...recorded]).toEqual([]);
 
   await test.step("the order is found with its number and email only", async () => {
-    await page.goto("/en/order-status");
+    await page.goto("/order-status");
     await page.getByLabel("Order number").fill(number);
     await page.getByLabel("Email", { exact: true }).fill("somebody@example.com");
     await page.getByRole("button", { name: "Find my order" }).click();
@@ -20,7 +20,7 @@ test("a guest buys a product, follows the order and withdraws from it", async ({
   });
 
   await test.step("the withdrawal takes two steps and is confirmed", async () => {
-    await page.goto("/en/withdrawal");
+    await page.goto("/withdrawal");
     await page.getByLabel("Order number").fill(number);
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByRole("button", { name: "Continue" }).click();
@@ -34,9 +34,9 @@ test("a guest buys a product, follows the order and withdraws from it", async ({
 
 test("the steps of a purchase are recorded for a visitor who agrees", async ({ page }) => {
   const recorded = recordEvents(page);
-  await page.goto("/en");
+  await page.goto("/");
   await page.getByRole("button", { name: "Accept" }).click();
-  await page.goto("/en/products/stoneware-mug");
+  await page.goto("/products/stoneware-mug");
   await page.getByRole("button", { name: "Add to cart" }).first().click();
   await page.getByRole("dialog").getByRole("link", { name: "Checkout" }).click();
   // The order itself is recorded by the server, with the order.
@@ -56,7 +56,7 @@ test("volume prices, quantities and removal change the cart", async ({ page }) =
 
 test("an unknown code is refused with the reason", async ({ page }) => {
   await addMugToCart(page);
-  await page.goto("/en/cart");
+  await page.goto("/cart");
   await page.getByText("Promo or creator code").first().click();
   await page.getByRole("textbox", { name: "Promo or creator code" }).fill("NOPE");
   await page.getByRole("button", { name: "Apply" }).click();
@@ -73,7 +73,7 @@ test("the photos of a review are sent with it", async ({ page }) => {
     sent = route.request().postDataJSON();
     return route.fulfill({ json: {} });
   });
-  await page.goto("/en/review#token=sample");
+  await page.goto("/review#token=sample");
   await page.getByRole("button", { name: "Refuse" }).click();
   await page.locator('input[type="radio"][value="5"]').check();
   await page.getByLabel("Your review", { exact: true }).fill("It keeps the coffee warm.");

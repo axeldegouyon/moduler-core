@@ -3,7 +3,7 @@ import { sampleConfig } from "@moduler/config/testing";
 import { messagesFor, StoreProvider } from "@moduler/storefront";
 import { type Theme, type ThemeContent, THEME_TOKENS } from "@moduler/storefront/theme";
 import {
-  blogView,
+  articlesView,
   categoryView,
   contentView,
   createStorefront,
@@ -25,6 +25,7 @@ const config = sampleConfig({
   settings: { "identity.name": "Sample Store" },
 });
 const lamps = { id: "cat_1", handle: "lamps", name: "Lamps" };
+const here = (path: string) => ({ en: path, fr: path });
 const product = (id: string, title: string) => ({
   id,
   handle: id,
@@ -73,14 +74,16 @@ const written = (id: string, type: string, path: string, title: string, over: ob
 /** @param url An address of the backend. @returns Its answer. */
 function answer(url: URL): object {
   const { pathname, searchParams } = url;
-  const handle = searchParams.get("handle");
+  const [id, handle] = [searchParams.get("id"), searchParams.get("handle")];
   if (pathname === "/store/moduler/config") return config;
   if (pathname === "/store/moduler/shop") return { texts: {}, pictures: {} };
   if (pathname === "/store/regions") {
     return { regions: [{ id: "reg_1", countries: [{ iso_2: "fr" }] }] };
   }
   if (pathname === "/store/products") {
-    const products = PRODUCTS.filter((item) => !handle || item.handle === handle);
+    const products = PRODUCTS.filter(
+      (item) => (!handle || item.handle === handle) && (!id || item.id === id),
+    );
     return { products, count: products.length };
   }
   if (pathname === "/store/product-categories") {
@@ -91,12 +94,21 @@ function answer(url: URL): object {
       count: 1,
     };
   }
-  if (pathname === "/store/moduler/seo/categories") return { seo: {} };
+  if (pathname === "/store/moduler/categories") {
+    return { categories: { cat_1: { paths: here("lamps"), seo: {} } } };
+  }
+  if (pathname === "/store/moduler/products/paths") {
+    return { paths: Object.fromEntries(PRODUCTS.map(({ id }) => [id, here(id)])) };
+  }
+  if (pathname.startsWith("/store/moduler/addresses/")) {
+    const path = pathname.split("/").at(-1)!;
+    return { found: { id: path === "lamps" ? "cat_1" : path, locale: "en" } };
+  }
   if (pathname === "/store/moduler/pages") {
     return {
       pages: [
-        written("p1", "BLOG", "blog/choose", "Choose a lamp"),
-        written("p2", "BLOG", "blog/care", "Care for a lamp", { hero: null }),
+        written("p1", "ARTICLE", "choose", "Choose a lamp"),
+        written("p2", "ARTICLE", "care", "Care for a lamp", { hero: null }),
         written("p3", "LEGAL", "conditions", "Terms", { role: "terms" }),
         written("p4", "PAGE", "story", "Our story"),
         written("p5", "LEGAL", "cookies", "Cookies", { role: "cookies" }),
@@ -113,6 +125,7 @@ function answer(url: URL): object {
     offers: pathname.endsWith("/set") ? { variant_set: { tiers: [], components: [part] } } : {},
     rating: { count: 0, average: null },
     seo: null,
+    paths: here(pathname.split("/").at(-1)!),
   };
 }
 
@@ -199,19 +212,26 @@ describe.each(inject("themes"))("the theme $name", ({ name, folder }) => {
     expect(missing).toEqual([]);
   });
 
-  it("leads to the categories, the pages of the footer, the blog and what the law asks", async () => {
+  it("leads to the categories, the pages of the footer, the articles and what the law asks", async () => {
     const { context, show } = await open(theme.content);
     const container = await show(<theme.Layout context={context}>The page</theme.Layout>);
     expect(screen.getByRole("main").textContent).toBe("The page");
     expect(screen.getByRole("main").id).toBe("content");
     const targets = [...container.querySelectorAll("a")].map((link) => link.getAttribute("href"));
-    for (const path of ["", "/categories/lamps", "/blog", "/conditions", "/story", "/cookies"]) {
-      expect(targets).toContain(`/en${path}`);
+    for (const path of [
+      "/",
+      "/categories/lamps",
+      "/article",
+      "/conditions",
+      "/story",
+      "/cookies",
+    ]) {
+      expect(targets).toContain(path);
     }
     for (const path of ["/withdrawal", "/order-status", "/privacy-request", "/account"]) {
-      expect(targets).toContain(`/en${path}`);
+      expect(targets).toContain(path);
     }
-    expect(targets).not.toContain("/en/blog/care");
+    expect(targets).not.toContain("/article/care");
     expect(screen.getAllByText("Sample Store").length).toBeGreaterThan(0);
   });
 
@@ -247,10 +267,10 @@ describe.each(inject("themes"))("the theme $name", ({ name, folder }) => {
 
   it("lists the articles, and suggests the others below one", async () => {
     const { store, context, show } = await open(theme.content);
-    const blog = (await blogView(store, context))!;
-    await show(<theme.Blog {...blog.props} />);
+    const articles = (await articlesView(store, context))!;
+    await show(<theme.Articles {...articles.props} />);
     expect(screen.getByRole("link", { name: "Care for a lamp" })).toBeDefined();
-    const view = (await contentView(store, context, "blog/choose"))!;
+    const view = (await contentView(store, context, "article/choose"))!;
     await show(<theme.Content {...view.props}>The article</theme.Content>);
     const article = screen.getByRole("article");
     expect(within(article).getByRole("heading", { level: 1 }).textContent).toBe("Choose a lamp");

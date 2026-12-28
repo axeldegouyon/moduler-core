@@ -39,6 +39,10 @@ jobs:
         env: { POSTGRES_PASSWORD: postgres }
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
     env:
       DB_HOST: localhost
       DB_PORT: "5432"
@@ -65,6 +69,10 @@ jobs:
         env: { POSTGRES_PASSWORD: postgres }
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -84,14 +92,16 @@ jobs:
       - run: npm install --registry http://localhost:4873 --prefer-online --no-audit
         working-directory: store
       # What the tests of the store use. The template has no theme and no module.
-      - run: node moduler add theme-linen module-payment-sandbox module-analytics-sandbox module-supplier-sandbox
+      - run: ./moduler add -t linen -m payment-sandbox -m analytics-sandbox -m supplier-sandbox
         working-directory: store
         env: { npm_config_registry: "http://localhost:4873" }
       - run: node ../packages/theme-testkit/dist/main.js
         working-directory: store
       - run: node ../packages/store-testkit/dist/main.js
         working-directory: store
-        env: { DATABASE_URL: "postgres://postgres:postgres@localhost:5432/store" }
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/store
+          REDIS_URL: redis://localhost:6379
 
   audit:
     runs-on: ubuntu-24.04

@@ -35,8 +35,8 @@ export function PageSettingsFields(props: {
           <Choice
             label={t("pages.type")}
             value={values.type}
-            options={["BLOG", "LEGAL", "PAGE"]}
-            onChange={(type) => onChange({ type, ...(type === "BLOG" && { role: NO_ROLE }) })}
+            options={["ARTICLE", "LEGAL", "PAGE"]}
+            onChange={(type) => onChange({ type, ...(type === "ARTICLE" && { role: NO_ROLE }) })}
           />
         )}
       </Labelled>
@@ -50,7 +50,7 @@ export function PageSettingsFields(props: {
           />
         )}
       </Labelled>
-      {values.type !== "BLOG" && (
+      {values.type !== "ARTICLE" && (
         <Labelled label={t("pages.role")} hint={t("pages.roleHint")}>
           {() => (
             <Choice

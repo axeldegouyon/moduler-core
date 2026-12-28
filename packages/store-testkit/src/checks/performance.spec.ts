@@ -13,7 +13,7 @@ const PORT = 9333;
 
 test.describe.configure({ mode: "serial", timeout: 90_000 });
 
-for (const path of ["/en", "/en/categories/tableware", "/en/products/stoneware-mug"]) {
+for (const path of ["/", "/categories/tableware", "/products/stoneware-mug"]) {
   test(`${path} loads within the budget`, async ({ baseURL }) => {
     const browser = await chromium.launch({ args: [`--remote-debugging-port=${PORT}`] });
     try {
@@ -70,7 +70,7 @@ const slowestInteraction = (page: Page) =>
 test("a product answers quickly on a phone four times slower", async ({ page }) => {
   const session = await page.context().newCDPSession(page);
   await session.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-  await page.goto("/en/products/stoneware-mug");
+  await page.goto("/products/stoneware-mug");
   await page.getByRole("button", { name: "Refuse" }).click();
   await page.getByText("Slate", { exact: true }).click();
   await page.getByRole("button", { name: "Add to cart" }).first().click();

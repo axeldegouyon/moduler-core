@@ -23,6 +23,10 @@
       "types": "./dist/interface.d.ts",
       "default": "./dist/interface.js"
     },
+    "./addresses": {
+      "types": "./dist/addresses.d.ts",
+      "default": "./dist/addresses.js"
+    },
     "./emails": {
       "types": "./dist/emails.d.ts",
       "default": "./dist/emails.js"
@@ -56,6 +60,7 @@
     "entryPoints": [
       "src/index.ts",
       "src/interface.ts",
+      "src/addresses.ts",
       "src/emails.ts",
       "src/documents.ts",
       "src/pages.ts",

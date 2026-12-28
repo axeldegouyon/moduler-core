@@ -23,27 +23,33 @@ describe("a store for the tests", () => {
     const env = { DATABASE_URL: "postgres://nobody@127.0.0.1:1/shop" };
     const store = new TestStore({ root, ...options, env });
     await expect(store.open()).rejects.toThrow(
-      "./moduler add theme-linen module-analytics-sandbox module-supplier-sandbox",
+      "./moduler add -t linen -m analytics-sandbox -m supplier-sandbox",
     );
     await store.remove();
   });
 
-  it("leaves the build of the developer when the database does not answer", async () => {
-    write("apps/storefront/.next/BUILD_ID", "1");
-    write("local/themes/plain/index.ts", "");
-    for (const family of ["payment", "analytics", "supplier"]) {
-      write(`local/modules/${family}-sandbox/package.json`, "{}");
-    }
-    const server = createServer((socket) => socket.destroy()).listen(0, "127.0.0.1");
-    await once(server, "listening");
-    const host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
-    const env = { DATABASE_URL: `postgres://nobody@${host}/shop` };
-    const store = new TestStore({ root, ...options, env });
-    await expect(store.open()).rejects.toThrow(`The database server ${host} refused`);
-    await store.remove();
-    server.close();
-    expect(existsSync(join(root, "apps/storefront/.next/BUILD_ID"))).toBe(true);
-  });
+  it.each([
+    ["the database", "DATABASE_URL", "postgres://nobody@", "/shop", "The database server"],
+    ["Redis", "REDIS_URL", "redis://", "", "Redis"],
+  ])(
+    "leaves the build of the developer when %s does not answer",
+    async (_name, variable, start, end, message) => {
+      write("apps/storefront/.next/BUILD_ID", "1");
+      write("local/themes/plain/index.ts", "");
+      for (const family of ["payment", "analytics", "supplier"]) {
+        write(`local/modules/${family}-sandbox/package.json`, "{}");
+      }
+      const server = createServer((socket) => socket.destroy()).listen(0, "127.0.0.1");
+      await once(server, "listening");
+      const host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
+      write("local/.env", `${variable}=${start}${host}${end}\n`);
+      const store = new TestStore({ root, ...options });
+      await expect(store.open()).rejects.toThrow(`${message} ${host} refused`);
+      await store.remove();
+      server.close();
+      expect(existsSync(join(root, "apps/storefront/.next/BUILD_ID"))).toBe(true);
+    },
+  );
 });
 
 describe("a command", () => {

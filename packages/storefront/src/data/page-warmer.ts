@@ -1,3 +1,4 @@
+import { publicPath } from "@moduler/languages/addresses";
 import type { Catalog } from "./catalog.js";
 import type { LiveConfig } from "./live-config.js";
 
@@ -56,17 +57,23 @@ export class PageWarmer {
 
   /** @returns The pages, the most important first, whatever the language. */
   private async paths(): Promise<string[]> {
-    const { locales, defaultLocale } = await this.config.read();
+    const config = await this.config.read();
     const [categories, products] = await Promise.all([
-      this.catalog.listCategories(defaultLocale),
+      this.catalog.listCategories(config.defaultLocale),
       this.catalog.listBestSellers(),
     ]);
-    const pages = [
-      "",
-      ...categories.map(({ handle }) => `/categories/${handle}`),
-      ...products.map((handle) => `/products/${handle}`),
+    const pages: ((locale: string) => string)[] = [
+      () => "/",
+      ...categories.map(
+        ({ paths }) =>
+          (locale: string) =>
+            `/categories/${paths[locale]}`,
+      ),
+      ...products.map((paths) => (locale: string) => `/products/${paths[locale]}`),
     ];
-    return pages.flatMap((page) => locales.map((locale) => `/${locale}${page}`));
+    return pages.flatMap((pathIn) =>
+      config.locales.map((locale) => publicPath(config, locale, pathIn(locale))),
+    );
   }
 
   /** @param path A page. @returns Whether it opened. */

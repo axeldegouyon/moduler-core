@@ -3,8 +3,8 @@ import { REVALIDATE_HEADER, StorefrontCache } from "../storefront-cache";
 
 const logger = { warn: jest.fn() };
 const FOUND: ChangedProducts = {
-  products: [{ id: "prod_1", handle: "lamp" }],
-  categories: ["cat_1"],
+  products: [{ id: "prod_1", handle: "lamp", paths: [{ locale: "en", path: "oak-lamp" }] }],
+  categories: [{ id: "cat_1", paths: [{ locale: "en", path: "lamps" }] }],
 };
 const findProducts = jest.fn(async (): Promise<ChangedProducts | null> => FOUND);
 const cacheWith = (http: jest.Mock, secret: string | undefined = "secret") =>

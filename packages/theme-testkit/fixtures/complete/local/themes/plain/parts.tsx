@@ -1,7 +1,7 @@
 import { AddToCart, ProductProvider } from "@moduler/storefront";
 import type {
   AfterPurchaseProps,
-  BlogProps,
+  ArticlesProps,
   CategoryProps,
   ContentProps,
   HomeProps,
@@ -12,7 +12,7 @@ import type {
   ThemeContext,
 } from "@moduler/storefront/theme";
 
-const LEGAL = ["/withdrawal", "/order-status", "/privacy-request", "/account", "/blog"];
+const LEGAL = ["/withdrawal", "/order-status", "/privacy-request", "/account", "/article"];
 
 type Item = { path: string; title: string };
 
@@ -24,8 +24,8 @@ function Links({ context, items }: { context: ThemeContext; items: Item[] }) {
   ));
 }
 
-const productItems = (products: { handle: string; title: string }[]) =>
-  products.map(({ handle, title }) => ({ path: `/products/${handle}`, title }));
+const productItems = (products: { path: string; title: string }[]) =>
+  products.map(({ path, title }) => ({ path: `/products/${path}`, title }));
 const pageItems = (pages: { slug: string; title: string }[]) =>
   pages.map(({ slug, title }) => ({ path: `/${slug}`, title }));
 
@@ -35,8 +35,8 @@ export function Layout({ context, children }: LayoutProps) {
   const items = [
     { path: "/", title: "Home" },
     ...LEGAL.map((path) => ({ path, title: path })),
-    ...context.categories.map(({ handle, name }) => ({
-      path: `/categories/${handle}`,
+    ...context.categories.map(({ path, name }) => ({
+      path: `/categories/${path}`,
       title: name,
     })),
     ...pageItems(context.pages.filter((page) => page.footer)),
@@ -57,7 +57,7 @@ export const Home = ({ context, products, articles }: HomeProps) => (
   </>
 );
 
-export const Blog = ({ context, articles }: BlogProps) => (
+export const Articles = ({ context, articles }: ArticlesProps) => (
   <Links context={context} items={pageItems(articles)} />
 );
 

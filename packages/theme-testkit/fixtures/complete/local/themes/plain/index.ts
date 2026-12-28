@@ -9,7 +9,7 @@ export default defineTheme({
   Logo: parts.Logo,
   Layout: parts.Layout,
   Home: parts.Home,
-  Blog: parts.Blog,
+  Articles: parts.Articles,
   Content: parts.Content,
   Landing: parts.Landing,
   AfterPurchase: parts.AfterPurchase,

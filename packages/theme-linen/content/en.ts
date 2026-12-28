@@ -9,8 +9,8 @@ export const en = {
   "home.guides": "Guides",
   "home.capture": "Receive our care guide by email when you join our list",
 
-  "blog.title": "Blog",
-  "blog.description": "Ideas, advice and news from the store.",
+  "articles.title": "Articles",
+  "articles.description": "Ideas, advice and news from the store.",
 
   "product.benefitsTitle": "Why you will like it",
   "product.benefit1": "Made to last",

@@ -6,8 +6,8 @@ export default {
     en: {
       "home.title": "Lamps",
       "home.description": "All lamps",
-      "blog.title": "Blog",
-      "blog.description": "News",
+      "articles.title": "Articles",
+      "articles.description": "News",
     },
   },
   pictures: [],

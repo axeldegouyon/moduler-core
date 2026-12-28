@@ -1,0 +1,43 @@
+{
+  "type": "category",
+  "categories": [
+    {
+      "handle": "tableware",
+      "name": "Tableware",
+      "description": "Mugs, bowls and sets for every day.",
+      "translations": {
+        "fr": {
+          "name": "Vaisselle",
+          "description": "Tasses, bols et coffrets pour tous les jours."
+        },
+        "es": {
+          "name": "Vajilla",
+          "description": "Tazas, boles y juegos para todos los días."
+        },
+        "de": {
+          "name": "Geschirr",
+          "description": "Becher, Schalen und Sets für jeden Tag."
+        }
+      }
+    },
+    {
+      "handle": "textiles",
+      "name": "Textiles",
+      "description": "Linen for the kitchen and the table.",
+      "translations": {
+        "fr": {
+          "name": "Textiles",
+          "description": "Du lin pour la cuisine et la table."
+        },
+        "es": {
+          "name": "Textiles",
+          "description": "Lino para la cocina y la mesa."
+        },
+        "de": {
+          "name": "Textilien",
+          "description": "Leinen für Küche und Tisch."
+        }
+      }
+    }
+  ]
+}

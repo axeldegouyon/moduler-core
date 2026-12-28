@@ -1,7 +1,12 @@
 import { batchTranslationsWorkflow } from "@medusajs/medusa/core-flows";
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { Modules } from "@medusajs/framework/utils";
-import { type Catalog, translationFor } from "@moduler/config";
+import {
+  type FileCategory,
+  type FileProduct,
+  type StoreFileOf,
+  translationFor,
+} from "@moduler/config";
 import type { KnownProduct } from "./catalog-import";
 
 /** The texts of one record in one language, as Medusa stores them. */
@@ -23,17 +28,17 @@ export class CatalogTranslations {
   constructor(
     private readonly container: MedusaContainer,
     private readonly store: { locales: readonly string[]; defaultLocale: string },
-    private readonly words: Catalog["words"],
+    private readonly words: StoreFileOf<"product">["words"],
   ) {}
 
   /**
    * Save the texts of the categories.
    *
-   * @param categories The seed categories.
+   * @param categories The categories of the file.
    * @param ids Their ids in Medusa, by handle.
    */
   async saveCategories(
-    categories: Catalog["categories"],
+    categories: readonly FileCategory[],
     ids: ReadonlyMap<string, string>,
   ): Promise<void> {
     await this.save(
@@ -48,10 +53,10 @@ export class CatalogTranslations {
   /**
    * Save the texts of a product, its variants and its options.
    *
-   * @param product The seed product.
+   * @param product The product of the file.
    * @param saved The product in Medusa.
    */
-  async saveProduct(product: Catalog["products"][number], saved: KnownProduct): Promise<void> {
+  async saveProduct(product: FileProduct, saved: KnownProduct): Promise<void> {
     const word = (locale: string, text: string) => translationFor(this.words, locale)?.[text];
     await this.save([
       ...this.each("product", saved.id, (locale) => {

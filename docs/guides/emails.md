@@ -5,7 +5,7 @@
 | What customers wait for: orders, sign-in, privacy, subscriptions; and the alerts of operators | The admin, **Content**, **Emails** | The module **SMTP** |
 | Campaigns: abandoned carts, review requests, offers | The marketing tool | The module **Dittofeed** |
 
-An owner turns the two [modules](modules.md) on in the admin, under **Configuration**, **Modules**. They are independent.
+An owner turns the two [modules](modules.md) on in the admin, under **Configuration**, **Modules and themes**. They are independent.
 
 ## Change the words
 
@@ -53,7 +53,7 @@ Dittofeed sends the campaigns. You write them in its editor. Moduler connects to
 1. Give your server an address with HTTPS, and set it as `DASHBOARD_URL` in Dittofeed: without it, the unsubscribe links lead elsewhere.
 2. Check the unsubscribe button that mailboxes show next to the sender. It sends a `POST` with a form to `/dashboard/public/subscription-management`, which Dittofeed 0.23 refuses. In your proxy, turn it into a `GET` of the same address, without its `Content-Type`.
 3. In its settings, connect an email provider in the EU, such as Amazon SES or Resend, and set the default sender. Publish the SPF, DKIM and DMARC records it gives for your domain.
-4. In the store, `./moduler add module-marketing-dittofeed`, then set up the module **Dittofeed** in the admin:
+4. In the store, `./moduler add -m marketing-dittofeed`, then set up the module **Dittofeed** in the admin:
 
 | Field | Value |
 |---|---|

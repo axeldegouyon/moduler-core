@@ -6,7 +6,7 @@ import { PageText } from "./page-text";
 export const Page = model
   .define("page", {
     id: model.id({ prefix: "page" }).primaryKey(),
-    type: model.enum(["PAGE", "LEGAL", "BLOG"]),
+    type: model.enum(["PAGE", "LEGAL", "ARTICLE"]),
     status: model.enum(["DRAFT", "PUBLISHED"]).default("DRAFT"),
     /** What the store uses it for, such as `terms`. One page at most has each role. */
     role: model.text().nullable(),

@@ -12,8 +12,8 @@ export const fr: LinenTexts = {
   "home.guides": "Guides",
   "home.capture": "Recevez notre guide d’entretien par e-mail en rejoignant notre liste",
 
-  "blog.title": "Blog",
-  "blog.description": "Des idées, des conseils et des nouvelles de la boutique.",
+  "articles.title": "Articles",
+  "articles.description": "Des idées, des conseils et des nouvelles de la boutique.",
 
   "product.benefitsTitle": "Pourquoi il va vous plaire",
   "product.benefit1": "Fait pour durer",

@@ -25,6 +25,8 @@ import type { ModuleRegistry } from "./module-registry";
 interface ModuleView {
   family: ModuleFamily;
   name: string;
+  /** Its folder, such as `local/modules/email-smtp`; null for the choice of none. */
+  folder: string | null;
   title: string;
   isSandbox: boolean;
   is_active: boolean;
@@ -91,7 +93,8 @@ export class ModulesDesk {
       // A store always has a payment: "Orders without payment" is its choice of none.
       if (family === "payment") return modules;
       const none = {
-        ...{ family, name: NO_MODULE, title: "", isSandbox: false, canPrepare: false },
+        ...{ family, name: NO_MODULE, folder: null, title: "", isSandbox: false },
+        canPrepare: false,
         ...NO_ACCOUNT,
         is_active: modules.every((module) => !module.is_active),
       };
@@ -219,6 +222,7 @@ export class ModulesDesk {
     return {
       family,
       name,
+      folder: `${MODULES_FOLDER}/${moduleFolder(definition)}`,
       title,
       isSandbox,
       is_active: row.is_active,

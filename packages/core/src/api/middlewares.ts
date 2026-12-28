@@ -6,8 +6,8 @@ import {
   type MedusaResponse,
 } from "@medusajs/framework/http";
 import { safeEqual } from "../lib/crypto";
-import { RateLimiter } from "../lib/rate-limit";
 import { getRuntime } from "../runtime";
+import { networkOf } from "../services/accounts/sign-in-guard";
 import { checkInvite, recordChanges, requireRole, requireSecondFactor } from "./admin-guards";
 import { receiveDisputes } from "./dispute-webhooks";
 import {
@@ -20,7 +20,6 @@ import {
   strongPassword,
 } from "./sign-in-guards";
 
-const limiter = new RateLimiter();
 /** Carries the secret shared with the storefront, on the requests of its pages. */
 const STOREFRONT_HEADER = "x-moduler-storefront";
 
@@ -33,8 +32,9 @@ const STOREFRONT_HEADER = "x-moduler-storefront";
  */
 function rateLimit(group: string, factor = 1) {
   return async (req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) => {
-    const { requestsPerMinute } = (await getRuntime(req.scope)).config.security;
-    if (limiter.accept(`${group}:${req.ip}`, requestsPerMinute * factor)) return next();
+    const { config, limiter } = await getRuntime(req.scope);
+    const key = `${group}:${networkOf(req.ip ?? "")}`;
+    if (await limiter.accept(key, config.security.requestsPerMinute * factor)) return next();
     res.setHeader("retry-after", "60");
     res.status(429).json({ type: "too_many_requests", message: "Try again in a minute" });
   };
@@ -131,6 +131,10 @@ export default defineMiddlewares({
     { matcher: "/store/moduler/events", middlewares: [rateLimit("events", 10)] },
     {
       matcher: "/store/moduler/products/*",
+      middlewares: [exceptStorefront(rateLimit("read", 20))],
+    },
+    {
+      matcher: "/store/moduler/addresses/*",
       middlewares: [exceptStorefront(rateLimit("read", 20))],
     },
     { matcher: "/store/moduler/carts/*", middlewares: [rateLimit("checkout", 4)] },

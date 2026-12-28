@@ -12,15 +12,17 @@ const schema = z.strictObject({
   content: z.base64().max(14_000_000),
 });
 
-/** Ask the installer to install a theme or a module from an archive. */
+/** Keep the archive of a theme or a module, for the change that installs it. */
 export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   const { name, content } = parseInput(schema, req.body);
   const archive = Buffer.from(content, "base64");
   const hash = createHash("sha256").update(archive).digest("hex");
   // Nobody signed it: the log says which file it was.
-  noteChanges(res, [`install the archive ${name} (sha256 ${hash})`]);
+  const about = `${name} (sha256 ${hash})`;
+  noteChanges(res, [about]);
   assertPerson(req);
-  const { installer } = await getRuntime(req.scope);
-  await installer.askArchive(archive);
-  res.sendStatus(202);
+  const { packagesDesk } = await getRuntime(req.scope);
+  const id = await packagesDesk.keepArchive(archive);
+  noteChanges(res, [`${about}: ${id}`]);
+  res.status(201).json({ id });
 }

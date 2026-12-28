@@ -49,7 +49,8 @@ function draftOf(name: SamplePageName, locales: readonly string[]): PageDraft | 
       const sample = samplePage(name, locale);
       // A country uses the page of its language, so it needs none of its own.
       if (!sample || (language !== locale && locales.includes(language))) return [];
-      return [[locale, { ...sample, path: name, seo_title: null, seo_description: null }]];
+      // Without a path, the address comes from the title, in its language.
+      return [[locale, { ...sample, path: "", seo_title: null, seo_description: null }]];
     }),
   );
   if (Object.keys(texts).length === 0) return null;

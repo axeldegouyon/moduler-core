@@ -114,7 +114,7 @@ export function BundleContent(props: { bundle: Product; products: ProductSummary
             <li key={part.product_id}>
               {part.quantity} ×{" "}
               {product ? (
-                <Link href={href(`/products/${product.handle}`)}>{part.title}</Link>
+                <Link href={href(`/products/${product.path}`)}>{part.title}</Link>
               ) : (
                 part.title
               )}
@@ -141,7 +141,7 @@ export function BundleUpsell({ bundle }: { bundle: Product }) {
   return (
     <aside className="mk-upsell">
       <h2>{t("product.bundleTitle")}</h2>
-      <Link href={href(`/products/${bundle.handle}`)}>{bundle.title}</Link>
+      <Link href={href(`/products/${bundle.path}`)}>{bundle.title}</Link>
       <Price price={variant.price} />
       <button
         type="button"

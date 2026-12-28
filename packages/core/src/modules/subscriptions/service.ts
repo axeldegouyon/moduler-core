@@ -295,6 +295,23 @@ export default class SubscriptionsModuleService extends MedusaService({
   }
 
   /**
+   * List what customers subscribe to, paused subscriptions included.
+   *
+   * @param sharedContext Medusa's transaction context.
+   * @returns The variants, each one once.
+   */
+  @InjectTransactionManager()
+  async subscribedVariants(@MedusaContext() sharedContext: Context = {}): Promise<string[]> {
+    const rows = await sql<{ variant_id: string }[]>(
+      sharedContext,
+      `select distinct variant_id from subscription
+       where status <> 'CANCELLED' and deleted_at is null`,
+      [],
+    );
+    return rows.map(({ variant_id }) => variant_id);
+  }
+
+  /**
    * Move a subscription to its next renewal date.
    *
    * @param subscriptionId The subscription.

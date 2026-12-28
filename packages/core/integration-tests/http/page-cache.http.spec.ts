@@ -10,7 +10,10 @@ const SECRET = "a-secret-shared-with-the-storefront";
 interface Refresh {
   url: string;
   secret: unknown;
-  body: { products: { id: string; handle: string }[]; categories: string[] } | null;
+  body: {
+    products: { id: string; handle: string; paths: { locale: string; path: string }[] }[];
+    categories: { id: string; paths: object[] }[];
+  } | null;
 }
 
 medusaIntegrationTestRunner({
@@ -71,6 +74,18 @@ medusaIntegrationTestRunner({
       });
       expect(handles(refresh)).toEqual(["sample-mug", "sample-set"]);
       expect(refresh.body!.categories).toHaveLength(2);
+      expect(refresh.body!.categories[0]!.paths).toHaveLength(2);
+    });
+
+    it("names the old addresses of a product, and those of one that was deleted", async () => {
+      const id = products.get("sample-mug")!;
+      await admin(`moduler/seo/products/${id}`, { texts: { en: { path: "cup" } } });
+      const own = ({ body }: Refresh) =>
+        body!.products.find((row) => row.id === id)!.paths.map(({ path }) => path);
+      expect(own(await nextRefresh())).toEqual(["cup", "tasse-d-exemple", "sample-mug"]);
+      refreshes = [];
+      await api.delete(`/admin/products/${id}`, config);
+      expect(own(await nextRefresh())).toContain("cup");
     });
 
     it("still names a product that was deleted, and the one of a variant", async () => {
@@ -114,7 +129,9 @@ medusaIntegrationTestRunner({
 
     it("ranks the products by units sold, then the recent ones, without the drafts", async () => {
       const best = async () =>
-        (await shopper.get("/store/moduler/products/best-sellers")).data.handles;
+        (await shopper.get("/store/moduler/products/best-sellers")).data.products.map(
+          ({ paths }: { paths: { en: string } }) => paths.en,
+        );
       await shopper.buy([
         { sku: "MUG", quantity: 1 },
         { sku: "BOWL", quantity: 3 },

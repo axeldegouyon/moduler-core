@@ -7,6 +7,7 @@ import {
   Input,
   Label,
   Select,
+  Switch,
   Table,
   Text,
   Textarea,
@@ -87,6 +88,7 @@ const TONES: Record<string, "green" | "orange" | "red" | "grey" | "blue"> = {
   LIVE: "green",
   PREPARING: "orange",
   INCOMPLETE: "red",
+  TO_APPLY: "blue",
   PACKAGE_USED: "green",
   PUBLISHED: "green",
   PAID: "green",
@@ -122,6 +124,28 @@ export function Status(props: { code: string }) {
     <Badge size="2xsmall" color={TONES[props.code] ?? "grey"}>
       {words(props.code)}
     </Badge>
+  );
+}
+
+/** Shows whether visitors see something, and turns it on or off. */
+export function PublishSwitch(props: {
+  /** What it is, for those who cannot see the row. */
+  label: string;
+  isOn: boolean;
+  disabled: boolean;
+  onChange: (isOn: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <Switch
+        size="small"
+        aria-label={props.label}
+        checked={props.isOn}
+        disabled={props.disabled}
+        onCheckedChange={props.onChange}
+      />
+      <Status code={props.isOn ? "PUBLISHED" : "DRAFT"} />
+    </div>
   );
 }
 

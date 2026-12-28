@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { liveConfig } from "../testing/fixtures.js";
-import type { Backend, BackendRequest } from "./backend.js";
+import { type Backend, BackendError, type BackendRequest } from "./backend.js";
 import { Catalog } from "./catalog.js";
 
 const variant = (id: string, amount: number, original = amount, stock = 5) => ({
@@ -42,6 +42,13 @@ function catalogOf(answers: Record<string, unknown>) {
   return { calls, catalog: new Catalog(backend, liveConfig()) };
 }
 
+const PATHS = { en: "oak-lamp", fr: "lampe", "fr-BE": "lampe" };
+const EXTRAS = {
+  "/store/moduler/products/paths": { paths: { prod_1: PATHS } },
+  "/store/moduler/categories": {
+    categories: { cat_1: { paths: { en: "lamps", fr: "lampes", "fr-BE": "lampes" }, seo: {} } },
+  },
+};
 const REGIONS = {
   "/store/regions": {
     regions: [
@@ -55,8 +62,10 @@ describe("Catalog", () => {
   it("reads a product with its price before the sale and the lowest one of 30 days", async () => {
     const { catalog, calls } = catalogOf({
       ...REGIONS,
+      ...EXTRAS,
       "/store/products": { products: [PRODUCT], count: 1 },
       "/store/moduler/products/prod_1": {
+        paths: PATHS,
         safety: null,
         claims: [],
         lowest_prior_prices: { S: 19, L: 28 },
@@ -64,13 +73,16 @@ describe("Catalog", () => {
         rating: { count: 0, average: null },
       },
     });
-    const product = (await catalog.getProduct("lamp", "fr-BE"))!;
+    const product = (await catalog.getProduct("prod_1", "fr-BE"))!;
     expect(calls.find((call) => call.path === "/store/products")!.query).toMatchObject({
       region_id: "reg_be",
       country_code: "be",
       locale: "fr-BE",
     });
     expect(product).toMatchObject({
+      path: "lampe",
+      paths: PATHS,
+      categories: [{ id: "cat_1", handle: "lamps", path: "lampes" }],
       price: { amount: 20, compareAt: 25 },
       hasSeveralPrices: true,
       inStock: true,
@@ -93,7 +105,11 @@ describe("Catalog", () => {
     const calls: Record<string, unknown>[] = [];
     const backend = {
       call: async (path: string, { query = {} }: BackendRequest) => {
-        if (path === "/store/moduler/seo/categories") return { seo: { last: SEO } };
+        if (path === "/store/moduler/categories") {
+          return {
+            categories: { last: { paths: { en: "last", fr: "derniere" }, seo: { fr: SEO } } },
+          };
+        }
         calls.push(query);
         const last = { id: "last", handle: "last", name: "Dernière" };
         return { count: 101, product_categories: query.offset === 100 ? [last] : [] };
@@ -102,6 +118,8 @@ describe("Catalog", () => {
     const catalog = new Catalog(backend, liveConfig());
     expect(await catalog.getCategory("last", "fr")).toMatchObject({
       name: "Dernière",
+      path: "derniere",
+      paths: { en: "last" },
       seo: SEO,
     });
     expect(calls).toMatchObject([
@@ -113,6 +131,38 @@ describe("Catalog", () => {
   it("answers null for a product that does not exist", async () => {
     const { catalog } = catalogOf({ ...REGIONS, "/store/products": { products: [], count: 0 } });
     expect(await catalog.getProduct("nothing", "en")).toBeNull();
+    expect(await catalog.getProductByHandle("nothing", "en")).toBeNull();
+    // It became a draft between the two answers.
+    const drafted = catalogOf({ ...REGIONS, "/store/products": { products: [PRODUCT], count: 1 } });
+    const { call } = drafted.catalog["backend"];
+    vi.spyOn(drafted.catalog["backend"], "call").mockImplementation(async (path, request) => {
+      if (path.startsWith("/store/moduler/products/")) throw new BackendError(404, "Unknown");
+      return call(path, request) as never;
+    });
+    expect(await drafted.catalog.getProduct("prod_1", "en")).toBeNull();
+  });
+
+  it("asks what an address leads to, but not for what cannot be one", async () => {
+    const found = { id: "prod_1", locale: "fr" };
+    const { catalog, calls } = catalogOf({ "/store/moduler/addresses/products/lampe": { found } });
+    expect(await catalog.locate("products", "lampe", "en")).toEqual(found);
+    expect(calls).toMatchObject([{ query: { locale: "en" }, tags: ["catalog", "product:lampe"] }]);
+    expect(await catalog.locate("products", "..%2Fadmin", "en")).toBeNull();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("lists where every product is, for the sitemap", async () => {
+    const { catalog } = catalogOf({
+      ...EXTRAS,
+      "/store/products": {
+        products: [
+          { id: "prod_1", updated_at: "2026-01-01" },
+          { id: "prod_gone", updated_at: "2026-01-01" },
+        ],
+        count: 2,
+      },
+    });
+    expect(await catalog.listAddresses()).toEqual([{ paths: PATHS, updatedAt: "2026-01-01" }]);
   });
 
   it("explains that the store was not seeded", async () => {
@@ -129,6 +179,7 @@ describe("Catalog", () => {
   it("does not suggest the product being read", async () => {
     const { catalog } = catalogOf({
       ...REGIONS,
+      ...EXTRAS,
       "/store/products": { products: [PRODUCT, { ...PRODUCT, id: "prod_2" }], count: 2 },
     });
     const related = await catalog.listRelated({ id: "prod_1", categories: [] } as never, "en");
@@ -138,28 +189,30 @@ describe("Catalog", () => {
   it("refreshes a product page alone, and each list with any product", async () => {
     const { catalog, calls } = catalogOf({
       ...REGIONS,
+      ...EXTRAS,
       "/store/products": { products: [PRODUCT], count: 1 },
-      "/store/moduler/products/prod_1": { offers: {}, lowest_prior_prices: {} },
+      "/store/moduler/products/prod_1": { offers: {}, lowest_prior_prices: {}, paths: PATHS },
     });
     const tags = async (read: () => Promise<unknown>) => {
       calls.length = 0;
       await read();
-      return calls.filter(({ path }) => path !== "/store/regions").map((call) => call.tags);
+      const shared = ["/store/regions", "/store/moduler/categories"];
+      return calls.filter(({ path }) => !shared.includes(path)).map((call) => call.tags);
     };
-    expect(await tags(() => catalog.getProduct("lamp", "en"))).toEqual([
-      ["catalog", "product:lamp"],
-      ["catalog", "product:prod_1"],
-    ]);
-    const lists = ["catalog", "catalog:lists"];
-    expect(await tags(() => catalog.listProducts("en", { categoryId: "cat_1" }))).toEqual([lists]);
-    expect(await tags(() => catalog.listProducts("en"))).toEqual([lists]);
+    const own = ["catalog", "product:prod_1"];
+    expect(await tags(() => catalog.getProduct("prod_1", "en"))).toEqual([own, own]);
+    // Each list also asks where its products are.
+    const lists = [["catalog", "catalog:lists"], own];
+    expect(await tags(() => catalog.listProducts("en", { categoryId: "cat_1" }))).toEqual(lists);
+    expect(await tags(() => catalog.listProducts("en"))).toEqual(lists);
     expect(await tags(() => catalog.listProducts("en", { ids: ["a", "b"] }))).toEqual([
       ["catalog", "product:a", "product:b"],
+      own,
     ]);
     const related = (categories: object[]) =>
       tags(() => catalog.listRelated({ id: "prod_1", categories } as never, "en"));
-    expect(await related([{ id: "cat_1" }])).toEqual([["catalog", "category:cat_1"]]);
-    expect(await related([])).toEqual([lists]);
+    expect(await related([{ id: "cat_1" }])).toEqual([["catalog", "category:cat_1"], own]);
+    expect(await related([])).toEqual(lists);
   });
 
   it("reads the stock of now without any cache, and only says yes or no", async () => {

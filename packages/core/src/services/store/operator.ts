@@ -2,6 +2,7 @@ import type { MedusaContainer } from "@medusajs/framework/types";
 import { MedusaError, Modules } from "@medusajs/framework/utils";
 import { createUsersWorkflow } from "@medusajs/medusa/core-flows";
 import { getRuntime } from "../../runtime";
+import { PASSWORD_PROVIDER } from "../accounts/accounts";
 
 /**
  * Create the owner of a store, who signs in with a password. An account that exists is left as it
@@ -34,7 +35,9 @@ export async function createOperator(
   }
 
   const { result } = await createUsersWorkflow(container).run({ input: { users: [{ email }] } });
-  const { authIdentity, error } = await auth.register("emailpass", { body: { email, password } });
+  const { authIdentity, error } = await auth.register(PASSWORD_PROVIDER, {
+    body: { email, password },
+  });
   if (!authIdentity) {
     await users.deleteUsers(result.map(({ id }) => id));
     throw new MedusaError(MedusaError.Types.INVALID_DATA, error ?? "The account was refused");

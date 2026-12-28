@@ -6,8 +6,8 @@ import { chooseTheme, loadThemes } from "../themes";
 const TEXTS = {
   "home.title": "Lamps",
   "home.description": "All lamps",
-  "blog.title": "Blog",
-  "blog.description": "News",
+  "articles.title": "Articles",
+  "articles.description": "News",
 };
 
 describe("the themes of a store", () => {

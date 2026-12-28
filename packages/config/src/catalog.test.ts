@@ -15,12 +15,14 @@ const product = (handle: string, variants: object[], over = {}) => ({
   variants,
   ...over,
 });
-const problems = (seed: unknown) =>
-  storeFileSchema.safeParse(seed).error?.issues.map((issue) => issue.path.join(".")) ?? [];
+const problems = (file: object) =>
+  storeFileSchema
+    .safeParse({ type: "product", ...file })
+    .error?.issues.map((issue) => issue.path.join(".")) ?? [];
 
 describe("the products of a file", () => {
   it("accepts typed attributes and a bundle without a weight", () => {
-    const seed = {
+    const file = {
       attributes: [{ key: "materials", label: "Materials", type: "list" }],
       products: [
         product("mug", [variant("MUG")], { attributes: { materials: ["clay"] } }),
@@ -29,7 +31,7 @@ describe("the products of a file", () => {
         ]),
       ],
     };
-    expect(problems(seed)).toEqual([]);
+    expect(problems(file)).toEqual([]);
   });
 
   it.each([
@@ -60,11 +62,16 @@ describe("the products of a file", () => {
       "products.0.translations.fr.attributes.size",
     ],
     [
-      "an unknown category",
-      [product("a", [variant("A")], { categories: ["x"] })],
-      "products.0.categories",
+      "an address that two products have",
+      ["a", "b"].map((one) => product(one, [variant(one)], { seo: { fr: { path: "tasse" } } })),
+      "products.1.seo.fr.path",
     ],
   ])("rejects %s", (_name, products, path) => expect(problems({ products })).toContain(path));
+
+  it("leaves the categories to the store, which may have them", () => {
+    const products = [product("a", [variant("A")], { categories: ["not-in-this-file"] })];
+    expect(problems({ products })).toEqual([]);
+  });
 
   it("rejects an attribute of the wrong type", () => {
     const attributes = [{ key: "size", label: "Size", type: "number" }];

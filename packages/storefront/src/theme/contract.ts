@@ -87,7 +87,7 @@ export interface CategoryProps<Key extends string = never> extends WithContext<K
 }
 
 /** The list of the articles. */
-export interface BlogProps<Key extends string = never> extends WithContext<Key> {
+export interface ArticlesProps<Key extends string = never> extends WithContext<Key> {
   /** The articles, the most recent first. */
   articles: PageSummary[];
 }
@@ -116,7 +116,7 @@ export interface Theme<Key extends string = never> {
   Logo: ComponentType<LogoProps<Key>>;
   Layout: ComponentType<LayoutProps<Key>>;
   Home: ComponentType<HomeProps<Key>>;
-  Blog: ComponentType<BlogProps<Key>>;
+  Articles: ComponentType<ArticlesProps<Key>>;
   Content: ComponentType<ContentProps<Key>>;
   Landing: ComponentType<LandingProps<Key>>;
   AfterPurchase: ComponentType<AfterPurchaseProps<Key>>;

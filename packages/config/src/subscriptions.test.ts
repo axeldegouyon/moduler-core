@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { storeFileSchema } from "./store-file.js";
+import { type StoreFileOf, storeFileSchema } from "./store-file.js";
 import { SUBSCRIPTION_INTERVALS_KEY, subscriptionIntervalsOf } from "./subscriptions.js";
 
 const of = (value: unknown) => subscriptionIntervalsOf({ [SUBSCRIPTION_INTERVALS_KEY]: value });
@@ -26,7 +26,8 @@ describe("subscriptionIntervalsOf", () => {
 });
 
 describe("subscriptions in a catalog", () => {
-  const seed = (over: object) => ({
+  const file = (over: object) => ({
+    type: "product",
     products: [
       {
         handle: "mug",
@@ -38,13 +39,14 @@ describe("subscriptions in a catalog", () => {
   });
 
   it("are chosen per product, and off by default", () => {
-    const [product] = storeFileSchema.parse(seed({})).products;
-    expect(product!.subscriptionIntervalsDays).toEqual([]);
-    const [other] = storeFileSchema.parse(seed({ subscriptionIntervalsDays: [30, 14] })).products;
-    expect(other!.subscriptionIntervalsDays).toEqual([14, 30]);
+    const intervalsOf = (over: object) =>
+      (storeFileSchema.parse(file(over)) as StoreFileOf<"product">).products[0]!
+        .subscriptionIntervalsDays;
+    expect(intervalsOf({})).toEqual([]);
+    expect(intervalsOf({ subscriptionIntervalsDays: [30, 14] })).toEqual([14, 30]);
   });
 
   it("refuse an interval that is not a number of days", () => {
-    expect(storeFileSchema.safeParse(seed({ subscriptionIntervalsDays: [0] })).success).toBe(false);
+    expect(storeFileSchema.safeParse(file({ subscriptionIntervalsDays: [0] })).success).toBe(false);
   });
 });

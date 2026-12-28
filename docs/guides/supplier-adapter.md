@@ -108,7 +108,7 @@ describe("supplier contract", () => {
 
 ### 3. Give it the orders
 
-1. In **Configuration**, **Modules**, turn the module on.
+1. In **Configuration**, **Modules and themes**, turn the module on.
 2. In **Shipping and suppliers**, turn **External supplier** on and add the supplier: its module, its name, the country it ships from, its account and its keys. It gets no order yet.
 3. Map the products on the same page: each variant needs the supplier's SKU and cost, by hand or from a CSV. [An imported file](import-export.md) maps them to the active supplier.
 4. **Activate** it. The store reads its shipping rates and its stock first. Nothing changes when a key, a rate or a product of the current supplier is missing.

@@ -1,11 +1,12 @@
-import { picturesOfPage, type StoreFileInput, storeFileSchema } from "@moduler/config";
+import { picturesOfPage, type StoreFileInputOf, storeFileSchema } from "@moduler/config";
 import type MediaModuleService from "../../modules/media/service";
 import type PagesModuleService from "../../modules/pages/service";
 import type { PageRecord } from "../../modules/pages/service";
 import type { PictureFiles } from "./picture-files";
 
-type FilePage = NonNullable<StoreFileInput["pages"]>[number];
-type FilePicture = NonNullable<StoreFileInput["pictures"]>[number];
+type PageLists = StoreFileInputOf<"page">;
+type FilePage = NonNullable<PageLists["pages"]>[number];
+type FilePicture = NonNullable<PageLists["pictures"]>[number];
 
 interface Dependencies {
   store: Pick<PagesModuleService, "listPages">;
@@ -23,7 +24,7 @@ interface Dependencies {
 export async function exportPages(
   { store, media, pictures }: Dependencies,
   leftOut: string[],
-): Promise<{ pages: FilePage[]; pictures: FilePicture[] }> {
+): Promise<PageLists> {
   const rows = await store.listPages({}, { relations: ["texts"], order: { id: "ASC" } });
   const used = new Map(rows.map((row) => [row.id, shownBy(pageOf(row))]));
   const ids = [...new Set([...used.values()].flat())];
@@ -41,7 +42,8 @@ export async function exportPages(
   for (const row of rows.filter((one) => !isWhole(one))) {
     leftOut.push(`Left out of pages: ${row.texts[0]?.path} (one of its pictures is missing)`);
   }
-  return { pages: rows.filter(isWhole).map(pageOf), pictures: [...copied.values()] };
+  const pages = rows.filter(isWhole).map(pageOf);
+  return { type: "page", pictures: [...copied.values()], pages };
 }
 
 /** @param row A page of the store. @returns It, as a file writes it. */
@@ -70,6 +72,6 @@ function pageOf({ type, status, role, tags, hero_media_id, published_at, texts }
 
 /** @param page A page. @returns The ids of the pictures it shows; none when it is not valid. */
 function shownBy(page: FilePage): string[] {
-  const parsed = storeFileSchema.safeParse({ pages: [page] });
-  return parsed.success ? picturesOfPage(parsed.data.pages[0]!) : [];
+  const { data } = storeFileSchema.safeParse({ type: "page", pages: [page] });
+  return data?.type === "page" ? picturesOfPage(data.pages[0]!) : [];
 }

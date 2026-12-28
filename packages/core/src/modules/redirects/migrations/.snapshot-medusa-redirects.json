@@ -1,5 +1,7 @@
 {
-  "namespaces": ["public"],
+  "namespaces": [
+    "public"
+  ],
   "name": "public",
   "tables": [
     {
@@ -33,7 +35,11 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": ["PRODUCT", "CATEGORY", "PAGE"],
+          "enumItems": [
+            "PRODUCT",
+            "CATEGORY",
+            "PAGE"
+          ],
           "mappedType": "enum"
         },
         "entity_id": {
@@ -63,7 +69,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": "''",
+          "default": null,
           "comment": null,
           "enumItems": [],
           "mappedType": "text"
@@ -83,22 +89,6 @@
           "comment": null,
           "enumItems": [],
           "mappedType": "text"
-        },
-        "is_current": {
-          "name": "is_current",
-          "type": "boolean",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "enumItems": [],
-          "mappedType": "boolean"
         },
         "created_at": {
           "name": "created_at",
@@ -162,13 +152,13 @@
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_path_record_deleted_at\" ON \"path_record\" (\"deleted_at\") WHERE deleted_at IS NULL"
         },
         {
-          "keyName": "IDX_path_record_kind_locale_path_unique",
+          "keyName": "IDX_path_record_kind_path_locale_unique",
           "columnNames": [],
           "composite": false,
           "constraint": false,
           "primary": false,
           "unique": false,
-          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_path_record_kind_locale_path_unique\" ON \"path_record\" (\"kind\", \"locale\", \"path\") WHERE deleted_at IS NULL"
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_path_record_kind_path_locale_unique\" ON \"path_record\" (\"kind\", \"path\", \"locale\") WHERE deleted_at IS NULL"
         },
         {
           "keyName": "IDX_path_record_kind_entity_id",
@@ -181,7 +171,9 @@
         },
         {
           "keyName": "path_record_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,

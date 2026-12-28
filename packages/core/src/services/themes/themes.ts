@@ -28,8 +28,8 @@ const NO_THEME: StoreTheme = {
       en: {
         "home.title": "Home",
         "home.description": "Our products",
-        "blog.title": "Blog",
-        "blog.description": "Our articles",
+        "articles.title": "Articles",
+        "articles.description": "Our articles",
       },
     },
     pictures: [],

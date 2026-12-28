@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { assertEnvironment, storeDomain, databaseUrl } from "./environment.js";
+import { assertEnvironment, catalogCacheSeconds, databaseUrl, storeDomain } from "./environment.js";
 
 const complete = {
   JWT_SECRET: "a",
@@ -13,6 +13,23 @@ it("names each variable that a store misses to start", () => {
   expect(() =>
     assertEnvironment({ ...complete, JWT_SECRET: " ", COOKIE_SECRET: undefined }),
   ).toThrow(/JWT_SECRET: is not set\n.*COOKIE_SECRET: is not set/);
+});
+
+it("needs Redis on a server, and works without it in development", () => {
+  const server = { ...complete, NODE_ENV: "production" };
+  expect(() => assertEnvironment(server)).toThrow("REDIS_URL: is not set");
+  expect(() => assertEnvironment({ ...server, REDIS_URL: "redis://redis:6379" })).not.toThrow();
+  expect(() => assertEnvironment({ ...complete, NODE_ENV: "development" })).not.toThrow();
+});
+
+it("keeps the catalog for five minutes, or for the time of the store", () => {
+  expect(catalogCacheSeconds({})).toBe(300);
+  expect(catalogCacheSeconds({ CATALOG_CACHE_SECONDS: "" })).toBe(300);
+  expect(catalogCacheSeconds({ CATALOG_CACHE_SECONDS: "0" })).toBe(0);
+  expect(catalogCacheSeconds({ CATALOG_CACHE_SECONDS: " 60 " })).toBe(60);
+  for (const wrong of ["5m", "-1", "1.5"]) {
+    expect(() => catalogCacheSeconds({ CATALOG_CACHE_SECONDS: wrong })).toThrow("of seconds");
+  }
 });
 
 it("reads the domain of the store", () => {

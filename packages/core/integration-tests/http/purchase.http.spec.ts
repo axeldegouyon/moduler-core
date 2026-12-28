@@ -66,6 +66,7 @@ medusaIntegrationTestRunner({
         writeFile(
           file,
           JSON.stringify({
+            type: "product",
             products: [
               {
                 ...sample,
@@ -87,19 +88,28 @@ medusaIntegrationTestRunner({
           }),
         );
       await write(["mug.png"]);
-      expect((await importStoreFile(container, file)).products).toEqual({ created: 1, updated: 0 });
+      expect((await importStoreFile(container, file)).done.products).toEqual({
+        created: 1,
+        updated: 0,
+      });
       const { Modules } = await import("@medusajs/framework/utils");
       const products = container.resolve(Modules.PRODUCT);
       const thumbnail = async () =>
         (await products.listProducts({ handle: "own-mug" }))[0].thumbnail;
       const first = await thumbnail();
       expect(first).toMatch(/mug\.png$/);
-      expect((await importStoreFile(container, file)).products).toEqual({ created: 0, updated: 1 });
+      expect((await importStoreFile(container, file)).done.products).toEqual({
+        created: 0,
+        updated: 1,
+      });
       expect(await thumbnail()).toBe(first);
 
       // A variant added later can be sold too, whatever added it.
       await write(["mug.png"], ["OWN", "OWN-2"]);
-      expect((await importStoreFile(container, file)).products).toEqual({ created: 0, updated: 1 });
+      expect((await importStoreFile(container, file)).done.products).toEqual({
+        created: 0,
+        updated: 1,
+      });
       const inventory = container.resolve(Modules.INVENTORY);
       const [item] = await inventory.listInventoryItems({ sku: "OWN-2" });
       const levels = () => inventory.listInventoryLevels({ inventory_item_id: item!.id });
@@ -112,7 +122,10 @@ medusaIntegrationTestRunner({
 
       // The options of a product can change with its variants.
       await write(["mug.png"], ["OWN", "OWN-2", "OWN-3"], "Size");
-      expect((await importStoreFile(container, file)).products).toEqual({ created: 0, updated: 1 });
+      expect((await importStoreFile(container, file)).done.products).toEqual({
+        created: 0,
+        updated: 1,
+      });
       const [sized] = await products.listProducts(
         { handle: "own-mug" },
         { relations: ["options", "variants.options"] },

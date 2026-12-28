@@ -6,10 +6,10 @@ Everything that makes your store yours is in its admin, and works at once. Only 
 |---|---|
 | **Configuration**, **Store settings** | Name, company and time zone, features, shipping, returns, subscriptions, affiliates, reminders, invoices, margins, limits against abuse, how long data is kept |
 | **Configuration**, **Shipping and suppliers** | Who ships the orders, the suppliers, the shipping prices |
-| **Configuration**, **Regions and theme** | Regions with their currency and VAT, [languages](languages.md), [theme](themes.md) |
-| **Configuration**, **Modules** | The [services](modules.md) of the store, with the keys of their accounts |
+| **Configuration**, **Regions and languages** | Regions with their currency and VAT, [languages](languages.md) |
+| **Configuration**, **Modules and themes** | The [theme](themes.md) and the [services](modules.md) of the store, with the keys of their accounts |
 | **Content** | The [pages, the texts and the pictures](pages.md), and the [emails](emails.md) |
-| `.env`, on the server | Database, Redis, addresses, security keys, what runs next to the store |
+| `local/.env`, on the server | Database, Redis, addresses, security keys, what runs next to the store |
 
 Only an owner changes the configuration.
 
@@ -21,7 +21,7 @@ Open **Configuration**, then **Store settings**. The settings are grouped by top
 - The storefront shows the change at the next page, legal pages included. Jobs and other processes follow within 5 seconds.
 - The activity log says who changed which settings.
 
-The database holds every setting, even those nobody changed, so a backup has them all. A new store gets its name, contact and company from the questions of `./moduler deploy`, or samples in development, and the defaults of Moduler for the rest. An update adds the new settings with their default, and leaves the others alone.
+The database holds every setting, even those nobody changed, so a backup has them all. A new store gets its name, contact and company from the questions of `./moduler setup --store`, or samples in development, and the defaults of Moduler for the rest. An update adds the new settings with their default, and leaves the others alone.
 
 ### Features
 
@@ -46,19 +46,19 @@ A region is a group of countries with one currency. Each country has its VAT rat
 - Visitors from a country that no region has see the main one.
 - When a region is removed, its open carts are lost and its orders are kept.
 
-## In `.env`
+## In `local/.env`
 
 `.env.example` lists every variable. The [modules and the themes](modules.md#its-data) that need some add their own. Apply a change on a server with `./moduler deploy`. In development, start the store again.
 
 ## Cache of the catalog
 
-The storefront keeps its [pages](operations.md#fast-pages) until what they show changes, so it reads the backend rarely. The backend can also keep its own answers about products, categories and regions, in Redis. It helps a store with many products, or whose products change often.
+The storefront keeps its [pages](operations.md#fast-pages) until what they show changes, so it reads the backend rarely. The backend also keeps its own answers about products, categories and regions, in Redis. It helps a store with many products, or whose products change often.
 
-To turn it on, set in `.env` how long an answer is kept when nothing says that it changed: `CATALOG_CACHE_SECONDS=300`. It needs `REDIS_URL`, which Compose sets.
+An answer is kept for five minutes when nothing says that it changed. `CATALOG_CACHE_SECONDS`, in `local/.env`, changes this time; `0` turns the cache off.
 
-- A change in the admin or an import clears it at once, prices and sales included. A sale that starts or ends by its date shows after this time at most, and so does a restored backup.
+- A change in the admin or an import clears it at once, prices and sales included. A sale that starts or ends by its date shows after this time at most. A restored backup empties the cache.
 - Carts, stock, payments, orders, customers and the rights of operators are never kept. The price of a cart is always read from the database.
-- Medusa still marks this cache as work in progress, so it is off until you need it.
+- Medusa still marks this cache as work in progress. If a page shows something old, turn it off to know whether it comes from there.
 
 On our development computer, with the sample products and ten visitors at a time, a list of products takes 80 ms instead of 210, and a product 68 ms instead of 178. Categories gain a quarter, regions nothing.
 
@@ -68,4 +68,4 @@ A page shows the current value of a setting with `{{returns.windowDays}}` in the
 
 ## Several stores on one server
 
-Each store has its own repository, its own images, its own `.env` and its own data. In `.env`, give each one a `COMPOSE_PROJECT_NAME`, an `IMAGE_PREFIX`, its addresses and its ports.
+Each store has its own repository, its own images, its own `local/.env` and its own data. In this file, give each one a `COMPOSE_PROJECT_NAME`, an `IMAGE_PREFIX`, its addresses and its ports.

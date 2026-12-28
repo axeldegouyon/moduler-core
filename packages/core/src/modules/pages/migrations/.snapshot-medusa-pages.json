@@ -1,5 +1,7 @@
 {
-  "namespaces": ["public"],
+  "namespaces": [
+    "public"
+  ],
   "name": "public",
   "tables": [
     {
@@ -33,7 +35,11 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": ["PAGE", "LEGAL", "BLOG"],
+          "enumItems": [
+            "PAGE",
+            "LEGAL",
+            "ARTICLE"
+          ],
           "mappedType": "enum"
         },
         "status": {
@@ -49,7 +55,10 @@
           "scale": null,
           "default": "'DRAFT'",
           "comment": null,
-          "enumItems": ["DRAFT", "PUBLISHED"],
+          "enumItems": [
+            "DRAFT",
+            "PUBLISHED"
+          ],
           "mappedType": "enum"
         },
         "role": {
@@ -220,7 +229,9 @@
         },
         {
           "keyName": "page_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -371,7 +382,9 @@
         },
         {
           "keyName": "page_media_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -382,9 +395,13 @@
       "foreignKeys": {
         "page_media_page_id_foreign": {
           "constraintName": "page_media_page_id_foreign",
-          "columnNames": ["page_id"],
+          "columnNames": [
+            "page_id"
+          ],
           "localTableName": "public.page_media",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.page",
           "deleteRule": "cascade",
           "updateRule": "cascade"
@@ -641,13 +658,13 @@
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_page_text_deleted_at\" ON \"page_text\" (\"deleted_at\") WHERE deleted_at IS NULL"
         },
         {
-          "keyName": "IDX_page_text_locale_path_unique",
+          "keyName": "IDX_page_text_path_locale_unique",
           "columnNames": [],
           "composite": false,
           "constraint": false,
           "primary": false,
           "unique": false,
-          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_page_text_locale_path_unique\" ON \"page_text\" (\"locale\", \"path\") WHERE deleted_at IS NULL"
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_page_text_path_locale_unique\" ON \"page_text\" (\"path\", \"locale\") WHERE deleted_at IS NULL"
         },
         {
           "keyName": "IDX_page_text_page_id_locale_unique",
@@ -660,7 +677,9 @@
         },
         {
           "keyName": "page_text_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -671,9 +690,13 @@
       "foreignKeys": {
         "page_text_page_id_foreign": {
           "constraintName": "page_text_page_id_foreign",
-          "columnNames": ["page_id"],
+          "columnNames": [
+            "page_id"
+          ],
           "localTableName": "public.page_text",
-          "referencedColumnNames": ["id"],
+          "referencedColumnNames": [
+            "id"
+          ],
           "referencedTableName": "public.page",
           "deleteRule": "cascade",
           "updateRule": "cascade"

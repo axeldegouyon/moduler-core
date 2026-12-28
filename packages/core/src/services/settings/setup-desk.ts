@@ -45,13 +45,21 @@ export interface LanguageState {
   products: number;
 }
 
-/** The regions, the languages and the design, with what the admin offers to choose. */
+/** A theme that the store has. */
+interface ThemeView {
+  name: string;
+  title: string;
+  version: string | null;
+  /** Whether the store shows it. */
+  isUsed: boolean;
+}
+
+/** The regions and the languages, with what the admin offers to choose. */
 export interface SetupForm {
-  setup: StoreSetup;
+  setup: Omit<StoreSetup, "id" | "theme">;
   languages: LanguageState[];
   /** The languages that the store can speak; each one can also be for one country. */
   supportedLanguages: string[];
-  themes: { name: string; title: string; version: string | null }[];
   /** The payment modules that are turned on. */
   payments: { name: string; title: string }[];
 }
@@ -69,26 +77,21 @@ interface Dependencies {
   applySetup: () => Promise<void>;
 }
 
-/** Shows and changes where the store sells, in which languages, and with which design. */
+/** Shows and changes where the store sells, in which languages, and with which theme. */
 export class SetupDesk {
   /** @param deps The services it relies on. */
   constructor(private readonly deps: Dependencies) {}
 
   /** @returns The setup, the state of each language, and what an operator can choose. */
   async read(): Promise<SetupForm> {
-    const { store, registry, themes } = this.deps;
+    const { store, registry } = this.deps;
     const state = await store.latest();
-    const { setup } = state;
+    const { defaultLocale, locales, preparing, defaultRegion, regions } = state.setup;
     const active = registry.config(state).base.modules;
     return {
-      setup,
-      languages: await this.languages(setup),
+      setup: { defaultLocale, locales, preparing, defaultRegion, regions },
+      languages: await this.languages(state.setup),
       supportedLanguages: [...LANGUAGES],
-      themes: Object.entries(themes).map(([name, { title, version }]) => ({
-        name,
-        title: title ?? name,
-        version: version ?? null,
-      })),
       payments: active
         .filter(({ family }) => family === "payment")
         .map(({ name }) => ({
@@ -98,18 +101,27 @@ export class SetupDesk {
     };
   }
 
+  /** @returns The themes that the store has. */
+  async listThemes(): Promise<ThemeView[]> {
+    const { setup } = await this.deps.store.latest();
+    return Object.entries(this.deps.themes).map(([name, { title, version }]) => ({
+      ...{ name, title: title ?? name, version: version ?? null },
+      isUsed: name === setup.theme,
+    }));
+  }
+
   /**
-   * Replace the setup. The storefront and Medusa follow at once.
+   * Replace a part of the setup. The storefront and Medusa follow at once.
    *
-   * @param input The whole setup. The id of the store is never changed.
+   * @param input What changes. The id of the store never does.
    * @param operatorId Who changes it.
    * @returns What changed, for the log.
    * @throws {MedusaError} If something is wrong or not ready; the message names each problem.
    */
-  async save(input: Omit<StoreSetup, "id">, operatorId: string): Promise<string[]> {
+  async save(input: Partial<Omit<StoreSetup, "id">>, operatorId: string): Promise<string[]> {
     const { store, storefrontCache, logger, applySetup } = this.deps;
     const { setup: before } = await store.latest();
-    const after = this.check({ ...input, id: before.id });
+    const after = this.check({ ...before, ...input, id: before.id });
     this.assertKnown(before, after);
     await this.assertReady(before, after);
     await store.saveSetup(after, operatorId);
@@ -118,6 +130,18 @@ export class SetupDesk {
     await applySetup();
     await storefrontCache.expireSettings();
     return changes;
+  }
+
+  /**
+   * Show the store with another theme. Everything else stays.
+   *
+   * @param theme The name of a theme that the store has.
+   * @param operatorId Who changes it.
+   * @returns What changed, for the log.
+   * @throws {MedusaError} If the store has no such theme.
+   */
+  async useTheme(theme: string, operatorId: string): Promise<string[]> {
+    return this.save({ theme }, operatorId);
   }
 
   /** @param input A setup. @returns It, checked. @throws {MedusaError} If it is wrong. */

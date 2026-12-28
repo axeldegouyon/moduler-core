@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { countryCodeSchema, currencyCodeSchema, localeSchema } from "./money.js";
+import { isPath } from "./path.js";
 import { imagePath, text } from "./schema.js";
 import { subscriptionIntervalsSchema } from "./subscriptions.js";
 
@@ -39,12 +40,21 @@ const variantSchema = z.strictObject({
     .default([]),
 });
 
-/** What search engines show of a product or a category, by language, when it is not its own texts. */
+/** Where a product or a category is in a language, and what search engines show of it there. */
 const seo = z
-  .record(localeSchema, z.strictObject({ title: text.optional(), description: text.optional() }))
+  .record(
+    localeSchema,
+    z.strictObject({
+      /** The last part of its address. Without one, it keeps its own or gets one from its name. */
+      path: z.string().refine(isPath, "must be a lower-case slug").optional(),
+      /** Its own texts by default. */
+      title: text.optional(),
+      description: text.optional(),
+    }),
+  )
   .optional();
 
-export const productSchema = z.strictObject({
+const productSchema = z.strictObject({
   handle,
   title: text,
   subtitle: text.optional(),
@@ -98,41 +108,85 @@ export const categorySchema = z.strictObject({
   seo,
 });
 
-/** The products of a store and what they share. */
-export const catalogSchema = z.strictObject({
+/** The lists of a file of products: what they share comes with them. */
+export const productLists = {
   attributes: z.array(attributeSchema).default([]),
-  categories: z.array(categorySchema).default([]),
   /** Words that many products share, by language: variant titles, option names and values. */
   words: z.record(localeSchema, z.record(text, text)).default({}),
   products: z.array(productSchema).default([]),
-});
-export type Catalog = z.output<typeof catalogSchema>;
+};
+export type ProductLists = {
+  [Name in keyof typeof productLists]: z.output<(typeof productLists)[Name]>;
+};
+export type FileProduct = ProductLists["products"][number];
+export type FileCategory = z.output<typeof categorySchema>;
+
+/** Receives a problem, and where it is in the file. */
+export type Report = (path: (string | number)[], message: string) => void;
+
+/**
+ * Report what is there twice in a list.
+ *
+ * @param values The values that must differ; an undefined one is left out.
+ * @param at Where each one is in the file.
+ * @param report Receives the problems.
+ */
+export function reportTwice(
+  values: readonly (string | undefined)[],
+  at: (index: number) => (string | number)[],
+  report: Report,
+): void {
+  const known = new Set<string>();
+  values.forEach((value, index) => {
+    if (value === undefined) return;
+    if (known.has(value)) report(at(index), "is used twice");
+    known.add(value);
+  });
+}
+
+/**
+ * Report the handles and the addresses that are there twice.
+ *
+ * @param list The name of the list in the file.
+ * @param items Its products or its categories.
+ * @param report Receives the problems.
+ */
+export function checkAddresses(
+  list: "products" | "categories",
+  items: readonly (FileProduct | FileCategory)[],
+  report: Report,
+): void {
+  reportTwice(
+    items.map((item) => item.handle),
+    (index) => [list, index, "handle"],
+    report,
+  );
+  const paths = items.flatMap(({ seo: texts = {} }, index) =>
+    Object.entries(texts).map(([locale, { path }]) => ({ locale, path, index })),
+  );
+  reportTwice(
+    paths.map(({ locale, path }) => path && `${locale}/${path}`),
+    (index) => [list, paths[index]!.index, "seo", paths[index]!.locale, "path"],
+    report,
+  );
+}
 
 /**
  * Report what no single product shows: what is there twice, and what refers to nothing.
  *
- * @param seed The catalog.
- * @param ctx Receives the problems.
+ * @param file The products, with what they share.
+ * @param report Receives the problems.
  */
-export function checkCatalog(seed: Catalog, ctx: z.RefinementCtx): void {
-  const report = (path: (string | number)[], message: string) =>
-    ctx.addIssue({ code: "custom", path, message });
-  const categories = new Set(seed.categories.map((category) => category.handle));
-  const attributes = new Map(seed.attributes.map((attribute) => [attribute.key, attribute.type]));
-  const variants = seed.products.flatMap((product) => product.variants);
+export function checkProducts(file: ProductLists, report: Report): void {
+  const attributes = new Map(file.attributes.map((attribute) => [attribute.key, attribute.type]));
+  const variants = file.products.flatMap((product) => product.variants);
   const simple = new Set(
     variants.filter((variant) => variant.components.length === 0).map((variant) => variant.sku),
   );
-  const handles = new Set<string>();
   const skus = new Set<string>();
-
-  seed.products.forEach((product, index) => {
+  checkAddresses("products", file.products, report);
+  file.products.forEach((product, index) => {
     const path = ["products", index];
-    if (handles.has(product.handle)) report([...path, "handle"], "is used twice");
-    handles.add(product.handle);
-    for (const category of product.categories) {
-      if (!categories.has(category)) report([...path, "categories"], `${category} is unknown`);
-    }
     const checkAttributes = (values: Record<string, unknown>, at: (string | number)[]) => {
       for (const [key, value] of Object.entries(values)) {
         const type = attributes.get(key);

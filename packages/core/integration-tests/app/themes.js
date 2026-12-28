@@ -4,8 +4,8 @@ const texts = {
   "home.title": "Sample things",
   "home.description": "All of them",
   "home.lead": "Back in {days} days",
-  "blog.title": "Blog",
-  "blog.description": "News",
+  "articles.title": "Articles",
+  "articles.description": "News",
 };
 
 /** The theme of the sample store: its texts, a place for a picture, and plain emails. */

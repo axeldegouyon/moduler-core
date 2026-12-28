@@ -12,8 +12,8 @@ export const de: LinenTexts = {
   "home.guides": "Ratgeber",
   "home.capture": "Unseren Pflegeratgeber per E-Mail erhalten, wenn Sie sich anmelden",
 
-  "blog.title": "Blog",
-  "blog.description": "Ideen, Tipps und Neues aus dem Shop.",
+  "articles.title": "Artikel",
+  "articles.description": "Ideen, Tipps und Neues aus dem Shop.",
 
   "product.benefitsTitle": "Warum es Ihnen gefallen wird",
   "product.benefit1": "Gemacht für lange",

@@ -30,9 +30,7 @@ export function FileButton(props: {
         type="file"
         multiple={props.isMultiple}
         accept={props.accept}
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden
+        hidden
         onChange={({ target }) => {
           const files = [...(target.files ?? [])];
           // The same file can then be chosen again, after an error for example.

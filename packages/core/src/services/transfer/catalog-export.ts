@@ -3,21 +3,22 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import {
   type AttributeDefinition,
   categorySchema,
-  type StoreFileInput,
+  type StoreFileInputOf,
   SUBSCRIPTION_INTERVALS_KEY,
 } from "@moduler/config";
 import { PRODUCT_INFO_MODULE } from "../../modules/product-info";
 import type ProductInfoModuleService from "../../modules/product-info/service";
-import { SEO_MODULE } from "../../modules/seo";
-import type SeoModuleService from "../../modules/seo/service";
+import { CATALOG_TEXTS_MODULE } from "../../modules/catalog-texts";
+import type CatalogTextsModuleService from "../../modules/catalog-texts/service";
+import type { CatalogKind, CatalogTexts } from "../../modules/catalog-texts/service";
 import type SupplyModuleService from "../../modules/supply/service";
 import { DEFAULT_OPTION, UNLIMITED_STOCK } from "./catalog-import";
 import type { PictureFiles } from "./picture-files";
 
-type CatalogInput = Pick<StoreFileInput, "attributes" | "categories" | "words" | "products">;
-type FileProduct = NonNullable<CatalogInput["products"]>[number];
+type ProductLists = StoreFileInputOf<"product">;
+type FileProduct = NonNullable<ProductLists["products"]>[number];
 type FileVariant = FileProduct["variants"][number];
-type FileCategory = NonNullable<CatalogInput["categories"]>[number];
+type FileCategory = NonNullable<StoreFileInputOf<"category">["categories"]>[number];
 type Texts = Record<string, string | null>;
 
 interface Dependencies {
@@ -86,58 +87,63 @@ const PRODUCT_FIELDS = [
   "variants.inventory_items.inventory.location_levels.stocked_quantity",
 ];
 
-/**
- * Read the categories and the products, drafts included, and copy their pictures.
- *
- * @param deps The services it relies on.
- * @param leftOut Receives what cannot be given as it is, and why.
- * @returns The catalog.
- */
-export function exportCatalog(deps: Dependencies, leftOut: string[]): Promise<CatalogInput> {
-  return new CatalogExport(deps, leftOut).run();
-}
-
-/** Reads what {@link CatalogImport} writes. */
-class CatalogExport {
+/** Reads what `CatalogImport` writes, drafts included, and copies the pictures. */
+export class CatalogExport {
   private readonly attributes = new Map<string, AttributeDefinition>();
   private readonly words: Record<string, Record<string, string>> = {};
 
+  /**
+   * @param deps The services it relies on.
+   * @param leftOut Receives what cannot be given as it is, and why.
+   */
   constructor(
     private readonly deps: Dependencies,
     private readonly leftOut: string[],
   ) {}
 
-  async run(): Promise<CatalogInput> {
-    const { categories, handles } = await this.categories();
+  /** @returns Every category, by handle. */
+  async categories(): Promise<StoreFileInputOf<"category">> {
+    const rows = await this.categoryRows();
+    for (const { name } of rows.filter((row) => !isValid(row))) {
+      this.leftOut.push(`Left out of categories: ${name} (its handle must be a lower-case slug)`);
+    }
+    return { type: "category", categories: await this.describe(rows.filter(isValid)) };
+  }
+
+  /** @returns Every product by handle, with what they share. */
+  async products(): Promise<ProductLists> {
+    const categories = (await this.categoryRows()).filter(isValid);
+    const handles = new Map(categories.map(({ id, handle }) => [id, handle]));
     const rows = await this.rows();
     const components = componentsOf(rows.flatMap(({ variants }) => variants));
     const products: FileProduct[] = [];
     for (let start = 0; start < rows.length; start += PAGE) {
-      products.push(...(await this.products(rows.slice(start, start + PAGE), handles, components)));
+      products.push(
+        ...(await this.describeProducts(rows.slice(start, start + PAGE), handles, components)),
+      );
     }
-    return { attributes: [...this.attributes.values()], categories, words: this.words, products };
+    const attributes = [...this.attributes.values()];
+    return { type: "product", attributes, words: this.words, products };
   }
 
-  /** @returns The categories, and the handle of each one by id. */
-  private async categories() {
+  /** @returns Every category of the store, by handle. */
+  private async categoryRows(): Promise<CategoryRow[]> {
     const { data } = await this.query().graph({
       entity: "product_category",
       fields: ["id", "handle", "name", "description", "is_active", "parent_category_id"],
     });
-    const all = data as unknown as CategoryRow[];
-    const isValid = ({ handle, name }: CategoryRow) =>
-      categorySchema.safeParse({ handle, name }).success;
-    for (const { name } of all.filter((row) => !isValid(row))) {
-      this.leftOut.push(`Left out of categories: ${name} (its handle must be a lower-case slug)`);
-    }
-    const rows = all.filter(isValid).sort((a, b) => (a.handle < b.handle ? -1 : 1));
+    return (data as unknown as CategoryRow[]).sort((a, b) => (a.handle < b.handle ? -1 : 1));
+  }
+
+  /** @param rows Categories of the store. @returns Them, as a file writes them. */
+  private async describe(rows: readonly CategoryRow[]): Promise<FileCategory[]> {
     const handles = new Map(rows.map(({ id, handle }) => [id, handle]));
     const ids = [...handles.keys()];
     const [translations, seo] = await Promise.all([
       this.translations(ids),
       this.seo("CATEGORY", ids),
     ]);
-    const categories = rows.map((row): FileCategory => {
+    return rows.map((row) => {
       const parent = handles.get(row.parent_category_id ?? "");
       return {
         handle: row.handle,
@@ -151,10 +157,9 @@ class CatalogExport {
             pick(texts, ["name", "description"]),
           ]),
         ),
-        ...withSeo(seo.get(row.id)),
+        ...withSeo(seo[row.id]),
       };
     });
-    return { categories, handles };
   }
 
   /** @returns Every product, by handle. */
@@ -172,7 +177,7 @@ class CatalogExport {
   }
 
   /** @returns A page of products, as a file writes them. */
-  private async products(
+  private async describeProducts(
     rows: readonly ProductRow[],
     handles: ReadonlyMap<string, string>,
     components: ReadonlyMap<string, FileVariant["components"]>,
@@ -225,7 +230,7 @@ class CatalogExport {
             },
           ]),
         ),
-        ...withSeo(seo.get(row.id)),
+        ...withSeo(seo[row.id]),
         ...(own && {
           safety: {
             manufacturerName: own.manufacturer_name,
@@ -329,23 +334,21 @@ class CatalogExport {
     return byId;
   }
 
-  /** @returns What search engines show of these records, by record and language. */
-  private async seo(kind: "PRODUCT" | "CATEGORY", ids: string[]) {
-    const byId = new Map<string, Record<string, Texts>>();
-    if (ids.length === 0) return byId;
-    const rows = await this.deps.container
-      .resolve<SeoModuleService>(SEO_MODULE)
-      .listSeoTexts({ kind, entity_id: ids });
-    for (const { entity_id, locale, title, description } of rows) {
-      byId.set(entity_id, { ...byId.get(entity_id), [locale]: { title, description } });
-    }
-    return byId;
+  /** @returns Where these records are, and what search engines show, by record and language. */
+  private seo(kind: CatalogKind, ids: string[]): Promise<CatalogTexts> {
+    return this.deps.container
+      .resolve<CatalogTextsModuleService>(CATALOG_TEXTS_MODULE)
+      .read(kind, ids);
   }
 
   private query() {
     return this.deps.container.resolve(ContainerRegistrationKeys.QUERY);
   }
 }
+
+/** @param row A category. @returns Whether a file can name it. */
+const isValid = ({ handle, name }: CategoryRow): boolean =>
+  categorySchema.safeParse({ handle, name }).success;
 
 /** @param variant A variant. @returns The ids of what has translations in it. */
 function translatedIds({ id, options }: VariantRow): string[] {
@@ -423,12 +426,18 @@ function pick<F extends string>(texts: Texts, fields: readonly F[]): Partial<Rec
   ) as Partial<Record<F, string>>;
 }
 
-/** @param texts What search engines show, by language. @returns It for a file, if any. */
-function withSeo(texts: Record<string, Texts> | undefined) {
+/** @param texts The addresses and the texts for search engines, by language. @returns For a file. */
+function withSeo(texts: CatalogTexts[string] | undefined) {
   if (!texts) return {};
   return {
     seo: Object.fromEntries(
-      Object.entries(texts).map(([locale, text]) => [locale, pick(text, ["title", "description"])]),
+      Object.entries(texts).map(([locale, { path, seo_title, seo_description }]) => [
+        locale,
+        {
+          path,
+          ...pick({ title: seo_title, description: seo_description }, ["title", "description"]),
+        },
+      ]),
     ),
   };
 }

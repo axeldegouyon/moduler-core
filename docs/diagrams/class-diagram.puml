@@ -45,21 +45,33 @@ package "Store repo  (per brand)" as S #F3E5F5 {
     +browser.ts: trackers or payment component
     +install.ts / remove.ts: PackageScript
   }
-  class StoreFile <<JSON: products, pages, customers>>
-  class Environment <<.env: database, Redis, addresses, security keys>>
+  class StoreFile <<JSON: categories, products, pages or accounts>>
+  class Environment <<local/.env: database, Redis, addresses, security keys>>
 }
 
 package "Commands of the store  (cli/, outside of the containers)" as SV #ECEFF1 {
-  class Store <<deploy, update, backup, restore>> {
-    +change(action, sources, withData)
+  class StoreSetupQuestions <<StoreSetup: setup --store>> {
+    +run()
+  }
+  class Store {
+    +deploy() / update(commit, tasks) / change(tasks)
+    +backup(path) / restore(path)
+    +backupOutside() / restoreOutside()
+  }
+  class Backups <<local/backups/<id>.zip>> {
+    +save(copy, stack) / find(path)
+  }
+  interface BackendPort <<Backend: on a computer, or in the containers>> {
+    +run(command) / import(files) / export(files)
   }
   class Stack <<Docker Compose>> {
-    +start() / import() / export()
-    +script(name, args, variables) <<in the backend>>
+    +prepare(images) / start()
+    +export(file) / importDatabase(source) / importUploads(folder)
+    +command(command) <<in the backend>>
   }
   class Packages <<folders of the themes and the modules>> {
     +list() / search()
-    +change(action, sources) <<install, update, remove>>
+    +change(tasks) <<install, update, remove>>
     +bringBack(copy, folders)
   }
   class Registry <<npm>> {
@@ -68,8 +80,8 @@ package "Commands of the store  (cli/, outside of the containers)" as SV #ECEFF1
   class Archive <<.zip of any author>> {
     +pack(folder) / unpack(content)
   }
-  class InstallerProgram <<moduler installer>> {
-    +beat() / work()
+  class Applier <<moduler apply, started by systemd>> {
+    +run() / check()
   }
 }
 
@@ -116,7 +128,8 @@ package "Presentation   TB1: untrusted input" as P #E3F2FD {
       +get(key) / set(key, value)
     }
     class Catalog {
-      +listProducts(locale, query) / getProduct(handle, locale)
+      +listProducts(locale, query) / getProduct(id, locale)
+      +locate(kind, path, locale)
       +listCategories() / listReviews(productId)
       +readStock(productId) <<never cached>>
       +listBestSellers()
@@ -125,7 +138,7 @@ package "Presentation   TB1: untrusted input" as P #E3F2FD {
       +run(): WarmUpReport
     }
     class EdgeCache <<queue, one request at a time>> {
-      +purge(handles)
+      +purge(change)
     }
     class ThemeFiles <<themes of the build>> {
       +choose(name) / stylesheet(name)
@@ -140,11 +153,9 @@ package "Presentation   TB1: untrusted input" as P #E3F2FD {
       +list(locale) / find(locale, path)
       +withRole(locale, role) / policyVersion(locale)
     }
-    class Redirects <<used by the proxy>> {
-      +find(pathname): Address [0..1]
-    }
+    class Proxy <<language of an address, headers>>
     interface Theme <<contract, themes of the store>> {
-      +Logo, Layout, Home, Blog, Content, Landing, AfterPurchase
+      +Logo, Layout, Home, Articles, Content, Landing, AfterPurchase
       +productLayout(product) / categoryLayout(category)
     }
     class Views <<homeView, productView, contentView, ...>>
@@ -195,12 +206,13 @@ package "Application  (@moduler/core: services, called by routes, jobs, subscrib
     }
     class SetupDesk <<regions, languages, theme>> {
       +read() / save(setup, operatorId)
+      +listThemes() / useTheme(theme, operatorId)
     }
     class ShopDesk <<texts and pictures of the theme>> {
       +read() / save(changes, operatorId)
     }
-    class InstallerRequests <<files in a shared folder>> {
-      +view() / ask(request) / askArchive(content)
+    class PackagesDesk <<files in a shared folder>> {
+      +view() / ask(request) / keepArchive(content)
       +alertFailure() <<job>>
     }
   }
@@ -225,9 +237,10 @@ package "Application  (@moduler/core: services, called by routes, jobs, subscrib
       +add(input) / remove(id)
       +usesOf(ids) / pictures(ids)
     }
-    class AddressBook {
-      +record(kind, ids) <<job>>
-      +redirects(): Redirect [*]
+    class Addresses {
+      +save(kind, id, texts) / complete(kind, ids) <<job>>
+      +locate(kind, path, locale): Location [0..1]
+      +everyPathOf(kind, ids) / forget(kind, ids)
     }
   }
   package "Orders" as AO #F4FBF4 {
@@ -407,8 +420,15 @@ package "Application  (@moduler/core: services, called by routes, jobs, subscrib
     class StoreSetup {
       +run()
     }
-    class StoreImport <<moduler import>> {
-      +importStoreFile(path, kind): ImportReport
+    class StoreCommands <<runCommand>> {
+      +turn / remove / list / import / export / removeData
+    }
+    class CatalogDesk <<products and categories, for the commands>>
+    class People <<customers and operators>> {
+      +list() / remove(name, isErased)
+    }
+    class StoreImport {
+      +importStoreFiles(files): ImportReport [1..*]
     }
     class CatalogImport <<by handle and SKU>> {
       +run(catalog)
@@ -419,8 +439,8 @@ package "Application  (@moduler/core: services, called by routes, jobs, subscrib
     class CustomersImport <<by email>> {
       +run(customers)
     }
-    class StoreExport <<moduler export>> {
-      +exportStoreFile(path, kind): ExportReport
+    class StoreExport {
+      +exportStoreFile(file): ExportReport
     }
     class PriceHistory {
       +record() <<job>>
@@ -483,11 +503,12 @@ package "Domain" as D #FFF8E1 {
     class MediaModuleService {
       +describe(id, alt)
     }
-    class SeoModuleService {
-      +replace(kind, id, texts) / read(kind, locale)
+    class CatalogTextsModuleService {
+      +save(kind, id, texts) / complete(kind, wanted)
+      +read(kind, ids) / find(kind, path) / forget(kind, ids)
     }
     class RedirectsModuleService {
-      +record(kind, addresses) / listRedirects()
+      +remember(kind, id, paths) / find(kind, path)
     }
     class CustomerOrdersModuleService {
       +submitWithdrawal(input, ordered)
@@ -690,17 +711,27 @@ StoreThemes <.. EmailLayout
 Packages --> Registry : downloads
 Packages --> Archive : unpacks
 Store --> Stack
-Stack ..> StoreImport
-Stack ..> StoreExport
-Stack ..> ModulesDesk
-Stack ..> PackageScripts
+BackendPort ..> StoreCommands
+BackendPort --> Stack
+Stack ..> StoreCommands
+StoreCommands --> StoreImport
+StoreCommands --> StoreExport
+StoreCommands --> CatalogDesk
+StoreCommands --> People
+StoreCommands --> ModulesDesk
+StoreCommands --> SetupDesk
+StoreCommands --> PackageScripts
+People --> PrivacyService
 Packages --> StoreModules : copies
 Packages --> StoreThemes : copies
 Store --> Packages
+Store --> Backups
 Store --> Environment
-InstallerProgram --> Store
-InstallerProgram --> Packages : searches every night
-InstallerProgram ..> InstallerRequests : reads
+StoreSetupQuestions --> Environment : writes
+StoreSetupQuestions --> Packages
+Applier --> Store
+Applier --> Packages : searches every night
+Applier ..> PackagesDesk : reads its requests
 
 ' Presentation
 Components ..> StoreProvider
@@ -833,7 +864,9 @@ EmailDesk --> Emails
 EmailComposer --> EmailLayout
 Pages --> RedirectsModuleService
 MediaLibrary --> MediaModuleService
-AddressBook --> RedirectsModuleService
+Addresses --> RedirectsModuleService
+Addresses --> CatalogTextsModuleService
+CatalogImport --> Addresses
 OrderRouting --> SupplyModuleService
 OrderRouting --> SupplierGateway
 OrderStatusSync --> SupplyModuleService

@@ -12,17 +12,23 @@ interface SoldOrder {
   items: { product_id: string | null; quantity: unknown }[] | null;
 }
 
+/** A product, by the name of its handle. */
+export interface BestSeller {
+  id: string;
+  handle: string;
+}
+
 /**
  * List the products that sold the most units lately, then the most recent ones.
  *
  * @param container Medusa's container.
  * @param now The current time.
- * @returns The handles of published products, 50 at most.
+ * @returns Published products, 50 at most.
  */
 export async function listBestSellers(
   container: MedusaContainer,
   now: Date = new Date(),
-): Promise<string[]> {
+): Promise<BestSeller[]> {
   const query = container.resolve(ContainerRegistrationKeys.QUERY);
   const units = await countUnits(container, new Date(now.getTime() - DAYS * DAY_MS));
   const ranked = [...units].sort(([, a], [, b]) => b - a).map(([id]) => id);
@@ -33,15 +39,15 @@ export async function listBestSellers(
       filters: { status: "published", ...filters } as never,
       pagination: { take: MAX_PRODUCTS, order: { created_at: "DESC" } },
     });
-    return data as { id: string; handle: string }[];
+    return data as BestSeller[];
   };
   const [sold, recent] = await Promise.all([
     published({ id: ranked.slice(0, MAX_PRODUCTS) }),
     published({}),
   ]);
   sold.sort((a, b) => ranked.indexOf(a.id) - ranked.indexOf(b.id));
-  const handles = new Set([...sold, ...recent].map(({ handle }) => handle));
-  return [...handles].slice(0, MAX_PRODUCTS);
+  const products = new Map([...sold, ...recent].map((product) => [product.id, product]));
+  return [...products.values()].slice(0, MAX_PRODUCTS);
 }
 
 /** @param container Medusa's container. @param since The first day. @returns The units sold, by product. */

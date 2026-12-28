@@ -7,7 +7,7 @@ import { Logo } from "./logo.tsx";
 /** The logo, the categories, the account and the cart. */
 export function Header({ context }: LogoProps<LinenText>) {
   const { t, href, categories, pages } = context;
-  const hasBlog = pages.some(({ kind }) => kind === "blog");
+  const hasArticles = pages.some(({ kind }) => kind === "article");
   return (
     <header className="site-header">
       <Link href={href("/")} className="site-home">
@@ -19,12 +19,12 @@ export function Header({ context }: LogoProps<LinenText>) {
             .filter((category) => !category.parent)
             .map((category) => (
               <li key={category.id}>
-                <Link href={href(`/categories/${category.handle}`)}>{category.name}</Link>
+                <Link href={href(`/categories/${category.path}`)}>{category.name}</Link>
               </li>
             ))}
-          {hasBlog && (
+          {hasArticles && (
             <li>
-              <Link href={href("/blog")}>{t("nav.blog")}</Link>
+              <Link href={href("/article")}>{t("nav.articles")}</Link>
             </li>
           )}
         </ul>

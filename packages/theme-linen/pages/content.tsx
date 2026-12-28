@@ -8,7 +8,7 @@ export function Content(props: ContentProps<LinenText>) {
   const { context, page, suggestions, children } = props;
   const { t, locale } = context;
   const trail = [
-    ...(page.kind === "blog" ? [{ name: t("blog.title"), path: "/blog" }] : []),
+    ...(page.kind === "article" ? [{ name: t("articles.title"), path: "/article" }] : []),
     { name: page.title, path: `/${page.slug}` },
   ];
   return (
@@ -16,7 +16,7 @@ export function Content(props: ContentProps<LinenText>) {
       <Breadcrumbs items={trail} />
       <article className="prose">
         <h1>{page.title}</h1>
-        {page.kind === "blog" && page.publishedAt && (
+        {page.kind === "article" && page.publishedAt && (
           <p className="article-date">
             <time dateTime={page.publishedAt}>{formatDate(page.publishedAt, locale, true)}</time>
           </p>
@@ -44,7 +44,7 @@ export function Content(props: ContentProps<LinenText>) {
       </article>
       {suggestions.length > 0 && (
         <section>
-          <h2>{t("blog.more")}</h2>
+          <h2>{t("articles.more")}</h2>
           <ArticleList context={context} articles={suggestions} headingLevel={3} />
         </section>
       )}

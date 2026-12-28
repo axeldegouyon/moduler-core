@@ -1,4 +1,5 @@
 import { fillPageSettings, partsOfPage, type StorefrontConfig } from "@moduler/config";
+import { publicPath, readAddress } from "@moduler/languages/addresses";
 import Link from "next/link";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import { type ComponentProps, Fragment } from "react";
@@ -41,7 +42,7 @@ export function PageContent(props: { page: Page; catalog: Catalog; config: Store
 /** Some products of a category; nothing when the category no longer exists. */
 async function CategoryProducts(props: { handle: string; catalog: Catalog; locale: string }) {
   const { handle, catalog, locale } = props;
-  const category = await catalog.getCategory(handle, locale);
+  const category = (await catalog.listCategories(locale)).find((one) => one.handle === handle);
   if (!category) return null;
   const { products } = await catalog.listProducts(locale, {
     categoryId: category.id,
@@ -59,7 +60,7 @@ function WrittenContent(props: { source: string; page: Page; config: StorefrontC
     <MDXRemote
       source={fillPageSettings(source, write)}
       components={{
-        a: linkIn(page.locale),
+        a: linkIn(page.locale, config),
         img: ({ src, alt }: ComponentProps<"img">) => {
           const picture = page.media[mediaIdOf(src) ?? ""];
           if (!picture) return null;
@@ -80,10 +81,18 @@ function WrittenContent(props: { source: string; page: Page; config: StorefrontC
   );
 }
 
-/** @param locale The language of the page. @returns The component of its links. */
-function linkIn(locale: string) {
+/**
+ * Make the component of the links of a page.
+ *
+ * @param locale The language of the page.
+ * @param config The languages of the store.
+ * @returns The component. A link that names no language stays in the one of the page.
+ */
+function linkIn(locale: string, config: StorefrontConfig) {
   return function PageLink({ href = "", ...props }: ComponentProps<"a">) {
     if (!href.startsWith("/")) return <a href={href} {...props} />;
-    return <Link href={`/${locale}${href}`} {...props} />;
+    const isNamed = config.locales.includes(href.split("/")[1]!);
+    const target = isNamed ? href : publicPath(config, locale, readAddress(config, href).path);
+    return <Link href={target} {...props} />;
   };
 }

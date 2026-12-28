@@ -1,21 +1,33 @@
-import { ConfirmButton, DataTable, Panel, Status } from "../ui/components";
+import { Button } from "@medusajs/ui";
+import { DataTable, Panel, Status } from "../ui/components";
 import { useText } from "../ui/text";
-import type { SetupPanelProps } from "./shared";
+import type { Theme } from "./changes";
 
-export interface Theme {
-  name: string;
-  title: string;
-  version: string | null;
-}
-
-/** The themes that are installed, and the one that draws the store. */
-export function ThemesPanel({
-  themes,
-  setup,
-  isRunning,
-  save,
-}: SetupPanelProps & { themes: Theme[] }) {
+/** The themes that are installed, and the one that the store shows. */
+export function ThemesPanel(props: {
+  themes: Theme[];
+  /** The one that waits to be shown. */
+  chosen: Theme | null;
+  isRunning: boolean;
+  /** Choose a theme; null to keep the one of now. */
+  choose: (theme: Theme | null) => void;
+}) {
+  const { themes, chosen, isRunning, choose } = props;
   const { t } = useText();
+  const action = (theme: Theme) => {
+    const isWaiting = theme.name === chosen?.name;
+    if (theme.isUsed) return null;
+    return (
+      <Button
+        size="small"
+        variant="secondary"
+        disabled={isRunning}
+        onClick={() => choose(isWaiting ? null : theme)}
+      >
+        {t(isWaiting ? "changes.undo" : "setup.useTheme")}
+      </Button>
+    );
+  };
   return (
     <Panel title={t("setup.theme")}>
       <DataTable
@@ -27,21 +39,12 @@ export function ThemesPanel({
           { label: t("setup.version"), cell: ({ version }) => version ?? "–" },
           {
             label: t("common.status"),
-            cell: ({ name }) => <Status code={name === setup.theme ? "ACTIVE" : "OFF"} />,
+            cell: ({ name, isUsed }) => {
+              if (name === chosen?.name) return <Status code="TO_APPLY" />;
+              return <Status code={isUsed && !chosen ? "ACTIVE" : "OFF"} />;
+            },
           },
-          {
-            label: t("common.actions"),
-            cell: ({ name, title }) =>
-              name !== setup.theme && (
-                <ConfirmButton
-                  button={t("setup.useTheme")}
-                  title={t("setup.useThemeTitle", { name: title })}
-                  description={t("setup.useThemeText")}
-                  disabled={isRunning}
-                  onConfirm={() => save({ theme: name })}
-                />
-              ),
-          },
+          { label: t("common.actions"), cell: action },
         ]}
       />
     </Panel>

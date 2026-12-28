@@ -12,6 +12,7 @@ import {
 import { THEMES_FOLDER } from "@moduler/config/theme";
 import { MarketingSink } from "./adapters/marketing-sink";
 import { OrderEmailSink } from "./adapters/order-email-sink";
+import { openRedis, RedisCounter } from "./adapters/redis-counter";
 import { ACCOUNTS_MODULE } from "./modules/accounts";
 import type AccountsModuleService from "./modules/accounts/service";
 import { AFFILIATES_MODULE } from "./modules/affiliates";
@@ -34,6 +35,8 @@ import { PAGES_MODULE } from "./modules/pages";
 import type PagesModuleService from "./modules/pages/service";
 import { PRODUCT_INFO_MODULE } from "./modules/product-info";
 import type ProductInfoModuleService from "./modules/product-info/service";
+import { CATALOG_TEXTS_MODULE } from "./modules/catalog-texts";
+import type CatalogTextsModuleService from "./modules/catalog-texts/service";
 import { REDIRECTS_MODULE } from "./modules/redirects";
 import type RedirectsModuleService from "./modules/redirects/service";
 import { REPORTING_MODULE } from "./modules/reporting";
@@ -42,8 +45,6 @@ import { REVIEWS_MODULE } from "./modules/reviews";
 import type ReviewsModuleService from "./modules/reviews/service";
 import { SHOP_MODULE } from "./modules/shop";
 import type ShopModuleService from "./modules/shop/service";
-import { SEO_MODULE } from "./modules/seo";
-import type SeoModuleService from "./modules/seo/service";
 import { SETTINGS_MODULE } from "./modules/settings";
 import type SettingsModuleService from "./modules/settings/service";
 import type { StoreState } from "./modules/settings/service";
@@ -52,6 +53,7 @@ import type SubscriptionsModuleService from "./modules/subscriptions/service";
 import { SUPPLY_MODULE } from "./modules/supply";
 import type SupplyModuleService from "./modules/supply/service";
 import { Accounts } from "./services/accounts/accounts";
+import { People } from "./services/accounts/people";
 import { SignIn } from "./services/accounts/sign-in";
 import { SignInGuard } from "./services/accounts/sign-in-guard";
 import { AffiliateDesk } from "./services/affiliates/affiliate-desk";
@@ -94,13 +96,13 @@ import { OrderRetention } from "./services/privacy/order-retention";
 import { PrivacyService } from "./services/privacy/privacy-service";
 import { CartCodes } from "./services/promotions/cart-codes";
 import { CouponIssuer } from "./services/promotions/coupon-issuer";
-import { AddressBook } from "./services/redirects/address-book";
+import { Addresses } from "./services/addresses/addresses";
 import { UnitEconomics } from "./services/reporting/unit-economics";
 import { ReviewDesk } from "./services/reviews/review-desk";
 import { ShopDesk } from "./services/shop/shop-desk";
 import { chooseTheme, type StoreTheme } from "./services/themes/themes";
 import { ModuleRegistry } from "./services/modules/module-registry";
-import { Installer } from "./services/modules/installer";
+import { PackagesDesk } from "./services/modules/packages-desk";
 import { ModulesDesk } from "./services/modules/modules-desk";
 import { PackageScripts } from "./services/modules/package-scripts";
 import { SettingsDesk } from "./services/settings/settings-desk";
@@ -117,6 +119,7 @@ import { OrderStatusSync } from "./services/supply/order-status-sync";
 import { ShippingQuoteService } from "./services/supply/shipping-quotes";
 import { SupplierDesk } from "./services/supply/supplier-desk";
 import { dayIn } from "./lib/day";
+import { RateLimiter } from "./lib/rate-limit";
 import { withdrawalEnd } from "./modules/orders/domain/withdrawal-period";
 import { OwnDelivery } from "./services/supply/own-delivery";
 import { SupplierProducts } from "./services/supply/supplier-products";
@@ -146,6 +149,7 @@ interface Installation {
   modules: ModuleRegistry;
   themes: Readonly<Record<string, StoreTheme>>;
   gateways: SupplierGatewayRegistry;
+  limiter: RateLimiter;
   state?: StoreState;
   runtime?: Runtime;
 }
@@ -174,9 +178,35 @@ function installationOf(container: MedusaContainer): Installation {
   } = (options ?? {}) as Partial<ModulerPluginOptions>;
   if (!domain) throw new Error(`${PLUGIN_NAME}: the plugin options need the domain of the store`);
   const modules = createRegistry(installed, domain, process.env);
-  const installation = { modules, themes, gateways: new SupplierGatewayRegistry(modules) };
+  const installation = {
+    modules,
+    themes,
+    gateways: new SupplierGatewayRegistry(modules),
+    limiter: createLimiter(container, configModule.projectConfig.redisUrl, process.env),
+  };
   installations.set(configModule, installation);
   return installation;
+}
+
+/**
+ * Prepare what limits the requests of a visitor.
+ *
+ * @param container Medusa's container.
+ * @param redisUrl The address of Redis, if the store has one.
+ * @param env Where the secrets of the server are read.
+ * @returns The limiter.
+ */
+function createLimiter(
+  container: MedusaContainer,
+  redisUrl: string | undefined,
+  env: Env,
+): RateLimiter {
+  if (!redisUrl) return new RateLimiter();
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
+  return new RateLimiter(
+    new RedisCounter(openRedis(redisUrl), env.MODULER_SIGNING_SECRET!),
+    ({ message }) => logger.warn(`The requests are counted without Redis: ${message}`),
+  );
 }
 
 /**
@@ -228,7 +258,7 @@ export async function getRuntime(container: MedusaContainer): Promise<Runtime> {
  */
 function buildRuntime(
   container: MedusaContainer,
-  { modules, themes, gateways }: Installation,
+  { modules, themes, gateways, limiter }: Installation,
   state: StoreState,
   env: Env,
 ) {
@@ -254,7 +284,7 @@ function buildRuntime(
   const invoiceStore = container.resolve<InvoicesModuleService>(INVOICES_MODULE);
   const disputeStore = container.resolve<DisputesModuleService>(DISPUTES_MODULE);
   const redirectStore = container.resolve<RedirectsModuleService>(REDIRECTS_MODULE);
-  const seoStore = container.resolve<SeoModuleService>(SEO_MODULE);
+  const catalogTexts = container.resolve<CatalogTextsModuleService>(CATALOG_TEXTS_MODULE);
   const mediaStore = container.resolve<MediaModuleService>(MEDIA_MODULE);
   const pageStore = container.resolve<PagesModuleService>(PAGES_MODULE);
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
@@ -421,6 +451,7 @@ function buildRuntime(
     events,
     notices,
     config,
+    logger,
   });
   const payoutGateways = new Map(
     payments.flatMap(({ definition: { name, title, payoutAccount }, adapter }) => {
@@ -480,11 +511,20 @@ function buildRuntime(
     accounts: accountStore,
   });
 
+  const addressesWith = (languages: StoreConfig) =>
+    new Addresses({
+      container,
+      texts: catalogTexts,
+      redirects: redirectStore,
+      pages: pageStore,
+      config: languages,
+    });
+  const addresses = addressesWith(config);
   const storefrontCache = new StorefrontCache({
     storefrontUrl: env.STOREFRONT_URL ?? links.storeUrl,
     secret: env.STOREFRONT_REVALIDATE_SECRET,
     logger,
-    findProducts: (change) => findChangedProducts(container, change),
+    findProducts: (change) => findChangedProducts(container, addresses, change),
   });
   /** Give Medusa the regions, the languages and the payments of now. */
   const applySetup = async () => {
@@ -497,7 +537,18 @@ function buildRuntime(
       await supplierSync.syncRates();
     }
     await new StoreSetup(container, now, supplier.ship_from_country).run();
+    // A new language needs addresses of its own.
+    const inLanguages = addressesWith(now);
+    await inLanguages.complete("PRODUCT");
+    await inLanguages.complete("CATEGORY");
   };
+  const accounts = new Accounts({
+    container,
+    store: accountStore,
+    emails,
+    config,
+    adminUrl: env.ADMIN_URL ?? "http://localhost:9000",
+  });
   const shopStore = container.resolve<ShopModuleService>(SHOP_MODULE);
   const mediaLibrary = new MediaLibrary(container, mediaStore, pageStore, shopStore);
   return {
@@ -507,22 +558,17 @@ function buildRuntime(
     logger,
     logs,
     guard,
-    accounts: new Accounts({
-      container,
-      store: accountStore,
-      emails,
-      config,
-      adminUrl: env.ADMIN_URL ?? "http://localhost:9000",
-    }),
+    accounts,
     accountStore,
+    people: new People({ container, accounts, subscriptionStore, subscriptions, cards, privacy }),
     invoices,
     invoiceStore,
     disputes,
     disputeStore,
     storefrontCache,
-    addressBook: new AddressBook(container, redirectStore),
+    addresses,
+    catalogTexts,
     redirectStore,
-    seoStore,
     mediaLibrary,
     mediaStore,
     pages: new Pages({
@@ -558,8 +604,8 @@ function buildRuntime(
       applySetup,
     }),
     packageScripts: new PackageScripts({ container, registry: modules, themes, settings }),
-    installer: new Installer({
-      folder: env.INSTALLER_FOLDER || undefined,
+    packagesDesk: new PackagesDesk({
+      folder: env.APPLY_FOLDER || undefined,
       used: [...modules.activeFolders(state), `${THEMES_FOLDER}/${config.theme}`],
       alerts,
     }),
@@ -682,6 +728,7 @@ function buildRuntime(
     lifecycle,
     status,
     mirror,
+    limiter,
     encryptionKey,
   };
 }

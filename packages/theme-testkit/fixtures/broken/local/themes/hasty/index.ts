@@ -7,5 +7,5 @@ export default defineTheme<string>({
   ...(plain as unknown as Theme<string>),
   content,
   Layout: ({ children }) => children,
-  Blog: ({ context }) => context.t("home.unknown"),
+  Articles: ({ context }) => context.t("home.unknown"),
 });

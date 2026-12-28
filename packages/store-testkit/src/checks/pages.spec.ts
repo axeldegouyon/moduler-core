@@ -1,25 +1,28 @@
 import AxeBuilder from "@axe-core/playwright";
+import { isPagePath } from "@moduler/languages/addresses";
 import { expect, type Page, test } from "@playwright/test";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { addMugToCart, fillDetails, newEmail, refuseTrackers } from "./shopper.js";
 
 const PAGES = [
-  "/en",
+  "/",
   "/fr",
-  "/en/categories/tableware",
-  "/en/products/stoneware-mug",
-  "/en/products/breakfast-set",
-  "/en/bundles/breakfast-set",
-  "/en/blog",
-  "/en/blog/choose-a-mug",
-  "/en/contact",
-  "/en/privacy",
-  "/en/cart",
-  "/en/order-status",
-  "/en/withdrawal",
-  "/en/privacy-request",
-  "/en/account/sign-in",
-  "/en/affiliates/sign-in",
-  "/en/no-such-page",
+  "/categories/tableware",
+  "/products/stoneware-mug",
+  "/products/breakfast-set",
+  "/bundles/breakfast-set",
+  "/article",
+  "/article/choose-a-mug",
+  "/contact-us",
+  "/privacy-policy",
+  "/cart",
+  "/order-status",
+  "/withdrawal",
+  "/privacy-request",
+  "/account/sign-in",
+  "/affiliates/sign-in",
+  "/no-such-page",
 ];
 
 /** @param page A page. Check it against WCAG 2.2 AA, and that nothing is cut on its side. */
@@ -71,7 +74,7 @@ test("a product page shows the stock of now, or its own when that is unknown", a
   const buy = page.locator(".mk-add button").first();
   const [answer] = await Promise.all([
     page.waitForResponse(stock),
-    page.goto("/en/products/stoneware-mug"),
+    page.goto("/products/stoneware-mug"),
   ]);
   expect(answer.headers()["cache-control"]).toBe("private, no-store");
   const { in_stock: inStock } = (await answer.json()) as { in_stock: Record<string, boolean> };
@@ -94,7 +97,7 @@ test("the keyboard reaches the content first and can choose an option", async ({
   isMobile,
 }) => {
   test.skip(isMobile, "phones have no keyboard");
-  await page.goto("/en/products/stoneware-mug");
+  await page.goto("/products/stoneware-mug");
   await refuseTrackers(page);
   await page.reload();
   await page.keyboard.press("Tab");
@@ -114,13 +117,13 @@ test("nothing is loaded from another site before a choice is made", async ({ pag
       others.push(request.url());
     }
   });
-  await page.goto("/en/products/stoneware-mug");
+  await page.goto("/products/stoneware-mug");
   await expect(page.getByRole("button", { name: "Refuse" })).toBeVisible();
   expect(others).toEqual([]);
 });
 
 test("the catalog speaks the language of the page", async ({ page }) => {
-  await page.goto("/fr/products/stoneware-mug");
+  await page.goto("/fr/produits/tasse-en-gres");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tasse en grès");
   await expect(page.getByRole("group", { name: "Couleur" }).getByText("Ardoise")).toBeVisible();
   await page.getByRole("button", { name: "Refuser" }).click();
@@ -129,28 +132,72 @@ test("the catalog speaks the language of the page", async ({ page }) => {
 });
 
 test("a visitor finds the language they chose again", async ({ page }) => {
-  await page.goto("/en");
-  await page.getByRole("link", { name: "Deutsch" }).click();
-  await expect(page.locator("html")).toHaveAttribute("lang", "de");
+  await page.goto("/products/stoneware-mug");
+  await page.getByRole("link", { name: "Français" }).click();
+  await expect(page).toHaveURL(/\/fr\/produits\/tasse-en-gres$/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await page.goto("/");
-  await expect(page).toHaveURL(/\/de$/);
+  await expect(page).toHaveURL(/\/fr$/);
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await page.getByRole("link", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("the home page follows the browser of the visitor, and is never kept", async ({ request }) => {
+  const open = (language: string) =>
+    request.get("/", { headers: { "accept-language": language }, maxRedirects: 0 });
+  const french = await open("fr-CA,en;q=0.5");
+  expect([french.status(), french.headers().location]).toEqual([307, "/fr"]);
+  const english = await open("en");
+  expect(english.status()).toBe(200);
+  for (const answer of [french, english]) {
+    expect(answer.headers()["cache-control"]).toBe("private, no-store");
+  }
+});
+
+test("another way to write an address leads to the right one", async ({ request, baseURL }) => {
+  const target = async (path: string) => {
+    const answer = await request.get(path, { maxRedirects: 0 });
+    return [answer.status(), answer.headers().location];
+  };
+  expect(await target("/en/products/stoneware-mug")).toEqual([301, "/products/stoneware-mug"]);
+  expect(await target("/fr/products/tasse-en-gres")).toEqual([301, "/fr/produits/tasse-en-gres"]);
+  expect(await target("/fr/produits/stoneware-mug")).toEqual([308, "/fr/produits/tasse-en-gres"]);
+  expect((await request.get(`${baseURL}//evil.test`)).url()).toBe(`${baseURL}/evil.test`);
+});
+
+test("no page of the admin can take an address of the store", () => {
+  const app = join(process.cwd(), "apps/storefront/src/app");
+  const inside = (folder: string): string[] =>
+    readdirSync(folder, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .flatMap(({ name }) =>
+        // A group of pages has no part of its own in the addresses.
+        name.startsWith("(") ? inside(join(folder, name)) : [name],
+      );
+  const names = [...inside(app), ...inside(join(app, "[locale]"))].filter(
+    (name) => !name.startsWith("["),
+  );
+  expect(names).toContain("checkout");
+  expect(names.filter(isPagePath)).toEqual([]);
 });
 
 test("search engines get the pages in every language and the right rules", async ({ request }) => {
   const sitemap = await (await request.get("/sitemap.xml")).text();
-  expect(sitemap).toContain("/en/products/stoneware-mug");
+  expect(sitemap).toContain("/products/stoneware-mug");
   expect(sitemap).toContain('hreflang="fr"');
   expect(sitemap).not.toContain("/checkout");
-  const page = await (await request.get("/en/products/stoneware-mug")).text();
+  const page = await (await request.get("/products/stoneware-mug")).text();
   expect(page).toContain('rel="canonical"');
   expect(page).toContain('"@type":"Product"');
-  const checkout = await (await request.get("/en/checkout")).text();
+  const checkout = await (await request.get("/checkout")).text();
   expect(checkout).toMatch(/<meta name="robots" content="noindex/);
 });
 
 test("the browser gets the security headers and no way to the backend", async ({ request }) => {
-  const answer = await request.get("/en");
+  const answer = await request.get("/");
   expect(answer.headers()).toMatchObject({
     "content-security-policy": expect.stringContaining("frame-ancestors 'none'"),
     "x-content-type-options": "nosniff",

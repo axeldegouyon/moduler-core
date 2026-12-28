@@ -1,5 +1,5 @@
-import { subscriptionIntervalsOf, translationFor } from "@moduler/config";
-import type { Backend } from "./backend.js";
+import { isPath, subscriptionIntervalsOf, translationFor } from "@moduler/config";
+import { type Backend, BackendError } from "./backend.js";
 import { CATALOG_TAG, categoryTag, LISTS_TAG, productTag } from "./cache-tags.js";
 import type { LiveConfig } from "./live-config.js";
 import { regionOf } from "./public-config.js";
@@ -56,16 +56,24 @@ interface RawProduct {
       })
     | null;
   images: { url: string }[] | null;
-  categories: CategoryLink[] | null;
+  categories: RawLink[] | null;
   options: { title: string }[] | null;
   variants: RawVariant[] | null;
 }
 
-interface RawCategory extends CategoryLink {
+type RawLink = Pick<CategoryLink, "id" | "handle" | "name">;
+
+interface RawCategory extends RawLink {
   description: string | null;
-  parent_category: CategoryLink | null;
-  category_children: CategoryLink[] | null;
+  parent_category: RawLink | null;
+  category_children: RawLink[] | null;
 }
+
+/** The last part of the address of something in each language. */
+type Paths = Readonly<Record<string, string>>;
+
+/** What Medusa does not know of the categories, by id. */
+type CategoryExtras = Readonly<Record<string, { paths: Paths; seo: Record<string, Seo> }>>;
 
 interface ProductExtras {
   safety: ProductSafety | null;
@@ -74,6 +82,14 @@ interface ProductExtras {
   offers: Record<string, Pick<Variant, "tiers" | "components">>;
   rating: { count: number; average: number | null };
   seo: Seo | null;
+  paths: Paths;
+}
+
+/** What an address leads to. */
+export interface Located {
+  id: string;
+  /** The language in which the address is, or was, its own. */
+  locale: string;
 }
 
 export interface ProductQuery {
@@ -131,22 +147,96 @@ export class Catalog {
   }
 
   /**
+   * Find what an address leads to, even an old one or one in another language.
+   *
+   * @param kind The part of the store.
+   * @param path The last part of the address.
+   * @param locale The language of the address.
+   * @returns What it leads to, or null.
+   */
+  async locate(
+    kind: "products" | "categories",
+    path: string,
+    locale: string,
+  ): Promise<Located | null> {
+    if (!isPath(path)) return null;
+    const { found } = await this.backend.call<{ found: Located | null }>(
+      `/store/moduler/addresses/${kind}/${path}`,
+      {
+        query: { locale },
+        cacheTags: [CATALOG_TAG, ...(kind === "products" ? [productTag(path)] : [])],
+      },
+    );
+    return found;
+  }
+
+  /**
    * Read one product with everything its page shows.
    *
-   * @param handle The product's handle.
+   * @param id The product.
    * @param locale The locale of the page.
-   * @returns The product, or null when it does not exist.
+   * @returns The product, or null when it is not for sale.
    */
-  async getProduct(handle: string, locale: string): Promise<Product | null> {
+  async getProduct(id: string, locale: string): Promise<Product | null> {
+    const [{ products }, extras] = await Promise.all([
+      this.read(locale, { id, limit: 1 }, [productTag(id)]),
+      this.readExtras(id, locale),
+    ]);
+    const [raw] = products;
+    return raw && extras ? this.complete(raw, extras, locale) : null;
+  }
+
+  /**
+   * Read the product that another one names in its attributes.
+   *
+   * @param handle Its handle.
+   * @param locale The locale of the page.
+   * @returns The product, or null when it is not for sale.
+   */
+  async getProductByHandle(handle: string, locale: string): Promise<Product | null> {
     const { products } = await this.read(locale, { handle, limit: 1 }, [productTag(handle)]);
     const [raw] = products;
-    if (!raw) return null;
-    const config = await this.config.read();
-    const extras = await this.backend.call<ProductExtras>(`/store/moduler/products/${raw.id}`, {
-      query: { locale, currency: regionOf(config, locale).currency },
-      cacheTags: [CATALOG_TAG, productTag(raw.id)],
-    });
-    const { flags } = config;
+    const extras = raw && (await this.readExtras(raw.id, locale));
+    return extras ? this.complete(raw, extras, locale) : null;
+  }
+
+  /**
+   * Tell where products are.
+   *
+   * @param ids Their ids.
+   * @returns The last part of the address of each one that is for sale, in every language.
+   */
+  async listPaths(ids: readonly string[]): Promise<Readonly<Record<string, Paths>>> {
+    if (ids.length === 0) return {};
+    // In one order, so that the same products are asked once.
+    const sorted = [...new Set(ids)].sort();
+    const { paths } = await this.backend.call<{ paths: Record<string, Paths> }>(
+      "/store/moduler/products/paths",
+      {
+        query: { ids: sorted.join(",") },
+        cacheTags: [CATALOG_TAG, ...sorted.map(productTag)],
+      },
+    );
+    return paths;
+  }
+
+  /** @returns What Moduler adds to a product, or null when it is not for sale. */
+  private async readExtras(id: string, locale: string): Promise<ProductExtras | null> {
+    try {
+      return await this.backend.call<ProductExtras>(`/store/moduler/products/${id}`, {
+        query: { locale, currency: regionOf(await this.config.read(), locale).currency },
+        cacheTags: [CATALOG_TAG, productTag(id)],
+      });
+    } catch (error) {
+      if (error instanceof BackendError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  /** @returns The product as its page shows it. */
+  private async complete(raw: RawProduct, extras: ProductExtras, locale: string): Promise<Product> {
+    const { flags } = await this.config.read();
+    const categories = await this.categoryExtras();
     const variants = (raw.variants ?? []).map((variant): Variant => {
       const price = priceOf(variant);
       return {
@@ -168,14 +258,11 @@ export class Catalog {
       };
     });
     return {
-      ...summarize(raw),
+      ...summarize(raw, extras.paths, locale),
+      paths: extras.paths,
       description: raw.description ?? "",
       images: (raw.images ?? []).map((image) => image.url),
-      categories: (raw.categories ?? []).map(({ id, handle: slug, name }) => ({
-        id,
-        handle: slug,
-        name,
-      })),
+      categories: (raw.categories ?? []).map((category) => linkTo(category, categories, locale)),
       options: (raw.options ?? []).map(({ title }) => ({
         title,
         values: [...new Set(variants.flatMap((variant) => variant.options[title] ?? []))],
@@ -213,34 +300,38 @@ export class Catalog {
   /**
    * List the products that visitors want most.
    *
-   * @returns Their handles, the best-selling first, then the most recent ones.
+   * @returns The last part of their address in each language, the best-selling first, then the most
+   *   recent ones.
    */
-  async listBestSellers(): Promise<string[]> {
-    const { handles } = await this.backend.call<{ handles: string[] }>(
+  async listBestSellers(): Promise<Paths[]> {
+    const { products } = await this.backend.call<{ products: { paths: Paths }[] }>(
       "/store/moduler/products/best-sellers",
     );
-    return handles;
+    return products.map(({ paths }) => paths);
   }
 
   /**
-   * List the handles of every product, for the sitemap and static pages.
+   * List where every product is, for the sitemap.
    *
-   * @returns The handles, with the date of their last change.
+   * @returns The last part of their addresses, with the date of their last change.
    */
-  async listHandles(): Promise<{ handle: string; updatedAt: string }[]> {
-    const handles: { handle: string; updatedAt: string }[] = [];
+  async listAddresses(): Promise<{ paths: Paths; updatedAt: string }[]> {
+    const addresses: { paths: Paths; updatedAt: string }[] = [];
     for (let offset = 0; ; offset += PAGE) {
       const { products, count } = await this.backend.call<{
-        products: { handle: string; updated_at: string }[];
+        products: { id: string; updated_at: string }[];
         count: number;
       }>("/store/products", {
-        query: { fields: "handle,updated_at", limit: PAGE, offset },
+        query: { fields: "id,updated_at", limit: PAGE, offset },
         cacheTags: [CATALOG_TAG, LISTS_TAG],
       });
-      handles.push(
-        ...products.map((product) => ({ handle: product.handle, updatedAt: product.updated_at })),
+      const paths = await this.listPaths(products.map(({ id }) => id));
+      addresses.push(
+        ...products.flatMap(({ id, updated_at }) =>
+          paths[id] ? [{ paths: paths[id], updatedAt: updated_at }] : [],
+        ),
       );
-      if (offset + PAGE >= count) return handles;
+      if (offset + PAGE >= count) return addresses;
     }
   }
 
@@ -252,6 +343,7 @@ export class Catalog {
    */
   async listCategories(locale: string): Promise<Category[]> {
     const categories: Category[] = [];
+    const extras = await this.categoryExtras();
     for (let offset = 0; ; offset += PAGE) {
       const { product_categories, count } = await this.backend.call<{
         product_categories: RawCategory[];
@@ -262,12 +354,13 @@ export class Catalog {
       });
       categories.push(
         ...product_categories.map((category) => ({
-          id: category.id,
-          handle: category.handle,
-          name: category.name,
+          ...linkTo(category, extras, locale),
+          paths: extras[category.id]?.paths ?? {},
           description: category.description ?? "",
-          parent: category.parent_category,
-          children: category.category_children ?? [],
+          parent: category.parent_category && linkTo(category.parent_category, extras, locale),
+          children: (category.category_children ?? []).map((child) =>
+            linkTo(child, extras, locale),
+          ),
         })),
       );
       if (offset + PAGE >= count) return categories;
@@ -277,20 +370,28 @@ export class Catalog {
   /**
    * Find a category.
    *
-   * @param handle Its handle.
+   * @param id The category.
    * @param locale The locale of the page.
    * @returns The category with its texts for search engines, or null.
    */
-  async getCategory(handle: string, locale: string): Promise<CategoryDetails | null> {
-    const [categories, { seo }] = await Promise.all([
+  async getCategory(id: string, locale: string): Promise<CategoryDetails | null> {
+    const [categories, extras] = await Promise.all([
       this.listCategories(locale),
-      this.backend.call<{ seo: Record<string, Seo> }>("/store/moduler/seo/categories", {
-        query: { locale },
-        cacheTags: [CATALOG_TAG],
-      }),
+      this.categoryExtras(),
     ]);
-    const category = categories.find((candidate) => candidate.handle === handle);
-    return category ? { ...category, seo: seo[category.id] ?? null } : null;
+    const category = categories.find((candidate) => candidate.id === id);
+    return category
+      ? { ...category, seo: translationFor(extras[id]?.seo ?? {}, locale) ?? null }
+      : null;
+  }
+
+  /** @returns Where the categories are, and what search engines show of them. */
+  private async categoryExtras(): Promise<CategoryExtras> {
+    const { categories } = await this.backend.call<{ categories: CategoryExtras }>(
+      "/store/moduler/categories",
+      { cacheTags: [CATALOG_TAG] },
+    );
+    return categories;
   }
 
   /**
@@ -339,7 +440,11 @@ export class Catalog {
       },
       tags,
     );
-    return { products: products.map((product) => summarize(product)), count };
+    const paths = await this.listPaths(products.map(({ id }) => id));
+    return {
+      products: products.map((product) => summarize(product, paths[product.id], locale)),
+      count,
+    };
   }
 
   /**
@@ -384,14 +489,24 @@ function priceOf(variant: RawVariant): ProductPrice | null {
   };
 }
 
-/** @param product A raw product. @returns What a list shows of it. */
-function summarize(product: RawProduct): ProductSummary {
+/** @param category A raw category. @param extras Where they are. @returns What a link needs. */
+function linkTo(
+  { id, handle, name }: RawLink,
+  extras: CategoryExtras,
+  locale: string,
+): CategoryLink {
+  return { id, handle, name, path: extras[id]?.paths[locale] ?? handle };
+}
+
+/** @param product A raw product. @param paths Where it is. @returns What a list shows of it. */
+function summarize(product: RawProduct, paths: Paths | undefined, locale: string): ProductSummary {
   const variants = product.variants ?? [];
   const prices = variants.flatMap((variant) => priceOf(variant) ?? []);
   const amounts = new Set(prices.map((price) => price.amount));
   return {
     id: product.id,
     handle: product.handle,
+    path: paths?.[locale] ?? product.handle,
     title: product.title,
     subtitle: product.subtitle ?? "",
     image: product.thumbnail ?? product.images?.[0]?.url ?? null,

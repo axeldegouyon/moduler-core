@@ -7,7 +7,7 @@ export const PageText = model
     id: model.id({ prefix: "pagetxt" }).primaryKey(),
     page: model.belongsTo(() => Page, { mappedBy: "texts" }),
     locale: model.text(),
-    /** Its address without the language, for example `blog/how-to-choose-a-mug`. */
+    /** The last part of its address, for example `how-to-choose-a-mug`. */
     path: model.text(),
     title: model.text().searchable(),
     /** What lists say of it; search engines too, unless they have their own text. */
@@ -22,6 +22,6 @@ export const PageText = model
     written_at: model.dateTime(),
   })
   .indexes([
-    { on: ["locale", "path"], unique: true },
+    { on: ["path", "locale"], unique: true },
     { on: ["page_id", "locale"], unique: true },
   ]);

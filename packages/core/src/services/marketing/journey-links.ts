@@ -1,4 +1,4 @@
-import { type OutboundEvent, type StoreConfig, storeUrl } from "@moduler/config";
+import type { OutboundEvent, StoreConfig } from "@moduler/config";
 import type ReviewsModuleService from "../../modules/reviews/service";
 import type { SignedLinks } from "../orders/order-links";
 
@@ -6,9 +6,9 @@ import type { SignedLinks } from "../orders/order-links";
 export class JourneyLinks {
   /** @param links Signs links. @param reviews Issues review links. @param config The store. */
   constructor(
-    private readonly links: Pick<SignedLinks, "link">,
+    private readonly links: Pick<SignedLinks, "address" | "link">,
     private readonly reviews: Pick<ReviewsModuleService, "issueInvite">,
-    private readonly config: Pick<StoreConfig, "identity" | "defaultLocale" | "links">,
+    private readonly config: Pick<StoreConfig, "defaultLocale" | "links">,
   ) {}
 
   /**
@@ -30,9 +30,7 @@ export class JourneyLinks {
     }
     if (event.name === "review.requested" && order_id) {
       const token = await this.reviews.issueInvite(order_id, reviewDays);
-      return token
-        ? { review_url: `${storeUrl(this.config)}/${locale}/review#token=${token}` }
-        : {};
+      return token ? { review_url: `${this.links.address(locale, "review")}#token=${token}` } : {};
     }
     return {};
   }

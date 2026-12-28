@@ -8,14 +8,14 @@
 | Google Ads: conversions and remarketing | No | No | Yes |
 | Your own tool | Only if it stores nothing and follows nobody | As it declares | As it declares |
 
-Each tool is a [module](modules.md): an owner turns it on in the admin, under **Configuration**, **Modules**. Visitors are asked only for the consent these tools need, and see no banner when they need none.
+Each tool is a [module](modules.md): an owner turns it on in the admin, under **Configuration**, **Modules and themes**. Visitors are asked only for the consent these tools need, and see no banner when they need none.
 
 ## Umami
 
 Moduler connects to an Umami that you have: [Umami Cloud](https://umami.is), or a server that you [install yourself](https://umami.is/docs/install). It neither installs nor updates it, and the backups of the store do not hold its data.
 
 1. In Umami, add the website.
-2. In the store, `./moduler add module-analytics-umami`, or install it [from the admin](operations.md#modules-from-the-admin).
+2. In the store, `./moduler add -m analytics-umami`, or install it [from the admin](operations.md#modules-from-the-admin).
 3. Set up the module **Umami** in the admin, with the address of its script, such as `https://stats.example.com/script.js`, and the id of the website.
 4. Create a funnel report with the events `product_view`, `add_to_cart`, `checkout_start` and `purchase`. Filter it by `utm_source` to compare campaigns.
 

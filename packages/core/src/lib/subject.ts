@@ -4,6 +4,9 @@ import { subjectIdSchema } from "@moduler/config";
 /** Key under which a cart, an order or a contact keeps the visitor's pseudonymous id. */
 export const SUBJECT_KEY = "moduler_subject_id";
 
+/** The end of the emails that replace those of people whose data was erased. */
+export const ERASED = "@erased.invalid";
+
 /** Key under which a cart keeps the visitor's browser, once they accept marketing. */
 export const USER_AGENT_KEY = "moduler_user_agent";
 

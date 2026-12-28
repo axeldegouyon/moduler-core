@@ -40,7 +40,7 @@ export function Home({ context, products, articles }: HomeProps<LinenText>) {
             .filter((category) => !category.parent)
             .map((category) => (
               <li key={category.id}>
-                <Link href={href(`/categories/${category.handle}`)}>
+                <Link href={href(`/categories/${category.path}`)}>
                   <strong>{category.name}</strong>
                   <span>{category.description}</span>
                 </Link>

@@ -15,14 +15,19 @@ import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { databaseUrl } from "@moduler/config";
 import { listThemes } from "@moduler/config/theme";
+import { Redis } from "ioredis";
 import { Client } from "pg";
 import { commandOf, run } from "./run.js";
-import { SAMPLES_SCRIPT } from "./samples.js";
+import { OPENING_SCRIPT, SAMPLES_SCRIPT } from "./samples.js";
 import { readEnvFile } from "./store-files.js";
 
 const BACKEND_PORT = 9100;
 const STOREFRONT_PORT = 3100;
 const START_SECONDS = 90;
+/** The last database of Redis, which the store of the developer does not use. */
+const REDIS_DATABASE = 15;
+/** Says that this database belongs to the tests, also after some that were stopped by force. */
+const REDIS_MARK = "store-testkit";
 /** Secrets of the store that live as long as the test. */
 const SECRETS = [
   "JWT_SECRET",
@@ -34,20 +39,6 @@ const SECRETS = [
 
 /** The modules that the tests use, by the names of their folders. */
 const SANDBOXES = ["payment-sandbox", "analytics-sandbox", "supplier-sandbox"];
-
-/**
- * What the operator of this store answered: four languages, and none of the outside services. The
- * sandboxes of `local/modules/` stand for some of them.
- */
-const ANSWERS = {
-  setup: { locales: ["en", "fr", "es", "de"] },
-  modules: [
-    { family: "payment", name: "system" },
-    { family: "payment", name: "sandbox" },
-    { family: "analytics", name: "sandbox" },
-    { family: "supplier", name: "sandbox" },
-  ],
-};
 
 export interface TestStoreOptions {
   /** The root of the store, with its packages installed. */
@@ -71,6 +62,8 @@ export class TestStore {
   readonly #backend: string;
   readonly #log: TestStoreOptions["log"];
   readonly #database: { server: string; name: string };
+  /** Null when the developer works without Redis: the tests then do too. */
+  readonly #redis: URL | null;
   readonly #env: NodeJS.ProcessEnv;
   readonly #apps = new Map<string, ChildProcess>();
   #isCreated = false;
@@ -83,41 +76,44 @@ export class TestStore {
     this.#root = root;
     this.#backend = join(root, "apps/core/.medusa/server");
     this.#log = log;
-    const file = readEnvFile(join(root, ".env"));
+    const file = readEnvFile(join(root, "local/.env"));
     const url = new URL(databaseUrl(env.DATABASE_URL || file.DATABASE_URL));
     const name = `${url.pathname.slice(1)}_testkit`;
     url.pathname = "/postgres";
     // This database is always there, even before the one of the store is created.
     this.#database = { server: url.href, name };
     url.pathname = `/${name}`;
-    // An empty value hides the one of `.env`: no email, no payment and no file goes outside.
+    const redis = env.REDIS_URL || file.REDIS_URL;
+    this.#redis = redis ? new URL(`/${REDIS_DATABASE}`, redis) : null;
+    // An empty value hides the one of the store: no email, no payment and no file goes outside.
     const known = { ...readEnvFile(join(root, ".env.example")), ...file };
     this.#env = {
       ...env,
       ...Object.fromEntries(Object.keys(known).map((key) => [key, ""])),
       ...Object.fromEntries(SECRETS.map((key) => [key, randomBytes(32).toString("hex")])),
       DATABASE_URL: url.href,
+      REDIS_URL: this.#redis?.href ?? "",
       PUBLISHABLE_KEY_FILE: join(this.folder, "publishable-key"),
       ADMIN_URL: `http://localhost:${BACKEND_PORT}`,
       MEDUSA_URL: `http://localhost:${BACKEND_PORT}`,
       STOREFRONT_URL: this.url,
       STORE_DOMAIN: `localhost:${STOREFRONT_PORT}`,
       LOG_LEVEL: "info",
-      SETUP_ANSWERS: JSON.stringify(ANSWERS),
     };
   }
 
   /**
    * Build the store, fill its database and start it.
    *
-   * @throws If the store lacks a theme or a sandbox that the tests use, or a step fails; the message ends with what the step wrote.
+   * @throws If the store lacks a theme or a sandbox that the tests use, Redis has something else at
+   *   their place, or a step fails; the message ends with what the step wrote.
    */
   async open(): Promise<void> {
     const missing = SANDBOXES.filter(
       (name) => !existsSync(join(this.#root, "local/modules", name)),
     );
-    const names = missing.map((name) => `module-${name}`);
-    if (listThemes(this.#root).length === 0) names.unshift("theme-linen");
+    const names = missing.map((name) => `-m ${name}`);
+    if (listThemes(this.#root).length === 0) names.unshift("-t linen");
     if (names.length > 0) {
       throw new Error(
         `The tests need what the store does not have: ./moduler add ${names.join(" ")}`,
@@ -126,6 +122,7 @@ export class TestStore {
     for (const port of [BACKEND_PORT, STOREFRONT_PORT]) {
       if (await isTaken(port)) throw new Error(`Port ${port} is in use: stop what runs on it`);
     }
+    await this.#emptyRedis();
     this.#log(`Creating the database ${this.#database.name}`);
     await this.#sql(`drop database if exists "${this.#database.name}" with (force)`);
     await this.#sql(`create database "${this.#database.name}"`);
@@ -147,6 +144,7 @@ export class TestStore {
     this.#log("Preparing the database and the sample products");
     const inBackend = inApp(this.#backend);
     await run([medusa, "db:migrate", "--execute-safe-links"], inBackend);
+    await run([medusa, "exec", OPENING_SCRIPT], inBackend);
     await run([medusa, "exec", "./src/scripts/configure.js"], inBackend);
     await run([medusa, "exec", SAMPLES_SCRIPT], inBackend);
 
@@ -158,7 +156,7 @@ export class TestStore {
   }
 
   /**
-   * Stop the store, and delete its database, its pages and its pictures.
+   * Stop the store, and delete its data, its pages and its pictures.
    *
    * @param keepLogs Whether the logs stay, to understand what failed.
    */
@@ -168,6 +166,7 @@ export class TestStore {
     await Promise.all([...this.#apps.values()].map(stop));
     if (this.#isCreated) {
       await this.#sql(`drop database if exists "${this.#database.name}" with (force)`);
+      await this.#emptyRedis();
       this.#forgetPages();
       this.#forgetPictures();
     }
@@ -199,6 +198,31 @@ export class TestStore {
       throw new Error(`The database server ${host} refused: ${reason}`, { cause: error });
     } finally {
       await client.end().catch(() => undefined);
+    }
+  }
+
+  /** Empty the database that the tests have in Redis. @throws If it belongs to something else. */
+  async #emptyRedis(): Promise<void> {
+    if (!this.#redis) return;
+    const redis = new Redis(this.#redis.href, {
+      lazyConnect: true,
+      connectTimeout: 5000,
+      retryStrategy: () => null,
+    });
+    let reason = "";
+    redis.on("error", (error: Error) => (reason = error.message));
+    try {
+      await redis.connect();
+      if ((await redis.dbsize()) > 0 && !(await redis.exists(REDIS_MARK))) {
+        throw new Error(`its database ${REDIS_DATABASE} is not empty, and the tests need it`);
+      }
+      await redis.flushdb();
+      await redis.set(REDIS_MARK, "1");
+    } catch (error) {
+      const why = reason || (error as Error).message;
+      throw new Error(`Redis ${this.#redis.host} refused: ${why}`, { cause: error });
+    } finally {
+      redis.disconnect();
     }
   }
 

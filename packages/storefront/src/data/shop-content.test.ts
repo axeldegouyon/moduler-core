@@ -6,8 +6,8 @@ it("shows the words of the store, then those of the theme, then those of Moduler
   const texts = {
     "home.title": "Lampes",
     "home.description": "",
-    "blog.title": "Blog",
-    "blog.description": "",
+    "articles.title": "Articles",
+    "articles.description": "",
     "product.back": "Retour en {days} jours",
   };
   const content: ThemeContent<"product.back"> = {
