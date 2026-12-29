@@ -41,7 +41,6 @@ export class FastlyCdn implements ContentDeliveryNetwork {
         method: "POST",
         headers: { "fastly-key": this.#token, "content-type": "application/json" },
         body: JSON.stringify({ surrogate_keys: sent }),
-        cache: "no-store",
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch {

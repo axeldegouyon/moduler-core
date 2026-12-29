@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Payments without money for a Moduler store, for development.",
   "license": "UNLICENSED",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/axeldegouyon/moduler-core.git",
@@ -31,17 +32,10 @@
   },
   "peerDependencies": {
     "@moduler/config": "^1.0.0",
-    "@medusajs/framework": "2.25.4",
     "react": "^19.3.1"
-  },
-  "peerDependenciesMeta": {
-    "@medusajs/framework": {
-      "optional": true
-    }
   },
   "devDependencies": {
     "@moduler/config": "1.0.0",
-    "@medusajs/framework": "2.25.4",
     "@types/react": "19.3.4",
     "react": "19.3.1"
   },

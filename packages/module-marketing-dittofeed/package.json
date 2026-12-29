@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Campaigns of a Moduler store through Dittofeed.",
   "license": "UNLICENSED",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/axeldegouyon/moduler-core.git",

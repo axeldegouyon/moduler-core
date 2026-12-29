@@ -22,10 +22,12 @@ function clientOf(key: string): Promise<Stripe | null> {
 /** Shows the confirmation of the bank in a window over the page. */
 export const confirmPayment: ConfirmPayment<StripeBrowserSettings> = async (
   { publishableKey },
-  clientSecret,
+  data,
 ) => {
   const stripe = await clientOf(publishableKey);
-  const { error } = await stripe!.handleNextAction({ clientSecret });
+  const { error } = await stripe!.handleNextAction({
+    clientSecret: data.client_secret as string,
+  });
   return !error;
 };
 

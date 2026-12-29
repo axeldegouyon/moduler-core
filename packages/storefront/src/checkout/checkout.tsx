@@ -16,7 +16,13 @@ import {
 import { cartEvent, useCart, useOnce, useStore } from "../client/store.js";
 import { CartLines, CartTotals, CodeForm, FreeShippingBar } from "../components/cart.js";
 import { consent } from "../consent/manager.js";
-import type { Cart, PaymentSession, PlacedOrder, ShippingOption } from "../data/types.js";
+import type {
+  Cart,
+  CheckoutResult,
+  OpenedPayment,
+  PlacedOrder,
+  ShippingOption,
+} from "@moduler/config/shop";
 import { countryName } from "../client/format.js";
 import { track, trackPurchase } from "../tracking/track.js";
 import { renderersOf } from "./payment.js";
@@ -31,12 +37,14 @@ type Step = "details" | "shipping" | "payment";
 export function Checkout(props: { termsPath: string | null }) {
   const { t, config } = useStore();
   const { cart, isReady } = useCart();
-  const [step, setStep] = useState<Step>("details");
+  const [reached, setStep] = useState<Step>("details");
   // A cart that is empty after the order must not flash while the next page opens.
   const [isPlaced, setPlaced] = useState(false);
   if (!isReady) return <Status>{t("common.loading")}</Status>;
   if (isPlaced) return <Status>{t("checkout.finishing")}</Status>;
   if (!cart || cart.items.length === 0) return <p>{t("cart.empty")}</p>;
+  // An order placed in another tab leaves a new cart, whose address nobody gave yet.
+  const step = cart.address ? reached : "details";
   return (
     <div className="mk-checkout">
       <CheckoutStart cart={cart} />
@@ -282,11 +290,11 @@ function ShippingForm({ onReady }: { onReady: () => void }) {
   );
 }
 
-/** Every way to pay, and the agreements the order needs. */
+/** Every way to pay, and the agreements the order needs. A cart that costs nothing is only confirmed. */
 function PaymentStep(props: { cart: Cart; termsPath: string | null; onPlaced: () => void }) {
   const { cart, termsPath, onPlaced } = props;
   const { region, loadModule, config, locale, t, money, href } = useStore();
-  const { isSignedIn } = useCart();
+  const { isSignedIn, refresh } = useCart();
   const place = usePlaceOrder();
   const [hasAgreed, setAgreed] = useState(false);
   const [saveCard, setSaveCard] = useState(false);
@@ -294,6 +302,7 @@ function PaymentStep(props: { cart: Cart; termsPath: string | null; onPlaced: ()
   const isSubscription = cart.items.some((item) => item.interval_days);
   const agreement = useAgreementText(cart);
   const renderers = renderersOf(region.paymentProviders, config, loadModule, isSubscription);
+  const shown = cart.total > 0 ? renderers : [];
 
   /** Whether to keep the card, with a payment that can. */
   const savesCard = (provider: string) =>
@@ -311,12 +320,29 @@ function PaymentStep(props: { cart: Cart; termsPath: string | null; onPlaced: ()
         body: { mandate_text: agreement.join("\n") },
       });
     }
-    const { session } = await storeApi<{ session: PaymentSession }>("checkout/payment", {
-      method: "POST",
-      query: { locale },
-      body: { provider, save_card: savesCard(provider) },
-    });
-    return session;
+    let opened: OpenedPayment;
+    try {
+      opened = await storeApi<OpenedPayment>("checkout/payment", {
+        method: "POST",
+        body: { provider, saves_card: savesCard(provider), total: cart.total },
+      });
+    } catch (cause) {
+      if (!(cause instanceof StoreApiError) || cause.status !== 409) throw cause;
+      // Nobody pays another amount than the one they read.
+      await refresh();
+      setError(t("checkout.changed"));
+      return null;
+    }
+    const { next } = opened;
+    if (next?.kind === "page") {
+      window.location.assign(next.url);
+      return null;
+    }
+    return { data: next?.data ?? {} };
+  };
+  const finish = async () => {
+    if (await place()) onPlaced();
+    else setError(t("checkout.failed"));
   };
   return (
     <div className="mk-payments">
@@ -341,7 +367,8 @@ function PaymentStep(props: { cart: Cart; termsPath: string | null; onPlaced: ()
       </p>
       <ErrorMessage>{error}</ErrorMessage>
       <Suspense fallback={<Status>{t("common.loading")}</Status>}>
-        {renderers.map(({ provider, Renderer }) => (
+        {cart.total === 0 && <FreeOrder onConfirm={finish} />}
+        {shown.map(({ provider, Renderer }) => (
           <Fragment key={provider}>
             {provider in config.cardKeepers && (
               <CardKeeping
@@ -360,16 +387,32 @@ function PaymentStep(props: { cart: Cart; termsPath: string | null; onPlaced: ()
               savesCard={savesCard(provider)}
               payLabel={t("checkout.pay", { amount: money(cart.total, cart.currency) })}
               start={start(provider)}
-              finish={async () => {
-                if (await place()) onPlaced();
-                else setError(t("checkout.failed"));
-              }}
+              finish={finish}
               fail={(reason = t("checkout.failed")) => setError(reason)}
               returnUrl={`${window.location.origin}${href("/checkout/return")}`}
             />
           </Fragment>
         ))}
       </Suspense>
+    </div>
+  );
+}
+
+/** Orders what a code or an offer made free. */
+function FreeOrder({ onConfirm }: { onConfirm: () => Promise<void> }) {
+  const { t } = useStore();
+  const task = useTask(onConfirm);
+  return (
+    <div className="mk-payment">
+      <ErrorMessage>{task.error}</ErrorMessage>
+      <button
+        type="button"
+        className="mk-button"
+        disabled={task.isRunning}
+        onClick={() => void task.run()}
+      >
+        {t("checkout.free")}
+      </button>
     </div>
   );
 }
@@ -411,17 +454,19 @@ function useAgreementText(cart: Cart): string[] {
   });
 }
 
-/** @returns A function that places the order and opens the thank-you page; false when unpaid. */
+/** @returns A function that places the order and opens the next page; false when nothing is paid. */
 function usePlaceOrder(): () => Promise<boolean> {
   const router = useRouter();
   const { href } = useStore();
   const { setCart } = useCart();
   return async () => {
-    const { order, first } = await completeOrder();
-    if (!order) return false;
-    if (first) trackPurchase(order);
+    const result = await completeOrder();
+    if (result.status === "UNPAID") return false;
+    if (result.status === "PLACED") {
+      if (result.first) trackPurchase(result.order);
+      setCart(null);
+    }
     router.replace(href("/order-confirmed"));
-    setCart(null);
     return true;
   };
 }
@@ -430,9 +475,9 @@ function usePlaceOrder(): () => Promise<boolean> {
  * Ask the server to turn the paid cart into an order. The payment provider's own message to
  * the store may be doing it at the same moment, so a conflict is tried again.
  *
- * @returns The order, and whether this is the first time it is shown.
+ * @returns What became of the payment, and whether the order is shown for the first time.
  */
-async function completeOrder(): Promise<{ order: PlacedOrder | null; first: boolean }> {
+async function completeOrder(): Promise<CheckoutResult & { first: boolean }> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await storeApi("checkout/complete", { method: "POST" });
@@ -463,21 +508,23 @@ export function CheckoutReturn() {
 }
 
 /**
- * Thanks the customer and links to the order's status page.
+ * Thanks the customer and links to the order's status page. While the bank examines the payment,
+ * it says so: the order exists once the bank accepts.
  *
  * @param props What to show below for the products bought, for example how to use them.
  */
 export function OrderConfirmation(props: { children?: (order: PlacedOrder) => ReactNode }) {
   const { t } = useStore();
   const { isSignedIn } = useCart();
-  const [order, setOrder] = useState<PlacedOrder | null | undefined>();
+  const [last, setLast] = useState<{ order: PlacedOrder | null; is_pending: boolean }>();
   useEffect(() => {
-    storeApi<{ order: PlacedOrder | null }>("checkout/order")
-      .then((answer) => setOrder(answer.order))
-      .catch(() => setOrder(null));
+    storeApi<{ order: PlacedOrder | null; is_pending: boolean }>("checkout/order")
+      .then(setLast)
+      .catch(() => setLast({ order: null, is_pending: false }));
   }, []);
-  if (order === undefined) return <Status>{t("common.loading")}</Status>;
-  if (!order) return <p>{t("confirmation.none")}</p>;
+  if (!last) return <Status>{t("common.loading")}</Status>;
+  const { order } = last;
+  if (!order) return <p>{t(last.is_pending ? "confirmation.pending" : "confirmation.none")}</p>;
   return (
     <div className="mk-confirmation">
       <h1>{t("confirmation.title")}</h1>

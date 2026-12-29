@@ -3,6 +3,7 @@
   "title": "Plain",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "peerDependencies": {
     "@moduler/storefront": "^1.0.0"
   }

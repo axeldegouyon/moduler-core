@@ -61,6 +61,6 @@ describe("a command", () => {
   });
 
   it("is looked for in the packages of the store", () => {
-    expect(() => commandOf(root, "medusa")).toThrow("medusa is not installed");
+    expect(() => commandOf(root, "next")).toThrow("next is not installed");
   });
 });

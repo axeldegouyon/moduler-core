@@ -34,7 +34,7 @@ export * from "./components/products.js";
 export * from "./reviews/reviews.js";
 export { ConsentBanner, ConsentSettingsButton, useConsent } from "./consent/banner.js";
 export { type BrowserModule, type PublicConfig, regionOf } from "./data/public-config.js";
-export type * from "./data/types.js";
+export type * from "@moduler/config/shop";
 export * from "./client/format.js";
 export { directionOf, type Text, type Translate, translator } from "@moduler/languages";
 export { type MessageKey, type Messages, messagesFor } from "@moduler/languages/interface";

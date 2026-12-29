@@ -1,25 +1,17 @@
 import { expect, it } from "vitest";
 import { assertEnvironment, catalogCacheSeconds, databaseUrl, storeDomain } from "./environment.js";
 
-const complete = {
-  JWT_SECRET: "a",
-  COOKIE_SECRET: "b",
-  MODULER_SIGNING_SECRET: "c",
-  MODULER_ENCRYPTION_KEY: "d",
-};
+const complete = { MODULER_SIGNING_SECRET: "a", MODULER_ENCRYPTION_KEY: "b" };
 
 it("names each variable that a store misses to start", () => {
   expect(() => assertEnvironment(complete)).not.toThrow();
-  expect(() =>
-    assertEnvironment({ ...complete, JWT_SECRET: " ", COOKIE_SECRET: undefined }),
-  ).toThrow(/JWT_SECRET: is not set\n.*COOKIE_SECRET: is not set/);
-});
-
-it("needs Redis on a server, and works without it in development", () => {
-  const server = { ...complete, NODE_ENV: "production" };
-  expect(() => assertEnvironment(server)).toThrow("REDIS_URL: is not set");
-  expect(() => assertEnvironment({ ...server, REDIS_URL: "redis://redis:6379" })).not.toThrow();
-  expect(() => assertEnvironment({ ...complete, NODE_ENV: "development" })).not.toThrow();
+  expect(() => assertEnvironment({ MODULER_SIGNING_SECRET: " " })).toThrow(
+    /MODULER_SIGNING_SECRET: is not set\n.*MODULER_ENCRYPTION_KEY: is not set/,
+  );
+  expect(() => assertEnvironment({ ...complete, S3_BUCKET: "" })).not.toThrow();
+  expect(() => assertEnvironment({ ...complete, S3_BUCKET: "pictures" })).toThrow(
+    "S3_FILE_URL: is not set",
+  );
 });
 
 it("keeps the catalog for five minutes, or for the time of the store", () => {
@@ -39,7 +31,7 @@ it("reads the domain of the store", () => {
 });
 
 it("gives the database in Docker by default, and reads `require` as PostgreSQL does", () => {
-  expect(databaseUrl(undefined)).toContain("@localhost:5442/medusa");
+  expect(databaseUrl(undefined)).toContain("@localhost:5442/moduler");
   expect(databaseUrl("")).toBe(databaseUrl(undefined));
   const address = "postgres://me:p%40ss@db.example.com:5432/shop";
   expect(databaseUrl(address)).toBe(address);

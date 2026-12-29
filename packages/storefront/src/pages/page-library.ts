@@ -3,7 +3,7 @@ import type { Backend } from "../data/backend.js";
 import { PAGES_TAG } from "../data/cache-tags.js";
 import type { Located } from "../data/catalog.js";
 import type { LiveConfig } from "../data/live-config.js";
-import type { Seo } from "../data/types.js";
+import type { Seo } from "@moduler/config/shop";
 import { inLanguage, type Picture, type RawPicture } from "./picture.js";
 
 /** A page as lists show it. */
@@ -103,7 +103,7 @@ export class PageLibrary {
     const { content, media } = await this.backend.call<{
       content: string;
       media: Record<string, RawPicture>;
-    }>(`/store/moduler/pages/${page.id}/content`, {
+    }>(`/store/pages/${page.id}/content`, {
       query: { locale: page.locale },
       cacheTags: [PAGES_TAG],
     });
@@ -153,7 +153,7 @@ export class PageLibrary {
     const path = slug.replace(/^article\//, "");
     if (named || !isPath(path)) return named;
     const { found } = await this.backend.call<{ found: Located | null }>(
-      `/store/moduler/addresses/pages/${path}`,
+      `/store/addresses/pages/${path}`,
       { query: { locale }, cacheTags: [PAGES_TAG] },
     );
     if (!found) return null;
@@ -174,7 +174,7 @@ export class PageLibrary {
 
   /** @returns The published pages, in every language. */
   private async published(): Promise<RawPage[]> {
-    const { pages } = await this.backend.call<{ pages: RawPage[] }>("/store/moduler/pages", {
+    const { pages } = await this.backend.call<{ pages: RawPage[] }>("/store/pages", {
       cacheTags: [PAGES_TAG],
     });
     return pages;

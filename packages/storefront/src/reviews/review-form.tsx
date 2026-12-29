@@ -75,7 +75,7 @@ export function ReviewFormPage() {
             photos: await Promise.all(photos[index]!.map(toBase64)),
           })),
         );
-        await storeApi("reviews", { method: "POST", body: { token, locale, reviews } });
+        await storeApi("reviews", { method: "POST", query: { locale }, body: { token, reviews } });
         setSent(true);
       }}
     >

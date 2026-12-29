@@ -7,7 +7,7 @@ import type {
   Product,
   ProductSummary,
   ReviewPage,
-} from "../data/types.js";
+} from "@moduler/config/shop";
 import type { Page, PageSummary } from "../pages/page-library.js";
 import type { Picture } from "../pages/picture.js";
 

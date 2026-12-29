@@ -24,7 +24,7 @@ it("shows the words of the store, then those of the theme, then those of Moduler
   expect(t("product.back", { days: 14 })).toBe("Retour en 14 jours");
   expect(t("common.close")).toBe("Fermer");
   expect(pictures["home.hero"]).toEqual({ ...hero, alt: "Une lampe" });
-  expect(call).toHaveBeenCalledWith("/store/moduler/shop", {
+  expect(call).toHaveBeenCalledWith("/store/shop", {
     query: { locale: "fr-BE" },
     cacheTags: ["pages"],
   });

@@ -62,15 +62,14 @@ const addressSchema = z.strictObject({
   province: optionalText,
   country: countryCodeSchema,
   phone: optionalText,
-  isDefaultShipping: z.boolean().default(false),
-  isDefaultBilling: z.boolean().default(false),
+  /** The one that is used when they choose none. */
+  isDefault: z.boolean().default(false),
 });
 
 const customerSchema = z.strictObject({
   email,
   firstName: optionalText,
   lastName: optionalText,
-  company: optionalText,
   phone: optionalText,
   /** The language of the emails. */
   locale: localeSchema.optional(),
@@ -84,35 +83,17 @@ const customerSchema = z.strictObject({
 /** What an operator may do, from the most to the least. */
 export const OPERATOR_ROLES = ["OWNER", "MANAGER", "SUPPORT"] as const;
 
-/**
- * Tell whether a text is a password as the store keeps it: its hash, made with scrypt. The hash
- * says what it costs to check, so one that would hold the server back is refused.
- *
- * @param value A text in base64.
- * @returns True when it is one.
- */
-function isPasswordHash(value: string): boolean {
-  let bytes: number[];
-  try {
-    bytes = [...atob(value)].map((char) => char.charCodeAt(0));
-  } catch {
-    return false;
-  }
-  const [cost = 0, ...sizes] = bytes.slice(7, 16);
-  const isAffordable =
-    cost <= 17 && sizes.every((size, index) => size <= (index % 4 === 3 ? 8 : 0));
-  return bytes.length === 96 && atob(value).startsWith("scrypt\0") && isAffordable;
-}
+/** A password as the store keeps it: a random text, then what scrypt makes of both. */
+const PASSWORD_HASH = /^[0-9a-f]{32}:[0-9a-f]{128}$/;
 
 /** Someone who uses the admin. Their second factor is not in a file: they set it up again. */
 const operatorSchema = z.strictObject({
   email,
-  firstName: optionalText,
-  lastName: optionalText,
+  name: optionalText,
   phone: optionalText,
   role: z.enum(OPERATOR_ROLES),
   /** Never the password itself. */
-  passwordHash: z.string().refine(isPasswordHash, "must be a hash that an export wrote"),
+  passwordHash: z.string().regex(PASSWORD_HASH, "must be a hash that an export wrote"),
 });
 
 /** What can be in a file: one type for each file, named by its key `type`. */

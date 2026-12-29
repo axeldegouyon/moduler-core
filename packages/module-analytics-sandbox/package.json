@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Keeps the events of a Moduler store in a file and in the page, for development.",
   "license": "UNLICENSED",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/axeldegouyon/moduler-core.git",

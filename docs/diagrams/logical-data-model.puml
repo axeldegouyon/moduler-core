@@ -25,374 +25,457 @@ hide empty members
 
 title Moduler: logical data model
 
-package "Medusa core  (referenced, owned by Medusa modules)" as MC #ECEFF1 {
-  entity "product" as product {
+package "Catalog" as CA #FFF8E1 {
+  entity "product" as t_product {
     *id : identifier <<PK>>
     --
     *handle : text <<unique>>
     *status : text
+    *vat_class : text
+    *subscription_intervals : integer list
+    *sold_recently : integer (counted each night)
+    *created_at : datetime
+    *updated_at : datetime
+    deleted_at : datetime
   }
-  entity "product_category" as category {
-    *id : identifier <<PK>>
+  entity "product_text" as t_product_text {
+    *product_id : identifier <<PK, FK>>
+    *locale : text <<PK>>
     --
-    *handle : text <<unique>>
-    parent_category_id : identifier <<FK>>
+    title : text
+    subtitle : text
+    description : text
+    *attributes : json
+    *path : text
+    seo_title : text
+    seo_description : text
+    --
+    unique: locale, path
   }
-  entity "product_variant" as variant {
+  entity "product_media" as t_product_media {
+    *product_id : identifier <<PK, FK>>
+    *position : integer <<PK>>
+    --
+    *media_id : identifier <<FK>>
+  }
+  entity "product_option" as t_product_option {
     *id : identifier <<PK>>
     --
     *product_id : identifier <<FK>>
-    *sku : text <<unique>>
-    weight : integer  ' grams, required to publish
+    *position : integer
+    *title : text
+    *translations : json
+    --
+    unique: product_id, title
   }
-  entity "cart" as cart {
+  entity "product_option_value" as t_product_option_value {
     *id : identifier <<PK>>
     --
-    email : text
-    completed_at : datetime
+    *option_id : identifier <<FK>>
+    *position : integer
+    *value : text
+    *translations : json
+    --
+    unique: option_id, value
   }
-  entity "order" as order {
+  entity "product_category" as t_product_category {
+    *category_id : identifier <<PK, FK>>
+    *product_id : identifier <<PK, FK>>
+    --
+  }
+  entity "category" as t_category {
     *id : identifier <<PK>>
     --
-    *display_id : integer <<unique>>
-    customer_id : identifier <<FK>>
-    *email : text
-    *total : decimal
-    *currency_code : text
+    *handle : text <<unique>>
+    parent_id : identifier <<FK>>
+    *position : integer
+    *is_published : boolean
+    *created_at : datetime
+    *updated_at : datetime
+    deleted_at : datetime
   }
-  entity "order_line_item" as line {
+  entity "category_text" as t_category_text {
+    *category_id : identifier <<PK, FK>>
+    *locale : text <<PK>>
+    --
+    name : text
+    description : text
+    *path : text
+    seo_title : text
+    seo_description : text
+    --
+    unique: locale, path
+  }
+  entity "variant" as t_variant {
     *id : identifier <<PK>>
     --
-    *order_id : identifier <<FK>>
-    *variant_id : identifier <<FK>>
+    *product_id : identifier <<FK>>
+    *position : integer
+    sku : text <<unique>>
+    *title : text
+    *translations : json
+    weight_g : integer
+    *created_at : datetime
+    *updated_at : datetime
+    deleted_at : datetime
+  }
+  entity "variant_option_value" as t_variant_option_value {
+    *variant_id : identifier <<PK, FK>>
+    *option_id : identifier <<PK, FK>>
+    --
+    *value_id : identifier <<FK>>
+  }
+  entity "variant_component" as t_variant_component {
+    *variant_id : identifier <<PK, FK>>
+    *component_id : identifier <<PK, FK>>
+    --
     *quantity : integer
   }
-  entity "customer" as customer {
+  entity "manufacturer" as t_manufacturer {
     *id : identifier <<PK>>
     --
-    *email : text <<unique per has_account>>
-    *has_account : boolean
-  }
-  entity "account_holder" as aholder {
-    *id : identifier <<PK>>
-    --
-    *customer_id : identifier <<FK>>
-    *provider_id : text
-    *external_id : text  ' customer id at the provider, which keeps the cards
-  }
-  entity "promotion" as promotion {
-    *id : identifier <<PK>>
-    --
-    *code : text <<unique>>
-    *type : text
-  }
-}
-
-package "Product information" as PI #FFF8E1 {
-  entity "product_safety_info" as psi {
-    *id : identifier <<PK>>
-    --
-    *product_id : identifier <<FK, unique>>
-    *manufacturer_name : text
-    *manufacturer_address : text
-    *manufacturer_country : text
-    responsible_person_name : text  ' required if the maker is outside the EU
+    *name : text
+    *address : text
+    *country_code : text
+    responsible_person_name : text
     responsible_person_address : text
-    *product_identifier : text
-    *warnings : text  ' localized JSON
-    *verified_by : identifier
+    --
+    unique: name, address, country_code, responsible_person_name, responsible_person_address
+  }
+  entity "product_safety" as t_product_safety {
+    *product_id : identifier <<PK, FK>>
+    --
+    *manufacturer_id : identifier <<FK>>
+    *identifier : text
+    *warnings : json
+    *verified_by : text
     *verified_at : datetime
   }
-  entity "approved_claim" as claim {
+  entity "approved_claim" as t_approved_claim {
     *id : identifier <<PK>>
     --
     *product_id : identifier <<FK>>
     *locale : text
     *claim_text : text
-    evidence_ref : text  ' required to approve
-    approved_by : identifier
-    approved_at : datetime  ' shown on the storefront once set
-  }
-  entity "price_day" as priceday {
-    *id : identifier <<PK>>
-    --
-    *variant_id : identifier <<FK>>
-    *currency_code : text
-    *day : date <<unique per variant and currency>>
-    *amount : decimal
-    *on_sale : boolean  ' the 30 days before a sale give the prior price
-  }
-}
-
-package "Settings" as SE #F1F8E9 {
-  entity "store_setting" as setting {
-    *key : text <<PK>>  ' e.g. returns.windowDays
-    --
-    value : json  ' checked by the schema of the code
-    updated_by : identifier
-    *updated_at : datetime
-  }
-  entity "store_module" as smodule {
-    *key : text <<PK>>  ' family and name, e.g. email:smtp
-    --
-    *is_active : boolean
-    *settings : json  ' the account, without its keys
-    secrets : encrypted  ' the keys of the account
-    updated_by : identifier
-  }
-}
-
-package "Supply   order data shared with suppliers" as SU #FFF3E0 {
-  entity "supplier" as supplier {
-    *id : identifier <<PK>>
-    --
-    *name : text
-    *adapter_key : text  ' name of the module, manual, or own for the store itself
-    *ship_from_country : text
-    *settings : json  ' the account, without its keys; or the shipping prices
-    secrets : encrypted  ' the keys of the account
-    *is_active : boolean  ' one supplier at most
-  }
-  entity "supplier_shipping_method" as smethod {
-    *id : identifier <<PK>>
-    --
-    *supplier_id : identifier <<FK>>
-    *supplier_code : text <<unique per supplier>>  ' e.g. STANDARD, EXPRESS
-    *name : text
-    *is_active : boolean
-  }
-  entity "shipping_rate" as srate {
-    *id : identifier <<PK>>
-    --
-    *shipping_method_id : identifier <<FK>>
-    *country_code : text
-    *weight_from_g : integer <<unique per method and country>>
-    *weight_to_g : integer
-    *cost_amount : decimal
-    *currency_code : text
-    *handling_days_min : integer
-    *handling_days_max : integer
-    *transit_days_min : integer
-    *transit_days_max : integer
-    *synced_at : datetime
-  }
-  entity "supplier_product" as sprod {
-    *id : identifier <<PK>>
-    --
-    *supplier_id : identifier <<FK>>
-    *variant_id : identifier <<FK, unique per supplier>>
-    *supplier_sku : text
-    *unit_cost : decimal
-    *currency_code : text
-    stock_qty : integer
-    synced_at : datetime
-  }
-  entity "supplier_order" as sorder {
-    *id : identifier <<PK>>
-    --
-    *order_id : identifier <<FK>>
-    *shipping_method_id : identifier <<FK>>
-    *handoff_status : text  ' PENDING | SUBMITTED | IN_MANUAL_QUEUE | BY_HAND | CANCELLED
-    stage : text  ' RECEIVED | PREPARING | SHIPPED | DELIVERED | CANCELLED
-    supplier_status : text  ' raw, for operators only
-    supplier_stage : text  ' the last one the supplier told
-    *on_hold : boolean
-    hold_reason : text
-    *shipping_cost : decimal  ' supplier's rate when ordered
-    *currency_code : text
-    *estimated_delivery_from : date
-    *estimated_delivery_to : date
-    planned_delivery_at : datetime  ' replaces the estimate once known
-    *idempotency_key : text <<unique>>
-    supplier_ref : text
-    *attempts : integer
-    last_error : text
-    *created_at : datetime
-    submitted_at : datetime
-    alerted_at : datetime  ' last time the operators were told that it waits
-  }
-  entity "unrouted_order" as unrouted {
-    *order_id : identifier <<PK, FK>>
-    --
-    *attempts : integer
-    *next_attempt_at : datetime
-    last_error : text
-    alerted_at : datetime
-  }
-  entity "supplier_order_line" as sline {
-    *id : identifier <<PK>>
-    --
-    *supplier_order_id : identifier <<FK>>
-    *order_line_item_id : identifier <<FK>>
-    *supplier_product_id : identifier <<FK, unique per supplier order and line>>  ' one row per component of a bundle
-    *quantity : integer
-    *unit_cost : decimal  ' cost when ordered
-    *currency_code : text
-  }
-  entity "order_stage_event" as stageev {
-    *id : identifier <<PK>>
-    --
-    *supplier_order_id : identifier <<FK>>
-    *stage : text  ' again when an operator moves it back
-    supplier_status : text
-    *source : text  ' callback | poll | operator | store
-    recorded_by : identifier  ' set when the source is an operator
-    *occurred_at : datetime
-  }
-  entity "shipment" as shipment {
-    *id : identifier <<PK>>
-    --
-    *supplier_order_id : identifier <<FK>>
-    *carrier : text
-    *tracking_number : text <<unique per supplier order>>
-    tracking_url : text
-    shipped_at : datetime
-    delivered_at : datetime
-  }
-}
-
-package "Promotions and affiliates   personal data" as PA #FFEBEE {
-  entity "affiliate" as affiliate {
-    *id : identifier <<PK>>
-    --
-    *handle : text <<unique>>
-    *display_name : text
-    *contact_email : text <<unique>>  ' portal sign-in
-    *commission_rate : decimal
-    *status : text  ' ACTIVE | PAUSED | CLOSED
-    payout_provider : text  ' name of a payment module
-    payout_account : text  ' email or account id at the provider
-    payout_ready_at : datetime  ' set once onboarding is complete
-    *created_at : datetime
-  }
-  entity "affiliate_promotion" as apromo {
-    *promotion_id : identifier <<PK, FK>>
-    --
-    *affiliate_id : identifier <<FK>>
-  }
-  entity "cart_attribution" as cattr {
-    *cart_id : identifier <<PK, FK>>
-    --
-    *affiliate_id : identifier <<FK>>
-    *source : text  ' CODE | LINK (consented)
-    *captured_at : datetime
-  }
-  entity "order_attribution" as oattr {
-    *order_id : identifier <<PK, FK>>
-    --
-    *affiliate_id : identifier <<FK>>
-    *source : text  ' CODE | LINK (consented)
-    *attributed_at : datetime
-  }
-  entity "commission_entry" as commission {
-    *id : identifier <<PK>>
-    --
-    *order_id : identifier <<FK>>
-    *affiliate_id : identifier <<FK>>
-    refund_id : identifier <<unique per order>>  ' set on a reversal after payment
-    payout_id : identifier <<FK>>
-    *base_amount : decimal
-    *rate : decimal
-    *amount : decimal  ' negative on a reversal
-    *currency_code : text
-    *status : text  ' PENDING | APPROVED | VOIDED | PAID
-    *is_held : boolean  ' while the payment is contested
-    approve_after : datetime  ' set at delivery: end of the return window
-  }
-  entity "affiliate_payout" as payout {
-    *id : identifier <<PK>>
-    --
-    *affiliate_id : identifier <<FK>>
-    *provider : text  ' MANUAL, or name of a payment module
-    *amount : decimal
-    *currency_code : text
-    *status : text  ' PENDING | APPROVED | SENT | PAID | FAILED
-    *idempotency_key : text <<unique>>
-    provider_ref : text
-    failure_reason : text
-    approved_by : identifier
+    evidence_ref : text
+    approved_by : text
     approved_at : datetime
-    paid_at : datetime
     *created_at : datetime
-  }
-  entity "issued_coupon" as icoupon {
-    *promotion_id : identifier <<PK, FK>>
-    --
-    *recipient_email : text
-    *reason : text  ' event and cart or order it answers, or why an operator issued it
-    *expires_at : datetime
-    redeemed_at : datetime
   }
 }
 
-package "Events, consent and privacy   personal or pseudonymous data" as EC #F3E5F5 {
-  entity "event_outbox" as outbox {
-    *event_id : identifier <<PK>>
+package "Prices and stock" as PS #FFF3E0 {
+  entity "variant_price" as t_variant_price {
+    *variant_id : identifier <<PK, FK>>
+    *currency_code : text <<PK>>
+    *min_quantity : integer <<PK>>
+    --
+    *amount : decimal
+  }
+  entity "price_list" as t_price_list {
+    *id : identifier <<PK>>
     --
     *name : text
-    *schema_version : integer
-    *subject_id : text <<pseudonymous>>
-    customer_id : identifier <<FK>>
-    *properties : text  ' JSON, allow-listed keys
-    user_agent : text  ' for Meta, on browser events
-    *occurred_at : datetime
-  }
-  entity "event_delivery" as delivery {
-    *id : identifier <<PK>>
-    --
-    *event_id : identifier <<FK>>
-    *sink : text <<unique per event and endpoint>>  ' marketing | orderEmails | webhook, or the name of an analytics module
-    endpoint_id : identifier <<FK>>  ' set when the sink is a webhook
-    *status : text  ' PENDING | SENT | SKIPPED_NO_CONSENT | SKIPPED_NO_EMAIL | FAILED
-    *attempts : integer
-    next_attempt_at : datetime
-    response_code : integer
-    sent_at : datetime
-  }
-  entity "webhook_endpoint" as whendpoint {
-    *id : identifier <<PK>>
-    --
-    *url : text
-    *event_types : text  ' list from the event schema
-    *purpose : text  ' OPERATIONS | MARKETING
-    *secret_encrypted : text <<secret>>
     *is_active : boolean
-    *consecutive_failures : integer
+    starts_at : datetime
+    ends_at : datetime
     *created_at : datetime
-    *updated_by : identifier
     *updated_at : datetime
   }
-  entity "inbound_webhook" as webhook {
-    *id : identifier <<PK>>
+  entity "price_list_price" as t_price_list_price {
+    *price_list_id : identifier <<PK, FK>>
+    *variant_id : identifier <<PK, FK>>
+    *currency_code : text <<PK>>
     --
-    *source : text  ' supplier or payout provider
-    *external_event_id : text <<unique per source>>
-    *received_at : datetime
-    processed_at : datetime
+    *amount : decimal
   }
-  entity "consent_record" as consent {
-    *id : identifier <<PK>>
+  entity "price_change" as t_price_change {
+    *variant_id : identifier <<PK, FK>>
+    *currency_code : text <<PK>>
+    *changed_at : datetime <<PK>>
     --
-    *subject_id : text <<pseudonymous>>
-    customer_id : identifier <<FK>>
-    *purpose : text  ' ANALYTICS | MARKETING
-    *granted : boolean
-    *policy_version : text
-    *recorded_at : datetime
+    *amount : decimal
+    *on_sale : boolean
   }
-  entity "privacy_request" as privacy {
+  entity "stock_location" as t_stock_location {
     *id : identifier <<PK>>
     --
-    *email_hash : text <<secret>>
-    *kind : text  ' EXPORT | ERASE
-    *requested_at : datetime
-    verified_at : datetime
-    completed_at : datetime
+    *name : text
+    supplier_id : identifier <<FK, unique>>
+    *is_active : boolean
+    *created_at : datetime
+    *updated_at : datetime
+  }
+  entity "stock_level" as t_stock_level {
+    *variant_id : identifier <<PK, FK>>
+    *location_id : identifier <<PK, FK>>
+    --
+    on_hand : integer (none: never out of stock)
+    *reserved : integer
+    *updated_at : datetime
+  }
+  entity "stock_reservation" as t_stock_reservation {
+    *order_line_id : identifier <<PK, FK>>
+    *variant_id : identifier <<PK, FK>>
+    *location_id : identifier <<PK, FK>>
+    --
+    *quantity : integer
   }
 }
 
-package "Orders   personal data" as OR #E3F2FD {
-  entity "withdrawal_statement" as withdrawal {
+package "Promotions" as PR #FFF8E1 {
+  entity "promotion" as t_promotion {
+    *id : identifier <<PK>>
+    --
+    *name : text
+    *status : text
+    *kind : text
+    *value : decimal
+    currency_code : text
+    *applies_to : text
+    *is_automatic : boolean
+    minimum_amount : decimal
+    minimum_currency : text
+    starts_at : datetime
+    ends_at : datetime
+    usage_limit : integer
+    *used : integer
+    *created_at : datetime
+    *updated_at : datetime
+  }
+  entity "promotion_target" as t_promotion_target {
+    *id : identifier <<PK>>
+    --
+    *promotion_id : identifier <<FK>>
+    product_id : identifier <<FK>>
+    category_id : identifier <<FK>>
+    --
+    unique: promotion_id, product_id, category_id
+  }
+  entity "promotion_code" as t_promotion_code {
+    *id : identifier <<PK>>
+    --
+    *promotion_id : identifier <<FK>>
+    *code : text <<unique>>
+    affiliate_id : identifier <<FK>>
+    recipient_email : text
+    reason : text
+    expires_at : datetime
+    usage_limit : integer
+    *used : integer
+    *created_at : datetime
+  }
+}
+
+package "Customers and carts   personal data" as CU #E3F2FD {
+  entity "customer" as t_customer {
+    *id : identifier <<PK>>
+    --
+    *email : text <<unique>>
+    first_name : text
+    last_name : text
+    phone : text
+    locale : text
+    *has_account : boolean
+    subject_id : text
+    marketing_opt_in : boolean
+    marketing_opted_at : datetime
+    marketing_policy_version : text
+    *created_at : datetime
+    *updated_at : datetime
+    deleted_at : datetime
+  }
+  entity "customer_address" as t_customer_address {
+    *id : identifier <<PK>>
+    --
+    *customer_id : identifier <<FK>>
+    *first_name : text
+    *last_name : text
+    company : text
+    *address_1 : text
+    address_2 : text
+    *postal_code : text
+    *city : text
+    province : text
+    *country_code : text
+    phone : text
+    *is_default : boolean (one per customer)
+    *created_at : datetime
+    *updated_at : datetime
+    deleted_at : datetime
+  }
+  entity "cart" as t_cart {
+    *id : identifier <<PK>>
+    --
+    *kind : text
+    *region_id : text
+    *currency_code : text
+    *locale : text
+    customer_id : identifier <<FK>>
+    email : text
+    shipping_address : json
+    billing_address : json
+    shipping_method_id : identifier <<FK>>
+    promotion_code_id : identifier <<FK>>
+    affiliate_id : identifier <<FK>>
+    affiliate_source : text
+    subject_id : text
+    user_agent : text
+    mandate_text : text
+    mandate_version : text
+    mandate_at : datetime
+    created_by : text
+    order_id : identifier <<FK, unique>> (one order at most)
+    *created_at : datetime
+    *updated_at : datetime
+  }
+  entity "cart_line" as t_cart_line {
+    *id : identifier <<PK>>
+    --
+    *cart_id : identifier <<FK>>
+    *variant_id : identifier <<FK>>
+    *quantity : integer
+    unit_price : decimal
+    interval_days : integer
+    *created_at : datetime
+    --
+    unique: cart_id, variant_id, interval_days
+  }
+  entity "payment_customer" as t_payment_customer {
+    *customer_id : identifier <<PK, FK>>
+    *provider : text <<PK>>
+    --
+    *provider_ref : text (id at the provider, which keeps the cards)
+  }
+}
+
+package "Orders and payments   personal data" as OR #E3F2FD {
+  entity "order" as t_order {
+    *id : identifier <<PK>>
+    --
+    *number : integer <<unique>>
+    *status : text
+    *source : text
+    customer_id : identifier <<FK>>
+    *email : text
+    *locale : text
+    *region_id : text
+    *currency_code : text
+    *subject_id : text
+    user_agent : text
+    *item_total : decimal
+    *discount_total : decimal
+    *shipping_total : decimal
+    *tax_total : decimal
+    *total : decimal
+    affiliate_id : identifier <<FK>>
+    affiliate_source : text
+    created_by : text
+    *created_at : datetime
+    *updated_at : datetime
+    cancelled_at : datetime
+    cancelled_by : text
+  }
+  entity "order_address" as t_order_address {
+    *order_id : identifier <<PK, FK>>
+    *kind : text <<PK>>
+    --
+    *first_name : text
+    *last_name : text
+    company : text
+    *address_1 : text
+    address_2 : text
+    *postal_code : text
+    *city : text
+    province : text
+    *country_code : text
+    phone : text
+  }
+  entity "order_line" as t_order_line {
+    *id : identifier <<PK>>
+    --
+    *order_id : identifier <<FK>>
+    *position : integer
+    product_id : identifier <<FK>>
+    variant_id : identifier <<FK>>
+    *title : text
+    variant_title : text
+    sku : text
+    image_url : text
+    weight_g : integer
+    *components : json (what a bundle held that day)
+    *quantity : integer
+    *current_quantity : integer
+    interval_days : integer
+    *unit_price : decimal
+    *discount_total : decimal
+    *vat_rate : decimal
+    *tax_total : decimal
+    *total : decimal
+  }
+  entity "order_shipping" as t_order_shipping {
+    *id : identifier <<PK>>
+    --
+    *order_id : identifier <<FK>>
+    shipping_method_id : identifier <<FK>>
+    *method_code : text
+    *name : text
+    *amount : decimal
+    *discount_total : decimal
+    *vat_rate : decimal
+    *tax_total : decimal
+    *total : decimal
+    cost : decimal
+    estimated_from : date
+    estimated_to : date
+  }
+  entity "order_discount" as t_order_discount {
+    *id : identifier <<PK>>
+    --
+    *order_id : identifier <<FK>>
+    promotion_id : identifier <<FK>>
+    promotion_code_id : identifier <<FK>>
+    *name : text
+    code : text
+    *amount : decimal
+  }
+  entity "order_change" as t_order_change {
+    *id : identifier <<PK>>
+    --
+    *order_id : identifier <<FK>>
+    *kind : text
+    *status : text
+    note : text
+    *difference : decimal
+    created_by : text
+    *created_at : datetime
+    confirmed_at : datetime
+  }
+  entity "order_change_line" as t_order_change_line {
+    *order_change_id : identifier <<PK, FK>>
+    *order_line_id : identifier <<PK, FK>>
+    --
+    *quantity : integer
+  }
+  entity "return" as t_return {
+    *id : identifier <<PK>>
+    --
+    *order_id : identifier <<FK>>
+    *order_change_id : identifier <<FK>>
+    withdrawal_statement_id : identifier <<FK>>
+    *status : text
+    instructions : text
+    *created_at : datetime
+    received_at : datetime
+  }
+  entity "return_line" as t_return_line {
+    *return_id : identifier <<PK, FK>>
+    *order_line_id : identifier <<PK, FK>>
+    --
+    *quantity : integer
+    *received_quantity : integer
+  }
+  entity "withdrawal_statement" as t_withdrawal_statement {
     *id : identifier <<PK>>
     --
     *order_id : identifier <<FK>>
@@ -401,386 +484,827 @@ package "Orders   personal data" as OR #E3F2FD {
     *submitted_at : datetime
     acknowledged_at : datetime
   }
-  entity "withdrawal_statement_line" as wline {
+  entity "withdrawal_statement_line" as t_withdrawal_statement_line {
+    *withdrawal_statement_id : identifier <<PK, FK>>
+    *order_line_id : identifier <<PK, FK>>
+    --
+    *quantity : integer
+  }
+  entity "payment" as t_payment {
     *id : identifier <<PK>>
     --
-    *withdrawal_statement_id : identifier <<FK>>
-    *order_line_item_id : identifier <<FK, unique per statement>>
+    cart_id : identifier <<FK>>
+    order_id : identifier <<FK>>
+    *provider : text
+    provider_ref : text (id at the provider)
+    capture_ref : text
+    card_ref : text (id at the provider, which keeps the card)
+    *saves_card : boolean
+    *status : text
+    *amount : decimal
+    *refunded : decimal
+    *currency_code : text
+    refusal : text
+    *created_at : datetime
+    *updated_at : datetime
+    held_at : datetime
+    paid_at : datetime
+    cancelled_at : datetime
+    --
+    unique: provider, provider_ref
+  }
+  entity "refund" as t_refund {
+    *id : identifier <<PK>>
+    --
+    *order_id : identifier <<FK>>
+    *payment_id : identifier <<FK>>
+    return_id : identifier <<FK>>
+    *amount : decimal
+    *currency_code : text
+    *status : text
+    note : text
+    provider_ref : text
+    *idempotency_key : text <<unique>>
+    created_by : text
+    *created_at : datetime
+    done_at : datetime
+  }
+  entity "payment_dispute" as t_payment_dispute {
+    *id : identifier <<PK>>
+    --
+    *provider : text
+    *provider_ref : text
+    payment_id : identifier <<FK>>
+    order_id : identifier <<FK>>
+    *amount : decimal
+    *currency_code : text
+    *reason : text
+    *status : text
+    due_by : datetime
+    *opened_at : datetime
+    closed_at : datetime
+    *reported_at : datetime
+    closed_by : text
+    *created_at : datetime
+    --
+    unique: provider, provider_ref
+  }
+}
+
+package "Supply   order data shared with suppliers" as SU #FFF3E0 {
+  entity "supplier" as t_supplier {
+    *id : identifier <<PK>>
+    --
+    *name : text
+    *adapter_key : text
+    *ship_from_country : text
+    *settings : json
+    secrets : text (encrypted)
+    *is_active : boolean (one at most)
+    *created_at : datetime
+    *updated_at : datetime
+    deleted_at : datetime
+  }
+  entity "supplier_product" as t_supplier_product {
+    *id : identifier <<PK>>
+    --
+    *supplier_id : identifier <<FK>>
+    *variant_id : identifier <<FK>>
+    *supplier_sku : text
+    *unit_cost : decimal
+    *currency_code : text
+    synced_at : datetime
+    --
+    unique: supplier_id, variant_id
+  }
+  entity "shipping_method" as t_shipping_method {
+    *id : identifier <<PK>>
+    --
+    *supplier_id : identifier <<FK>>
+    *code : text
+    *name : text
+    *is_active : boolean
+    *created_at : datetime
+    --
+    unique: supplier_id, code
+  }
+  entity "shipping_rate" as t_shipping_rate {
+    *id : identifier <<PK>>
+    --
+    *shipping_method_id : identifier <<FK>>
+    *country_code : text
+    *weight_from_g : integer
+    *weight_to_g : integer
+    *cost_amount : decimal
+    *currency_code : text
+    *handling_days_min : integer
+    *handling_days_max : integer
+    *transit_days_min : integer
+    *transit_days_max : integer
+    *synced_at : datetime
+    --
+    unique: shipping_method_id, country_code, weight_from_g
+  }
+  entity "supplier_order" as t_supplier_order {
+    *id : identifier <<PK>>
+    --
+    *order_id : identifier <<FK, unique>>
+    supplier_id : identifier <<FK>>
+    shipping_method_id : identifier <<FK>>
+    *handoff_status : text
+    stage : text
+    supplier_stage : text
+    *on_hold : boolean
+    hold_reason : text
+    shipping_cost : decimal
+    currency_code : text
+    estimated_delivery_from : date
+    estimated_delivery_to : date
+    planned_delivery_at : datetime
+    *idempotency_key : text <<unique>>
+    supplier_ref : text
+    sending_since : datetime
+    *attempts : integer
+    next_attempt_at : datetime
+    last_error : text
+    submitted_at : datetime
+    alerted_at : datetime
+    *created_at : datetime
+    *updated_at : datetime
+  }
+  entity "supplier_order_line" as t_supplier_order_line {
+    *id : identifier <<PK>>
+    --
+    *supplier_order_id : identifier <<FK>>
+    *order_line_id : identifier <<FK>>
+    supplier_product_id : identifier <<FK>>
+    *supplier_sku : text
+    *quantity : integer
+    *unit_cost : decimal
+    *currency_code : text
+    --
+    unique: supplier_order_id, order_line_id, supplier_sku
+  }
+  entity "order_stage_event" as t_order_stage_event {
+    *id : identifier <<PK>>
+    --
+    *supplier_order_id : identifier <<FK>>
+    *stage : text
+    supplier_status : text
+    *source : text
+    recorded_by : text
+    *occurred_at : datetime
+  }
+  entity "shipment" as t_shipment {
+    *id : identifier <<PK>>
+    --
+    *supplier_order_id : identifier <<FK>>
+    *carrier : text
+    *tracking_number : text
+    tracking_url : text
+    shipped_at : datetime
+    delivered_at : datetime
+    *created_at : datetime
+    --
+    unique: supplier_order_id, tracking_number
+  }
+  entity "shipment_line" as t_shipment_line {
+    *shipment_id : identifier <<PK, FK>>
+    *order_line_id : identifier <<PK, FK>>
+    --
     *quantity : integer
   }
 }
 
+package "Affiliates   personal data" as AF #FFEBEE {
+  entity "affiliate" as t_affiliate {
+    *id : identifier <<PK>>
+    --
+    *handle : text <<unique>>
+    *display_name : text
+    *contact_email : text <<unique>>
+    *commission_rate : double precision
+    *status : text
+    payout_provider : text
+    payout_account : text
+    payout_ready_at : datetime
+    *created_at : datetime
+    *updated_at : datetime
+  }
+  entity "commission_entry" as t_commission_entry {
+    *id : identifier <<PK>>
+    --
+    *order_id : text
+    *affiliate_id : identifier <<FK>>
+    cause : text
+    payout_id : identifier <<FK>>
+    *base_amount : decimal
+    *rate : double precision
+    *amount : decimal
+    *currency_code : text
+    *status : text
+    approve_after : datetime
+    *is_held : boolean
+    *created_at : datetime
+    *updated_at : datetime
+    --
+    unique: order_id, cause
+  }
+  entity "affiliate_payout" as t_affiliate_payout {
+    *id : identifier <<PK>>
+    --
+    *affiliate_id : identifier <<FK>>
+    *provider : text
+    *amount : decimal
+    *currency_code : text
+    *status : text
+    *idempotency_key : text <<unique>>
+    provider_ref : text
+    failure_reason : text
+    approved_by : text
+    approved_at : datetime
+    paid_at : datetime
+    *created_at : datetime
+    *updated_at : datetime
+  }
+}
+
 package "Subscriptions   personal data" as SB #E3F2FD {
-  entity "subscription" as subscription {
+  entity "subscription" as t_subscription {
     *id : identifier <<PK>>
     --
     *customer_id : identifier <<FK>>
     *variant_id : identifier <<FK>>
-    *shipping_method_id : identifier <<FK>>
-    *shipping_address_id : identifier  ' Medusa customer address
-    *payment_method_ref : text  ' id at the provider, which keeps the card
+    shipping_method_id : identifier <<FK>>
+    *shipping_address_id : identifier <<FK>>
+    *payment_provider : text
+    *payment_method_ref : text (id at the provider, which keeps the card)
     *quantity : integer
     *interval_days : integer
     *next_renewal_on : date
-    *amount : decimal  ' last amount announced to the customer
+    *amount : decimal
     *currency_code : text
-    *status : text  ' ACTIVE | PAUSED | CANCELLED
-    *is_ending : boolean  ' the next delivery is the last one
+    *status : text
+    *is_ending : boolean
     *mandate_text : text
     *mandate_version : text
     *mandate_at : datetime
+    first_line_id : identifier <<FK, unique>>
+    *created_at : datetime
+    *updated_at : datetime
     cancelled_at : datetime
   }
-  entity "subscription_renewal" as renewal {
+  entity "subscription_renewal" as t_subscription_renewal {
     *id : identifier <<PK>>
     --
     *subscription_id : identifier <<FK>>
-    *renewal_on : date <<unique per subscription>>
-    order_id : identifier <<FK, unique>>  ' set once charged
-    *status : text  ' PENDING | PAID | SKIPPED | POSTPONED | FAILED
+    *renewal_on : date
+    order_id : identifier <<FK, unique>>
+    cart_id : identifier <<FK>>
+    *status : text
     *amount : decimal
     *currency_code : text
     notified_at : datetime
     *attempts : integer
     next_attempt_at : datetime
     last_error : text
+    *created_at : datetime
+    *updated_at : datetime
+    --
+    unique: subscription_id, renewal_on
+  }
+}
+
+package "Invoices   personal data" as IN #E3F2FD {
+  entity "invoice_series" as t_invoice_series {
+    *type : text <<PK>>
+    *year : integer <<PK>>
+    --
+    *last_sequence : integer
+  }
+  entity "invoice" as t_invoice {
+    *id : identifier <<PK>>
+    --
+    *type : text
+    *year : integer
+    *sequence : integer
+    *number : text <<unique>>
+    *issued_on : date
+    *order_id : identifier <<FK>>
+    *source : text <<unique>>
+    *reason : text
+    corrected_id : identifier <<FK>>
+    *currency_code : text
+    *country_code : text
+    *total : decimal
+    *content : json (everything it says)
+    issued_by : text
+    *created_at : datetime
+    --
+    unique: type, year, sequence
+  }
+  entity "invoice_vat_line" as t_invoice_vat_line {
+    *invoice_id : identifier <<PK, FK>>
+    *rate : decimal <<PK>>
+    --
+    *net_amount : decimal
+    *vat_amount : decimal
   }
 }
 
 package "Reviews   personal data" as RV #E8F5E9 {
-  entity "review_invite" as invite {
-    *id : identifier <<PK>>
+  entity "review_invite" as t_review_invite {
+    *order_id : identifier <<PK, FK>>
     --
-    *order_id : identifier <<FK, unique>>
-    *token_hash : text <<secret, unique>>
+    *token_hash : text <<unique>> (hashed)
     *expires_at : datetime
     used_at : datetime
+    *created_at : datetime
   }
-  entity "review" as review {
+  entity "review" as t_review {
     *id : identifier <<PK>>
     --
-    *order_line_item_id : identifier <<FK, unique>>
-    *product_id : identifier <<FK>>  ' copied from the line, to list a product's reviews
-    *rating : integer  ' 1 to 5
+    order_line_id : identifier <<FK, unique>>
+    *product_id : identifier <<FK>>
+    *rating : integer
     title : text
     *body : text
     *display_name : text
     *locale : text
     *publish_consent : boolean
-    *status : text  ' PENDING | PUBLISHED | REJECTED
-    *created_at : datetime
-    moderated_by : identifier
+    *status : text
+    moderated_by : text
     moderated_at : datetime
+    *created_at : datetime
   }
-  entity "review_photo" as rphoto {
-    *id : identifier <<PK>>
+  entity "review_photo" as t_review_photo {
+    *review_id : identifier <<PK, FK>>
+    *position : integer <<PK>>
     --
-    *review_id : identifier <<FK>>
     *file_key : text
     *url : text
-    *position : integer <<unique per review>>  ' 1 to 3
   }
 }
 
-package "Accounts and logs   staff, emails and addresses of visitors" as AL #FFEBEE {
-  entity "operator_account" as opaccount {
+package "Events, consent and privacy   personal or pseudonymous data" as EC #F3E5F5 {
+  entity "event_outbox" as t_event_outbox {
     *id : identifier <<PK>>
     --
-    *email : text <<unique>>
-    user_id : identifier <<unique>>  ' Medusa user; empty until the invitation is accepted
-    *role : text  ' OWNER | MANAGER | SUPPORT
-    phone : text
-    updated_by : identifier
-  }
-  entity "sign_in_throttle" as throttle {
-    *key : text <<PK, secret>>  ' area and keyed hash of an address or an email
-    --
-    *failures : integer
-    *last_attempt_at : datetime
-  }
-  entity "audit_log" as auditlog {
-    *id : identifier <<PK>>  ' never changed
-    --
-    *actor_type : text  ' user | api-key | system
-    actor_id : identifier
-    actor_email : text
-    *action : text  ' e.g. products.update
-    resource_id : identifier
-    *changes : json  ' names of the fields
-    *outcome : text  ' DONE | REFUSED | FAILED
+    *name : text
+    *schema_version : integer
+    *subject_id : text
+    customer_id : identifier <<FK>>
+    *properties : json
+    user_agent : text
     *occurred_at : datetime
   }
-  entity "auth_log" as authlog {
-    *id : identifier <<PK>>  ' never changed
+  entity "event_delivery" as t_event_delivery {
+    *id : identifier <<PK>>
     --
-    *actor_type : text  ' user | customer | affiliate
-    email : text
-    *method : text  ' PASSWORD | SECOND_FACTOR | EMAIL_LINK | PASSWORD_RESET | PASSWORD_CHANGE
-    *outcome : text  ' SUCCEEDED | FAILED | DELAYED
-    ip_address : text
-    device : text
-    *occurred_at : datetime
+    *event_id : identifier <<FK>>
+    *sink : text
+    endpoint_id : identifier <<FK>>
+    module_key : identifier <<FK>>
+    *status : text
+    *attempts : integer
+    response_code : integer
+    sent_at : datetime
+    *created_at : datetime
+    --
+    unique: event_id, sink, endpoint_id
+  }
+  entity "browsing_event" as t_browsing_event {
+    *id : identifier <<PK>>
+    *occurred_at : datetime <<PK>> (one partition per day)
+    --
+    *name : text
+    *subject_id : text
+    product_id : text
+    *properties : json
+  }
+  entity "webhook_endpoint" as t_webhook_endpoint {
+    *id : identifier <<PK>>
+    --
+    *url : text
+    *event_types : text list
+    *purpose : text
+    *secret_encrypted : text (encrypted)
+    *is_active : boolean
+    *consecutive_failures : integer
+    *updated_by : text
+    *created_at : datetime
+    *updated_at : datetime
+  }
+  entity "inbound_webhook" as t_inbound_webhook {
+    *source : text <<PK>>
+    *external_event_id : identifier <<PK>>
+    --
+    *received_at : datetime
+    processed_at : datetime
+  }
+  entity "consent_record" as t_consent_record {
+    *id : identifier <<PK>>
+    --
+    *subject_id : text
+    customer_id : identifier <<FK>>
+    *purpose : text
+    *granted : boolean
+    *policy_version : text
+    *recorded_at : datetime
+  }
+  entity "privacy_request" as t_privacy_request {
+    *id : identifier <<PK>>
+    --
+    *email_hash : text (hashed)
+    *kind : text
+    *requested_at : datetime
+    verified_at : datetime
+    completed_at : datetime
   }
 }
 
-package "Invoices and disputes   personal data" as IN #E3F2FD {
-  entity "invoice_series" as invseries {
+package "Pages, texts and pictures" as PG #F1F8E9 {
+  entity "page" as t_page {
     *id : identifier <<PK>>
     --
-    *type : text <<unique per year>>  ' INVOICE | CREDIT_NOTE
-    *year : integer
-    *last_sequence : integer
-  }
-  entity "invoice" as invoice {
-    *id : identifier <<PK>>  ' never changed
-    --
-    *type : text  ' INVOICE | CREDIT_NOTE
-    *year : integer
-    *sequence : integer <<unique per type and year>>
-    *number : text <<unique>>
-    *issued_on : date
-    *order_id : identifier <<FK>>
-    *source : text <<unique>>  ' order, refund or request it answers
-    *reason : text  ' ORDER | REFUND | CANCELLATION | CORRECTION
-    corrected_id : identifier <<FK>>  ' set on a credit note
-    *currency_code : text
-    *country_code : text
-    *total : decimal
-    *content : json  ' seller, buyer and items, as printed
-    issued_by : identifier
-  }
-  entity "invoice_vat_line" as invvat {
-    *id : identifier <<PK>>
-    --
-    *invoice_id : identifier <<FK>>
-    *rate : decimal <<unique per invoice>>
-    *net_amount : decimal
-    *vat_amount : decimal
-  }
-  entity "payment_dispute" as dispute {
-    *id : identifier <<PK>>
-    --
-    *provider : text  ' name of a payment module
-    *provider_ref : text <<unique per provider>>
-    payment_id : identifier <<FK>>
-    order_id : identifier <<FK>>
-    *amount : decimal
-    *currency_code : text
-    *reason : text
-    *status : text  ' OPEN | UNDER_REVIEW | WON | LOST
-    due_by : datetime  ' last day to answer
-    *opened_at : datetime
-    closed_at : datetime
-    *reported_at : datetime  ' an older message changes nothing
-    closed_by : identifier
-  }
-}
-
-package "Pages and search engines" as PG #F1F8E9 {
-  entity "page" as page {
-    *id : identifier <<PK>>
-    --
-    *type : text  ' PAGE | LEGAL | ARTICLE
-    *status : text  ' DRAFT | PUBLISHED
-    role : text <<unique>>  ' e.g. terms, privacy, contact
-    *tags : list of text
+    *type : text
+    *status : text
+    role : text <<unique>>
+    *tags : text list
     hero_media_id : identifier <<FK>>
     published_at : datetime
-    *created_by : identifier
-    *updated_by : identifier
+    *created_by : text
+    *updated_by : text
+    *created_at : datetime
+    *updated_at : datetime
   }
-  entity "page_text" as pagetext {
-    *id : identifier <<PK>>
+  entity "page_text" as t_page_text {
+    *page_id : identifier <<PK, FK>>
+    *locale : text <<PK>>
     --
-    *page_id : identifier <<FK>>
-    *locale : text <<unique per page>>
-    *path : text <<unique per locale>>  ' without its section
+    *path : text
     *title : text
     *description : text
-    *content : text  ' Markdown
+    *content : text
     seo_title : text
     seo_description : text
     *version : integer
     *written_at : datetime
+    --
+    unique: locale, path
   }
-  entity "page_media" as pagemedia {
+  entity "page_media" as t_page_media {
+    *page_id : identifier <<PK, FK>>
+    *media_id : identifier <<PK, FK>>
+    --
+  }
+  entity "media_file" as t_media_file {
     *id : identifier <<PK>>
     --
-    *page_id : identifier <<FK>>
-    *media_id : identifier <<FK, unique per page>>
-  }
-  entity "shop_text" as shoptext {
-    *id : identifier <<PK>>
-    --
-    *name : text  ' given by the theme, e.g. home.title
-    *locale : text <<unique per name>>
-    *text : text
-    *updated_by : identifier
-  }
-  entity "shop_picture" as shoppicture {
-    *id : identifier <<PK>>
-    --
-    *name : text <<unique>>  ' e.g. home.hero
-    *media_id : identifier <<FK>>
-    *updated_by : identifier
-  }
-  entity "email_text" as emailtext {
-    *id : identifier <<PK>>
-    --
-    *template : text  ' e.g. order_shipped
-    *locale : text <<unique per template>>
-    *subject : text
-    *body : text  ' Markdown, with {values}
-    action : text  ' the button
-    *updated_by : identifier
-  }
-  entity "media_file" as mediafile {
-    *id : identifier <<PK>>
-    --
-    *file_key : text  ' in the file storage
-    *url : text
+    file_key : text
+    *url : text <<unique>>
+    digest : text <<unique>>
     *name : text
-    *width : integer
-    *height : integer
-    *size : integer
-    *uploaded_by : identifier
+    width : integer
+    height : integer
+    size : integer
+    uploaded_by : text
+    *created_at : datetime
   }
-  entity "media_text" as mediatext {
-    *id : identifier <<PK>>
+  entity "media_text" as t_media_text {
+    *media_id : identifier <<PK, FK>>
+    *locale : text <<PK>>
     --
-    *media_id : identifier <<FK>>
-    *locale : text <<unique per picture>>
     *alt : text
   }
-  entity "product_text" as producttext {
-    *id : identifier <<PK>>
+  entity "shop_text" as t_shop_text {
+    *name : text <<PK>>
+    *locale : text <<PK>>
     --
-    *product_id : identifier <<FK>>
-    *locale : text <<unique per product>>
-    *path : text <<unique per locale>>
-    seo_title : text
-    seo_description : text
+    *text : text
+    *updated_by : text
+    *updated_at : datetime
   }
-  entity "category_text" as categorytext {
-    *id : identifier <<PK>>
+  entity "shop_picture" as t_shop_picture {
+    *name : text <<PK>>
     --
-    *category_id : identifier <<FK>>
-    *locale : text <<unique per category>>
-    *path : text <<unique per locale>>
-    seo_title : text
-    seo_description : text
+    *media_id : identifier <<FK>>
+    *updated_by : text
+    *updated_at : datetime
   }
-  entity "path_record" as pathrecord {
-    *id : identifier <<PK>>
+  entity "path_record" as t_path_record {
+    *kind : text <<PK>>
+    *locale : text <<PK>>
+    *path : text <<PK>>
     --
-    *kind : text  ' PRODUCT | CATEGORY | PAGE
-    *entity_id : identifier <<FK>>
-    *locale : text
-    *path : text <<unique per kind and locale>>  ' a former address
+    *entity_id : text
+    *created_at : datetime
   }
 }
 
-package "Reporting" as RP #E0F7FA {
-  entity "ad_spend_day" as adspend {
+package "Emails and search   personal data" as EM #F3E5F5 {
+  entity "email_text" as t_email_text {
+    *template : text <<PK>>
+    *locale : text <<PK>>
+    --
+    *subject : text
+    *body : text
+    action : text
+    *updated_by : text
+    *updated_at : datetime
+  }
+  entity "email_log" as t_email_log {
     *id : identifier <<PK>>
     --
-    *day : date
-    *channel : text <<unique per day>>  ' meta | google | tiktok | other
+    *idempotency_key : text <<unique>>
+    *template : text
+    *recipient : text
+    *locale : text
+    *data : json (emptied once the email has left)
+    *status : text
+    last_error : text
+    *created_at : datetime
+    sent_at : datetime
+  }
+  entity "search_entry" as t_search_entry {
+    *kind : text <<PK>>
+    *entity_id : identifier <<PK>>
+    --
+    *label : text
+    *words : text
+    *at : datetime
+  }
+}
+
+package "Operators and logs   staff, emails and addresses of visitors" as AL #FFEBEE {
+  entity "operator" as t_operator {
+    *id : identifier <<PK>>
+    --
+    *email : text <<unique>>
+    *name : text
+    *email_verified : boolean
+    image : text
+    *two_factor_enabled : boolean
+    role : text
+    phone : text
+    updated_by : text
+    *created_at : datetime
+    *updated_at : datetime
+  }
+  entity "operator_credential" as t_operator_credential {
+    *id : identifier <<PK>>
+    --
+    *operator_id : identifier <<FK>>
+    *account_id : text
+    *provider_id : text
+    password : text (hashed)
+    access_token : text
+    refresh_token : text
+    id_token : text
+    access_token_expires_at : datetime
+    refresh_token_expires_at : datetime
+    scope : text
+    *created_at : datetime
+    *updated_at : datetime
+  }
+  entity "operator_session" as t_operator_session {
+    *id : identifier <<PK>>
+    --
+    *operator_id : identifier <<FK>>
+    *token : text <<unique>> (secret)
+    *expires_at : datetime
+    ip_address : text
+    user_agent : text
+    *created_at : datetime
+    *updated_at : datetime
+  }
+  entity "operator_two_factor" as t_operator_two_factor {
+    *id : identifier <<PK>>
+    --
+    *operator_id : identifier <<FK>>
+    *secret : text (encrypted)
+    *backup_codes : text (encrypted)
+    *verified : boolean
+    *failed_verification_count : integer
+    locked_until : datetime
+  }
+  entity "operator_verification" as t_operator_verification {
+    *id : identifier <<PK>>
+    --
+    *identifier : text (hashed for a reset)
+    *value : text
+    *expires_at : datetime
+    *created_at : datetime
+    *updated_at : datetime
+  }
+  entity "operator_notice" as t_operator_notice {
+    *id : identifier <<PK>>
+    --
+    *key : text <<unique>>
+    *title : text
+    description : text
+    *created_at : datetime
+  }
+  entity "audit_log" as t_audit_log {
+    *id : identifier <<PK>>
+    --
+    *actor_type : text
+    actor_id : text
+    actor_email : text
+    *action : text
+    resource_id : text
+    *changes : json
+    *outcome : text
+    *occurred_at : datetime
+  }
+  entity "auth_log" as t_auth_log {
+    *id : identifier <<PK>>
+    --
+    *actor_type : text
+    email : text
+    *method : text
+    *outcome : text
+    ip_address : text
+    device : text
+    *occurred_at : datetime
+  }
+  entity "sign_in_throttle" as t_sign_in_throttle {
+    *key : text <<PK>> (hashed)
+    --
+    *failures : integer
+    *last_attempt_at : datetime
+  }
+}
+
+package "Settings and reporting" as SE #E0F7FA {
+  entity "store_setting" as t_store_setting {
+    *key : text <<PK>> (path of the setting)
+    --
+    value : json
+    updated_by : text
+    *updated_at : datetime
+  }
+  entity "store_module" as t_store_module {
+    *key : text <<PK>> (family:name)
+    --
+    *is_active : boolean
+    *settings : json
+    secrets : text (encrypted)
+    updated_by : text
+    *updated_at : datetime
+  }
+  entity "ad_spend_day" as t_ad_spend_day {
+    *day : date <<PK>>
+    *channel : text <<PK>>
+    --
     *amount : decimal
     *currency_code : text
-    *source : text  ' manual | csv | api
+    *source : text
+    *updated_at : datetime
   }
-  entity "pnl_day_note" as pnlnote {
+  entity "pnl_day_note" as t_pnl_day_note {
     *day : date <<PK>>
     --
     *cause : text
-    *updated_by : identifier
+    *updated_by : text
     *updated_at : datetime
   }
 }
 
-product ||--|{ variant : has
-customer ||--o{ aholder : "pays through"
-order ||--o{ withdrawal : "withdrawn by"
-withdrawal ||--|{ wline : covers
-line ||--o{ wline : "withdrawn in"
-customer |o--o{ order : places
-order ||--|{ line : contains
-variant ||--o{ line : "sold as"
-product ||--o| psi : "described by"
-product ||--o{ claim : "may state"
-variant ||--o{ priceday : "was priced"
-product ||--o{ review : "rated by"
-supplier ||--o{ sprod : offers
-variant ||--o{ sprod : "sourced as"
-order ||--o{ sorder : "routed as"
-order ||--o| unrouted : "waits as"
-sorder ||--|{ sline : covers
-line ||--o{ sline : "fulfilled by"
-sprod ||--o{ sline : "ordered as"
-sorder ||--o{ shipment : produces
-supplier ||--o{ smethod : offers
-smethod ||--o{ srate : "priced by"
-smethod ||--o{ sorder : "ships"
-sorder ||--o{ stageev : "moves through"
-affiliate ||--o{ apromo : owns
-promotion ||--o| apromo : "is creator code"
-cart ||--o| cattr : "carries"
-affiliate ||--o{ cattr : "referred"
-order ||--o| oattr : "attributed by"
-affiliate ||--o{ oattr : earns
-order ||--o{ commission : "generates"
-affiliate ||--o{ commission : "is owed"
-affiliate ||--o{ payout : "is paid by"
-payout |o--o{ commission : settles
-promotion ||--o| icoupon : "issued as"
-customer |o--o{ outbox : "subject of"
-outbox ||--o{ delivery : "delivered to"
-whendpoint |o--o{ delivery : receives
-customer |o--o{ consent : gives
-order ||--o| invite : triggers
-line ||--o| review : "reviewed in"
-review ||--o{ rphoto : shows
-customer ||--o{ subscription : subscribes
-variant ||--o{ subscription : "renewed in"
-smethod ||--o{ subscription : "ships"
-subscription ||--o{ renewal : "renews as"
-order |o--o| renewal : "created by"
-order ||--o{ invoice : "billed by"
-invoice |o--o{ invoice : "corrected by"
-invoice ||--|{ invvat : "adds up in"
-invseries ||--o{ invoice : numbers
-order |o--o{ dispute : "contested in"
-page ||--|{ pagetext : "written in"
-page ||--o{ pagemedia : shows
-mediafile ||--o{ pagemedia : "used by"
-mediafile |o--o{ page : "main picture of"
-mediafile ||--o{ mediatext : "described in"
-mediafile ||--o{ shoppicture : "chosen as"
-page ||--o{ pathrecord : "was at"
-product ||--o{ pathrecord : "was at"
-product ||--o{ producttext : "found with"
-category ||--o{ categorytext : "found with"
-category ||--o{ pathrecord : "was at"
-category }o--o{ product : groups
+t_affiliate ||--o{ t_affiliate_payout
+t_product ||--o{ t_approved_claim
+t_affiliate |o--o{ t_cart
+t_customer |o--o{ t_cart
+t_order |o--o| t_cart
+t_promotion_code |o--o{ t_cart
+t_shipping_method |o--o{ t_cart
+t_cart ||--o{ t_cart_line
+t_variant ||--o{ t_cart_line
+t_category |o--o{ t_category
+t_category ||--o{ t_category_text
+t_affiliate ||--o{ t_commission_entry
+t_affiliate_payout |o--o{ t_commission_entry
+t_customer |o--o{ t_consent_record
+t_customer ||--o{ t_customer_address
+t_webhook_endpoint |o--o{ t_event_delivery
+t_event_outbox ||--o{ t_event_delivery
+t_store_module |o--o{ t_event_delivery
+t_customer |o--o{ t_event_outbox
+t_invoice |o--o{ t_invoice
+t_order ||--o{ t_invoice
+t_invoice ||--o{ t_invoice_vat_line
+t_media_file ||--o{ t_media_text
+t_operator ||--o{ t_operator_credential
+t_operator ||--o{ t_operator_session
+t_operator ||--o{ t_operator_two_factor
+t_affiliate |o--o{ t_order
+t_customer |o--o{ t_order
+t_order ||--o{ t_order_address
+t_order ||--o{ t_order_change
+t_order_change ||--o{ t_order_change_line
+t_order_line ||--o{ t_order_change_line
+t_order ||--o{ t_order_discount
+t_promotion_code |o--o{ t_order_discount
+t_promotion |o--o{ t_order_discount
+t_order ||--o{ t_order_line
+t_product |o--o{ t_order_line
+t_variant |o--o{ t_order_line
+t_order ||--o{ t_order_shipping
+t_shipping_method |o--o{ t_order_shipping
+t_supplier_order ||--o{ t_order_stage_event
+t_media_file |o--o{ t_page
+t_media_file ||--o{ t_page_media
+t_page ||--o{ t_page_media
+t_page ||--o{ t_page_text
+t_cart |o--o{ t_payment
+t_order |o--o{ t_payment
+t_customer ||--o{ t_payment_customer
+t_order |o--o{ t_payment_dispute
+t_payment |o--o{ t_payment_dispute
+t_variant ||--o{ t_price_change
+t_price_list ||--o{ t_price_list_price
+t_variant ||--o{ t_price_list_price
+t_category ||--o{ t_product_category
+t_product ||--o{ t_product_category
+t_media_file ||--o{ t_product_media
+t_product ||--o{ t_product_media
+t_product ||--o{ t_product_option
+t_product_option ||--o{ t_product_option_value
+t_manufacturer ||--o{ t_product_safety
+t_product ||--o| t_product_safety
+t_product ||--o{ t_product_text
+t_affiliate |o--o{ t_promotion_code
+t_promotion ||--o{ t_promotion_code
+t_category |o--o{ t_promotion_target
+t_product |o--o{ t_promotion_target
+t_promotion ||--o{ t_promotion_target
+t_order ||--o{ t_refund
+t_payment ||--o{ t_refund
+t_return |o--o{ t_refund
+t_order_change ||--o{ t_return
+t_order ||--o{ t_return
+t_withdrawal_statement |o--o{ t_return
+t_order_line ||--o{ t_return_line
+t_return ||--o{ t_return_line
+t_order_line |o--o| t_review
+t_product ||--o{ t_review
+t_order ||--o| t_review_invite
+t_review ||--o{ t_review_photo
+t_supplier_order ||--o{ t_shipment
+t_order_line ||--o{ t_shipment_line
+t_shipment ||--o{ t_shipment_line
+t_supplier ||--o{ t_shipping_method
+t_shipping_method ||--o{ t_shipping_rate
+t_media_file ||--o{ t_shop_picture
+t_stock_location ||--o{ t_stock_level
+t_variant ||--o{ t_stock_level
+t_supplier |o--o| t_stock_location
+t_stock_location ||--o{ t_stock_reservation
+t_order_line ||--o{ t_stock_reservation
+t_variant ||--o{ t_stock_reservation
+t_customer ||--o{ t_subscription
+t_order_line |o--o| t_subscription
+t_customer_address ||--o{ t_subscription
+t_shipping_method |o--o{ t_subscription
+t_variant ||--o{ t_subscription
+t_cart |o--o{ t_subscription_renewal
+t_order |o--o| t_subscription_renewal
+t_subscription ||--o{ t_subscription_renewal
+t_order ||--o| t_supplier_order
+t_shipping_method |o--o{ t_supplier_order
+t_supplier |o--o{ t_supplier_order
+t_order_line ||--o{ t_supplier_order_line
+t_supplier_order ||--o{ t_supplier_order_line
+t_supplier_product |o--o{ t_supplier_order_line
+t_supplier ||--o{ t_supplier_product
+t_variant ||--o{ t_supplier_product
+t_product ||--o{ t_variant
+t_variant ||--o{ t_variant_component
+t_variant ||--o{ t_variant_component
+t_product_option ||--o{ t_variant_option_value
+t_product_option_value ||--o{ t_variant_option_value
+t_variant ||--o{ t_variant_option_value
+t_variant ||--o{ t_variant_price
+t_order ||--o{ t_withdrawal_statement
+t_order_line ||--o{ t_withdrawal_statement_line
+t_withdrawal_statement ||--o{ t_withdrawal_statement_line
 
 legend right
   <b>Color</b>
-  <back:#ECEFF1><color:#ECEFF1>MMMM</color></back> Medusa core: Medusa's own tables, referenced through module links; not owned by Moduler
-  <back:#F1F8E9><color:#F1F8E9>MMMM</color></back> Settings, pages and search engines: contact and company of the store, staff ids
-  <back:#FFF8E1><color:#FFF8E1>MMMM</color></back> Product information: staff ids, and manufacturer contacts when they are individuals
-  <back:#FFF3E0><color:#FFF3E0>MMMM</color></back> Supply: data shared with suppliers (fulfilment fields only)
-  <back:#FFEBEE><color:#FFEBEE>MMMM</color></back> Promotions and affiliates; accounts and logs: personal data
-  <back:#F3E5F5><color:#F3E5F5>MMMM</color></back> Events, consent and privacy: personal or pseudonymous data
-  <back:#E3F2FD><color:#E3F2FD>MMMM</color></back> Orders, subscriptions, invoices and disputes: personal data
+  <back:#FFF8E1><color:#FFF8E1>MMMM</color></back> Catalog and promotions: staff ids, manufacturers when they are individuals, and who a code is for
+  <back:#FFF3E0><color:#FFF3E0>MMMM</color></back> Prices, stock and supply: data shared with suppliers (fulfilment fields only)
+  <back:#E3F2FD><color:#E3F2FD>MMMM</color></back> Customers, carts, orders, payments, subscriptions, invoices: personal data
+  <back:#FFEBEE><color:#FFEBEE>MMMM</color></back> Affiliates; operators and logs: personal data
+  <back:#F3E5F5><color:#F3E5F5>MMMM</color></back> Events, consent, privacy, emails, search: personal or pseudonymous data
   <back:#E8F5E9><color:#E8F5E9>MMMM</color></back> Reviews: personal data
-  <back:#E0F7FA><color:#E0F7FA>MMMM</color></back> Reporting: staff ids only, no customer data
+  <back:#F1F8E9><color:#F1F8E9>MMMM</color></back> Pages, texts and pictures: staff ids only
+  <back:#E0F7FA><color:#E0F7FA>MMMM</color></back> Settings and reporting: contact and company of the store, staff ids
 
   <b>Notation</b>
   *    Mandatory field
   PK   Primary key
-  FK   Foreign key
-  secret   Stored hashed or encrypted
+  FK   Foreign key: the database refuses one that leads nowhere
+  Each module has its own schema, and the queue of the jobs has the schema pgboss
 endlegend
 
 @enduml

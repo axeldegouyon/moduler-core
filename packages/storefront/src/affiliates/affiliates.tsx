@@ -6,7 +6,7 @@ import { storeApi, StoreApiError } from "../client/api.js";
 import { ErrorMessage, Field, Form, Status, useErrorText, useTask } from "../client/form.js";
 import { useCart, useOnce, useStore } from "../client/store.js";
 import { consent, writeCookie } from "../consent/manager.js";
-import type { AffiliateAccount } from "../data/types.js";
+import type { AffiliateAccount } from "@moduler/config/shop";
 import type { MessageKey } from "@moduler/languages/interface";
 import { parseHandle, REFERRAL_COOKIE } from "./referral.js";
 
@@ -181,7 +181,8 @@ function PayoutMethod(props: {
     try {
       const { url } = await storeApi<{ url: string | null }>("affiliate/payout-method", {
         method: "POST",
-        body: { ...body, locale },
+        query: { locale },
+        body,
       });
       if (url) window.location.assign(url);
       else await onChange();

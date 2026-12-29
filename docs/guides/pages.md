@@ -12,7 +12,7 @@ Open **Pages and articles**, then **Create a page**.
 | Legal page | In the footer |
 | Page | In the footer |
 
-- A draft is visible in the admin only. The switch of the list publishes a page or turns it back into a draft; so does the one of **Turn products on or off**, under the list of the products.
+- A draft is visible in the admin only. The switch of the list publishes a page or turns it back into a draft. The list of the products has the same.
 - Write it in one language or several: one tab each. A visitor finds the pages of their language only.
 - The address comes from the title. See [Addresses](#addresses).
 - **Main picture** is shown at the top of an article, when somebody shares the page, and when another article suggests it.

@@ -1,8 +1,9 @@
 import { sampleConfig, sampleContext } from "@moduler/config/testing";
-import { cdnContract } from "@moduler/cdn-testkit";
+import { cdnContract, checkVisitors } from "@moduler/cdn-testkit";
 import { describe, expect, it, vi } from "vitest";
 import cloudflare from "./index.ts";
 import { CloudflareCdn } from "./server.ts";
+import visitors from "../visitors.json" with { type: "json" };
 
 const ZONE = "0123456789abcdef0123456789abcdef";
 /** @param answer Cloudflare's answer. @returns The adapter, and the bodies it sent. */
@@ -68,3 +69,5 @@ describe("CloudflareCdn", () => {
   });
   for (const { name, run } of contract) it(name, run);
 });
+
+it("says from which networks its visitors come", () => checkVisitors(visitors));

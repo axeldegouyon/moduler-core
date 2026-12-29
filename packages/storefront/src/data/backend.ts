@@ -1,6 +1,5 @@
-import Medusa from "@medusajs/js-sdk";
-
 const TIMEOUT_MS = 15_000;
+const NO_ANSWER = "The store does not answer";
 /** Says that a request comes from the pages themselves, which all share one address. */
 const STOREFRONT_HEADER = "x-moduler-storefront";
 /** How long a page may be out of date when the backend cannot say that something changed. */
@@ -26,7 +25,8 @@ export class BackendError extends Error {
 export interface BackendRequest {
   method?: "GET" | "POST" | "DELETE";
   body?: Record<string, unknown>;
-  query?: Record<string, unknown>;
+  /** A list is sent as one text, with commas. */
+  query?: Record<string, string | number | readonly string[] | undefined>;
   /** The session of a customer or an affiliate. */
   token?: string;
   /** Whether the storefront itself asks, and not one of its visitors. */
@@ -43,8 +43,6 @@ export interface BackendRequest {
 export interface BackendOptions {
   /** Where the backend is reached from the storefront's server. */
   url: string;
-  /** The storefront's key, or how to read it once the store has been seeded. */
-  publishableKey: string | (() => string);
   /** The secret shared with the backend, whose limits per visitor do not apply to the pages. */
   secret?: string;
 }
@@ -54,21 +52,10 @@ export class Backend {
   readonly #options: BackendOptions;
   /** The last answers with a tag, from the least to the most recently used. */
   readonly #answers = new Map<string, unknown>();
-  #sdk: Medusa | undefined;
 
-  /** @param options Where the backend is and the storefront's public key. */
+  /** @param options Where the backend is, and the secret that both share. */
   constructor(options: BackendOptions) {
     this.#options = options;
-  }
-
-  /** @returns The client, built with the first request. */
-  private client(): Medusa {
-    const { url, publishableKey: key } = this.#options;
-    return (this.#sdk ??= new Medusa({
-      baseUrl: url,
-      publishableKey: typeof key === "string" ? key : key(),
-      auth: { type: "jwt", jwtTokenStorageMethod: "nostore" },
-    }));
   }
 
   /**
@@ -104,25 +91,17 @@ export class Backend {
 
   /** Send one request. @throws {BackendError} If the backend refuses or does not answer. */
   private async send<T>(path: string, request: BackendRequest): Promise<T> {
-    const { client } = this.client();
-    const {
-      method = "GET",
-      body,
-      query,
-      token,
-      ip,
-      cacheTags,
-      isOwn = Boolean(cacheTags),
-    } = request;
-    const { secret } = this.#options;
+    const { method = "GET", body, query, token, ip, cacheTags } = request;
+    const { isOwn = Boolean(cacheTags) } = request;
+    const { url, secret } = this.#options;
+    let response: Response;
+    let answer: { message?: string } | null;
     try {
-      const answer = await client.fetch<Response>(path, {
+      response = await fetch(`${url}${path}${toSearch(query)}`, {
         method,
-        body,
-        query,
+        ...(body && { body: JSON.stringify(body) }),
         headers: {
-          // With a JSON type here, the SDK fails on the answers without one, such as a bare 202.
-          accept: "*/*",
+          ...(body && { "content-type": "application/json" }),
           ...(token && { authorization: `Bearer ${token}` }),
           ...(ip && { "x-forwarded-for": ip }),
           // A visitor's own request must stay under the limits.
@@ -130,15 +109,26 @@ export class Backend {
         },
         signal: AbortSignal.timeout(TIMEOUT_MS),
         ...(cacheTags
-          ? { next: { tags: cacheTags, revalidate: MAX_AGE_S } }
-          : { cache: "no-store" }),
-      } as never);
-      const isJson = answer.headers.get("content-type")?.includes("json");
-      return (isJson ? await answer.json() : null) as T;
-    } catch (error) {
-      const { status, message } = error as { status?: number; message?: string };
-      if (status && status < 500) throw new BackendError(status, message ?? "Refused");
-      throw new BackendError(503, "The store does not answer");
+          ? { next: { tags: [...cacheTags], revalidate: MAX_AGE_S } }
+          : { cache: "no-store" as const }),
+      });
+      const isJson = response.headers.get("content-type")?.includes("json");
+      answer = isJson ? await response.json() : null;
+    } catch {
+      throw new BackendError(503, NO_ANSWER);
     }
+    if (response.ok) return answer as T;
+    if (response.status >= 500) throw new BackendError(503, NO_ANSWER);
+    throw new BackendError(response.status, answer?.message ?? "Refused");
   }
+}
+
+/** @param query The parameters. @returns The end of the address, with its question mark. */
+function toSearch(query: BackendRequest["query"] = {}): string {
+  const search = new URLSearchParams(
+    Object.entries(query).flatMap(([name, value]) =>
+      value === undefined ? [] : [[name, String(value)]],
+    ),
+  );
+  return search.size > 0 ? `?${search}` : "";
 }

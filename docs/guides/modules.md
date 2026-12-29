@@ -59,7 +59,7 @@ A removal asks whether the data goes too. By default it stays, for the day you i
 
 | Of | What is deleted |
 |---|---|
-| A module | Its account with its keys, its variables in `local/.env`, and for an analytics tool the events that wait for it |
+| A module | Its tables, its account with its keys, its variables in `local/.env`, and for an analytics tool the events that wait for it |
 | A theme | The texts and the pictures of the shop that no other theme of the store shows, and its variables in `local/.env` |
 
 The orders, the payments and the customers stay. Only a backup brings the rest back. When the data cannot be deleted, the package is removed all the same, and the command says that its data is still there.
@@ -116,9 +116,12 @@ local/modules/analytics-sample/
   src/server.ts    what runs on the server
   src/browser.ts   what runs in the browser, for a payment or an analytics tool
   src/install.ts   prepares the database for it
-  src/remove.ts    deletes its data
+  src/remove.ts    undoes it when the module goes, with its data or without
   .env.example     its variables, if the server needs some before it can read the database
+  visitors.json    for a CDN: how the server finds the address of a visitor behind it
 ```
+
+Everything about the service is in this folder: neither the core nor the template knows its name.
 
 The folder has the name of the family and of the module: `analytics-google-tag` for the analytics module `googleTag`. Nothing else has to list it. A module needs `server.ts`, `browser.ts`, or both, and always the two scripts.
 
@@ -127,6 +130,7 @@ The folder has the name of the family and of the module: `analytics-google-tag` 
   "name": "analytics-sample",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./server": "./src/server.ts",
@@ -136,7 +140,7 @@ The folder has the name of the family and of the module: `analytics-google-tag` 
 }
 ```
 
-The name of an imported file ends with `.ts` or `.tsx`, because the backend runs the modules as they are written.
+The backend runs the modules as they are written, because Node.js reads TypeScript by leaving the types out. So `"type": "module"` is needed, the name of an imported file ends with `.ts` or `.tsx`, and what is more than a type, such as an `enum`, is refused.
 
 ### What it is
 
@@ -167,8 +171,10 @@ export default defineModule({
 | `origins` | The addresses its script uses. The browser blocks every other one |
 | `forBrowser` | The settings that everybody may see. Put no secret there |
 | `methods` | For a payment: what customers know it by, such as "Visa" |
-| `saveCard` | For a payment that keeps cards: what to add to a payment to keep its card, in the provider's words |
+| `keepsCards` | For a payment that can keep a card and charge it again. Its server part has `cards` |
 | `payoutAccount` | For a payment that pays affiliates: `"email"` when they type an address, `"page"` when they open an account at the provider |
+| `adChannel` | For a tool of a network that sells advertising: the name of this network in the reports and in the files of the spending, such as `google` |
+| `pageLabels` | For a CDN that forgets pages by label |
 | `isSandbox` | It does nothing real |
 
 ### Its data
@@ -179,7 +185,7 @@ import { defineScript } from "@moduler/config";
 
 export default defineScript(async ({ data, query }) => {
   await data.add();
-  await query("create table if not exists sample_visit (id text primary key)");
+  await query("create table if not exists visit (id text primary key)");
 });
 ```
 
@@ -187,16 +193,16 @@ export default defineScript(async ({ data, query }) => {
 // local/modules/analytics-sample/src/remove.ts
 import { defineScript } from "@moduler/config";
 
-export default defineScript(async ({ data, query }) => {
-  await query("drop table if exists sample_visit");
-  await data.remove();
-});
+export default defineScript(({ data }) => data.remove());
 ```
 
 - `data` is what Moduler keeps about the package. Most modules need nothing else: their scripts only call `data.add()` and `data.remove()`.
-- `query(sql, values)` is for tables of your own, with a `?` for each value. Start their names with the one of your module.
-- `install` runs at **each** deployment, so it must change nothing the second time. `remove` runs only when someone chose to delete the data.
+- `query(sql, values)` is for tables of your own, with `$1`, `$2` for the values. They are created in a schema of the module, here `module_analytics_sample`: they never meet a table of the store, and `data.remove()` deletes all of them.
+- `install` runs at **each** deployment, so it must change nothing the second time.
+- `remove` runs when the module goes, whatever happens to its data. When the operator keeps it, `data.remove()` deletes nothing. A script that deletes something by itself looks at `keepsData` first: `defineScript(async ({ data, query, keepsData }) => …)`.
 - Each script is one transaction. If it fails, it changed nothing, and the deployment stops.
+
+Of the tables of the store, a module may rely on the ids of the products, the variants, the customers and the orders. The rest can change with any version.
 
 **Variables.** Most modules need none: the admin asks for the account, and encrypts the keys. For the others, `.env.example` lists them, and their names start with the ones of the family and the module: `ANALYTICS_SAMPLE_`. An installation adds to `local/.env` those that it misses, an update too, and never changes one that is there. The value `<random>` becomes a random secret. The module reads them in `process.env`.
 
@@ -250,31 +256,54 @@ Describe the tool in the cookie policy.
 
 ### Payment
 
-`server.ts` gives a `PaymentAdapter`: `createProvider` returns a payment provider on Medusa's `AbstractPaymentProvider`. The provider has the same `identifier` as the name of the module. `local/modules/payment-paypal` is an example.
+`server.ts` gives a `PaymentAdapter`. The store decides what to do and when; the module only says it to the provider, and tells what the provider answers:
 
-The rest is for a service that has it. The store then offers the feature, whatever the provider:
+| Method | Its work |
+|---|---|
+| `open(request)` | Opens a payment. Its answer says what the customer does next: `{ kind: "form", data }` for the component of `browser.tsx`, or `{ kind: "page", url }` for a page of the provider |
+| `read(ref)` | Says where a payment is |
+| `capture(payment, key)` | Takes the money that is held |
+| `refund(payment, amount, key)` | Gives money back |
+| `cancel(payment, key)` | Closes a payment that nothing was taken for |
+| `readWebhook(rawBody, headers)` | Checks the signature of a message, and says what it is about. `null` when the provider did not sign it |
+
+| Status | Meaning |
+|---|---|
+| `WAITING` | The customer has not paid yet |
+| `PENDING` | They did, and the bank still examines it. The store places no order |
+| `HELD` | The money is set aside. The store places the order, then takes it |
+| `PAID` | The store has the money |
+| `REFUSED`, `CANCELLED` | It is over, and nothing was taken |
+
+- Any call may come twice with the same key, after a cut: send the key to the provider, so that nobody pays twice.
+- Throw a `PaymentRefusedError` when the provider refuses for good. Any other error is tried again.
+- A message only wakes the store up: it reads the payment again. So a message that is late or out of order changes nothing.
+- Amounts are in the unit of the currency, such as `10.5` euros or `1500` yen: `decimalsOf(currency)` of `@moduler/config` says how many decimals to send.
+
+The messages of the provider come to `/hooks/payment/<name>`, those about disputes and refunds included. The rest is for a service that has it. The store then offers the feature, whatever the provider:
 
 | Part | What the store gains | In the definition |
 |---|---|---|
-| `disputes` | The payments that customers contest, in **Orders**, **Disputes**. Their messages come to the address of the payments, `/hooks/payment/<name>_<name>` | |
-| `payouts` | Affiliates can be paid by it, once it is chosen in **Store settings**, **Affiliates**. Its messages come to `/hooks/moduler/payouts/<name>` | `payoutAccount` |
-| `cards` | Subscriptions and one-click buy | `saveCard` |
+| A message `{ kind: "dispute" }`, and `disputeUrl` | The payments that customers contest, in **Orders**, **Disputes** | |
+| A message `{ kind: "refund-failed" }` | An alert when the bank sends a refund back | |
+| `payouts` | Affiliates can be paid by it, once it is chosen in **Store settings**, **Affiliates**. Its messages come to `/hooks/payouts/<name>` | `payoutAccount` |
+| `cards` | Subscriptions and one-click buy | `keepsCards` |
 
-`local/modules/payment-stripe` has the three. Amounts are in the unit of the currency, such as `10.5` euros or `1500` yen: `decimalsOf(currency)` of `@moduler/config` says how many decimals to send.
+`local/modules/payment-stripe` has all of them, and `local/modules/payment-sandbox` is the shortest example.
 
 `browser.tsx` exports by default the component that the checkout shows. It loads only at the payment step, and receives `PaymentRendererProps`:
 
 | Property | Use |
 |---|---|
 | `settings` | What `forBrowser` gives |
-| `start()` | Checks what the customer must agree to and opens the payment. `null` means that something is missing: stop there |
+| `start()` | Checks what the customer must agree to, opens the payment, and gives the `data` of the server part. `null` means that something is missing, or that the customer goes to a page of the provider: stop there |
 | `finish()` | Places the order once the provider has accepted the payment |
 | `fail()` | Tells the customer that the payment failed |
 | `savesCard` | Whether the card is kept: say so to the provider |
 | `payLabel` | The text of the button |
 | `returnUrl` | Where a bank sends the customer back |
 
-A payment with `cards` also exports `confirmPayment(settings, clientSecret)`: it shows what the bank asks when a saved card is charged, and says whether the customer confirmed.
+A payment with `cards` also exports `confirmPayment(settings, data)`: it shows what the bank asks when a saved card is charged, and says whether the customer confirmed. One that sends the customer to a page of its own needs no `browser.tsx`.
 
 A region uses every payment that is turned on, or those you choose in **Regions and languages**.
 
@@ -286,7 +315,17 @@ A region uses every payment that is turned on, or those you choose in **Regions 
 - `"all"` means the pages of `config.identity.domain`, not those of the other sites of the account.
 - Throw `new CdnError(message, true)` when the CDN asks to wait: the store tries again, with the changes that came meanwhile. The message is logged, so put no secret in it.
 
-Then add `infra/caddy/visitors/sample.caddy`, which says how Caddy knows the address of a visitor, and set `CDN=sample` in `local/.env`. Believe the header of the CDN only from its own networks, or anyone could choose their address.
+Behind a CDN, every visitor comes from the same addresses. `visitors.json` says how to find theirs, and the server follows it as soon as the module is installed:
+
+```json
+{
+  "source": "https://sample.example.com/ips",
+  "header": "Sample-Connecting-IP",
+  "networks": ["192.0.2.0/24", "2001:db8::/32"]
+}
+```
+
+`networks` are those of the CDN: the header is believed from there only, or anyone could choose their address. Without a `header`, the address is the last one of `X-Forwarded-For` that is not of the CDN. Add the file to the `exports` of `package.json`. `source` is for people: check this page now and then, and share a new version when the networks change.
 
 A CDN that forgets pages by label, not by address, needs `pageLabels: { header, separator }` in its definition. The storefront then writes the labels of each page in this header, and `labelsToForget(pages)` of `@moduler/config` gives those to purge. `local/modules/cdn-fastly` is an example.
 
@@ -309,11 +348,28 @@ describe("SampleMailer", () => {
 | `email-testkit` | `emailContract` |
 | `marketing-testkit` | `marketingContract` |
 | `analytics-testkit` | `sinkContract` for the server side, `trackerContract` for the browser side |
-| `payment-testkit` | `paymentContract`, and `disputeContract` and `payoutContract` for a service that has them |
+| `payment-testkit` | `paymentContract`, and `cardContract`, `disputeContract` and `payoutContract` for a service that has them |
 | `cdn-testkit` | `cdnContract` |
 | `supplier-testkit` | `supplierContract` |
 
 `createHarness` returns a new adapter and functions that say what the service received, or make it fail. The type of each harness, such as `EmailHarness`, describes them. The tests of the sandboxes are the shortest examples.
+
+To try a module in a whole store, `@moduler/core-testkit` opens one with sample products, on a database of its own that the PostgreSQL server of `TEST_DATABASE_URL` holds:
+
+```ts
+import { TestStore } from "@moduler/core-testkit";
+
+const store = await TestStore.open({
+  modules: [{ definition: sample, create: createSample }],
+  answers: {
+    modules: [
+      { family: "analytics", name: "sample", settings: { site: "shop" }, secrets: { apiKey: "key" } },
+    ],
+  },
+});
+```
+
+`store.shopper` buys like a customer. The tests of Moduler in this package are examples.
 
 ## Share it
 

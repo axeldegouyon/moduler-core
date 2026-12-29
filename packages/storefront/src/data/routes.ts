@@ -9,8 +9,6 @@ interface ForwardedRoute {
   session?: Extract<CookieKey, "customer" | "affiliate">;
   /** A public form, protected from robots. */
   form?: boolean;
-  /** The cart id is added to the body, from its cookie. */
-  withCart?: boolean;
   /** Largest body in bytes, when the usual limit is too small. */
   maxBody?: number;
 }
@@ -20,16 +18,16 @@ const PHOTOS_BODY = 60_000_000;
 
 const post = (to: string, options: Partial<ForwardedRoute> = {}): ForwardedRoute => ({
   method: "POST",
-  to: `/store/moduler/${to}`,
+  to: `/store/${to}`,
   ...options,
 });
 const customer = { session: "customer" } as const;
 
 /** Everything else is refused, so the backend's other routes stay out of reach. */
 export const FORWARDED_ROUTES: Readonly<Record<string, ForwardedRoute>> = {
-  "GET delivery-estimate": { method: "GET", to: "/store/moduler/delivery-estimate" },
-  "GET products/:id/reviews": { method: "GET", to: "/store/moduler/products/:id/reviews" },
-  "GET affiliates/:handle": { method: "GET", to: "/store/moduler/affiliates/:handle" },
+  "GET delivery-estimate": { method: "GET", to: "/store/delivery-estimate" },
+  "GET products/:id/reviews": { method: "GET", to: "/store/products/:id/reviews" },
+  "GET affiliates/:handle": { method: "GET", to: "/store/affiliates/:handle" },
   "POST consent": post("consent"),
   "POST contacts": post("contacts", { form: true }),
   "POST contact-messages": post("contact-messages", { form: true }),
@@ -45,20 +43,16 @@ export const FORWARDED_ROUTES: Readonly<Record<string, ForwardedRoute>> = {
   "POST affiliate/sign-in": post("affiliate-portal/sign-in", { form: true }),
   "GET affiliate": {
     method: "GET",
-    to: "/store/moduler/affiliate-portal/me",
+    to: "/store/affiliate-portal/me",
     session: "affiliate",
   },
   "POST affiliate/payout-method": post("affiliate-portal/payout-method", { session: "affiliate" }),
-  "DELETE cards/:id": { method: "DELETE", to: "/store/moduler/cards/:id", ...customer },
-  "POST account/addresses": { method: "POST", to: "/store/customers/me/addresses", ...customer },
-  "POST account/addresses/:id": {
-    method: "POST",
-    to: "/store/customers/me/addresses/:id",
-    ...customer,
-  },
+  "DELETE cards/:id": { method: "DELETE", to: "/store/cards/:id", ...customer },
+  "POST account/addresses": post("account/addresses", customer),
+  "POST account/addresses/:id": post("account/addresses/:id", customer),
   "DELETE account/addresses/:id": {
     method: "DELETE",
-    to: "/store/customers/me/addresses/:id",
+    to: "/store/account/addresses/:id",
     ...customer,
   },
   "POST one-click": post("one-click", customer),
@@ -66,7 +60,6 @@ export const FORWARDED_ROUTES: Readonly<Record<string, ForwardedRoute>> = {
   "POST subscriptions/link": post("subscriptions/link"),
   "POST subscriptions/:id": post("subscriptions/:id", customer),
   "POST subscriptions/:id/:action": post("subscriptions/:id/:action", customer),
-  "POST checkout/agreement": post("subscriptions/agreement", { ...customer, withCart: true }),
 };
 
 interface RouteMatch<T> {

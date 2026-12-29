@@ -15,6 +15,7 @@ export const paymentSandbox = defineModule({
   }),
   methods: ["Test"],
   payoutAccount: "email",
+  keepsCards: true,
   forBrowser: () => ({}),
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import type { PaymentRendererProps } from "@moduler/config/browser";
+import type { ConfirmPayment, PaymentRendererProps } from "@moduler/config/browser";
 
 /** Two buttons in the place of a bank. They are in English, because no customer sees them. */
 export default function SandboxPayment({ start, finish, fail }: PaymentRendererProps) {
@@ -19,3 +19,6 @@ export default function SandboxPayment({ start, finish, fail }: PaymentRendererP
     </div>
   );
 }
+
+/** The bank of the sandbox never asks anything about a saved card. */
+export const confirmPayment: ConfirmPayment = async () => true;

@@ -30,7 +30,7 @@ Inside the store, Git ignores what you put at the root of `local/`, and it never
 | `category`: `categories` | Handle | Texts in every language, place, whether visitors see it |
 | `product`: `products`, with `attributes` and `words` | Handle; SKU for a variant | Texts in every language, pictures, categories, options, bundles, prices, prices by quantity, stock, weight, supplier SKU and cost, subscriptions, safety information, claims, search engines |
 | `page`: `pages`, with `pictures` | Its use, such as `terms`, or its address | Drafts and published pages, in every language |
-| `account`: `customers`, `operators` | Email | Name, phone, hashed password. For a customer: company, language, addresses, agreement to receive offers. For an operator: role |
+| `account`: `customers`, `operators` | Email | Name, phone, hashed password. For a customer: language, addresses, agreement to receive offers. For an operator: role |
 
 These stay in the store: orders, reviews, subscriptions, affiliates, settings, keys of the modules, collections, tags, sales, and prices of one region or group. Only a [backup](operations.md#backups) holds them.
 
@@ -54,7 +54,7 @@ These stay in the store: orders, reviews, subscriptions, affiliates, settings, k
 - **The agreement to receive offers** is only set for a new customer. One who unsubscribed stays so. Import only people who agreed, and keep the proof: `marketing` can say when, and to which version of your policy.
 - **Someone whose data this store erased**, at their request, is not created again.
 
-An export leaves out what an import would refuse, such as a product without a price, and says which and why.
+An export leaves out what an import would refuse, such as a product without a price or an operator who has no password yet, and says which and why.
 
 ## Write a file by hand
 
@@ -114,13 +114,14 @@ The accounts:
       "firstName": "Ada",
       "locale": "fr",
       "marketing": { "agreedAt": "2026-01-15T10:00:00Z" },
-      "addresses": [{ "address1": "1 Example Street", "postalCode": "75001", "city": "Paris", "country": "fr" }]
+      "addresses": [{ "address1": "1 Example Street", "postalCode": "75001", "city": "Paris", "country": "fr", "isDefault": true }]
     }
   ]
 }
 ```
 
 - The path of a picture starts at the folder of the file, and stays inside it. An address, such as `https://example.com/mug.webp`, is kept as it is.
+- The address with `"isDefault": true` is the one that the checkout fills in.
 - The operators of a file come from an export, because each one needs `passwordHash`. Invite a new one in the admin.
 - `published` is `true` unless you write `false`, for a product, a category or a page.
 - A page shows a picture of `pictures` by its `id`: `"hero": "team"`, or `![](media:team)` in its text.

@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Empties the cache Cloudflare keeps in front of a Moduler store.",
   "license": "UNLICENSED",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/axeldegouyon/moduler-core.git",
@@ -13,13 +14,15 @@
   },
   "files": [
     "src",
-    "!src/**/*.test.*"
+    "!src/**/*.test.*",
+    "visitors.json"
   ],
   "exports": {
     ".": "./src/index.ts",
     "./server": "./src/server.ts",
     "./install": "./src/install.ts",
     "./remove": "./src/remove.ts",
+    "./visitors.json": "./visitors.json",
     "./package.json": "./package.json"
   },
   "publishConfig": {

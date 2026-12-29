@@ -5,7 +5,7 @@
 ### Major Changes
 
 - First version: catalog, checkout with Stripe and PayPal, supplier orders, events with consent,
-  reviews, affiliates, subscriptions, privacy tools, admin extensions and the storefront package.
+  reviews, affiliates, subscriptions, privacy tools, and the admin.
 
 ### Patch Changes
 

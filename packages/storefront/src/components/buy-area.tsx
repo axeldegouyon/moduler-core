@@ -15,7 +15,7 @@ import {
 import { storeApi } from "../client/api.js";
 import { ErrorMessage, useTask } from "../client/form.js";
 import { useCart, useOnce, useStore } from "../client/store.js";
-import type { DeliveryMethod, ProductPrice, Product, Variant } from "../data/types.js";
+import type { DeliveryMethod, ProductPrice, Product, Variant } from "@moduler/config/shop";
 import { track } from "../tracking/track.js";
 import { Price } from "./price.js";
 
@@ -343,23 +343,25 @@ export function StickyBuyBar({ children }: { children: ReactNode }) {
 
 /** When the product would arrive if it were ordered today, and what delivery costs. */
 export function DeliveryEstimate() {
-  const { variant, unitPrice: price, quantity } = useSelection();
+  const { variant, quantity, interval } = useSelection();
   const { region, locale, t, money, date } = useStore();
   const country = locale.split("-")[1]?.toLowerCase() ?? region.countries[0]!;
-  const total = price ? price.amount * quantity : 0;
   const [methods, setMethods] = useState<DeliveryMethod[] | null>(null);
   useEffect(() => {
     if (!variant) return;
     let isCurrent = true;
     storeApi<{ methods: DeliveryMethod[] }>("delivery-estimate", {
-      query: { country, variant_id: variant.id, total },
+      query: {
+        ...{ locale, country, variant_id: variant.id, quantity },
+        interval_days: interval ?? undefined,
+      },
     })
       .then((answer) => isCurrent && setMethods(answer.methods))
       .catch(() => undefined);
     return () => {
       isCurrent = false;
     };
-  }, [variant, country, total]);
+  }, [variant, country, locale, quantity, interval]);
   const [cheapest] = methods ?? [];
   return (
     // The space is kept, so that the page does not move when the answer arrives.

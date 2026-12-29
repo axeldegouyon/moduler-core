@@ -71,13 +71,13 @@ export interface PaymentRendererProps<Settings = never> {
   locale: string;
   /** Whether the amount is high enough for the methods that let the customer pay later. */
   offersPayLater: boolean;
-  /** Whether the card is kept for later charges, which only a payment with a `saveCard` can do. */
+  /** Whether the card is kept for later charges, which only a payment that `keepsCards` can do. */
   savesCard: boolean;
   /** The text of the button, with the amount: the law wants it to say that the order is paid. */
   payLabel: string;
   /**
    * Check that the visitor agreed to what the order needs, then open the payment.
-   * Resolves to null when something is still missing.
+   * Resolves to null when something is still missing, or when the visitor goes to another page.
    */
   start: () => Promise<{ data: Record<string, unknown> } | null>;
   /** Place the order once the provider has accepted the payment. */
@@ -93,12 +93,12 @@ export interface PaymentRendererProps<Settings = never> {
  * cards exports it as `confirmPayment`.
  *
  * @param settings What the provider's definition gives to the browser.
- * @param clientSecret What the server part read in the payment.
+ * @param data What the server part gave for the form.
  * @returns Whether the customer confirmed.
  */
 export type ConfirmPayment<Settings = never> = (
   settings: Settings,
-  clientSecret: string,
+  data: Readonly<Record<string, unknown>>,
 ) => Promise<boolean>;
 
 /** @param event An event. @returns Its value and currency, when it has both. */

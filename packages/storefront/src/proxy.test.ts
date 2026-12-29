@@ -12,7 +12,7 @@ import {
   wallet,
 } from "./testing/fixtures.js";
 
-const SOURCE = { backendUrl: "http://backend.test", publishableKey: "pk_1" };
+const SOURCE = { backendUrl: "http://backend.test" };
 
 /** Answer as the backend does. @returns The recorded calls. */
 function backendWith(over: Overrides = {}) {

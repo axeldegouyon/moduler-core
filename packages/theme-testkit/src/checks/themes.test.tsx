@@ -1,4 +1,5 @@
 import { newSetup, themeContentProblems } from "@moduler/config";
+import type { Category, Product, Variant } from "@moduler/config/shop";
 import { sampleConfig } from "@moduler/config/testing";
 import { messagesFor, StoreProvider } from "@moduler/storefront";
 import { type Theme, type ThemeContent, THEME_TOKENS } from "@moduler/storefront/theme";
@@ -24,32 +25,29 @@ const config = sampleConfig({
   setup: { theme: "sample", locales: ["en", "fr"], regions: [{ ...europe!, countries: ["fr"] }] },
   settings: { "identity.name": "Sample Store" },
 });
-const lamps = { id: "cat_1", handle: "lamps", name: "Lamps" };
 const here = (path: string) => ({ en: path, fr: path });
-const product = (id: string, title: string) => ({
-  id,
-  handle: id,
-  title,
-  subtitle: "Warm light",
-  description: "Made of oak.",
-  thumbnail: null,
-  metadata: null,
-  images: [],
-  categories: [lamps],
-  options: [],
+const lamps: Category = {
+  ...{ id: "cat_1", handle: "lamps", name: "Lamps", path: "lamps", paths: here("lamps") },
+  ...{ description: "All lamps", parent: null, children: [] },
+};
+const price = { amount: 20, currency: "eur", compareAt: null, lowestPrior: null };
+const product = (id: string, title: string, components: Variant["components"] = []): Product => ({
+  ...{ id, handle: id, path: id, paths: here(id), title },
+  ...{ subtitle: "Warm light", description: "Made of oak.", image: null, images: [] },
+  ...{ price, hasSeveralPrices: false, inStock: true, categories: [lamps], options: [] },
   variants: [
     {
-      id: `variant_${id}`,
-      sku: id,
-      title: "One",
-      manage_inventory: false,
-      allow_backorder: false,
-      options: [],
-      calculated_price: { calculated_amount: 20, original_amount: 20, currency_code: "eur" },
+      ...{ id: `variant_${id}`, sku: id, title: "One", options: {}, price, inStock: true },
+      ...{ tiers: [], components },
     },
   ],
+  ...{ attributes: {}, subscriptionIntervals: [], safety: null, claims: [], seo: null },
+  rating: { count: 0, average: null },
 });
-const PRODUCTS = [product("lamp", "Oak lamp"), product("set", "Evening set")];
+const PRODUCTS = [
+  product("lamp", "Oak lamp"),
+  product("set", "Evening set", [{ product_id: "lamp", title: "Oak lamp", quantity: 2 }]),
+];
 const written = (id: string, type: string, path: string, title: string, over: object = {}) => ({
   id,
   type,
@@ -72,39 +70,16 @@ const written = (id: string, type: string, path: string, title: string, over: ob
 });
 
 /** @param url An address of the backend. @returns Its answer. */
-function answer(url: URL): object {
-  const { pathname, searchParams } = url;
-  const [id, handle] = [searchParams.get("id"), searchParams.get("handle")];
-  if (pathname === "/store/moduler/config") return config;
-  if (pathname === "/store/moduler/shop") return { texts: {}, pictures: {} };
-  if (pathname === "/store/regions") {
-    return { regions: [{ id: "reg_1", countries: [{ iso_2: "fr" }] }] };
+function answer({ pathname }: URL): object {
+  const name = pathname.split("/").at(-1)!;
+  if (pathname === "/store/config") return config;
+  if (pathname === "/store/shop") return { texts: {}, pictures: {} };
+  if (pathname === "/store/categories") return { categories: [{ ...lamps, seo: null }] };
+  if (pathname === "/store/products") return { products: PRODUCTS, count: PRODUCTS.length };
+  if (pathname.startsWith("/store/addresses/")) {
+    return { found: { id: name === "lamps" ? "cat_1" : name, locale: "en" } };
   }
-  if (pathname === "/store/products") {
-    const products = PRODUCTS.filter(
-      (item) => (!handle || item.handle === handle) && (!id || item.id === id),
-    );
-    return { products, count: products.length };
-  }
-  if (pathname === "/store/product-categories") {
-    return {
-      product_categories: [
-        { ...lamps, description: "All lamps", parent_category: null, category_children: [] },
-      ],
-      count: 1,
-    };
-  }
-  if (pathname === "/store/moduler/categories") {
-    return { categories: { cat_1: { paths: here("lamps"), seo: {} } } };
-  }
-  if (pathname === "/store/moduler/products/paths") {
-    return { paths: Object.fromEntries(PRODUCTS.map(({ id }) => [id, here(id)])) };
-  }
-  if (pathname.startsWith("/store/moduler/addresses/")) {
-    const path = pathname.split("/").at(-1)!;
-    return { found: { id: path === "lamps" ? "cat_1" : path, locale: "en" } };
-  }
-  if (pathname === "/store/moduler/pages") {
+  if (pathname === "/store/pages") {
     return {
       pages: [
         written("p1", "ARTICLE", "choose", "Choose a lamp"),
@@ -115,18 +90,9 @@ function answer(url: URL): object {
       ],
     };
   }
-  if (pathname.endsWith("/content")) return { content: "Text", media: {} };
-  if (pathname.endsWith("/reviews")) return { reviews: [], count: 0, average: null };
-  const part = { product_id: "lamp", title: "Oak lamp", quantity: 2 };
-  return {
-    safety: null,
-    claims: [],
-    lowest_prior_prices: {},
-    offers: pathname.endsWith("/set") ? { variant_set: { tiers: [], components: [part] } } : {},
-    rating: { count: 0, average: null },
-    seo: null,
-    paths: here(pathname.split("/").at(-1)!),
-  };
+  if (name === "content") return { content: "Text", media: {} };
+  if (name === "reviews") return { reviews: [], count: 0, average: null };
+  return PRODUCTS.find(({ id }) => id === name)!;
 }
 
 /** The texts that a theme showed without having them. */
@@ -146,7 +112,6 @@ async function open(content: ThemeContent) {
   );
   const store = createStorefront({
     backendUrl: "http://backend.test",
-    publishableKey: "pk_1",
     root: ".",
   });
   const messages = messagesFor("en");

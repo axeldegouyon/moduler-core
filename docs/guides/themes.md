@@ -34,6 +34,7 @@ A new folder needs a deployment first, or a restart of `npm run dev`. To get a t
   "title": "My theme",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "peerDependencies": {
     "@moduler/config": "^1.0.0",
     "@moduler/storefront": "^1.0.0"

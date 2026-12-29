@@ -1,21 +1,17 @@
 import { sampleContext } from "@moduler/config/testing";
 import { expect, it } from "vitest";
 import paypal from "./index.ts";
-import createPayPal, { PayPalProviderService } from "./server.ts";
+import createPayPal from "./server.ts";
 
 const settings = { clientId: "client", environment: "live", webhookId: "hook" } as const;
 const secrets = { clientSecret: "secret" };
 const build = (over: object = {}) =>
   createPayPal(sampleContext(paypal, { settings: { ...settings, ...over }, secrets }) as never);
 
-it("takes payments and reads disputes", () => {
-  const { createProvider, disputes, payouts } = build();
-  expect(createProvider({})).toBeInstanceOf(PayPalProviderService);
-  expect(disputes).toBeDefined();
-  expect(payouts).toBeUndefined();
-});
-
-it("pays the affiliates once the webhook of the payouts is known", () => {
+it("takes payments, and pays the affiliates once the webhook of the payouts is known", () => {
+  const payments = build();
+  expect(payments.disputeUrl!("PP-D-1")).toContain("https://www.paypal.com/");
+  expect(payments.payouts).toBeUndefined();
   expect(build({ payoutsWebhookId: "payouts" }).payouts).toBeDefined();
 });
 

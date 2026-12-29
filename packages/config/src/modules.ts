@@ -88,15 +88,20 @@ export interface ModuleDefinition<
   purposes?(settings: z.output<Settings>): ConsentPurpose[];
   /** The addresses its script needs, in a store that sells to these countries. */
   origins?(settings: z.output<Settings>, store: { countries: readonly string[] }): Origins;
+  /**
+   * For a tool of a network that sells advertising: how the reports name what is spent there, such
+   * as `google`. The files of the spending use it too.
+   */
+  adChannel?: string;
   /** For a CDN that forgets pages by label: how the store writes the labels of each page. */
   pageLabels?: PageLabels;
   /** For a payment: what customers know it by, such as "Visa". Shown before they pay. */
   methods?: readonly string[];
   /**
    * For a payment that can keep a card and charge it while the customer is away, as subscriptions
-   * and one-click buy need: what to add to a payment to keep its card, in the provider's words.
+   * and one-click buy need. Its server part has `cards`.
    */
-  saveCard?: Readonly<Record<string, unknown>>;
+  keepsCards?: boolean;
   /**
    * For a payment that can pay affiliates: whether it pays an email address, which they type in,
    * or an account that they open on its own page.
@@ -154,8 +159,8 @@ export interface ActiveModule {
   pageLabels: PageLabels | null;
   /** What customers know a payment by. */
   methods: readonly string[];
-  /** What keeps the card of a payment, or null when it cannot. */
-  saveCard: Readonly<Record<string, unknown>> | null;
+  /** Whether a payment can keep a card and charge it later. */
+  keepsCards: boolean;
   /** How it pays affiliates, or null when it does not. */
   payoutAccount: "email" | "page" | null;
   /** What its script receives, or null when it has none. */
@@ -261,7 +266,7 @@ export function describeActive(
     origins: origins?.(settings, store) ?? {},
     pageLabels: pageLabels ?? null,
     methods: methods ?? [],
-    saveCard: definition.saveCard ?? null,
+    keepsCards: definition.keepsCards ?? false,
     payoutAccount: definition.payoutAccount ?? null,
     browserSettings: forBrowser?.(settings) ?? null,
   };
@@ -285,7 +290,7 @@ export function findModule(
 
 /** @param config What is known of the store. @returns The payments that keep cards. */
 export function cardModules(config: { modules: readonly ActiveModule[] }): ActiveModule[] {
-  return config.modules.filter(({ family, saveCard }) => family === "payment" && saveCard);
+  return config.modules.filter(({ family, keepsCards }) => family === "payment" && keepsCards);
 }
 
 /**

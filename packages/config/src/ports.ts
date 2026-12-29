@@ -114,6 +114,22 @@ export interface OutdatedPages {
   prefixes: readonly string[];
 }
 
+/**
+ * What a CDN module says in its `visitors.json`: how the server finds the address of a visitor
+ * behind the CDN. `./moduler` reads it without running the module.
+ */
+export interface CdnVisitors {
+  /** Where the CDN publishes its networks, for whoever updates the file. */
+  source?: string;
+  /**
+   * The header where the CDN writes the address, over what a visitor sent. Without one, it is the
+   * last address of `X-Forwarded-For` that is not of the CDN.
+   */
+  header?: string;
+  /** The networks of the CDN: the header is only believed from there, or anyone could choose their address. */
+  networks: string[];
+}
+
 /** Port to a CDN, which keeps the pages of the store near the visitors. */
 export interface ContentDeliveryNetwork {
   /**

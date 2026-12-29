@@ -1,6 +1,5 @@
-import type { DisputeProvider, DisputeStatus, DisputeWebhook } from "@moduler/config";
+import type { DisputeReport, DisputeStatus } from "@moduler/config";
 import { stripeUnits } from "./units.ts";
-import { isSignedByStripe } from "./webhooks.ts";
 
 /** What each of Stripe's statuses means for the store. */
 const STATUSES: Readonly<Record<string, DisputeStatus>> = {
@@ -18,7 +17,8 @@ const STATUSES: Readonly<Record<string, DisputeStatus>> = {
   lost: "LOST",
 };
 
-interface StripeDispute {
+/** A dispute, as Stripe sends it. */
+export interface StripeDispute {
   id: string;
   amount: number;
   currency: string;
@@ -29,59 +29,26 @@ interface StripeDispute {
   evidence_details?: { due_by?: number | null } | null;
 }
 
-/** Reads the disputes of card payments, from the webhook that Medusa already uses. */
-export class StripeDisputes implements DisputeProvider {
-  /** Where a payment keeps the id that a dispute names. */
-  readonly paymentKey = "id";
-
-  private readonly options: { webhookSecret: string; apiKey: string };
-
-  /** @param options The store's Stripe secrets. */
-  constructor(options: { webhookSecret: string; apiKey: string }) {
-    this.options = options;
-  }
-
-  /** @inheritdoc */
-  isAbout(body: Readonly<Record<string, unknown>>): boolean {
-    return typeof body.type === "string" && body.type.startsWith("charge.dispute.");
-  }
-
-  /** @inheritdoc */
-  async read(
-    rawBody: string,
-    headers: Readonly<Record<string, unknown>>,
-  ): Promise<DisputeWebhook | null> {
-    if (!isSignedByStripe(rawBody, headers["stripe-signature"], this.options.webhookSecret)) {
-      return null;
-    }
-    const event = JSON.parse(rawBody) as {
-      id: string;
-      created: number;
-      data: { object: StripeDispute };
-    };
-    const { object } = event.data;
-    const currency = object.currency.toLowerCase();
-    const due = object.evidence_details?.due_by;
-    const intent = object.payment_intent;
-    return {
-      eventId: event.id,
-      paymentRef: (typeof intent === "string" ? intent : intent?.id) ?? null,
-      report: {
-        ref: object.id,
-        amount: object.amount / stripeUnits(currency),
-        currencyCode: currency,
-        reason: object.reason,
-        status: STATUSES[object.status] ?? "UNDER_REVIEW",
-        dueBy: due ? new Date(due * 1000) : null,
-        openedAt: new Date(object.created * 1000),
-        reportedAt: new Date(event.created * 1000),
-      },
-    };
-  }
-
-  /** @inheritdoc */
-  portalUrl(ref: string): string {
-    const isTest = /^(sk|rk)_test_/.test(this.options.apiKey);
-    return `https://dashboard.stripe.com/${isTest ? "test/" : ""}disputes/${encodeURIComponent(ref)}`;
-  }
+/**
+ * Read a dispute.
+ *
+ * @param dispute What Stripe says of it.
+ * @param reportedAt When.
+ * @returns It, in the words of the store.
+ */
+export function readDispute(dispute: StripeDispute, reportedAt: Date): DisputeReport {
+  const currencyCode = dispute.currency.toLowerCase();
+  const due = dispute.evidence_details?.due_by;
+  const intent = dispute.payment_intent;
+  return {
+    ref: dispute.id,
+    paymentRef: (typeof intent === "string" ? intent : intent?.id) ?? null,
+    amount: dispute.amount / stripeUnits(currencyCode),
+    currencyCode,
+    reason: dispute.reason,
+    status: STATUSES[dispute.status] ?? "UNDER_REVIEW",
+    dueBy: due ? new Date(due * 1000) : null,
+    openedAt: new Date(dispute.created * 1000),
+    reportedAt,
+  };
 }

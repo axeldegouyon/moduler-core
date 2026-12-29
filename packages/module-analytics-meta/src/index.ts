@@ -18,6 +18,7 @@ export const meta = defineModule({
   family: "analytics",
   name: "meta",
   title: "Meta",
+  adChannel: "meta",
   settings: z.strictObject({
     pixelId: z.string().regex(/^\d+$/, "must be the number of the pixel"),
     /** Version of Meta's API, such as `v27.0`; Meta retires each one after about two years. */

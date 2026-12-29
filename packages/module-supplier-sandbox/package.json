@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "A simulated supplier, to try a Moduler store before it has a real one.",
   "license": "UNLICENSED",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/axeldegouyon/moduler-core.git",

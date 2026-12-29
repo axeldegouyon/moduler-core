@@ -161,6 +161,9 @@ export const en = {
   "checkout.saveCard": "Save this card for my next orders",
   "checkout.failed":
     "The payment did not go through and nothing was charged. Try again or choose another method.",
+  "checkout.changed":
+    "Something in your cart has changed: its price or its stock. Check it, then try again.",
+  "checkout.free": "Place the order",
   "checkout.finishing": "We are confirming your payment…",
   "checkout.payTest": "Place a test order",
   "checkout.agreement": {
@@ -178,6 +181,8 @@ export const en = {
   "confirmation.email": "A confirmation is on its way to your inbox.",
   "confirmation.status": "Follow my order",
   "confirmation.next": "To go with your order",
+  "confirmation.pending":
+    "Your bank is still checking your payment. We will email you as soon as it accepts it: you have nothing else to do.",
   "confirmation.none": "There is no recent order on this device.",
   "confirmation.account": "Create an account with the same email to find your orders in one place.",
 

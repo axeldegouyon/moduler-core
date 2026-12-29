@@ -130,7 +130,6 @@ describe("ReviewFormPage", () => {
     await screen.findByText(/Thank you/);
     expect(calls.at(-1)!.body).toMatchObject({
       token: "abc",
-      locale: "en",
       reviews: [
         {
           line_id: "l1",
@@ -157,7 +156,7 @@ describe("SignInPage", () => {
     await click("Email me a link");
     expect(calls.at(-1)).toMatchObject({
       route: "POST sign-in",
-      body: { email: "ana@example.test", locale: "en" },
+      body: { email: "ana@example.test" },
     });
     expect(screen.getByRole("status")).toBeDefined();
   });
@@ -263,7 +262,7 @@ describe("one-click purchase", () => {
     let attempts = 0;
     const pay = () =>
       ++attempts === 1
-        ? { status: "CONFIRMATION_REQUIRED", provider: "bank", client_secret: "cs" }
+        ? { status: "CONFIRMATION_REQUIRED", provider: "bank", data: "cs" }
         : { status: "PAID", order };
     const { calls } = await open(<AccountPage />, { ...answers, "POST one-click/cart_9/pay": pay });
     await click("Buy now in one click");
@@ -277,7 +276,7 @@ describe("one-click purchase", () => {
 
   it("offers the normal checkout when the card is refused", async () => {
     confirmPayment.mockResolvedValue(false);
-    const pay = { status: "CONFIRMATION_REQUIRED", provider: "bank", client_secret: "cs" };
+    const pay = { status: "CONFIRMATION_REQUIRED", provider: "bank", data: "cs" };
     await open(<AccountPage />, { ...answers, "POST one-click/cart_9/pay": pay });
     await click("Buy now in one click");
     await click("Order and pay");

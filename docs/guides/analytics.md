@@ -38,7 +38,7 @@ Never add health or skin data to an event. Events accept only the properties lis
 1. In Google Ads, create a conversion for purchases, with the Google tag and a value that changes with each order.
 2. Set up the module **Google Ads** with the two parts of the `send_to` value that Google gives, `AW-123456789/label`: the id of the tag, then the label of the purchase.
 
-The tag loads only after marketing consent, and tells Google that consent (basic Consent Mode). Product views, carts and purchases also feed remarketing, with Medusa's product id as the item id: use the same id in your product feed.
+The tag loads only after marketing consent, and tells Google that consent (basic Consent Mode). Product views, carts and purchases also feed remarketing, with the id of the product in the store as the item id: use the same id in your product feed.
 
 ## Another tool
 

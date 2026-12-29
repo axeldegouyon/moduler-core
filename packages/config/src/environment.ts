@@ -1,15 +1,12 @@
 type Env = Readonly<Record<string, string | undefined>>;
 
 /** The PostgreSQL that `npm run services` starts, for a store without a server of its own. */
-const LOCAL_DATABASE_URL = "postgres://medusa:medusa@localhost:5442/medusa";
+const LOCAL_DATABASE_URL = "postgres://moduler:moduler@localhost:5442/moduler";
 
 /** What a store cannot start without. Everything else is in its database. */
-const REQUIRED = [
-  "JWT_SECRET",
-  "COOKIE_SECRET",
-  "MODULER_SIGNING_SECRET",
-  "MODULER_ENCRYPTION_KEY",
-] as const;
+const REQUIRED = ["MODULER_SIGNING_SECRET", "MODULER_ENCRYPTION_KEY"] as const;
+/** What it also needs once its files are in a bucket. */
+const BUCKET = ["S3_REGION", "S3_FILE_URL", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const;
 
 /** How long the backend keeps an answer about the catalog when nothing says that it changed. */
 const CATALOG_CACHE_SECONDS = 300;
@@ -28,15 +25,15 @@ export class EnvironmentError extends Error {
 }
 
 /**
- * Check that a store has what it needs to start. On a server, that includes Redis: the backend and
- * its worker are two programs there, which only talk to each other through it.
+ * Check that a store has what it needs to start.
  *
  * @param env The environment.
  * @throws {EnvironmentError} If a variable is missing or empty; the message names each one.
  */
 export function assertEnvironment(env: Env): void {
-  const required = env.NODE_ENV === "production" ? [...REQUIRED, "REDIS_URL"] : REQUIRED;
-  const missing = required.filter((name) => !env[name]?.trim());
+  // A bucket without its address would keep the pictures and show none.
+  const names = env.S3_BUCKET?.trim() ? [...REQUIRED, ...BUCKET] : REQUIRED;
+  const missing = names.filter((name) => !env[name]?.trim());
   if (missing.length > 0) {
     throw new EnvironmentError(missing.map((name) => `${name}: is not set`));
   }
@@ -58,7 +55,7 @@ export function storeDomain(env: Env): string {
 }
 
 /**
- * Read how long the backend keeps its answers about products, categories and regions.
+ * Read how long the backend keeps its answers about the catalog.
  *
  * @param env The environment.
  * @returns The seconds of `CATALOG_CACHE_SECONDS`, five minutes when it is empty. 0 keeps none.

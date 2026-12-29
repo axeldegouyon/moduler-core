@@ -71,7 +71,7 @@ describe("a module that is turned on", () => {
       origins: { script: ["https://eu.example.com"] },
       pageLabels: null,
       methods: [],
-      saveCard: null,
+      keepsCards: false,
       payoutAccount: null,
       browserSettings: { site: "eu" },
     });

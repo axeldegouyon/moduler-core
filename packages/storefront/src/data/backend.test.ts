@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Backend } from "./backend.js";
 
-const backend = () => new Backend({ url: "http://backend.test", publishableKey: "pk_sample" });
+const backend = () => new Backend({ url: "http://backend.test" });
 const answerWith = (response: Response) => {
-  const fetch = vi.fn((_url: URL, _init: RequestInit) => Promise.resolve(response));
+  const fetch = vi.fn((_url: string, _init: RequestInit) => Promise.resolve(response));
   vi.stubGlobal("fetch", fetch);
   return fetch;
 };
@@ -14,13 +14,24 @@ describe("Backend", () => {
   it("returns the JSON of an answer, and null when it is empty", async () => {
     const fetch = answerWith(Response.json({ id: "cart_1" }));
     expect(await backend().call("/store/carts/cart_1")).toEqual({ id: "cart_1" });
-    expect(new Headers(fetch.mock.calls[0]![1].headers).get("x-publishable-api-key")).toBe(
-      "pk_sample",
-    );
+    expect(fetch.mock.calls[0]).toMatchObject([
+      "http://backend.test/store/carts/cart_1",
+      { method: "GET", cache: "no-store" },
+    ]);
     for (const empty of [new Response(null, { status: 204 }), new Response("Accepted")]) {
       answerWith(empty);
-      expect(await backend().call("/store/moduler/sign-in", { method: "POST" })).toBeNull();
+      expect(await backend().call("/store/sign-in", { method: "POST" })).toBeNull();
     }
+  });
+
+  it("writes the parameters, without those that nobody gave", async () => {
+    const fetch = answerWith(Response.json({}));
+    const query = { locale: "fr", ids: ["a", "b"], category: undefined };
+    await backend().call("/store/products", { query, cacheTags: ["catalog"] });
+    expect(fetch.mock.calls[0]).toMatchObject([
+      "http://backend.test/store/products?locale=fr&ids=a%2Cb",
+      { next: { tags: ["catalog"], revalidate: 300 } },
+    ]);
   });
 
   it("passes on a refusal, and hides the details of a failure", async () => {
@@ -56,7 +67,7 @@ describe("Backend", () => {
   it("proves that a request comes from the pages, never for the one of a visitor", async () => {
     const fetch = answerWith(Response.json({}));
     const secret = "shared";
-    const client = new Backend({ url: "http://backend.test", publishableKey: "pk_1", secret });
+    const client = new Backend({ url: "http://backend.test", secret });
     const sent = () => new Headers(fetch.mock.lastCall![1].headers).get("x-moduler-storefront");
     await client.call("/store/products", { cacheTags: ["catalog"] });
     expect(sent()).toBe(secret);

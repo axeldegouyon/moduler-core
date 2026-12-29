@@ -54,7 +54,10 @@ export class PayPalError extends Error {
       this.status === 409 ||
       this.issue === "PREVIOUS_REQUEST_IN_PROGRESS" ||
       this.status === 429 ||
-      this.status >= 500
+      this.status >= 500 ||
+      // Wrong keys are corrected in the admin.
+      this.status === 401 ||
+      this.status === 403
     );
   }
 }

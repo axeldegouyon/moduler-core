@@ -9,16 +9,7 @@ vi.mock("next/cache", () => ({ revalidateTag }));
 /** Runs at once what Next would run after the answer. */
 vi.mock("next/server", () => ({ after: (task: () => unknown) => task() }));
 
-const RAW_CART = {
-  id: "cart_1",
-  currency_code: "eur",
-  region_id: "reg_en",
-  completed_at: null,
-  metadata: { kept: true },
-  items: [],
-  item_total: 0,
-  total: 0,
-};
+const CART = { id: "cart_1", locale: "en", items: [{ id: "item_1" }], total: 20 };
 const CHOICE = {
   subjectId: "b7f3c9c0-8f0e-4b57-9a56-0d8f2f3a1c11",
   analytics: false,
@@ -46,9 +37,6 @@ const api = new StoreApi({
   config: liveConfig(),
   backend,
   catalog: {
-    regionId: async (locale) => `reg_${locale}`,
-    listPaths: async (ids) =>
-      Object.fromEntries(ids.map((id) => [id, { en: "lamp", fr: "lampe" }])),
     readStock: async (id) => {
       if (id === "prod_draft") throw new BackendError(404, "Unknown product");
       return { variant_1: id === "prod_1" };
@@ -89,10 +77,10 @@ const sent = (route: string) => calls.find((call) => call.route === route)?.requ
 beforeEach(() => {
   calls = [];
   answers = {
-    "GET /store/carts/cart_1": { cart: RAW_CART },
-    "POST /store/carts/cart_1": { cart: RAW_CART },
-    "POST /store/carts": { cart: RAW_CART },
-    "GET /store/moduler/carts/cart_1/order": { order: { id: "order_1" } },
+    "GET /store/carts/cart_1": { cart: CART },
+    "POST /store/carts": { cart: CART },
+    "POST /store/carts/cart_1/items": { cart: CART },
+    "GET /store/carts/cart_1/order": { order: { id: "order_1" } },
   };
 });
 
@@ -147,7 +135,7 @@ describe("the door", () => {
   it("asks for a session where one is needed, and forgets one that ended", async () => {
     expect((await send("DELETE cards/pm_1")).status).toBe(401);
     expect(calls).toEqual([]);
-    answers["DELETE /store/moduler/cards/pm_1"] = new BackendError(401, "Unauthorized");
+    answers["DELETE /store/cards/pm_1"] = new BackendError(401, "Unauthorized");
     const response = await send("DELETE cards/pm_1", { cookies: { moduler_customer: "old" } });
     expect(response.status).toBe(401);
     expect(response.headers.getSetCookie()[0]).toMatch(/^moduler_customer=; .*Max-Age=0/);
@@ -159,13 +147,14 @@ describe("the cart", () => {
     expect(await (await send("GET cart")).json()).toEqual({ cart: null, signed_in: false });
   });
 
-  it("is created with the first product, in the market of the page", async () => {
+  it("is created with the first product, in the language of the page", async () => {
     const response = await send("POST cart/items?locale=fr-BE", {
       body: { variant_id: "variant_1", quantity: 2 },
     });
-    expect(response.status).toBe(200);
-    expect(sent("POST /store/carts")).toEqual({ region_id: "reg_fr-BE", locale: "fr-BE" });
-    expect(sent("POST /store/carts/cart_1/line-items")).toEqual({
+    expect(await response.json()).toEqual({ cart: CART });
+    expect(routes()).toEqual(["POST /store/carts", "POST /store/carts/cart_1/items"]);
+    expect(calls[0]!.request.query).toEqual({ locale: "fr-BE" });
+    expect(sent("POST /store/carts/cart_1/items")).toEqual({
       variant_id: "variant_1",
       quantity: 2,
     });
@@ -173,25 +162,37 @@ describe("the cart", () => {
   });
 
   it("follows the visitor to another market", async () => {
-    await send("GET cart?locale=fr", { cookies: { moduler_cart: "cart_1" } });
-    expect(sent("POST /store/carts/cart_1")).toEqual({ region_id: "reg_fr", locale: "fr" });
+    const cookies = { moduler_cart: "cart_1" };
+    answers["POST /store/carts/cart_1/locale"] = { cart: { ...CART, locale: "fr" } };
+    const moved = await send("GET cart?locale=fr", { cookies });
+    expect(await moved.json()).toMatchObject({ cart: { locale: "fr" } });
+    expect(calls.at(-1)!.request.query).toEqual({ locale: "fr" });
+    calls = [];
+    await send("GET cart?locale=en", { cookies });
+    expect(routes()).toEqual(["GET /store/carts/cart_1"]);
   });
 
-  it("is forgotten once it is an order", async () => {
-    answers["GET /store/carts/cart_1"] = { cart: { ...RAW_CART, completed_at: "2026-01-01" } };
+  it.each([404, 409])("is forgotten once the backend answers %i", async (status) => {
+    answers["GET /store/carts/cart_1"] = new BackendError(status, "This cart is an order");
     const response = await send("GET cart", { cookies: { moduler_cart: "cart_1" } });
     expect(await response.json()).toMatchObject({ cart: null });
     expect(response.headers.getSetCookie()[0]).toContain("Max-Age=0");
   });
 
-  it("needs a customer for a subscription", async () => {
+  it("stays while the backend does not answer", async () => {
+    answers["GET /store/carts/cart_1"] = new BackendError(503, "Down");
+    const response = await send("GET cart", { cookies: { moduler_cart: "cart_1" } });
+    expect([response.status, response.headers.getSetCookie()]).toEqual([503, []]);
+  });
+
+  it("forgets a session that ended when it starts a subscription", async () => {
     const body = { variant_id: "variant_1", quantity: 1, interval_days: 30 };
-    expect((await send("POST cart/items", { body })).status).toBe(401);
     await send("POST cart/items", { body, cookies: { moduler_customer: "token" } });
-    expect(calls.at(-2)).toMatchObject({
-      route: "POST /store/moduler/subscriptions/items",
-      request: { token: "token", body: { cart_id: "cart_1", interval_days: 30 } },
-    });
+    expect(calls.at(-1)!.request).toMatchObject({ token: "token", body });
+    answers["POST /store/carts/cart_1/items"] = new BackendError(401, "Sign in first");
+    const refused = await send("POST cart/items", { body, cookies: { moduler_customer: "old" } });
+    expect(refused.status).toBe(401);
+    expect(refused.headers.getSetCookie().join()).toContain("moduler_customer=;");
   });
 
   it("is credited to an affiliate only with marketing consent", async () => {
@@ -201,9 +202,9 @@ describe("the cart", () => {
       body,
       cookies: { ...cookies, moduler_consent: JSON.stringify({ ...CHOICE, marketing: false }) },
     });
-    expect(routes()).not.toContain("POST /store/moduler/attribution");
+    expect(routes()).not.toContain("POST /store/attribution");
     await send("POST cart/items", { body, cookies });
-    expect(sent("POST /store/moduler/attribution")).toEqual({
+    expect(sent("POST /store/attribution")).toEqual({
       cart_id: "cart_1",
       handle: "anna",
       subject_id: CHOICE.subjectId,
@@ -215,7 +216,7 @@ describe("the cart", () => {
       body: { quantity: 0 },
       cookies: { moduler_cart: "cart_1" },
     });
-    expect(routes()[0]).toBe("DELETE /store/carts/cart_1/line-items/item_1");
+    expect(sent("POST /store/carts/cart_1/items/item_1")).toEqual({ quantity: 0 });
   });
 });
 
@@ -225,86 +226,92 @@ describe("the checkout", () => {
   it("keeps the browser's name only with marketing consent", async () => {
     const body = { email: "a@b.c", address: { city: "Lyon" } };
     await send("POST checkout/details", { body, cookies });
-    expect(sent("POST /store/carts/cart_1")!.metadata).toEqual({
-      kept: true,
-      moduler_user_agent: null,
-    });
+    const DETAILS = "POST /store/carts/cart_1/details";
+    const details = { email: "a@b.c", shipping_address: { city: "Lyon" } };
+    expect(sent(DETAILS)).toEqual({ ...details, user_agent: null });
     calls = [];
     await send("POST checkout/details", {
       body,
       cookies: { ...cookies, moduler_consent: JSON.stringify(CHOICE) },
     });
-    expect(sent("POST /store/carts/cart_1")!.metadata).toEqual({
-      kept: true,
-      moduler_subject_id: CHOICE.subjectId,
-      moduler_user_agent: "Browser",
+    expect(sent(DETAILS)).toEqual({
+      ...details,
+      subject_id: CHOICE.subjectId,
+      user_agent: "Browser",
     });
   });
 
-  it("shows the browser only what the payment script needs", async () => {
-    answers["POST /store/payment-collections"] = { payment_collection: { id: "pay_col_1" } };
-    answers["POST /store/payment-collections/pay_col_1/payment-sessions"] = {
-      payment_collection: {
-        currency_code: "eur",
-        payment_sessions: [
-          {
-            provider_id: "pp_bank_bank",
-            amount: 20,
-            data: { id: "pi_1", client_secret: "cs", customer: "cus_1", metadata: {} },
-          },
-        ],
-      },
-    };
-    const response = await send("POST checkout/payment", {
-      cookies,
-      body: { provider: "bank", save_card: true },
-    });
-    expect(await response.json()).toEqual({
-      session: {
-        provider_id: "pp_bank_bank",
-        amount: 20,
-        currency: "eur",
-        data: { id: "pi_1", client_secret: "cs" },
-      },
-    });
-    // A guest has nowhere to keep a card.
-    expect(calls.at(-1)!.request.body).toEqual({ provider_id: "pp_bank_bank" });
-    await send("POST checkout/payment", {
-      cookies: { ...cookies, moduler_customer: "token" },
-      body: { provider: "bank", save_card: true },
-    });
-    expect(calls.at(-1)!.request.body).toEqual({
-      provider_id: "pp_bank_bank",
-      data: { keep_card: true },
-    });
+  it("keeps a card only for a customer, who has somewhere to keep it", async () => {
+    const opened = { provider: "bank", amount: 20, currency: "eur", next: null };
+    answers["POST /store/carts/cart_1/payment"] = opened;
+    const body = { provider: "bank", saves_card: true, total: 20 };
+    const response = await send("POST checkout/payment", { cookies, body });
+    expect(await response.json()).toEqual(opened);
+    expect(calls.at(-1)!.request.body).toEqual({ ...body, saves_card: false });
+    await send("POST checkout/payment", { cookies: { ...cookies, moduler_customer: "me" }, body });
+    expect(calls.at(-1)!.request.body).toEqual(body);
   });
+
+  it("keeps an agreement only for a customer", async () => {
+    const body = { mandate_text: "I agree" };
+    expect((await send("POST checkout/agreement", { cookies, body })).status).toBe(401);
+    await send("POST checkout/agreement", {
+      cookies: { ...cookies, moduler_customer: "me" },
+      body,
+    });
+    expect(calls).toMatchObject([
+      { route: "POST /store/carts/cart_1/agreement", request: { token: "me", body } },
+    ]);
+  });
+
+  const COMPLETE = "POST /store/carts/cart_1/complete";
+  const order = { id: "order_1" };
 
   it("reports a purchase once, even when the page asks again", async () => {
-    answers["POST /store/carts/cart_1/complete"] = { type: "order" };
+    answers[COMPLETE] = { status: "PLACED", order };
     const first = await send("POST checkout/complete", { cookies });
-    expect(await first.json()).toEqual({ order: { id: "order_1" }, first: true });
+    expect(await first.json()).toEqual({ status: "PLACED", order, first: true });
     const again = await send("POST checkout/complete", { cookies: { moduler_order: "cart_1" } });
-    expect(await again.json()).toEqual({ order: { id: "order_1" }, first: false });
+    expect(await again.json()).toEqual({ status: "PLACED", order, first: false });
+    const never = await send("POST checkout/complete");
+    expect(await never.json()).toEqual({ status: "UNPAID", refusal: null, first: false });
   });
 
   it("keeps the cart when the payment is refused", async () => {
-    answers["POST /store/carts/cart_1/complete"] = { type: "cart", error: { message: "No" } };
+    answers[COMPLETE] = { status: "UNPAID", refusal: "declined" };
     const response = await send("POST checkout/complete", { cookies });
-    expect(await response.json()).toEqual({ order: null, first: false });
+    expect(await response.json()).toMatchObject({ status: "UNPAID", refusal: "declined" });
     expect(response.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("follows a payment that the bank still examines, and keeps the cart", async () => {
+    answers[COMPLETE] = { status: "PENDING" };
+    const response = await send("POST checkout/complete", { cookies });
+    expect(await response.json()).toEqual({ status: "PENDING", first: false });
+    expect(response.headers.getSetCookie()).toEqual([
+      expect.stringMatching(/^moduler_order=cart_1; /),
+    ]);
+    const last = () => send("GET checkout/order", { cookies: { moduler_order: "cart_1" } });
+    answers["GET /store/carts/cart_1/order"] = { order: null };
+    expect(await (await last()).json()).toEqual({ order: null, is_pending: true });
+    answers["GET /store/carts/cart_1/order"] = { order };
+    expect(await (await last()).json()).toEqual({ order, is_pending: false });
   });
 });
 
 describe("sessions", () => {
   it("keeps the token out of the answer and gives the cart to the customer", async () => {
-    answers["POST /store/moduler/sign-in/confirm"] = { token: "jwt" };
+    answers["POST /store/sign-in/confirm"] = { token: "jwt" };
     const response = await send("POST sign-in/confirm", {
       body: { token: "link" },
       cookies: { moduler_cart: "cart_1" },
     });
     expect(await response.text()).not.toContain("jwt");
     expect(response.headers.getSetCookie()[0]).toMatch(/^moduler_customer=jwt; .*HttpOnly/);
-    expect(routes()).toContain("POST /store/carts/cart_1/customer");
+    expect(calls.at(-1)).toMatchObject({
+      route: "POST /store/carts/cart_1/details",
+      request: { token: "jwt", body: {} },
+    });
   });
 
   it("signs out of everything", async () => {
@@ -313,8 +320,7 @@ describe("sessions", () => {
   });
 
   it("answers no account when the session ended", async () => {
-    answers["GET /store/customers/me"] = new BackendError(401, "Unauthorized");
-    answers["GET /store/orders"] = { orders: [] };
+    answers["GET /store/account"] = new BackendError(401, "Unauthorized");
     const response = await send("GET account", { cookies: { moduler_customer: "old" } });
     expect(await response.json()).toEqual({ account: null });
   });
@@ -329,7 +335,7 @@ describe("events", () => {
       body: { ...body, subject_id: "forged" },
       cookies: { moduler_consent: JSON.stringify(CHOICE) },
     });
-    expect(sent("POST /store/moduler/events")).toEqual({
+    expect(sent("POST /store/events")).toEqual({
       ...body,
       subject_id: CHOICE.subjectId,
       user_agent: "Browser",
@@ -434,9 +440,10 @@ describe("the stock of now", () => {
 describe("a code", () => {
   const cookies = { moduler_cart: "cart_1" };
   const item = { variant_id: "variant_1", quantity: 1 };
+  const CODE = "POST /store/carts/cart_1/code";
+  const priced = { ...CART, total: 18 };
   beforeEach(() => {
-    answers["POST /store/carts/cart_1/line-items"] = {};
-    answers["POST /store/moduler/cart-code"] = { reason: null };
+    answers[CODE] = { cart: priced, reason: null };
   });
 
   it("waits for a first product, then applies and is forgotten", async () => {
@@ -448,15 +455,16 @@ describe("a code", () => {
       body: item,
       cookies: { ...cookies, moduler_code: "ANNA" },
     });
-    expect(sent("POST /store/moduler/cart-code")).toEqual({ cart_id: "cart_1", code: "ANNA" });
+    expect(sent(CODE)).toEqual({ code: "ANNA" });
+    expect(await added.json()).toEqual({ cart: priced });
     expect(added.headers.get("set-cookie")).toContain("moduler_code=; Path=/; Max-Age=0");
   });
 
   it("never stops a product from being added, and waits for one that suits it", async () => {
     const waiting = { body: item, cookies: { ...cookies, moduler_code: "ANNA" } };
-    answers["POST /store/moduler/cart-code"] = { reason: "NOT_APPLICABLE" };
+    answers[CODE] = { cart: CART, reason: "NOT_APPLICABLE" };
     expect((await send("POST cart/items", waiting)).headers.get("set-cookie")).toBeNull();
-    answers["POST /store/moduler/cart-code"] = new BackendError(500, "Down");
+    answers[CODE] = new BackendError(500, "Down");
     expect((await send("POST cart/items", waiting)).status).toBe(200);
   });
 });

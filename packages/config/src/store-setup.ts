@@ -9,7 +9,7 @@ const idSchema = z
   .regex(/^[a-z0-9-]+$/, "must be a lower-case slug");
 
 const regionSchema = z.strictObject({
-  /** Links the region to Medusa's. It never changes. */
+  /** The carts and the orders keep it. It never changes. */
   id: idSchema,
   name: text,
   currency: currencyCodeSchema,
@@ -17,6 +17,8 @@ const regionSchema = z.strictObject({
   defaultLocale: localeSchema,
   /** Standard VAT rate per country, in percent. */
   vatRates: z.record(countryCodeSchema, z.number().min(0).max(100)),
+  /** The rate of the products with the reduced class, where it is not the standard one. */
+  reducedVatRates: z.record(countryCodeSchema, z.number().min(0).max(100)).default({}),
   /** How its customers pay, in the order they see. Empty: every payment module that is on. */
   paymentProviders: z.array(text).default([]),
 });
@@ -193,14 +195,23 @@ export function storeUrl(config: { identity: { domain: string } }): string {
 }
 
 /**
- * Get Medusa's id of a payment provider: `pp_<identifier>_<id>`, where both are the name of the
- * module.
+ * Find the market of a locale. `fr-BE` is the region that delivers to Belgium; a locale without a
+ * country is the region that uses it by default.
  *
- * @param name The name of a payment module.
- * @returns The id.
+ * @param config The regions and the default one, public or not.
+ * @param locale The locale of the page.
+ * @returns The region, the first one when nothing matches.
  */
-export function paymentProviderId(name: string): string {
-  return name === "system" ? "pp_system_default" : `pp_${name}_${name}`;
+export function regionOf<T extends { id: string; countries: string[]; defaultLocale: string }>(
+  config: { regions: T[]; defaultRegion?: string },
+  locale: string,
+): T {
+  const country = locale.split("-")[1]?.toLowerCase();
+  const { regions, defaultRegion } = config;
+  const main = regions.find((region) => region.id === defaultRegion) ?? regions[0]!;
+  if (country) return regions.find((region) => region.countries.includes(country)) ?? main;
+  if (main.defaultLocale === locale) return main;
+  return regions.find((region) => region.defaultLocale === locale) ?? main;
 }
 
 /**

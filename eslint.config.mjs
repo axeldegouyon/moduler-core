@@ -5,25 +5,27 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores([
-    "**/dist/",
-    "**/.medusa/",
-    "**/.next/",
-    "**/coverage/",
-    "**/migrations/",
-    "site/",
-    ".claude/",
-    ".agent/",
-  ]),
+  globalIgnores(["**/dist/", "**/.next/", "**/coverage/", "site/", ".claude/", ".agent/"]),
   js.configs.recommended,
   tseslint.configs.recommended,
   {
     rules: {
       eqeqeq: "error",
       "no-console": "error",
+      // The types of Node.js have them, and the tests give them: only the store would fail.
+      "no-restricted-globals": [
+        "error",
+        ...["require", "module", "exports", "__dirname", "__filename"].map((name) => ({
+          name,
+          message: "These packages are ES modules, which do not have it.",
+        })),
+      ],
       // French has narrow spaces, also in the sample pages.
       "no-irregular-whitespace": ["error", { skipTemplates: true }],
-      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", ignoreRestSiblings: true },
+      ],
     },
   },
   {
@@ -32,9 +34,32 @@ export default defineConfig(
     rules: { "react-hooks/rules-of-hooks": "error", "react-hooks/exhaustive-deps": "error" },
   },
   {
-    files: ["**/*.js", "**/*.cjs", "**/*.mjs"],
-    languageOptions: { globals: { module: "writable", require: "readonly", process: "readonly" } },
-    rules: { "@typescript-eslint/no-require-imports": "off" },
+    // A feature of the core is used through its index.ts. The routes of another one are for app.ts.
+    files: ["packages/core/src/*/**"],
+    ignores: ["packages/core/src/platform/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^\\.\\./(?!platform/)[a-z-]+/(?!index\\.js$|guards\\.js$)",
+              message: "Import what a feature gives from its index.js.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // What every feature stands on knows none of them.
+    files: ["packages/core/src/platform/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: [{ regex: "^\\.\\./[a-z-]+/", message: "The platform knows no feature." }] },
+      ],
+    },
   },
   {
     // The storefront has no logger: its errors go to the console of the server or the browser.
@@ -49,12 +74,14 @@ export default defineConfig(
   {
     files: ["scripts/**"],
     languageOptions: {
-      globals: { console: "readonly", crypto: "readonly", fetch: "readonly", URL: "readonly" },
+      globals: Object.fromEntries(
+        ["console", "crypto", "fetch", "process", "URL"].map((name) => [name, "readonly"]),
+      ),
     },
     rules: { "no-console": "off" },
   },
   {
-    files: ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts"],
+    files: ["**/*.test.ts", "**/*.test.tsx", "**/*.test.fake.ts", "**/*.spec.ts"],
     rules: { "@typescript-eslint/no-explicit-any": "off" },
   },
   prettier,

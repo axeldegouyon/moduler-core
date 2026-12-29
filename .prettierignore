@@ -1,12 +1,10 @@
 node_modules/
 dist/
-.medusa/
 .next/
 .claude/
 .agent/
 coverage/
 package-lock.json
-**/migrations/.snapshot-*.json
 
 # Hand-formatted reference documents
 docs/

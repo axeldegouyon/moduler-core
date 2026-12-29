@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { PayoutRefusedError } from "@moduler/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { StripeClient } from "./client.ts";
 import { StripeConnectGateway } from "./payouts.ts";
 
 const payout = {
@@ -14,8 +15,8 @@ const payout = {
 describe("StripeConnectGateway", () => {
   const http = vi.fn();
   const gateway = new StripeConnectGateway(
-    { apiKey: "sk_test_sample", webhookSecret: "whsec_sample" },
-    http,
+    new StripeClient("sk_test_sample", http),
+    "whsec_sample",
   );
   beforeEach(() => vi.resetAllMocks());
   const answer = (body: object, status = 200) =>
@@ -72,6 +73,22 @@ describe("StripeConnectGateway", () => {
       ready: true,
       url: null,
     });
+  });
+
+  it("learns when an affiliate can be paid, from Stripe only", async () => {
+    const event = (payouts_enabled: boolean) =>
+      JSON.stringify({
+        ...{ id: "evt_2", type: "account.updated" },
+        data: {
+          object: { id: "acct_1", payouts_enabled, capabilities: { transfers: "active" } },
+        },
+      });
+    const read = (body: string, signature = sign(body)) =>
+      gateway.verifyWebhook(body, { "stripe-signature": signature });
+    const said = { externalEventId: "evt_2", kind: "account", account: "acct_1" };
+    expect(await read(event(true))).toEqual({ ...said, ready: true });
+    expect(await read(event(false))).toEqual({ ...said, ready: false });
+    expect(await read(event(true), sign(event(false)))).toBeNull();
   });
 
   it("reads signed webhooks only, and recent ones", async () => {

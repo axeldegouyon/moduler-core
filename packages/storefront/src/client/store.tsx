@@ -14,7 +14,7 @@ import { type Translate, translator } from "@moduler/languages";
 import { publicPath } from "@moduler/languages/addresses";
 import type { MessageKey, Messages } from "@moduler/languages/interface";
 import { type PublicConfig, regionOf } from "../data/public-config.js";
-import type { Cart } from "../data/types.js";
+import type { Cart } from "@moduler/config/shop";
 import { formatDate, formatPrice } from "./format.js";
 import { track } from "../tracking/track.js";
 import { storeApi } from "./api.js";

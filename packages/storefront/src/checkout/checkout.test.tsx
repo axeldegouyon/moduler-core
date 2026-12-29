@@ -51,10 +51,8 @@ const ANSWERS = {
     ],
   },
   "POST checkout/shipping": { cart: SHIPPED },
-  "POST checkout/payment": {
-    session: { provider_id: "pp_system_default", amount: 44.9, currency: "eur", data: {} },
-  },
-  "POST checkout/complete": { order: ORDER, first: true },
+  "POST checkout/payment": { provider: "system", amount: 44.9, currency: "eur", next: null },
+  "POST checkout/complete": { status: "PLACED", order: ORDER, first: true },
 };
 
 async function open(answers = {}, page = <Checkout termsPath="/terms" />) {
@@ -133,23 +131,87 @@ describe("Checkout", () => {
   });
 
   it("counts a purchase once when the page is loaded again", async () => {
-    await open({ "POST checkout/complete": { order: ORDER, first: false } }, <CheckoutReturn />);
+    await open(
+      { "POST checkout/complete": { status: "PLACED", order: ORDER, first: false } },
+      <CheckoutReturn />,
+    );
     await waitFor(() => expect(useRouter().replace).toHaveBeenCalled());
     expect(tracked).not.toHaveBeenCalled();
   });
 
   it("offers to pay again when the bank refused", async () => {
-    await open({ "POST checkout/complete": { order: null, first: false } }, <CheckoutReturn />);
+    await open(
+      { "POST checkout/complete": { status: "UNPAID", refusal: "declined" } },
+      <CheckoutReturn />,
+    );
     expect((await screen.findByRole("alert")).textContent).toMatch("nothing was charged");
     expect(screen.getByRole("link").getAttribute("href")).toBe("/checkout");
   });
 
   it("waits while the store is already placing the order", async () => {
     let attempt = 0;
-    const complete = () => (++attempt === 1 ? 409 : { order: ORDER, first: true });
+    const complete = () =>
+      ++attempt === 1 ? 409 : { status: "PLACED", order: ORDER, first: true };
     await open({ "POST checkout/complete": complete }, <CheckoutReturn />);
     await waitFor(() => expect(useRouter().replace).toHaveBeenCalled(), { timeout: 2000 });
     expect(attempt).toBe(2);
+  });
+
+  it("says that the bank still examines the payment, and keeps the cart", async () => {
+    await open(
+      { "POST checkout/complete": { status: "PENDING", first: false } },
+      <CheckoutReturn />,
+    );
+    await waitFor(() => expect(useRouter().replace).toHaveBeenCalledWith("/order-confirmed"));
+    expect(tracked).not.toHaveBeenCalled();
+    const last = { "GET checkout/order": { order: null, is_pending: true } };
+    await open(last, <OrderConfirmation />);
+    expect(screen.getByText(/Your bank is still checking your payment/)).toBeDefined();
+  });
+
+  it("never lets anyone pay another total than the one of the page", async () => {
+    let known: object = cart;
+    const { calls } = await open({
+      "GET cart": () => ({ cart: known, signed_in: false }),
+      "POST checkout/payment": 409,
+    });
+    await fillDetails();
+    known = SHIPPED;
+    const total = () => calls.filter(({ route }) => route === "GET cart").length;
+    const before = total();
+    await userEvent.click(await screen.findByRole("button", { name: "Place a test order" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch("has changed");
+    expect(total()).toBe(before + 1);
+    expect(calls.map(({ route }) => route)).not.toContain("POST checkout/complete");
+  });
+
+  it("asks for the address again when another tab ordered and left a new cart", async () => {
+    await open({ "POST checkout/payment": 409 });
+    await fillDetails();
+    await userEvent.click(await screen.findByRole("button", { name: "Place a test order" }));
+    expect(await screen.findByLabelText("Address")).toBeDefined();
+  });
+
+  it("goes to the page of the provider when the payment has one", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, origin: "http://localhost:3000", assign });
+    const next = { kind: "page", url: "https://bank.test/pay" };
+    const { calls } = await open({ "POST checkout/payment": { next } });
+    await fillDetails();
+    await userEvent.click(await screen.findByRole("button", { name: "Place a test order" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(next.url));
+    expect(calls.map(({ route }) => route)).not.toContain("POST checkout/complete");
+    vi.unstubAllGlobals();
+  });
+
+  it("asks nothing for an order that costs nothing", async () => {
+    const free = { cart: { ...SHIPPED, total: 0 } };
+    const { calls } = await open({ "POST checkout/shipping": free });
+    await fillDetails();
+    await userEvent.click(await screen.findByRole("button", { name: "Place the order" }));
+    await waitFor(() => expect(useRouter().replace).toHaveBeenCalledWith("/order-confirmed"));
+    expect(calls.map(({ route }) => route)).not.toContain("POST checkout/payment");
+    expect(screen.queryByRole("button", { name: "Place a test order" })).toBeNull();
   });
 
   it("says that nothing can be delivered there", async () => {
@@ -191,11 +253,11 @@ describe("a card", () => {
   };
 
   it("is kept when a customer who is signed in asks for it", async () => {
-    expect(await pay(true)).toEqual({ provider: "bank", save_card: true });
+    expect(await pay(true)).toEqual({ provider: "bank", saves_card: true, total: 44.9 });
   });
 
   it("is never kept for a guest, who has no account for it", async () => {
-    expect(await pay(false)).toEqual({ provider: "bank", save_card: false });
+    expect(await pay(false)).toEqual({ provider: "bank", saves_card: false, total: 44.9 });
   });
 });
 
@@ -249,13 +311,16 @@ describe("a subscription", () => {
 
 describe("OrderConfirmation", () => {
   it("thanks the customer and links to the order", async () => {
-    await open({ "GET checkout/order": { order: ORDER } }, <OrderConfirmation />);
+    await open(
+      { "GET checkout/order": { order: ORDER, is_pending: false } },
+      <OrderConfirmation />,
+    );
     expect(screen.getByText("Your order number is 12.")).toBeDefined();
     expect(screen.getByRole("link").getAttribute("href")).toBe(ORDER.status_url);
   });
 
   it("says so when there is no order", async () => {
-    await open({ "GET checkout/order": { order: null } }, <OrderConfirmation />);
+    await open({ "GET checkout/order": { order: null, is_pending: false } }, <OrderConfirmation />);
     expect(screen.getByText("There is no recent order on this device.")).toBeDefined();
   });
 });

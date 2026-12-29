@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Says which pages a CDN would forget, for the development of a Moduler store.",
   "license": "UNLICENSED",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/axeldegouyon/moduler-core.git",

@@ -7,7 +7,7 @@ import { AddressFields } from "../checkout/checkout.js";
 import { storeApi } from "../client/api.js";
 import { ErrorMessage, Form, Status, useErrorText, useTask } from "../client/form.js";
 import { useCart, useStore } from "../client/store.js";
-import type { Account, AccountOrder, Cart, SavedAddress, SavedCard } from "../data/types.js";
+import type { Account, AccountOrder, Cart, SavedAddress, SavedCard } from "@moduler/config/shop";
 import { countryName } from "../client/format.js";
 import { OneClickBuy } from "./one-click.js";
 import { SignOutButton } from "./sign-in.js";
@@ -26,20 +26,22 @@ export function useCardName(): (card: SavedCard) => string {
 
 /** Orders, addresses, cards and subscriptions of the signed-in customer. */
 export function AccountPage() {
-  const { t, href, config } = useStore();
+  const { t, href, config, locale } = useStore();
   const router = useRouter();
   const toText = useErrorText();
   const [account, setAccount] = useState<Account | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
     try {
-      const answer = await storeApi<{ account: Account | null }>("account");
+      const answer = await storeApi<{ account: Account | null }>("account", {
+        query: { locale },
+      });
       if (answer.account) setAccount(answer.account);
       else router.replace(href("/account/sign-in"));
     } catch (cause) {
       setError(toText(cause));
     }
-  }, [href, router, toText]);
+  }, [href, locale, router, toText]);
   useEffect(() => void load(), [load]);
 
   if (error) return <ErrorMessage>{error}</ErrorMessage>;

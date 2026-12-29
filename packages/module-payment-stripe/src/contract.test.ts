@@ -1,21 +1,49 @@
-import { createHmac } from "node:crypto";
 import {
+  cardContract,
   disputeContract,
+  paymentContract,
   type PayoutHarness,
   payoutContract,
-  type ProviderMessage,
 } from "@moduler/payment-testkit";
 import { describe, it } from "vitest";
-import { StripeDisputes } from "./disputes.ts";
+import { StripePayments } from "./adapter.ts";
+import { StripeClient } from "./client.ts";
 import { StripeConnectGateway } from "./payouts.ts";
+import { FakeStripe, KEYS, signed } from "./stripe.test.fake.ts";
 
-const keys = { apiKey: "sk_test_sample", webhookSecret: "whsec_sample" };
 const now = Math.floor(Date.now() / 1000);
-const sign = (event: object): ProviderMessage => {
-  const rawBody = JSON.stringify(event);
-  const mac = createHmac("sha256", keys.webhookSecret).update(`${now}.${rawBody}`).digest("hex");
-  return { rawBody, headers: { "stripe-signature": `t=${now},v1=${mac}` } };
+const build = (stripe: FakeStripe) =>
+  new StripePayments(new StripeClient(KEYS.apiKey, stripe.http), { ...KEYS, isTest: true });
+
+const harness = () => {
+  const stripe = new FakeStripe();
+  return {
+    adapter: build(stripe),
+    approve: ({ ref }: { ref: string }) => stripe.pay(ref),
+    balance: () => stripe.balance / 100,
+    sign: ({ ref: id }: { ref: string }) =>
+      signed({
+        id: "evt_1",
+        type: "payment_intent.succeeded",
+        created: now,
+        data: { object: { id } },
+      }),
+    refuse: () => {
+      stripe.isDown = true;
+    },
+    answer: (kind: "decline" | "confirm") => {
+      stripe.answer = kind;
+    },
+  };
 };
+
+describe("the payments of Stripe", () => {
+  for (const { name, run } of paymentContract(harness)) it(name, run);
+});
+
+describe("the cards that Stripe keeps", () => {
+  for (const { name, run } of cardContract(harness)) it(name, run);
+});
 
 describe("the disputes of Stripe", () => {
   const dispute = {
@@ -23,16 +51,16 @@ describe("the disputes of Stripe", () => {
     ...{ reason: "fraudulent", status: "needs_response", created: now },
     evidence_details: { due_by: now + 86_400 },
   };
-  const harness = () => ({
-    disputes: new StripeDisputes(keys),
+  const contested = () => ({
+    adapter: build(new FakeStripe()),
     sign: () =>
-      sign({
+      signed({
         ...{ id: "evt_1", type: "charge.dispute.created", created: now },
         data: { object: dispute },
       }),
     expected: { paymentRef: "pi_1", amount: 54.9, currencyCode: "eur" },
   });
-  for (const { name, run } of disputeContract(harness)) it(name, run);
+  for (const { name, run } of disputeContract(contested)) it(name, run);
 });
 
 /** Stands for Stripe Connect: a key that comes back gives the first transfer again. */
@@ -54,11 +82,11 @@ function payoutHarness(): PayoutHarness {
     return Response.json(transfer);
   };
   return {
-    payouts: new StripeConnectGateway(keys, http),
+    payouts: new StripeConnectGateway(new StripeClient(KEYS.apiKey, http), KEYS.webhookSecret),
     account: "acct_1",
     sent: () => [...transfers.values()].reduce((sum, { amount }) => sum + amount, 0) / 100,
     sign: (id) =>
-      sign({ id: "evt_2", type: "transfer.reversed", data: { object: { id, reversed: true } } }),
+      signed({ id: "evt_2", type: "transfer.reversed", data: { object: { id, reversed: true } } }),
     refuse: () => {
       isRefusing = true;
     },

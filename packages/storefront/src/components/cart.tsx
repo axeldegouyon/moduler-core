@@ -6,7 +6,7 @@ import { storeApi } from "../client/api.js";
 import { ErrorMessage, Form, Field, Status, useTask } from "../client/form.js";
 import { useLinkToken } from "../client/link-token.js";
 import { useCart, useStore } from "../client/store.js";
-import type { Cart, CartItem } from "../data/types.js";
+import type { Cart, CartItem } from "@moduler/config/shop";
 import type { MessageKey } from "@moduler/languages/interface";
 import { Picture } from "./picture.js";
 
@@ -200,6 +200,7 @@ export function CodeForm({ cart }: { cart: Cart }) {
   return (
     <details className="mk-code">
       <summary>{t("code.label")}</summary>
+      {cart.code_refusal && <Status>{t(`code.${cart.code_refusal}`)}</Status>}
       <Form
         submit={t("code.apply")}
         onSubmit={async ({ code }) => {

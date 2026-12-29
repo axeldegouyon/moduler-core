@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { CdnError, labelsOf, labelsToForget } from "@moduler/config";
 import { SandboxCdn } from "@moduler/module-cdn-sandbox/server";
 import { afterAll, describe, expect, it } from "vitest";
-import { cdnContract, type CdnHarness } from "./contract.js";
+import { cdnContract, type CdnHarness, checkVisitors } from "./contract.js";
 
 const folder = mkdtempSync(join(tmpdir(), "moduler-sandbox-"));
 afterAll(() => rmSync(folder, { recursive: true }));
@@ -41,4 +41,12 @@ describe("the contract", () => {
     const check = cdnContract(short).find(({ name }) => name.includes("more pages"))!;
     await expect(check.run()).rejects.toThrow("still there");
   });
+});
+
+it("refuses networks that would let anyone choose their address", () => {
+  checkVisitors({ header: "CF-Connecting-IP", networks: ["173.245.48.0/20", "2400:cb00::/32"] });
+  for (const networks of [[], ["0.0.0.0/0"], ["::/0"], ["173.245.48.0"], ["10.0.0.0/33"]]) {
+    expect(() => checkVisitors({ networks })).toThrow();
+  }
+  expect(() => checkVisitors({ header: "X\nY", networks: ["10.0.0.0/8"] })).toThrow("header");
 });

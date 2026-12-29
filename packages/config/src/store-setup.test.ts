@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActiveModule } from "./modules.js";
-import {
-  baseConfig,
-  checkSetup,
-  newSetup,
-  paymentProviderId,
-  SetupError,
-  storeUrl,
-} from "./store-setup.js";
+import { baseConfig, checkSetup, newSetup, SetupError, storeUrl } from "./store-setup.js";
 
 /** Return the problems of a changed setup, or an empty list when it is valid. */
 const problemsOf = (change: (setup: any) => void): readonly string[] => {
@@ -30,7 +23,7 @@ const payment = (name: string): ActiveModule => ({
   origins: {},
   pageLabels: null,
   methods: [],
-  saveCard: null,
+  keepsCards: false,
   payoutAccount: null,
   browserSettings: null,
 });
@@ -87,11 +80,4 @@ describe("baseConfig", () => {
     expect(at("store.example.com")).toBe("https://store.example.com");
     expect(at("localhost:3000")).toBe("http://localhost:3000");
   });
-});
-
-it("names a payment provider the way Medusa does", () => {
-  expect(["stripe", "system"].map(paymentProviderId)).toEqual([
-    "pp_stripe_stripe",
-    "pp_system_default",
-  ]);
 });

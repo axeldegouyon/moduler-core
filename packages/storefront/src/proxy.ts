@@ -23,7 +23,7 @@ export interface StoreProxyOptions extends SecurityPolicyOptions, BackendSource 
  * @returns The proxy. It answers 503 as long as the backend has never given the config.
  */
 export function storeProxy(options: StoreProxyOptions) {
-  const config = new Polled(options, "/store/moduler/config", (answer) =>
+  const config = new Polled(options, "/store/config", (answer) =>
     prepare(answer as StorefrontConfig, options),
   );
   return async (request: NextRequest): Promise<NextResponse> => {

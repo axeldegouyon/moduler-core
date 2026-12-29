@@ -21,7 +21,7 @@ The storefront is on <http://localhost:3000> and the admin on <http://localhost:
 
 Each service has a [sandbox](modules.md#sandboxes) for development, which `./moduler setup --store` offers and which you turn on in the admin, under **Configuration**, **Modules and themes**. With the one of the emails, those of the store are pages in `apps/core/.sandbox/emails`.
 
-`npm run setup` asks for your email and a password when the store has no owner. Then set up a second factor in your profile: the admin stays closed without one. Do not use `medusa user`: its accounts have no role, and the admin refuses them.
+`npm run setup` asks for your email and a password when the store has no owner. The first time you sign in, the admin asks for a second factor, an app on your phone that gives codes, and stays closed without one. Keep the recovery codes that it shows.
 
 ### Commands on your computer
 
@@ -77,7 +77,7 @@ The tests use these sandboxes. The second command builds the store, starts it on
 ### Sell by subscription
 
 1. In the admin, under **Store settings**, turn **Subscriptions** on. They need a [payment](#3-take-real-payments) that keeps the customer's card, such as Stripe.
-2. On the page of a product in the admin, open **Subscription**, tick **Offer this product by subscription** and give its intervals in days, such as `14, 30, 45`. Each product has its own, and each interval must be longer than the notice before a charge, 3 days by default.
+2. On the page of a product in the admin, edit **In the store** and give its **Intervals in days**, such as `14, 30, 45`. Each product has its own, and each interval must be longer than the notice before a charge, 3 days by default.
 
 In [a file to import](import-export.md), the same list is `"subscriptionIntervalsDays": [14, 30, 45]`. A product without it is sold once only, and an import replaces what was chosen in the admin.
 
@@ -96,10 +96,12 @@ The terms of sale of the template have a sample section about subscriptions: hav
 
 | Provider | Address | Events |
 |---|---|---|
-| Stripe | `/hooks/payment/stripe_stripe` | `payment_intent.amount_capturable_updated`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed` |
-| PayPal | `/hooks/payment/paypal_paypal` | `CHECKOUT.ORDER.APPROVED`, `PAYMENT.AUTHORIZATION.CREATED`, `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.DECLINED`, `CUSTOMER.DISPUTE.CREATED`, `CUSTOMER.DISPUTE.UPDATED`, `CUSTOMER.DISPUTE.RESOLVED` |
-| Stripe Connect, for affiliate payouts | `/hooks/moduler/payouts/stripe` | `account.updated`, `transfer.reversed` |
-| PayPal Payouts, for affiliate payouts | `/hooks/moduler/payouts/paypal` | `PAYMENT.PAYOUTS-ITEM.*`, `PAYMENT.PAYOUTSBATCH.DENIED` |
+| Stripe | `/hooks/payment/stripe` | `payment_intent.*`, `charge.dispute.*`, `refund.failed` |
+| PayPal | `/hooks/payment/paypal` | `CHECKOUT.ORDER.APPROVED`, `PAYMENT.AUTHORIZATION.*`, `PAYMENT.CAPTURE.*`, `PAYMENT.REFUND.FAILED`, `CUSTOMER.DISPUTE.*` |
+| Stripe Connect, for affiliate payouts | `/hooks/payouts/stripe` | `account.updated`, `transfer.reversed` |
+| PayPal Payouts, for affiliate payouts | `/hooks/payouts/paypal` | `PAYMENT.PAYOUTS-ITEM.*`, `PAYMENT.PAYOUTSBATCH.DENIED` |
+
+An event that the store does not use changes nothing. When a message is lost, the store reads the payments that wait by itself, every 10 minutes.
 
 3. Turn **Orders without payment** off.
 4. Fill in **Store settings**, **Invoices**: see [Invoices, VAT and disputes](invoices-and-disputes.md).

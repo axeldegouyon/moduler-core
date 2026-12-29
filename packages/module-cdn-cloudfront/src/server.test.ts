@@ -1,8 +1,9 @@
 import { sampleConfig, sampleContext } from "@moduler/config/testing";
-import { cdnContract } from "@moduler/cdn-testkit";
+import { cdnContract, checkVisitors } from "@moduler/cdn-testkit";
 import { describe, expect, it } from "vitest";
 import cloudfront from "./index.ts";
 import { CloudFrontCdn } from "./server.ts";
+import visitors from "../visitors.json" with { type: "json" };
 
 const SECRET = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
 /** A CloudFront that keeps the requests it accepts. */
@@ -73,3 +74,5 @@ describe("CloudFrontCdn", () => {
     expect(referenceOf(first.body)).not.toBe(referenceOf(second.body));
   });
 });
+
+it("says from which networks its visitors come", () => checkVisitors(visitors));

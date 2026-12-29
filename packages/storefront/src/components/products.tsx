@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useStore } from "../client/store.js";
-import type { ProductSummary } from "../data/types.js";
+import type { ProductSummary } from "@moduler/config/shop";
 import { Price } from "./price.js";
 import { Picture } from "./picture.js";
 

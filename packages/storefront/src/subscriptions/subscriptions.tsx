@@ -6,7 +6,7 @@ import { storeApi } from "../client/api.js";
 import { ErrorMessage, Field, Form, SelectField, Status, useTask } from "../client/form.js";
 import { useLinkToken } from "../client/link-token.js";
 import { useStore } from "../client/store.js";
-import type { Account, CardPayment, Subscription } from "../data/types.js";
+import type { Account, CardPayment, Subscription } from "@moduler/config/shop";
 import { useCardName } from "../account/account.js";
 import { payWithSavedCard } from "../account/one-click.js";
 
@@ -170,7 +170,7 @@ export function SubscriptionCard(props: {
 /** The page of a renewal email: skip, pay or cancel without signing in. */
 export function SubscriptionLinkPage() {
   const store = useStore();
-  const { t, href } = store;
+  const { t, href, locale } = store;
   const token = useLinkToken();
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -178,6 +178,7 @@ export function SubscriptionLinkPage() {
     async (action: "view" | "skip" | "cancel") => {
       const answer = await storeApi<{ subscription: Subscription }>("subscriptions/link", {
         method: "POST",
+        query: { locale },
         body: { token, action },
       });
       setSubscription(answer.subscription);

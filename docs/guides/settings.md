@@ -52,15 +52,15 @@ A region is a group of countries with one currency. Each country has its VAT rat
 
 ## Cache of the catalog
 
-The storefront keeps its [pages](operations.md#fast-pages) until what they show changes, so it reads the backend rarely. The backend also keeps its own answers about products, categories and regions, in Redis. It helps a store with many products, or whose products change often.
+The storefront keeps its [pages](operations.md#fast-pages) until what they show changes, so it reads the backend rarely. The backend also keeps its own answers about products and categories, in Redis, which every process shares. It helps a store with many products, or whose products change often.
 
 An answer is kept for five minutes when nothing says that it changed. `CATALOG_CACHE_SECONDS`, in `local/.env`, changes this time; `0` turns the cache off.
 
 - A change in the admin or an import clears it at once, prices and sales included. A sale that starts or ends by its date shows after this time at most. A restored backup empties the cache.
 - Carts, stock, payments, orders, customers and the rights of operators are never kept. The price of a cart is always read from the database.
-- Medusa still marks this cache as work in progress. If a page shows something old, turn it off to know whether it comes from there.
+- When Redis does not answer, the store reads the database.
 
-On our development computer, with the sample products and ten visitors at a time, a list of products takes 80 ms instead of 210, and a product 68 ms instead of 178. Categories gain a quarter, regions nothing.
+On our development computer, with 100,000 products and 300,000 variants, a product takes 1.3 ms instead of 6, and a category 1.6 ms instead of 29. With 16 visitors at a time, one process answers about 4,900 products a second instead of 500.
 
 ## In a page
 

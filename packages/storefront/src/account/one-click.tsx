@@ -7,7 +7,7 @@ import type { ConfirmPayment } from "@moduler/config/browser";
 import { storeApi } from "../client/api.js";
 import { ErrorMessage, useTask } from "../client/form.js";
 import { type StoreContextValue, useCart, useStore } from "../client/store.js";
-import type { CardPayment, OneClickSummary, PlacedOrder } from "../data/types.js";
+import type { CardPayment, OneClickSummary, PlacedOrder } from "@moduler/config/shop";
 import { countryName } from "../client/format.js";
 import { trackPurchase } from "../tracking/track.js";
 import { useCardName } from "./account.js";
@@ -27,10 +27,7 @@ export async function payWithSavedCard(
   if (first.status === "PAID") return first.order;
   const { folder, settings } = config.payments[first.provider]!;
   const { confirmPayment } = await loadModule(folder);
-  const isConfirmed = await (confirmPayment as ConfirmPayment)(
-    settings as never,
-    first.client_secret,
-  );
+  const isConfirmed = await (confirmPayment as ConfirmPayment)(settings as never, first.data);
   if (!isConfirmed) return null;
   const second = await pay();
   return second.status === "PAID" ? second.order : null;
@@ -57,6 +54,7 @@ export function OneClickBuy({ items }: { items: { variant_id: string; quantity: 
     async () => {
       const answer = await storeApi<OneClickSummary>("one-click", {
         method: "POST",
+        query: { locale },
         body: { items },
       });
       setFailed(false);

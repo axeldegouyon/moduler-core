@@ -28,7 +28,7 @@ You need a server with Debian or Ubuntu, and two names for the store: its addres
 ./moduler deploy           # builds the store, starts it, and creates your account
 ```
 
-3. Sign in on the address of the admin and set up a second factor in your profile. Keep the recovery codes.
+3. Sign in on the address of the admin. It asks for a second factor: keep the recovery codes.
 4. Go on in the admin: [payments, emails and who ships the orders](open-a-store.md#2-make-it-yours).
 
 Each command says what comes next. If the first one adds you to the group of Docker, close the session and connect again. If the shell answers "Permission denied", type `sh moduler` instead of `./moduler`.
@@ -164,10 +164,10 @@ Moduler has modules for Cloudflare, Fastly and Amazon CloudFront; [another CDN](
 
 Each CDN is tested against simulated answers. Before you open the store, change a product and check its page through the CDN.
 
-The CDN is set in two places:
+1. Install its module, [on the server](modules.md#add-update-or-remove-a-module) or [from the admin](#modules-from-the-admin). Caddy then reads the address of each visitor from this CDN, and only from its networks.
+2. In the admin, **Configuration**, **Modules and themes**, set it up with your account. The store then empties its cache.
 
-1. On the server, `./moduler setup --store`, **CDN**, then `./moduler deploy`. Caddy then reads the address of each visitor from this CDN, and only from its networks. It is `CDN` in `local/.env`.
-2. In the admin, **Configuration**, **Modules and themes**, with its account. The store then empties its cache.
+The module has the networks of the CDN, so update it when a new version comes: a visitor who arrives from a new network would share the limits on repeated requests with the others. Remove the module when you leave the CDN.
 
 #### Cloudflare
 
@@ -200,7 +200,6 @@ The CDN is set in two places:
 
 - A store with several languages never keeps `/`, which sends each visitor to their own. The admin has another domain, so the rule does not touch it.
 - **Never choose "Ignore cache-control header"**: Cloudflare could then give the page of one visitor to another.
-- Caddy then reads the address of a visitor from Cloudflare, and only from its networks. Otherwise, the limits on repeated requests would count all visitors as one. The networks are in `infra/caddy/visitors/cloudflare.caddy`; compare them with [Cloudflare's list](https://www.cloudflare.com/ips/) once a year.
 - The free plan accepts 5 purges a minute. The store waits and tries again, and joins the changes that come meanwhile.
 
 #### Fastly
@@ -212,7 +211,6 @@ The CDN is set in two places:
 
 - Add no rule that sets the time a page is kept: Fastly reads it from the pages, and passes those of one visitor.
 - The storefront writes the labels of each page in `Surrogate-Key`, and Fastly removes them before the visitor.
-- Caddy reads the address of a visitor at the end of `X-Forwarded-For`, from the networks of Fastly only. They are in `infra/caddy/visitors/fastly.caddy`; compare them with [Fastly's list](https://api.fastly.com/public-ip-list) once a year.
 
 #### Amazon CloudFront
 
@@ -245,7 +243,6 @@ The CDN is set in two places:
 
 - **Never raise the minimum TTL above 0**: CloudFront could then give the page of one visitor to another.
 - Each change forgets every page with one path, `/*`. CloudFront bills each path, and one product is in many pages. The changes that come together make one invalidation.
-- Caddy reads the address of a visitor at the end of `X-Forwarded-For`, from the networks of CloudFront only. They are in `infra/caddy/visitors/cloudfront.caddy`; compare them with [Amazon's list](https://ip-ranges.amazonaws.com/ip-ranges.json) every few months.
 
 ## Backups
 
@@ -292,21 +289,19 @@ Owners invite the others in **Configuration**, **Accounts**. The person gets an 
 | Manager | Everything, except the configuration |
 | Support | Orders and customers. Products, stock and promotions can be read, because the screens of an order need them |
 
-- The server checks the role at each request, so a change works at once. Medusa's menu shows the same entries to everybody: a page that a role cannot open says so.
+- The server checks the role at each request, so a change works at once. The menu and the buttons only show what the role allows.
 - The store always keeps one owner at least.
 - Without emails, the invitation cannot be sent. Create an owner from the server instead, as below.
 - A forgotten password: the sign-in page of the admin sends a link, once the store sends emails.
 - A lost second factor: use a recovery code. Without one, an owner removes the account and invites the person again. For the last owner, create another one on the server, sign in with it, and remove the first:
 
 ```sh
-OPERATOR_EMAIL=new@example.com OPERATOR_PASSWORD=… docker compose --env-file local/.env run --rm -e OPERATOR_EMAIL -e OPERATOR_PASSWORD migrate medusa exec ./src/scripts/operator.js
+OPERATOR_EMAIL=new@example.com OPERATOR_PASSWORD=… docker compose --env-file local/.env run --rm -e OPERATOR_EMAIL -e OPERATOR_PASSWORD prepare node src/main.ts operator
 ```
-
-`medusa user` creates an account without a role, which the admin refuses.
 
 ### Who did what
 
-- **Activity log**: every change made in the admin, in the screens of Moduler and of Medusa, with its author, and those that were refused. It names the fields that changed. Values are kept only when they are about nobody.
+- **Activity log**: every change made in the admin, with its author, and those that were refused. It names the fields that changed, and never what was typed in.
 - **Accounts**, **Sign-ins**: the sign-ins of operators, customers and affiliates, and the attempts that failed, with the address and the browser.
 
 Nobody can change these logs, not even an owner. They are deleted after a year and after 6 months; both periods are in **Store settings**, **How long data is kept**.
@@ -323,15 +318,14 @@ Orders are kept until you decide otherwise. To delete them at the end of their l
 
 An order goes that many full years after its last change, with its payments, returns, withdrawals, reviews and supplier orders. The guest customer behind it goes too when nothing else refers to them. Commissions stay. **A deleted order cannot be brought back, except from a backup**: check the period of your country with an accountant first. Ten years is the French rule for accounting records.
 
-## Pictures and exports
+## Pictures
 
-Without a bucket, uploaded pictures stay on the server and the storefront serves them. The exports of Medusa's admin need a private place: set the `S3_*` variables before you use them.
+Uploaded pictures stay on the server, and the storefront serves them. To keep them in an S3 bucket instead, set all the `S3_*` variables of `local/.env`, then `./moduler deploy`. The bucket must let everybody read its files; `S3_FILE_URL` is their public address. Choose before you add pictures: those that are on the server already are not moved, and the store would not show them any more.
 
 ## Limits
 
 | Limit | What to do |
 |---|---|
-| The menu of the admin does not hide what a role cannot open | The pages say it, and the server refuses |
 | The storefront keeps its pages in one process | Run one `storefront`: another one would not hear of the changes |
 | Visitors behind one address share a limit | Raise **Requests a minute from one address** in **Store settings**, **Security**. Two runs of `store-testkit` on the same store within a minute also reach it |
 | `store-testkit`, on a store of yours, cannot find an order any more after a few runs | Each run gives a wrong email on purpose, and an address that fails too often must wait. Wait an hour, or empty the table `sign_in_throttle` of the test database |

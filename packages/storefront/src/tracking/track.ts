@@ -1,7 +1,7 @@
 import type { BrowserEventName, EventProperties } from "@moduler/config";
 import type { ConsentChoice, Tracker, TrackingEvent } from "@moduler/config/browser";
 import { consent } from "../consent/manager.js";
-import type { PlacedOrder } from "../data/types.js";
+import type { PlacedOrder } from "@moduler/config/shop";
 
 /** Gives each event to the trackers that the visitor's choice allows. */
 class TrackerHub {

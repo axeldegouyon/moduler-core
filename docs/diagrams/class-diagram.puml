@@ -1,9 +1,9 @@
 @startuml class-diagram
 ' Moduler: class diagram
-' Architecture: services of a Medusa plugin around module services and ports, plus a Next.js storefront package.
-' Reading order, left to right: clients -> store repo -> presentation -> application -> domain <- infrastructure.
-' Arrows to EventPublisher, OrderReader, OperatorAlerts, SignedLinks and Medusa's modules are omitted: most services use them.
-' Methods marked <<job>> are called by a thin scheduled job. runtime.ts builds every service once, from the environment and the database.
+' Architecture: a backend made of features around one database, with ports to the outside services, plus a Next.js storefront package.
+' Reading order, left to right: clients -> store repo -> presentation -> features -> ports <- modules.
+' The features, their methods and their arrows are read from packages/core/src: an arrow goes to what a class receives.
+' Arrows to what most of them receive are omitted: Changes, Queue, Alerts, SignedLinks, the database, the settings.
 
 left to right direction
 skinparam linetype polyline
@@ -31,7 +31,7 @@ title Moduler: layers, ports, adapters and trust boundaries
 
 package "Clients  (outside the server)" as CL #FFF3E0 {
   class ShopperBrowser <<mobile first>>
-  class OperatorBrowser <<Medusa admin, second factor required>>
+  class OperatorBrowser <<admin at /app, second factor required>>
   class SupplierSystem <<supplier API, callbacks>>
   class PaymentSystem <<Stripe, PayPal, webhooks>>
 }
@@ -91,7 +91,7 @@ package "Presentation   TB1: untrusted input" as P #E3F2FD {
       +t(key) / money(amount) / href(path)
       +add(variant) / change(item) / applyCode(code)
     }
-    class Checkout <<shows the component of each payment module>>
+    class "Checkout" as CheckoutPage <<shows the component of each payment module>>
     class Components <<unstyled>> {
       +VariantPicker, VolumeTiers, AddToCart, StickyBuyBar
       +TrustBar, DeliveryEstimate, BundleUpsell, PhotoStrip
@@ -146,7 +146,7 @@ package "Presentation   TB1: untrusted input" as P #E3F2FD {
     class LiveConfig <<settings, setup and modules of now>> {
       +read(): StorefrontConfig
     }
-    class Backend <<HTTP client, publishable key, last answers>> {
+    class Backend <<HTTP client, shared secret, last answers>> {
       +call(path, request)
     }
     class PageLibrary <<pages of the admin>> {
@@ -160,489 +160,535 @@ package "Presentation   TB1: untrusted input" as P #E3F2FD {
     }
     class Views <<homeView, productView, contentView, ...>>
   }
-  package "Admin extensions  (operators)" as AD #F5FAFF {
-    class OrderPagesOfAdmin <<to ship, disputes, invoices, subscriptions>>
-    class ContentPages <<pages, shop texts, emails, media library>>
-    class MarketingPages <<reviews, affiliates, single-use codes>>
-    class ResultPages <<margins and profit>>
-    class ConfigurationPages <<store settings, shipping and suppliers, regions and theme, modules, accounts, webhooks, activity log>>
-    class Widgets <<order: supplier, withdrawals; dispute; product and category: safety, claims, subscription, search engines>>
+  package "Admin  (packages/core/admin, React, served by the backend)" as AD #F5FAFF {
+    class Shell <<menu, search, notices, sign-in with a second factor>>
+    class OrderScreens <<orders, to ship, disputes, invoices>>
+    class CatalogScreens <<products, categories, stock>>
+    class CustomerScreens <<customers, subscriptions, reviews>>
+    class OfferScreens <<promotions and codes, sales>>
+    class ContentScreens <<pages, shop texts, emails, media library>>
+    class AffiliateScreens
+    class ResultScreens <<margins and profit>>
+    class ConfigurationScreens <<store settings, regions and languages, shipping and suppliers, modules and themes, accounts, webhooks, activity log>>
   }
-  class MedusaApi <<Medusa routes>>
-  class StoreRoutes <<API routes, /store/moduler>>
-  class HookRoutes <<API routes, /hooks/moduler>>
-  class AdminRoutes <<API routes, /admin/moduler>>
+  package "HTTP  (packages/core/src/app.ts, Hono)" as HT #F5FAFF {
+    class ShopRoutes <</store: for the storefront>>
+    class SignInRoutes <</auth: for the operators>>
+    class AdminRoutes <</admin: one area per role>>
+    class HookRoutes <</hooks: signed messages>>
+  }
 }
 
-package "Application  (@moduler/core: services, called by routes, jobs, subscribers and workflow hooks)" as A #E8F5E9 {
-  package "Accounts and logs" as AA #F4FBF4 {
-    class Accounts {
-      +roleOf(userId): Role [0..1]
-      +invite(input, operatorId) / resend(id)
-      +change(id, changes, operatorId) / remove(id, operatorId)
+package "Features  (@moduler/core: one folder each, used through its index.ts)" as A #E8F5E9 {
+  package "Catalog" as CA #F4FBF4 {
+    class CatalogTexts {
+      +save(kind, input, input)
     }
-    class SignInGuard {
-      +enter(attempt): Verdict
-      +release(attempt) / mayEmail(email)
+    class Categories {
+      +save(id, input) / remove(id) / list()
     }
-    class ActivityLog {
-      +recordChange(entry) / recordSignIn(entry)
-      +findChanges(search) / findSignIns(search)
+    class Claims {
+      +list(productId) / add(claims) / approve(id, operatorId)
+      +edit(id, changes) / remove(id)
+    }
+    class Products <<for the operators>> {
+      +save(id, input, operatorId) / remove(id) / titled(rows)
+      +list(query) / read(id) / countSold(now)
+    }
+    class CatalogExport {
+      +categories() / products()
+    }
+    class CatalogImport {
+      +products(file) / categories(categories)
+    }
+    class ShopCatalog <<for the shop, cached>> {
+      +list(locale, query) / product(id, locale) / stock(id)
+      +bestSellers() / listAddresses(after, limit)
+      +categories(locale) / changed(tags)
+    }
+    class Prices {
+      +replace(prices) / record(variantIds, now)
+      +lowestPrior(variantIds, currency) / sales(input) / sale(id)
+      +saveSale(id, input) / deleteSale(id) / turn(id)
+    }
+    class Stock {
+      +reserve(needs) / release(needs) / ship(needs)
+      +restock(parts) / set(rows) / mainPlace() / list(input)
+    }
+    class Addresses {
+      +choose(kind, id, wanted) / remember(kind, entityId, paths)
+      +forget(kind, entityId) / pathsOf(kind, rows)
+      +inEachLanguage(paths, handle) / everyPathOf(kind, rows)
+      +locate(kind, path, locale)
+    }
+    class MediaLibrary {
+      +add(input) / link(url) / list(input) / change(id, changes)
+      +usesOf(ids) / remove(id) / pictures(ids)
+    }
+  }
+  package "Cart and payment" as CP #F4FBF4 {
+    class CartPricing <<the only place that computes amounts>> {
+      +price(cart, now)
+    }
+    class AccountCarts {
+      +regionFor(address) / price(input, intervalDays)
+      +build(purchase)
+    }
+    class Carts {
+      +create(locale, owner, kind) / view(id) / open(id)
+      +price(cart, lines, now) / add(id, item)
+      +setQuantity(id, lineId, quantity) / applyCode(id, text)
+      +setDetails(id, details, owner) / move(id, locale)
+      +shippingOptions(id) / chooseShipping(id, methodId)
+      +attribute(id, affiliateId) / close(id, orderId)
+      +agree(id, mandate) / forget(person) / purge(before)
+      +isOpen(id)
+    }
+    class Checkout {
+      +pay(cartId, choice)
+      +payWithCard(cartId, card, isCustomerAway) / complete(cartId)
+      +order(cartId) / follow(id) / followAll()
+    }
+    class PaymentMessages <<inbox>> {
+      +receive(provider, rawBody, headers)
+    }
+    class OneClick {
+      +prepare(customer, items) / pay(customer, cartId, cardId)
+    }
+    class PaymentAdapters <<Factory>> {
+      +find(name) / get(name) / isOn(name) / list()
+    }
+    class SavedCards {
+      +list(customerId) / usable(customerId)
+      +get(customerId, cardId) / remove(customerId, cardId)
+      +forget(customerId)
+    }
+    class FreeOrders <<orders with nothing to pay>> {
+      +open(input) / read(ref) / capture(input) / refund()
+      +cancel(input) / readWebhook()
+    }
+    class Payments {
+      +open(wish) / refresh(id) / get(id) / ofCart(cartId)
+      +ofOrder(orderId) / byRef(provider, ref) / capture(payment)
+      +release(id) / forgotten(now) / isAbandoned(input, now)
+      +drop(ids) / attach(payment, orderId) / cancel(payment)
+      +purge(before)
+    }
+    class Refunds {
+      +ask(wish) / send(id) / giveUp(id, error)
+      +returned(orderId, amount, currency_code)
+    }
+    class Promotions {
+      +list(input) / read(id) / save(id, input) / remove(id)
+      +codes(promotionId, input) / addCode(promotionId, input)
+      +removeCode(id) / issue(name, recipient, days) / find(name)
+      +use(codeId, promotionIds) / giveBack(orderId) / forget(email)
       +purge(before)
     }
   }
-  package "Modules, themes and setup" as AM #F4FBF4 {
-    class ModuleRegistry <<Factory>> {
-      +list(family) / find(family, name)
-      +config(state): StoreConfig
+  package "Orders" as OR #F4FBF4 {
+    class Orders {
+      +create(input) / read(id) / find(number, email)
+      +forgetVisits(ids) / lock(id) / cancel(id, by)
+      +take(id, units) / thank(order, cartId)
     }
-    class ModulesDesk {
-      +list() / save(family, name, input, operatorId)
-      +turn(folder, isOn) / prepare(family, name)
+    class OrderProgress <<supplier order>> {
+      +send(id) / placedByHand(id, ref, operatorId)
+      +move(orderId, stage, parcel, operatorId)
+      +correctParcel(orderId, id, parcel)
+      +receive(rawBody, headers) / followAll() / refresh(id, source)
+      +notRead(id, error) / alertWaiting(now)
+      +announce(order, input, holdReason)
     }
-    class PackageScripts <<install.ts and remove.ts of each package>> {
-      +install() <<each deployment>>
-      +remove(folder)
+    class Settlement <<money and hand-off after an order>> {
+      +settle(id) / giveUp(id) / followAll() / invoice(id)
+      +invoiceNotIssued(id)
     }
-    class SetupDesk <<regions, languages, theme>> {
-      +read() / save(setup, operatorId)
-      +listThemes() / useTheme(theme, operatorId)
+    class OrderChanges {
+      +cancel(id, by) / requestReturn(orderId, items, input)
+      +openAtSupplier(id) / returnNotOpened(id)
+      +receiveReturn(orderId, id, items, input)
+      +cancelReturn(orderId, id) / refund(orderId, refund)
+      +onRefunded(refund) / takeBack(orderId, cause, amount)
     }
-    class ShopDesk <<texts and pictures of the theme>> {
-      +read() / save(changes, operatorId)
+    class OrderDesk {
+      +list(search) / read(id) / atSupplier(search)
     }
-    class PackagesDesk <<files in a shared folder>> {
-      +view() / ask(request) / keepArchive(content)
-      +alertFailure() <<job>>
+    class OrderStatusPage {
+      +byToken(token) / byNumber(number, email)
+      +document(token, number) / progress(orderId)
+      +canWithdraw(order, input)
     }
-  }
-  package "Invoices and disputes" as AI #F4FBF4 {
-    class Invoices {
-      +settle(orderId) / catchUp() <<job>>
-      +correct(input)
-      +ofOrder(orderId) / file(invoice): PDF
-    }
-    class Disputes {
-      +receive(provider, webhook)
-      +close(id, status, operatorId)
-      +remind() <<job>>
-    }
-  }
-  package "Pages and search engines" as AG #F4FBF4 {
-    class Pages {
-      +save(draft, operatorId, known) / remove(id)
-      +published() / content(id, locale)
-    }
-    class MediaLibrary {
-      +add(input) / remove(id)
-      +usesOf(ids) / pictures(ids)
-    }
-    class Addresses {
-      +save(kind, id, texts) / complete(kind, ids) <<job>>
-      +locate(kind, path, locale): Location [0..1]
-      +everyPathOf(kind, ids) / forget(kind, ids)
-    }
-  }
-  package "Orders" as AO #F4FBF4 {
-    class OrderLifecycle {
-      +onCreated(orderId, cartId)
-      +captureAndRoute(orderId)
-      +recover() <<job>>
-    }
-    class OrderRouting {
-      +route(orderId)
-      +retryPending() / alertStuck() <<job>>
-      +markPlacedByHand(id, ref, operatorId)
-      +ensure(orderId)
-    }
-    class OrderStatusSync {
-      +onSupplierUpdate(ref)
-      +onOperatorUpdate(id, snapshot, operatorId)
-      +pollOpenOrders() <<job>>
-    }
-    class OrderStatusService {
-      +findByToken(token) / findByNumber(number, email)
-      +isWithdrawalOpen(orderId)
+    class OrderEmails <<Adapter, events to emails>> {
+      +send(event)
     }
     class Withdrawals {
       +open(token) / submit(token, request)
     }
-    class OrderChanges {
-      +cancelBeforeDispatch(orderId, operatorId)
-      +cancelAtSupplier(orderId, operatorId)
-      +requestReturn(orderId, items)
-      +refundReceived(orderId, returnId) / onRefunded(orderId)
-    }
-    class SignedLinks <<HMAC, expiry>> {
-      +link(locale, path, purpose, subject, days): Url
-      +verify(purpose, token): Subject
-    }
-  }
-  package "Supplier data" as AS #F4FBF4 {
-    class ShippingQuoteService {
-      +availableMethods(parcel): ShippingQuote[]
-      +quote(parcel, method): ShippingQuote
-    }
-    class SupplierSync {
-      +syncRates() / syncCatalog() <<job>>
+    class SupplierGatewayRegistry <<Factory>> {
+      +use(store) / list() / check(key, settings)
+      +changeSecrets(key, sealed, changes) / knownSecrets(input)
+      +missingSecrets(input) / of(supplier)
     }
     class Suppliers {
-      +active() / ofOrder(supplierOrderId)
-      +own() / isExternal()
-      +gateway(supplier): SupplierGateway
+      +list() / active() / get(id) / ensureActive() / own()
+      +lastExternal() / activate(id) / gateway(supplier)
+      +canCall(supplier)
+    }
+    class SupplierSync {
+      +rates(id) / catalog(id) / saveProducts(rows, id)
     }
     class SupplierDesk {
-      +list() / create(input) / update(id, input)
-      +activate(id)
+      +list() / read(id) / create(input) / update(id, input)
+      +activate(id) / setExternal(isExternal) / rates(id)
+      +saveRates(id, rates)
     }
-    class OwnDelivery <<orders without an external supplier>> {
-      +partsOf(order) / copyCosts(supplierId)
+    class ManualSupplierAdapter <<by hand, and the store itself>> {
+      +capabilities() / placeOrder() / cancelOrder()
+      +getOrderSnapshot() / createReturn() / fetchCatalog()
+      +listShippingMethods() / fetchShippingRates()
+      +verifyCallback()
     }
-    class CatalogSync {
-      +run() / checkMargins() <<job>>
-      +setStock(stock)
+    class SupplierOrders {
+      +prepare(input) / complete(order) / lock(by) / contentOf(id)
+      +supplierOf(input) / gatewayOf(order) / claim(id)
+      +failed(id, failure, next) / received(order, ref, author)
+      +apply(order, snapshot, source)
+      +move(order, stage, parcel, operatorId)
+      +cancel(order, author) / correctParcel(orderId, id, parcel)
     }
-    class SupplierProducts {
-      +save(rows)
+    class ShippingQuotes {
+      +available(parcel, now)
+      +averageCosts(countryCodes, currencyCode) / areKnown()
+    }
+    class Invoices <<append-only>> {
+      +settle(orderId) / correct(input) / ofOrder(orderId)
+      +read(id) / vatTotals(from, to) / file(invoice) / list(search)
+    }
+    class Disputes {
+      +report(provider, report) / close(id, status, operatorId)
+      +remind(now) / list(search)
     }
   }
-  package "Payments and subscriptions" as AP #F4FBF4 {
-    class OneClickBuy {
-      +prepare(customerId, items) / pay(customerId, cartId, cardId)
+  package "Customers" as CU #F4FBF4 {
+    class Contacts <<who an event is about>> {
+      +resolve(input)
     }
-    class SavedCards {
-      +list(customerId) / usable(customerId)
-      +remove(customerId, cardId)
+    class Customers {
+      +signedIn(request) / ownerOf(request) / ensure(person)
+      +openAccount(email) / profile(customer) / addresses(id)
+      +address(customerId, addressId)
+      +saveAddress(customerId, id, input, isDefault)
+      +keepAddress(customerId, address)
+      +removeAddress(customerId, id) / list(input) / read(id)
+      +change(id, changes) / close(id) / anonymize(ids)
+      +forgetGuests(ids)
     }
-    class CardPayments {
-      +pay(cartId, options)
+    class CustomerRemoval {
+      +remove(id) / stopCharges(customerId)
     }
-    class AccountCarts {
-      +build(input) / summarize(cartId)
+    class SignIn {
+      +request(actor, email, locale) / confirm(actor, token, origin)
     }
-    class Subscriptions {
-      +addToCart(customerId, input) / agree(customerId, cartId, text)
-      +startFromOrder(orderId) / update(id, changes)
-      +skip(id) / pause(id) / resume(id) / cancel(id)
-      +offer(productId, intervalsDays) / intervalsOf(variantId)
-    }
-    class SubscriptionRenewals {
-      +run() <<job>>
-      +payNow(subscription)
+    class CustomersImport {
+      +run(people, leftOut)
     }
     class SubscriptionNotices {
-      +send(template, subscription)
+      +send(template, subscription, key, extra)
+    }
+    class Subscriptions {
+      +start(input) / list(customerId, locale) / get(id, customerId)
+      +change(subscription, changes) / skip(input) / pause(input)
+      +pauseIn(id) / resume(input) / cancel(input)
+      +end(id, template) / endWithdrawn() / isSold(variantId)
+      +subscribersOf(productId) / quote(subscription)
+      +describe(rows, locale) / search(search)
+      +intervalsOf(variantIds) / lock(id)
+      +setNext(id, next_renewal_on) / publish(subscription, name)
+    }
+    class SubscriptionRenewals {
+      +run(now) / announceOne(id) / charge(id, now)
+      +payNow(subscription) / onPlaced(input)
+    }
+    class Reviews {
+      +invite(orderId, days) / open(token)
+      +submit(token, locale, submitted)
+      +moderate(id, decision, operatorId) / list(search)
+      +published(productId, page) / remove(ids) / purge(before)
+    }
+    class Commissions {
+      +rateFor(affiliateId, email) / credit(order, rate)
+      +schedule(orderId, after) / approveDue()
+      +hold(orderId, isHeld) / reverse(loss)
+      +payByHand(entryIds, reference, operatorId) / list(input)
+    }
+    class Payouts {
+      +runOnSchedule(now) / prepare() / approve(ids, operatorId)
+      +send(id) / follow() / receive(provider, rawBody, headers)
+      +choose(affiliateId, method, locale) / list(limit)
+    }
+    class Affiliates {
+      +list() / save(id, input) / welcome(handle) / portal(id)
+    }
+    class Consents {
+      +record(choice) / allows(input, purpose) / forget(customerIds)
+      +purge(before)
+    }
+    class Privacy <<export and erasure>> {
+      +request(email, kind, locale) / confirm(token)
+      +export(address) / erase(address) / eraseNow(email)
+      +erased(emails) / purge(before)
+    }
+    class Retention <<every night>> {
+      +run(now) / orders(now)
     }
   }
-  package "Promotions and affiliates" as AF #F4FBF4 {
-    class CartCodes {
-      +apply(cartId, code): Refusal [0..1]
+  package "Events, emails and marketing" as EV #F4FBF4 {
+    class Browsing {
+      +prepare(now) / purge(before)
     }
-    class CouponIssuer {
-      +issueSingleUse(template, email, reason, days): Code
+    class Sinks <<consent checked here>> {
+      +namesFor(event) / send(name, endpoint, event)
     }
-    class AffiliateDesk {
-      +create(input) / update(id, changes) / commissions(filter)
+    class Events <<outbox>> {
+      +publish(event) / forget(person)
+      +purge(before, messagesBefore)
     }
-    class AffiliatePortal {
-      +describe(affiliateId)
-    }
-    class AffiliatePayouts {
-      +runOnSchedule() / pollSent() <<job>>
-      +approve(payoutIds, operatorId) / sendApproved()
-      +onWebhook(provider, webhook) / chooseMethod(affiliateId, method)
-    }
-  }
-  package "Events, marketing and privacy" as AE #F4FBF4 {
-    class EventPublisher <<Observer subject>> {
-      +publish(event)
-    }
-    class EventDispatcher {
-      +dispatchPending() <<job>>
-    }
-    class SinkRegistry <<Factory>> {
-      +namesFor(event) / forName(name) / forEndpoint(endpoint)
+    class Deliveries {
+      +deliver(id) / giveUp(id) / resend(id)
+      +list(endpointId, limit)
     }
     class WebhookEndpoints {
-      +create(input) / update(id, changes)
-      +rotateSecret(id) / sendTest(id)
+      +list() / create(input, operatorId)
+      +change(id, changes, operatorId)
+      +rotateSecret(id, operatorId) / remove(id) / sendTest(id)
     }
-    class LifecycleScheduler {
-      +abandonedCarts() / abandonedBrowsing() <<job>>
-      +afterDelivery() / inactiveCustomers() <<job>>
-      +suppressUnengaged() <<job>>
+    class Lifecycle {
+      +abandonedCarts(now) / run(now) / abandonedBrowsing(now)
+      +afterDelivery(now) / inactiveCustomers(now)
     }
     class MarketingProfiles {
-      +capture(contact) / setOptIn(email, optIn)
-      +syncOptOuts() <<job>>
+      +capture(contact) / sync(customerId, isChoice) / syncOptOuts()
+      +suppressUnengaged(days, now)
     }
-    class EmailDesk <<editor of the admin>> {
-      +list() / read(template) / save(key, words) / reset(key)
-      +preview(key, words) / sendTest(key, words)
+    class MarketingSink <<Adapter, events to the marketing tool>> {
+      +send(event)
     }
-    class EmailComposer <<words + values + design>> {
-      +compose(request, words): ComposedEmail
+    class EmailTexts {
+      +list(template) / wordsFor(template, locales)
+      +save(key, words, operatorId, openedAt)
+      +forget(key, openedAt)
     }
-    interface EmailLayout <<Strategy, from the theme>>
+    class EmailComposer <<words, values and design>> {
+      +defaultWords(template, locale) / compose(input, words)
+    }
     class Emails {
-      +send(email) / forget(to) / purge(before)
+      +send(email) / deliver(id) / giveUp(id, error) / forget(to)
+      +purge(before)
     }
-    class PrivacyService {
-      +request(email, kind) / confirm(token)
-      +export(email) / erase(email)
+    class EmailDesk {
+      +list() / read(template)
+      +save(key, words, operatorId, openedAt) / reset(key, openedAt)
+      +preview(input, words) / sendTest(key, words, operatorId)
     }
-    class DataRetention {
-      +purgeExpired(now) <<job>>
-    }
-    class OrderRetention <<off by default>> {
-      +purge(now)
-    }
-    class OperatorAlerts {
-      +raise(alert)
+    class Alerts {
+      +raise(name, values) / list(limit) / purge(before)
     }
   }
-  package "Store" as AT #F4FBF4 {
-    class SignIn <<customers and affiliates>> {
-      +request(actor, email, locale) / confirm(actor, token)
-    }
-    class ReviewDesk {
-      +open(token) / submit(token, locale, reviews) / remove(ids)
-    }
-    class UnitEconomics {
-      +listVariants() / listDays(from, to)
+  package "Store" as ST #F4FBF4 {
+    class SettingsStore {
+      +refresh() / read() / open(input) / fill(base, answers)
+      +change(base, changes, operatorId)
+      +saveSetup(setup, operatorId)
+      +saveModule(row, turnOff, operatorId)
+      +turnOff(family, names, operatorId) / changedAt()
+      +write(work)
     }
     class SettingsDesk {
-      +list() / change(values, operatorId)
+      +list() / change(changes, operatorId)
     }
-    class StorefrontCache <<gathers the changes of a second>> {
-      +expireCatalog(change) / expireSettings() / expirePages()
+    class SetupDesk {
+      +read() / listThemes() / save(input, operatorId)
+      +useTheme(theme, operatorId)
     }
-    class StoreSetup {
-      +run()
+    class ModuleRegistry <<Factory>> {
+      +list(family) / find(family, name) / row(state, family, name)
+      +adChannels() / activeFolders(state) / seal(secrets)
+      +open(sealed) / tryOpen(sealed)
+      +changeSecrets(input, sealed, changes) / config(state)
+      +check(state, input) / build(family, name, context, own)
+      +buildActive(family, context)
     }
-    class StoreCommands <<runCommand>> {
-      +turn / remove / list / import / export / removeData
+    class ModulesDesk {
+      +list() / turn(folder, isOn, operatorId)
+      +save(family, name, input, operatorId) / prepare(family, name)
+      +firstRow(input)
     }
-    class CatalogDesk <<products and categories, for the commands>>
-    class People <<customers and operators>> {
+    class PackagesDesk <<files in a shared folder>> {
+      +view() / ask(request) / keepArchive(content) / alertFailure()
+    }
+    class PackageScripts <<install.ts and remove.ts>> {
+      +install() / remove(folder, keepsData)
+    }
+    class Pages {
+      +save(draft, operatorId, known) / turn(id, status, operatorId)
+      +remove(id) / read(id) / list(input) / published() / missing()
+      +used() / content(id, locale) / all()
+    }
+    class PagesImport {
+      +check(input) / run(file, leftOut)
+    }
+    class ShopTexts {
+      +read() / save(input, operatorId) / published(locale)
+    }
+    class Reports <<computed, never stored>> {
+      +variants() / days(from, to) / saveAdSpend(rows, source)
+      +saveNote(day, cause, operatorId) / checkMargins(changedIds)
+    }
+    class CatalogCommands {
+      +products() / turnProduct(name, isOn) / removeProduct(name)
+      +removeCategory(name)
+    }
+    class PeopleCommands {
       +list() / remove(name, isErased)
     }
-    class StoreImport {
-      +importStoreFiles(files): ImportReport [1..*]
+    class PictureFiles <<import and export>> {
+      +copy(input)
     }
-    class CatalogImport <<by handle and SKU>> {
-      +run(catalog)
+  }
+  package "Operators" as OP #F4FBF4 {
+    class ActivityLog <<append-only>> {
+      +recordChange(entry) / recordSignIn(input)
+      +findChanges(search) / findSignIns(search) / purge(before)
+      +signInsOf(email) / forget(email)
     }
-    class PagesImport <<by use or address>> {
-      +run(file)
+    class Operators {
+      +signedIn(headers) / list() / hasOwner() / createOwner(input)
+      +add(person, password) / invite(person, operatorId)
+      +resend(id) / change(id, changes, operatorId)
+      +remove(id, operatorId) / waitingFor(identifier)
+      +endOtherSessions(id, headers) / purge(now)
     }
-    class CustomersImport <<by email>> {
-      +run(customers)
+    class SignInGuard {
+      +enter(input, now) / release(input) / mayEmail(email, now)
+      +purge(before)
     }
-    class StoreExport {
-      +exportStoreFile(file): ExportReport
-    }
-    class PriceHistory {
-      +record() <<job>>
-    }
-    class OrderReader {
-      +read(orderId) / findByNumber(number, email) / list(filters)
-    }
-    class FulfillmentMirror <<progress shown in Medusa>> {
-      +ship(orderId) / deliver(orderId)
-    }
-    class ContactDirectory {
-      +resolve(event): Contact [0..1]
+    class OperatorsTransfer {
+      +export(leftOut) / import(people, leftOut)
     }
   }
 }
 
-package "Domain" as D #FFF8E1 {
-  package "Module services  (@moduler/core: tables and the rules on them)" as DM #FFFDF4 {
-    class SupplyModuleService {
-      +expectRouting(orderId, nextAttemptAt)
-      +createPendingOrder(input) / markSubmitted(id, ref)
-      +recordHandoffFailure(id, failure) / cancelSupplierOrder(id)
-      +applyOrderSnapshot(input): StageChange
-      +replaceShippingRates(supplierId, table)
-    }
-    enum HandoffStatus {
-      PENDING
-      SUBMITTED
-      IN_MANUAL_QUEUE
-      BY_HAND
-      CANCELLED
-    }
-    enum FulfilmentStage {
-      RECEIVED
-      PREPARING
-      SHIPPED
-      DELIVERED
-      CANCELLED
-    }
-    class AccountsModuleService {
-      +makeOwners(users) / claim(userId, email)
-      +change(id, changes) / remove(id)
-      +countAttempt(key) / uncountAttempt(key)
-    }
-    class LogsModuleService <<append-only>>
-    class InvoicesModuleService <<append-only>> {
-      +issueInvoice(input) / issueCreditNote(input)
-      +vatTotals(period)
-    }
-    class DisputesModuleService {
-      +report(update) / close(id, status)
-    }
-    class EmailsModuleService {
-      +wordsFor(template, locales)
-      +saveWords(key, words) / forgetWords(key)
-    }
-    class PagesModuleService {
-      +savePage(input)
-    }
-    class MediaModuleService {
-      +describe(id, alt)
-    }
-    class CatalogTextsModuleService {
-      +save(kind, id, texts) / complete(kind, wanted)
-      +read(kind, ids) / find(kind, path) / forget(kind, ids)
-    }
-    class RedirectsModuleService {
-      +remember(kind, id, paths) / find(kind, path)
-    }
-    class CustomerOrdersModuleService {
-      +submitWithdrawal(input, ordered)
-    }
-    class SubscriptionsModuleService {
-      +openRenewals(until) / claimDueRenewals()
-      +markNotified(id, amount, isLast)
-      +markRenewalPaid(id, orderId, offered): hasEnded
-      +markRenewalFailed(id, error)
-      +postponeRenewal(id, days) / skipNextRenewal(id)
-      +cancelSubscription(id)
-    }
-    class AffiliatesModuleService {
-      +attributeCart(cartId, affiliateId, source)
-      +creditOrder(input) / scheduleApproval(orderId, after)
-      +approveDueCommissions() / reverseCommission(refund)
-      +preparePayoutRun(settings) / approvePayouts(ids, operatorId)
-      +markPayoutSent(id, ref) / settlePayout(id, result)
-      +recordManualPayout(entryIds, ref, operatorId)
-    }
-    class EventsModuleService {
-      +publish(event, sinks) / claimDueDeliveries(limit)
-      +recordDelivery(id, result) / resendDelivery(id)
-      +recordConsent(choice) / allows(subject, purpose): bool
-      +processWebhookOnce(source, eventId, process)
-    }
-    class SettingsModuleService {
-      +current() / latest(): StoreState
-      +open(first) / fill(base, answers)
-      +change(base, changes, operatorId)
-      +saveSetup(setup, operatorId) / saveModule(row)
-    }
-    class ShopModuleService {
-      +change(input)
-    }
-    class ProductInfoModuleService {
-      +saveSafetyInfo(productId, info, operatorId)
-      +assertPublishable(productId)
-      +approveClaim(claimId, operatorId)
-      +recordPrices(day, prices) / lowestPriorPrices(variantIds)
-    }
-    class ReviewsModuleService {
-      +issueInvite(orderId): Token
-      +submitReviews(token, reviews)
-      +moderate(id, decision, operatorId)
-    }
-    class ReportingModuleService {
-      +importAdSpend(rows, source)
-      +saveNote(day, cause, operatorId)
-    }
+package "Ports  (@moduler/config)" as DP #FFF8E1 {
+  interface PaymentAdapter <<Strategy>> {
+    +open(request): PaymentReport / read(ref)
+    +capture(payment, key) / refund(payment, amount, key) / cancel(payment, key)
+    +readWebhook(rawBody, headers): PaymentMessage [0..1]
   }
-  package "Shipping prices" as SP #FFFDF4 {
-    interface ShippingPricePolicy <<Strategy>> {
-      +price(cost: Money, cartTotal: Money): Money
-    }
-    class PassThroughPolicy
-    class MarkupPolicy
-    class FlatPolicy
-    class FreeOverThresholdPolicy <<Decorator>>
+  interface CardPort <<optional>> {
+    +remember(customer) / list(customerRef) / remove(customerRef, cardId)
   }
-  package "Ports" as DP #FFFDF4 {
-    interface SupplierGateway <<Strategy, @moduler/config>> {
-      +capabilities(): SupplierCapabilities
-      +placeOrder(request): Ref / cancelOrder(ref)
-      +getOrderSnapshot(ref): SupplierOrderSnapshot
-      +createReturn(ref, items)
-      +fetchCatalog() / listShippingMethods() / fetchShippingRates()
-      +verifyCallback(rawBody, headers): Callback [0..1]
-    }
-    interface ContentDeliveryNetwork <<Strategy, @moduler/config>> {
-      +purge(pages)
-    }
-    class StatusMap <<@moduler/config>> {
-      +translate(supplierStatus): stage or HOLD
-    }
-    interface EventSink <<@moduler/config>> {
-      +purpose: ConsentPurpose [0..1]
-      +events: EventName [0..*]
-      +send(event): DeliveryResult
-    }
-    interface ConsentChecker {
-      +allows(subject, purpose): bool
-    }
-    interface ContactResolver {
-      +resolve(event): Contact [0..1]
-    }
-    interface MarketingGateway <<Strategy, @moduler/config>> {
-      +identify(profile) / setSubscription(email, subscribed)
-      +track(email, event)
-      +listOptOuts(emails) / listUnengaged(emails, since)
-      +erase(email) / setup() [optional]
-    }
-    interface TransactionalMailer <<Strategy, @moduler/config>> {
-      +send(message) / setup() [optional]
-    }
-    interface DisputeProvider <<Strategy>> {
-      +isAbout(body) / read(rawBody, headers)
-      +portalUrl(ref) [optional page]
-    }
-    interface CardPort <<Strategy>> {
-      +describe(method) / read(data)
-      +charge(cardId, isCustomerAway)
-    }
-    interface AffiliatePayoutGateway <<Strategy>> {
-      +onboard(affiliate, returnUrl)
-      +send(payout): Ref / getStatus(ref)
-      +verifyWebhook(rawBody, headers)
-    }
+  interface AffiliatePayoutGateway <<optional>> {
+    +onboard(affiliate, returnUrl)
+    +send(payout): Ref / getStatus(ref)
+    +verifyWebhook(rawBody, headers)
+  }
+  interface SupplierGateway <<Strategy>> {
+    +capabilities(): SupplierCapabilities
+    +placeOrder(request): Ref / cancelOrder(ref)
+    +getOrderSnapshot(ref) / createReturn(ref, items)
+    +fetchCatalog() / listShippingMethods() / fetchShippingRates()
+    +verifyCallback(rawBody, headers): Callback [0..1]
+  }
+  class StatusMap {
+    +translate(supplierStatus): stage or HOLD
+  }
+  interface EventSink <<Strategy>> {
+    +purpose: ConsentPurpose [0..1]
+    +events: EventName [0..*]
+    +send(event): DeliveryResult
+  }
+  interface MarketingGateway <<Strategy>> {
+    +identify(profile) / setSubscription(email, subscribed)
+    +track(email, event) / erase(email)
+    +listOptOuts(emails) / listUnengaged(emails, since)
+  }
+  interface TransactionalMailer <<Strategy>> {
+    +send(message)
+  }
+  interface ContentDeliveryNetwork <<Strategy>> {
+    +purge(pages)
   }
 }
 
-package "Infrastructure  (adapters; secrets from env)" as I #ECEFF1 {
+package "Platform  (knows no feature)" as PL #ECEFF1 {
+  class RateLimiter <<per visitor>> {
+    +accept(key, limit)
+  }
+  class RedisAnswers {
+    +read(tags, key) / write(key, answer, seconds) / expire(tags)
+  }
+  class RedisCounter {
+    +count(key)
+  }
+  class Cache <<tagged, in Redis>> {
+    +read(tags, key, load) / expire(tags)
+  }
+  class Queue <<pg-boss: a job is written in the transaction>> {
+    +open() / send(kind, data, after) / sendAll(kind, all, after)
+    +work(timeZone) / plan(timeZone) / drain(isLate) / close()
+  }
+  class Changes <<one transaction, then the cache and the storefront learn it>> {
+    +run(work)
+  }
+  class SignedLinks <<HMAC, expiry>> {
+    +address(locale, path)
+    +link(locale, path, purpose, subject, days)
+    +sign(purpose, subject, days) / verify(purpose, token)
+  }
+  class LocalFiles <<volume>> {
+    +save(key, content) / read(key) / remove(keys)
+  }
+  class BucketFiles <<S3>> {
+    +save(key, content, contentType) / read(key) / remove(keys)
+  }
+  class PdfPages {
+    +write(text, x, y, options, style) / heightOf(text, width)
+    +rule(y) / box(x, y, size) / fit(height, y) / finish(footer)
+  }
+  class JsonLogger <<without personal data>> {
+    +debug(message, context) / info(message, context)
+    +warn(message, context) / error(message, context)
+  }
+  class Sessions <<customers and affiliates>> {
+    +issue(actor, id, days) / read(request, actor)
+  }
+  class Storefront <<tells it what changed>> {
+    +refresh(what, about)
+  }
+}
+
+package "Modules  (local/modules, one per outside service, each with its own schema)" as I #ECEFF1 {
+  package "Payments   TB4: Stripe, PayPal" as PAY #FFF3E0 {
+    class StripePayments <<@moduler/module-payment-stripe>>
+    class StripeCards
+    class StripeConnectGateway
+    class PayPalPayments <<@moduler/module-payment-paypal>>
+    class PayPalPayoutsGateway
+    class SandboxPayments <<@moduler/module-payment-sandbox>>
+    class SandboxPayouts
+  }
   package "Suppliers   TB2: order data leaves" as SU #FFF3E0 {
-    class SupplierGatewayRegistry <<Factory>> {
-      +forKey(adapterKey): SupplierGateway
-    }
-    class SupplierFulfillmentProvider <<Medusa fulfillment provider>>
     class ApiSupplierAdapter <<one module per supplier>>
-    class ManualSupplierAdapter <<By hand, and the store itself>>
     class SandboxSupplierAdapter <<@moduler/module-supplier-sandbox>>
   }
-  package "Events and marketing   TB3: consent-gated" as EV #FFF3E0 {
-    class ConsentGuardSink <<Decorator, wraps Meta and MARKETING endpoints>>
-    class MarketingSink <<Adapter, events to the marketing tool>>
-    class OrderEmailSink <<Adapter, emails about orders>>
+  package "Events and marketing   TB3: consent-gated" as MK #FFF3E0 {
     class MetaSink <<@moduler/module-analytics-meta>>
-    class OutgoingWebhookSink <<Adapter, HMAC-signed, one per endpoint>>
-    class MailerNotificationProvider <<Medusa notification provider>>
+    class SandboxSink <<@moduler/module-analytics-sandbox>>
     class SmtpMailer <<@moduler/module-email-smtp>>
     class SandboxMailer <<@moduler/module-email-sandbox>>
     class DittofeedMarketing <<@moduler/module-marketing-dittofeed>>
     class SandboxMarketing <<@moduler/module-marketing-sandbox>>
-    class SandboxSink <<@moduler/module-analytics-sandbox>>
-    class DittofeedClient <<HTTP client>>
   }
   package "Page delivery" as CDN #FFF3E0 {
     class CloudflareCdn <<@moduler/module-cdn-cloudflare>>
@@ -650,42 +696,27 @@ package "Infrastructure  (adapters; secrets from env)" as I #ECEFF1 {
     class CloudFrontCdn <<@moduler/module-cdn-cloudfront>>
     class SandboxCdn <<@moduler/module-cdn-sandbox>>
   }
-  package "Payments   TB4: Stripe, PayPal" as PAY #FFF3E0 {
-    class ModulePaymentProvider <<Proxy, reads the account at each use>>
-    class StripeProvider <<Medusa's, in @moduler/module-payment-stripe>>
-    class PayPalProviderService <<Medusa payment provider, @moduler/module-payment-paypal>>
-    class SandboxPaymentProvider <<@moduler/module-payment-sandbox>>
-    class OtherPaymentProvider <<one module per provider>>
-    class StripeCards <<Adapter>>
-    class SandboxDisputes <<Adapter>>
-    class SandboxPayouts <<Adapter>>
-    class PayPalPayoutsGateway <<Adapter>>
-    class StripeDisputes <<Adapter>>
-    class PayPalDisputes <<Adapter>>
-    class StripeConnectGateway <<Adapter>>
-    class PayPalClient <<HTTP client>>
-  }
-  package "Medusa modules  (used directly)" as MM #F7F9FA {
-    class MedusaModules <<cart, order, payment, promotion, customer, product, notification>>
-  }
-  package "PostgreSQL   sensitive data" as PG #FFEBEE {
-    class Tables <<Medusa data models, one schema per module>>
-  }
 }
+
+package "PostgreSQL   sensitive data" as PG #FFEBEE {
+  class Tables <<public: one tables.ts per feature>>
+  class Jobs <<pgboss>>
+  class ModuleTables <<module_<family>_<name>>>
+}
+class Redis <<catalog cache, counts of the rate limiter>>
 
 ' Clients -> server
 ShopperBrowser --> StoreViews
 OperatorBrowser --> AD
 SupplierSystem --> HookRoutes : callbacks
-PaymentSystem --> HookRoutes : payout webhooks
-PaymentSystem --> MedusaApi : payment webhooks
+PaymentSystem --> HookRoutes : payments, disputes, payouts
 
 ' Store repo -> presentation
 StoreViews ..> StoreProvider
 StoreViews ..> Components : compose, style
 StoreViews ..> OrderPages
 StoreViews ..> AccountPages
-StoreViews ..> Checkout
+StoreViews ..> CheckoutPage
 StoreViews ..> Catalog
 StoreViews ..> Views : load the data
 StoreViews ..> ThemeFiles : draw it
@@ -695,33 +726,24 @@ Theme ..> Components
 Views --> Catalog
 Views --> PageLibrary
 PageLibrary --> Backend
-StoreFile <.. StoreImport
-StoreFile <.. StoreExport
-StoreImport --> CatalogImport
-StoreImport --> PagesImport
-StoreImport --> CustomersImport
-PagesImport --> Pages
+StoreFile <.. CatalogImport
+StoreFile <.. CatalogExport
+StoreFile <.. PagesImport
+StoreFile <.. CustomersImport
 StoreModules <.. ModuleRegistry
 StoreModules <.. PackageScripts
 StoreThemes <.. PackageScripts
 StoreModules <.. Tracking
-StoreModules <.. Checkout
+StoreModules <.. CheckoutPage
 StoreThemes <.. ThemeFiles
-StoreThemes <.. EmailLayout
+StoreThemes <.. EmailComposer : design of the emails
 Packages --> Registry : downloads
 Packages --> Archive : unpacks
 Store --> Stack
-BackendPort ..> StoreCommands
+BackendPort ..> CatalogCommands
+BackendPort ..> PeopleCommands
+BackendPort ..> PackageScripts
 BackendPort --> Stack
-Stack ..> StoreCommands
-StoreCommands --> StoreImport
-StoreCommands --> StoreExport
-StoreCommands --> CatalogDesk
-StoreCommands --> People
-StoreCommands --> ModulesDesk
-StoreCommands --> SetupDesk
-StoreCommands --> PackageScripts
-People --> PrivacyService
 Packages --> StoreModules : copies
 Packages --> StoreThemes : copies
 Store --> Packages
@@ -737,7 +759,7 @@ Applier ..> PackagesDesk : reads its requests
 Components ..> StoreProvider
 OrderPages ..> StoreApi
 AccountPages ..> StoreApi
-Checkout ..> StoreApi
+CheckoutPage ..> StoreApi
 StoreProvider ..> StoreApi
 ConsentManager ..> StoreApi : consent
 BackendTracker ..> StoreApi : events, same event_id as Meta
@@ -756,204 +778,242 @@ StoreApi --> LiveConfig
 StoreApi --> Catalog : stock of now
 StoreApi --> PageWarmer
 StoreApi --> EdgeCache
-EdgeCache ..> StoreRoutes : pages to forget
+EdgeCache ..> ShopRoutes : pages to forget
 PageWarmer --> Catalog
 LiveConfig --> Backend : settings
-Backend ..> MedusaApi
-Backend ..> StoreRoutes
+Backend ..> ShopRoutes
 AD ..> AdminRoutes
+Shell ..> SignInRoutes
 
-' Presentation -> application
-StoreRoutes --> AO
-StoreRoutes --> AP
-StoreRoutes --> AF
-StoreRoutes --> AE
-StoreRoutes --> AT
-StoreRoutes --> ShippingQuoteService
-HookRoutes --> OrderStatusSync
-HookRoutes --> AffiliatePayouts
-HookRoutes --> EventsModuleService : inbox
-AdminRoutes --> OrderRouting
-AdminRoutes --> OrderStatusSync
-AdminRoutes --> AS
-AdminRoutes --> AF
-AdminRoutes --> Subscriptions
-AdminRoutes --> UnitEconomics
-AdminRoutes --> AA
-AdminRoutes --> AI
-AdminRoutes --> AG
-AdminRoutes --> AM
-StoreRoutes --> ContentDeliveryNetwork
-StoreRoutes --> AG
-HookRoutes --> Disputes
-AdminRoutes --> WebhookEndpoints
+' Presentation -> features
+ShopRoutes --> A
+AdminRoutes --> A
+SignInRoutes --> Operators
+SignInRoutes --> SignInGuard
+HookRoutes --> PaymentMessages
+HookRoutes --> Payouts
+HookRoutes --> OrderProgress
 
-' Application, internal
-OrderLifecycle --> OrderRouting
-OrderRouting --> ShippingQuoteService
-Withdrawals --> OrderChanges
-OneClickBuy --> AccountCarts
-OneClickBuy --> CardPayments
-OneClickBuy --> SavedCards
-SubscriptionRenewals --> Subscriptions
-SubscriptionRenewals --> CardPayments
-SubscriptionRenewals --> AccountCarts
-SubscriptionRenewals --> SubscriptionNotices
-SubscriptionNotices --> Emails
-CatalogSync --> SupplierSync
-SupplierDesk --> SupplierSync
-SupplierDesk --> CatalogSync
-Suppliers --> SupplyModuleService
-Suppliers --> SupplierGatewayRegistry
-SupplierSync --> Suppliers
-OrderRouting --> Suppliers
-OrderStatusSync --> Suppliers
-SettingsDesk --> SettingsModuleService
-SettingsDesk --> StorefrontCache
-Pages --> StorefrontCache
-ModulesDesk --> ModuleRegistry
-ModulesDesk --> StorefrontCache
-StoreSetup --> PackageScripts
-SetupDesk --> StoreSetup
-SetupDesk --> StorefrontCache
-ShopDesk --> MediaLibrary
-ShopDesk --> StorefrontCache
-SupplierGatewayRegistry --> ModuleRegistry
-SinkRegistry --> ModuleRegistry
-OrderRouting --> OwnDelivery
-StorefrontCache ..> StoreApi : what changed
-CatalogSync --> UnitEconomics
-SupplierProducts --> CatalogSync
-LifecycleScheduler --> CouponIssuer
-LifecycleScheduler --> EventPublisher
-EventPublisher --> SinkRegistry
-EventDispatcher --> SinkRegistry
-WebhookEndpoints --> SinkRegistry
-SignIn --> SignedLinks
-PrivacyService --> ReviewDesk
-PrivacyService --> Emails
-PrivacyService --> MarketingGateway
-DataRetention --> OrderRetention
-DataRetention --> Emails
-AffiliatePayouts --> Emails
-
-OrderEmailSink --> Invoices
-DataRetention --> ActivityLog
-SignIn --> SignInGuard
-Pages --> MediaLibrary
-Accounts --> Emails
-Disputes --> OrderChanges
-
-' Application -> domain
-Accounts --> AccountsModuleService
-SignInGuard --> AccountsModuleService
-ActivityLog --> LogsModuleService
-Invoices --> InvoicesModuleService
-Disputes --> DisputesModuleService
-Disputes --> DisputeProvider
-SavedCards --> CardPort
-CardPayments --> CardPort
-Disputes --> AffiliatesModuleService
-Pages --> PagesModuleService
-ModulesDesk --> SettingsModuleService
-SetupDesk --> SettingsModuleService
-ShopDesk --> ShopModuleService
-EmailDesk --> EmailsModuleService
+' Features: what each class receives
+CatalogTexts --> Addresses
+Categories --> CatalogTexts
+Categories --> Addresses
+SettingsDesk --> SettingsStore
+PaymentAdapters --> ModuleRegistry
+SavedCards --> PaymentAdapters
+Payments --> PaymentAdapters
+Emails --> EmailTexts
+Emails --> EmailComposer
+EmailDesk --> EmailTexts
 EmailDesk --> EmailComposer
 EmailDesk --> Emails
-EmailComposer --> EmailLayout
-Pages --> RedirectsModuleService
-MediaLibrary --> MediaModuleService
-Addresses --> RedirectsModuleService
-Addresses --> CatalogTextsModuleService
-CatalogImport --> Addresses
-OrderRouting --> SupplyModuleService
-OrderRouting --> SupplierGateway
-OrderStatusSync --> SupplyModuleService
-OrderChanges --> SupplierGateway
-SupplierSync --> SupplierGateway
-ShippingQuoteService --> ShippingPricePolicy
-ShippingQuoteService --> SupplyModuleService
-Withdrawals --> CustomerOrdersModuleService
-Subscriptions --> SubscriptionsModuleService
-SubscriptionRenewals --> SubscriptionsModuleService
-AffiliateDesk --> AffiliatesModuleService
-AffiliatePortal --> AffiliatesModuleService
-AffiliatePayouts --> AffiliatesModuleService
-AffiliatePayouts --> AffiliatePayoutGateway
-EventPublisher --> EventsModuleService
-EventDispatcher --> EventsModuleService
-SinkRegistry --> EventSink
-MarketingProfiles --> MarketingGateway
-PriceHistory --> ProductInfoModuleService
-ReviewDesk --> ReviewsModuleService
-UnitEconomics --> ReportingModuleService
+Alerts --> Emails
+Refunds --> PaymentAdapters
+ModulesDesk --> ModuleRegistry
+ModulesDesk --> SettingsStore
+PackageScripts --> ModuleRegistry
+PackageScripts --> SettingsStore
+SetupDesk --> SettingsStore
+SetupDesk --> ModuleRegistry
+SupplierGatewayRegistry --> ModuleRegistry
+Suppliers --> SupplierGatewayRegistry
+SupplierSync --> Suppliers
+SupplierSync --> Stock
+SupplierDesk --> SupplierGatewayRegistry
+SupplierDesk --> Suppliers
+SupplierDesk --> SupplierSync
+SupplierOrders --> Suppliers
+Operators --> Emails
+OperatorsTransfer --> Operators
+Payouts --> PaymentAdapters
+Payouts --> Emails
+Affiliates --> Payouts
+CartPricing --> ShippingQuotes
+AccountCarts --> CartPricing
+Carts --> CartPricing
+OrderProgress --> Orders
+OrderProgress --> Suppliers
+OrderProgress --> SupplierOrders
+OrderProgress --> Stock
+OrderProgress --> Commissions
+OrderProgress --> Events
+Settlement --> Orders
+Settlement --> Payments
+Settlement --> Refunds
+Settlement --> SupplierOrders
+Settlement --> Invoices
+OrderChanges --> Orders
+OrderChanges --> SupplierOrders
+OrderChanges --> OrderProgress
+OrderChanges --> Refunds
+OrderChanges --> Promotions
+OrderChanges --> Stock
+OrderChanges --> Commissions
+OrderChanges --> Events
+OrderDesk --> Orders
+OrderStatusPage --> Orders
+OrderStatusPage --> Invoices
+OrderEmails --> Emails
+OrderEmails --> Orders
+Withdrawals --> Orders
+Withdrawals --> OrderChanges
+Withdrawals --> OrderStatusPage
+Withdrawals --> Events
+Privacy --> Emails
+Privacy --> Consents
+Privacy --> Customers
+Privacy --> CustomerRemoval
+Privacy --> Carts
+Privacy --> Orders
+Privacy --> Events
+Privacy --> Promotions
+Privacy --> Reviews
+Privacy --> ActivityLog
+Retention --> Events
+Retention --> Browsing
+Retention --> Emails
+Retention --> Consents
+Retention --> Privacy
+Retention --> Reviews
+Retention --> Promotions
+Retention --> Carts
+Retention --> Payments
+Retention --> Customers
+Retention --> ActivityLog
+Retention --> SignInGuard
+Retention --> Operators
+Sinks --> Consents
+Events --> Sinks
+Deliveries --> Sinks
+Checkout --> Carts
+Checkout --> Customers
+Checkout --> PaymentAdapters
+Checkout --> Payments
+Checkout --> Orders
+Checkout --> SupplierOrders
+Checkout --> Promotions
+Checkout --> Commissions
+Checkout --> Stock
+Checkout --> Events
+Disputes --> Payments
+Disputes --> PaymentAdapters
+Disputes --> Commissions
+Disputes --> OrderChanges
+PaymentMessages --> PaymentAdapters
+PaymentMessages --> Payments
+PaymentMessages --> Refunds
+PaymentMessages --> Disputes
+OneClick --> AccountCarts
+OneClick --> Customers
+OneClick --> SavedCards
+OneClick --> Checkout
+Lifecycle --> Carts
+Lifecycle --> Events
+Lifecycle --> Consents
+Lifecycle --> Promotions
+MarketingProfiles --> Customers
+MarketingProfiles --> Events
+MarketingSink --> Reviews
+Pages --> Addresses
+Pages --> MediaLibrary
+PagesImport --> Pages
+PagesImport --> MediaLibrary
+Reports --> ShippingQuotes
+Reports --> ModuleRegistry
+ShopTexts --> MediaLibrary
+SubscriptionNotices --> Emails
+Subscriptions --> Customers
+Subscriptions --> AccountCarts
+Subscriptions --> SavedCards
+Subscriptions --> Events
+Subscriptions --> SubscriptionNotices
+SubscriptionRenewals --> Subscriptions
+SubscriptionRenewals --> SubscriptionNotices
+SubscriptionRenewals --> AccountCarts
+SubscriptionRenewals --> Checkout
+SubscriptionRenewals --> Payments
+SubscriptionRenewals --> SavedCards
+SubscriptionRenewals --> Events
+Products --> Addresses
+Products --> CatalogTexts
+Products --> Prices
+Products --> Stock
+CatalogExport --> Products
+CatalogExport --> Categories
+CatalogExport --> PictureFiles
+CatalogImport --> Products
+CatalogImport --> Categories
+CatalogImport --> Claims
+CatalogImport --> MediaLibrary
+ShopCatalog --> Addresses
+ShopCatalog --> Prices
+CustomerRemoval --> Customers
+CustomerRemoval --> Subscriptions
+CustomerRemoval --> SavedCards
+SignIn --> Customers
+SignIn --> Emails
+SignIn --> SignInGuard
+SignIn --> ActivityLog
+CustomersImport --> Customers
+CustomersImport --> Privacy
 
-' Domain
-SupplyModuleService --> HandoffStatus
-SupplyModuleService --> FulfilmentStage
+' Features -> ports, built by the registries
+ModuleRegistry --> EventSink
+ModuleRegistry --> TransactionalMailer
+ModuleRegistry --> MarketingGateway
+ModuleRegistry --> ContentDeliveryNetwork
+PaymentAdapters --> PaymentAdapter
+SupplierGatewayRegistry --> SupplierGateway
 SupplierGateway ..> StatusMap
-PassThroughPolicy ..|> ShippingPricePolicy
-MarkupPolicy ..|> ShippingPricePolicy
-FlatPolicy ..|> ShippingPricePolicy
-FreeOverThresholdPolicy ..|> ShippingPricePolicy
-FreeOverThresholdPolicy o-- ShippingPricePolicy : wraps
+PaymentAdapter o-- CardPort
+PaymentAdapter o-- AffiliatePayoutGateway
 
-' Infrastructure implements ports
-SupplierGateway <|........ ApiSupplierAdapter
-SupplierGateway <|........ ManualSupplierAdapter
-SupplierGateway <|........ SandboxSupplierAdapter
-SupplierGateway <........ SupplierGatewayRegistry : builds
-ShippingQuoteService <........ SupplierFulfillmentProvider : prices
-EventSink <|........ ConsentGuardSink
-EventSink <|........ MarketingSink
-EventSink <|........ SandboxSink
-EventSink <|........ OrderEmailSink
-EventSink <|........ MetaSink
-EventSink <|........ OutgoingWebhookSink
-ConsentChecker <|.. EventsModuleService
-ContactResolver <|.. ContactDirectory
-MarketingGateway <|........ DittofeedMarketing
-MarketingGateway <|........ SandboxMarketing
-TransactionalMailer <|........ SmtpMailer
-TransactionalMailer <|........ SandboxMailer
-MarketingSink ..> MarketingGateway
-OrderEmailSink ..> TransactionalMailer
-MailerNotificationProvider ..> TransactionalMailer
-MailerNotificationProvider ..> EmailComposer
-MailerNotificationProvider ..> EmailsModuleService
-DittofeedMarketing ..> DittofeedClient
-ContentDeliveryNetwork <|........ CloudflareCdn
-ContentDeliveryNetwork <|........ FastlyCdn
-ContentDeliveryNetwork <|........ CloudFrontCdn
-ContentDeliveryNetwork <|........ SandboxCdn
-Emails ........> MailerNotificationProvider : through Medusa
-DisputeProvider <|........ StripeDisputes
-DisputeProvider <|........ PayPalDisputes
-DisputeProvider <|........ SandboxDisputes
-CardPort <|........ StripeCards
-AffiliatePayoutGateway <|........ PayPalPayoutsGateway
-AffiliatePayoutGateway <|........ StripeConnectGateway
-AffiliatePayoutGateway <|........ SandboxPayouts
-PayPalPayoutsGateway ..> PayPalClient
-PayPalProviderService ..> PayPalClient
-MedusaModules ..> ModulePaymentProvider
-ModulePaymentProvider ..> ModuleRegistry : account of now
-ModulePaymentProvider ..> StripeProvider
-ModulePaymentProvider ..> PayPalProviderService
-ModulePaymentProvider ..> SandboxPaymentProvider
-ModulePaymentProvider ..> OtherPaymentProvider
-DM ........> Tables
+' Modules -> ports
+FreeOrders ..|> PaymentAdapter
+StripePayments ..|> PaymentAdapter
+PayPalPayments ..|> PaymentAdapter
+SandboxPayments ..|> PaymentAdapter
+StripeCards ..|> CardPort
+StripeConnectGateway ..|> AffiliatePayoutGateway
+PayPalPayoutsGateway ..|> AffiliatePayoutGateway
+SandboxPayouts ..|> AffiliatePayoutGateway
+ManualSupplierAdapter ..|> SupplierGateway
+ApiSupplierAdapter ..|> SupplierGateway
+SandboxSupplierAdapter ..|> SupplierGateway
+MarketingSink ..|> EventSink
+OrderEmails ..|> EventSink
+MetaSink ..|> EventSink
+SandboxSink ..|> EventSink
+SmtpMailer ..|> TransactionalMailer
+SandboxMailer ..|> TransactionalMailer
+DittofeedMarketing ..|> MarketingGateway
+SandboxMarketing ..|> MarketingGateway
+CloudflareCdn ..|> ContentDeliveryNetwork
+FastlyCdn ..|> ContentDeliveryNetwork
+CloudFrontCdn ..|> ContentDeliveryNetwork
+SandboxCdn ..|> ContentDeliveryNetwork
+
+' Platform -> storage
+A --> Tables
+Queue --> Jobs
+Changes --> Queue
+Changes ..> Storefront : after the transaction
+Storefront ..> StoreApi : what changed
+RedisAnswers --> Redis
+RedisCounter --> Redis
+Cache --> RedisAnswers
+RateLimiter --> RedisCounter
+I --> ModuleTables
 
 legend right
   <b>Color</b>
   <back:#FFF3E0><color:#FFF3E0>MMMM</color></back> Outside the server, or data crossing a trust boundary
-  <back:#F3E5F5><color:#F3E5F5>MMMM</color></back> Store repo: views, themes, modules; the only place a brand appears
-  <back:#E3F2FD><color:#E3F2FD>MMMM</color></back> Presentation: storefront package, admin extensions, API routes
-  <back:#E8F5E9><color:#E8F5E9>MMMM</color></back> Application: services called by routes, jobs and subscribers; depend on ports and module services through their constructor
-  <back:#FFF8E1><color:#FFF8E1>MMMM</color></back> Domain: tables, rules and ports; depends on no third party
-  <back:#ECEFF1><color:#ECEFF1>MMMM</color></back> Infrastructure: adapters implementing the ports, Medusa modules
-  <back:#FFEBEE><color:#FFEBEE>MMMM</color></back> Stores sensitive data (personal data, orders)
+  <back:#F3E5F5><color:#F3E5F5>MMMM</color></back> Store repo: views, themes and modules
+  <back:#E3F2FD><color:#E3F2FD>MMMM</color></back> Presentation: storefront package, admin and HTTP
+  <back:#E8F5E9><color:#E8F5E9>MMMM</color></back> Features of the backend
+  <back:#FFF8E1><color:#FFF8E1>MMMM</color></back> Ports: what the backend asks of an outside service
+  <back:#ECEFF1><color:#ECEFF1>MMMM</color></back> Platform, modules and commands of the store
+  <back:#FFEBEE><color:#FFEBEE>MMMM</color></back> Sensitive data
 endlegend
 
 @enduml

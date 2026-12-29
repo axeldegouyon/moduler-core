@@ -39,8 +39,9 @@ async function test(): Promise<boolean> {
 
 try {
   if (command === "test") process.exitCode = (await test()) ? 0 : 1;
-  else if (command === "samples") await loadSamples(root);
-  else console.log(HELP);
+  else if (command === "samples") {
+    console.log(`Sample products: ${await loadSamples(root)}`);
+  } else console.log(HELP);
 } catch (error) {
   console.error((error as Error).message);
   process.exitCode = 1;

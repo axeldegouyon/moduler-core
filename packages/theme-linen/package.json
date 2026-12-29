@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "description": "A plain and light design for a Moduler store, the starting point of the others.",
   "license": "UNLICENSED",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/axeldegouyon/moduler-core.git",

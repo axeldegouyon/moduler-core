@@ -3,7 +3,6 @@ node_modules/
 
 # Build outputs
 dist/
-.medusa/
 .next/
 .turbo/
 *.tsbuildinfo
@@ -13,7 +12,6 @@ dist/
 coverage/
 playwright-report/
 test-results/
-packages/core/static/
 .lighthouseci/
 
 # Secrets and local settings

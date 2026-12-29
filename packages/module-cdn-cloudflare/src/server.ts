@@ -55,7 +55,6 @@ export class CloudflareCdn implements ContentDeliveryNetwork {
         method: "POST",
         headers: { authorization: `Bearer ${this.#token}`, "content-type": "application/json" },
         body: JSON.stringify(body),
-        cache: "no-store",
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch {

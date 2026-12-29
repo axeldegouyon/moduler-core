@@ -48,6 +48,10 @@ for (const path of PAGES) {
         errors.push(message.text());
       }
     });
+    page.on("response", (response) => {
+      const isPicture = response.request().resourceType() === "image";
+      if (isPicture && !response.ok()) errors.push(`${response.status()} ${response.url()}`);
+    });
     await page.goto(path);
     // With the privacy banner, then without it.
     await expect(page.getByRole("button", { name: /^(Refuse|Refuser)$/ })).toBeVisible();

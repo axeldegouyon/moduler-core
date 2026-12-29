@@ -4,7 +4,7 @@ import { useState } from "react";
 import { storeApi } from "../client/api.js";
 import { useTask } from "../client/form.js";
 import { useStore } from "../client/store.js";
-import type { Review, ReviewPage } from "../data/types.js";
+import type { Review, ReviewPage } from "@moduler/config/shop";
 import { Picture } from "../components/picture.js";
 
 const PAGE = 10;

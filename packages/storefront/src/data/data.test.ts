@@ -4,68 +4,9 @@ import { parseChoice } from "../consent/choice.js";
 import { formatDate, formatPrice } from "../client/format.js";
 import { pickLocale } from "../proxy.js";
 import { storeConfig } from "../testing/fixtures.js";
-import { type RawCart, toCart } from "./cart.js";
 import { CookieJar } from "./cookies.js";
 import { regionOf, toPublicConfig } from "./public-config.js";
 import { FORWARDED_ROUTES, matchRoute } from "./routes.js";
-
-const RAW: RawCart = {
-  id: "cart_1",
-  currency_code: "eur",
-  email: null,
-  region_id: "reg_eu",
-  customer_id: null,
-  completed_at: null,
-  metadata: null,
-  item_total: 40.1,
-  discount_total: 5,
-  shipping_total: 4.9,
-  tax_total: 7.5,
-  total: 45,
-  items: ["b", "a"].map((id, index) => ({
-    id,
-    variant_id: `variant_${id}`,
-    product_id: "prod_1",
-    product_handle: "lamp",
-    product_title: "Lamp",
-    variant_title: null,
-    thumbnail: null,
-    quantity: 1,
-    unit_price: 20,
-    total: 20,
-    metadata: id === "a" ? { subscription_interval_days: 30 } : null,
-    created_at: `2026-01-0${2 - index}T00:00:00.000Z`,
-  })),
-  region: { countries: [{ iso_2: "fr" }] },
-  shipping_address: null,
-  shipping_methods: [{ shipping_option_id: "so_1" }],
-  promotions: [{ code: "AUTO", is_automatic: true }, { code: "TEN" }],
-};
-
-describe("toCart", () => {
-  it("keeps the order of the items, the visitor's code and what free delivery needs", () => {
-    const cart = toCart(RAW, { eur: 50 }, { [RAW.items[0]!.product_id]: "oak-lamp" });
-    expect(cart.items.map((item) => [item.id, item.interval_days])).toEqual([
-      ["a", 30],
-      ["b", null],
-    ]);
-    expect(cart.items[0]!.product_path).toBe("oak-lamp");
-    expect(cart).toMatchObject({
-      code: "TEN",
-      free_shipping_missing: 9.9,
-      shipping_option_id: "so_1",
-      countries: ["fr"],
-    });
-  });
-
-  it("says nothing about free delivery without a threshold, and zero when it is reached", () => {
-    const cart = toCart(RAW, {}, {});
-    expect(cart.free_shipping_missing).toBeNull();
-    // The product left the store.
-    expect(cart.items[0]!.product_path).toBe("lamp");
-    expect(toCart(RAW, { eur: 30 }, {}).free_shipping_missing).toBe(0);
-  });
-});
 
 describe("regionOf", () => {
   it.each([

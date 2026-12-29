@@ -49,7 +49,6 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@medusajs/js-sdk": "2.25.4",
     "@moduler/config": "1.0.0",
     "@moduler/languages": "1.0.0",
     "next-mdx-remote": "6.0.0",

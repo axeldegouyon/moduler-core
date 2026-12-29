@@ -153,7 +153,6 @@ const retentionSchema = z
     reviewInviteDays: days.default(30),
     /** After the code expires. */
     couponDays: days.default(90),
-    attributionDays: days.default(90),
     /** Carts that never became an order. */
     abandonedCartDays: days.default(90),
     privacyRequestDays: days.default(1095),

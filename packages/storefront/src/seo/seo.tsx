@@ -2,7 +2,7 @@ import { decimalsOf, type StorefrontConfig, storeUrl } from "@moduler/config";
 import { publicPath } from "@moduler/languages/addresses";
 import type { Metadata, MetadataRoute } from "next";
 import type { Catalog } from "../data/catalog.js";
-import type { Product, Seo } from "../data/types.js";
+import type { Product, Seo } from "@moduler/config/shop";
 import { ARTICLES, isArticle, type Page, type PageLibrary } from "../pages/page-library.js";
 
 /** Pages about one visitor, which search engines must not list. */

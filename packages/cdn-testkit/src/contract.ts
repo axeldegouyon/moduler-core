@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { CdnError, type ContentDeliveryNetwork, type OutdatedPages } from "@moduler/config";
+import { isIP } from "node:net";
+import {
+  CdnError,
+  type CdnVisitors,
+  type ContentDeliveryNetwork,
+  type OutdatedPages,
+} from "@moduler/config";
 import { type ContractCase, contractOf } from "@moduler/config/contract";
 
 export type { ContractCase } from "@moduler/config/contract";
@@ -83,4 +89,22 @@ export function cdnContract(createHarness: () => CdnHarness | Promise<CdnHarness
       }
     }),
   ];
+}
+
+/**
+ * Check the `visitors.json` of a CDN module, which the configuration of the server is made of.
+ *
+ * @param visitors What the file holds.
+ * @throws If a network cannot be one, or is so large that it holds more than a CDN.
+ */
+export function checkVisitors({ header, networks }: CdnVisitors): void {
+  if (header !== undefined) assert.match(header, /^[A-Za-z][A-Za-z0-9-]*$/, "not a header");
+  assert.ok(networks.length > 0, "it names no network");
+  for (const network of networks) {
+    const [address = "", bits = ""] = network.split("/");
+    const version = isIP(address);
+    assert.ok(version > 0 && /^\d{1,3}$/.test(bits), `${network} is not a network`);
+    const [least, most] = version === 4 ? [8, 32] : [16, 128];
+    assert.ok(Number(bits) >= least && Number(bits) <= most, `${network} is too large or wrong`);
+  }
 }

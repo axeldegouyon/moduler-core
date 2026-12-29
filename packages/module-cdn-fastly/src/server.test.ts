@@ -1,9 +1,10 @@
 import { labelsOf } from "@moduler/config";
 import { sampleConfig, sampleContext } from "@moduler/config/testing";
-import { cdnContract } from "@moduler/cdn-testkit";
+import { cdnContract, checkVisitors } from "@moduler/cdn-testkit";
 import { describe, expect, it } from "vitest";
 import fastly from "./index.ts";
 import { FastlyCdn } from "./server.ts";
+import visitors from "../visitors.json" with { type: "json" };
 
 const TOKEN = "secret-token";
 /** A Fastly that keeps the labels it is told to forget. */
@@ -71,3 +72,5 @@ describe("FastlyCdn", () => {
     });
   });
 });
+
+it("says from which networks its visitors come", () => checkVisitors(visitors));

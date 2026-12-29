@@ -17,5 +17,5 @@ export class LiveConfig {
    * @throws {BackendError} If the backend has never answered.
    */
   readonly read = (): Promise<StorefrontConfig> =>
-    this.backend.call<StorefrontConfig>("/store/moduler/config", { cacheTags: [SETTINGS_TAG] });
+    this.backend.call<StorefrontConfig>("/store/config", { cacheTags: [SETTINGS_TAG] });
 }

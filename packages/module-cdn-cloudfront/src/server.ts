@@ -49,7 +49,6 @@ export class CloudFrontCdn implements ContentDeliveryNetwork {
     let answer: string;
     try {
       const response = await this.#http(request, {
-        cache: "no-store",
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (response.ok) return;

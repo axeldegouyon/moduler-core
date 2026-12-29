@@ -13,7 +13,7 @@ import type { ReactNode } from "react";
 import { type ModuleLoader, StoreProvider } from "../client/store.js";
 import type { LiveConfig } from "../data/live-config.js";
 import { toPublicConfig } from "../data/public-config.js";
-import type { Account, Cart, Product, ReviewPage } from "../data/types.js";
+import type { Account, Cart, Product, ReviewPage } from "@moduler/config/shop";
 
 /** A module with a part on the server, unless it only runs in the browser. */
 const install = (definition: ModuleDefinition, hasServer = true): InstalledModule => ({
@@ -65,7 +65,7 @@ const bank = install(
     title: "Bank",
     settings: z.strictObject({ key: z.string().default("pk_example") }),
     methods: ["Visa"],
-    saveCard: { keep_card: true },
+    keepsCards: true,
     origins: () => ({ script: ["https://bank.example.test"] }),
     forBrowser: (settings) => settings,
   }) as unknown as ModuleDefinition,
@@ -248,6 +248,7 @@ export const reviews: ReviewPage = {
 
 export const cart: Cart = {
   id: "cart_1",
+  locale: "en",
   currency: "eur",
   countries: ["fr", "de"],
   email: null,
@@ -268,6 +269,7 @@ export const cart: Cart = {
     },
   ],
   code: null,
+  code_refusal: null,
   item_total: 40,
   discount_total: 0,
   shipping_total: 0,

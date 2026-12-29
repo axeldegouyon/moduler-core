@@ -30,7 +30,7 @@ export async function readShopContent<Key extends string>(
   const own = await backend.call<{
     texts: Record<string, string>;
     pictures: Record<string, RawPicture>;
-  }>("/store/moduler/shop", { query: { locale }, cacheTags: [PAGES_TAG] });
+  }>("/store/shop", { query: { locale }, cacheTags: [PAGES_TAG] });
   const texts: Readonly<Record<string, Text>> = {
     ...messagesFor(locale),
     ...themeTexts(content, locale),

@@ -18,7 +18,7 @@ import { listThemes } from "@moduler/config/theme";
 import { Redis } from "ioredis";
 import { Client } from "pg";
 import { commandOf, run } from "./run.js";
-import { OPENING_SCRIPT, SAMPLES_SCRIPT } from "./samples.js";
+import { openWithSamples } from "./samples.js";
 import { readEnvFile } from "./store-files.js";
 
 const BACKEND_PORT = 9100;
@@ -30,8 +30,6 @@ const REDIS_DATABASE = 15;
 const REDIS_MARK = "store-testkit";
 /** Secrets of the store that live as long as the test. */
 const SECRETS = [
-  "JWT_SECRET",
-  "COOKIE_SECRET",
   "MODULER_SIGNING_SECRET",
   "MODULER_ENCRYPTION_KEY",
   "STOREFRONT_REVALIDATE_SECRET",
@@ -59,7 +57,6 @@ export class TestStore {
   /** Its logs, and what the tests write. */
   readonly folder = mkdtempSync(join(tmpdir(), "store-testkit-"));
   readonly #root: string;
-  readonly #backend: string;
   readonly #log: TestStoreOptions["log"];
   readonly #database: { server: string; name: string };
   /** Null when the developer works without Redis: the tests then do too. */
@@ -74,7 +71,6 @@ export class TestStore {
    */
   constructor({ root, log, env = process.env }: TestStoreOptions) {
     this.#root = root;
-    this.#backend = join(root, "apps/core/.medusa/server");
     this.#log = log;
     const file = readEnvFile(join(root, "local/.env"));
     const url = new URL(databaseUrl(env.DATABASE_URL || file.DATABASE_URL));
@@ -93,9 +89,11 @@ export class TestStore {
       ...Object.fromEntries(SECRETS.map((key) => [key, randomBytes(32).toString("hex")])),
       DATABASE_URL: url.href,
       REDIS_URL: this.#redis?.href ?? "",
-      PUBLISHABLE_KEY_FILE: join(this.folder, "publishable-key"),
+      // The pictures of the samples never reach those of the developer.
+      FILES_FOLDER: join(this.folder, "files"),
+      PORT: String(BACKEND_PORT),
       ADMIN_URL: `http://localhost:${BACKEND_PORT}`,
-      MEDUSA_URL: `http://localhost:${BACKEND_PORT}`,
+      CORE_URL: `http://localhost:${BACKEND_PORT}`,
       STOREFRONT_URL: this.url,
       STORE_DOMAIN: `localhost:${STOREFRONT_PORT}`,
       LOG_LEVEL: "info",
@@ -128,35 +126,28 @@ export class TestStore {
     await this.#sql(`create database "${this.#database.name}"`);
     this.#isCreated = true;
 
-    this.#log("Building the store");
-    const medusa = commandOf(this.#root, "@medusajs/cli", "medusa");
+    this.#log("Building the store, with sample products");
     const next = commandOf(this.#root, "next");
     const storefront = join(this.#root, "apps/storefront");
     this.#forgetPages();
-    const inApp = (folder: string) => ({ cwd: folder, env: this.#env });
     await Promise.all([
-      run([medusa, "build"], inApp(join(this.#root, "apps/core"))),
-      run([next, "build"], inApp(storefront)),
+      run([next, "build"], { cwd: storefront, env: this.#env }),
+      openWithSamples(this.#root, this.#env),
     ]);
-    // The pictures of the samples stay in the build, and never reach those of the developer.
-    this.#forgetPictures();
-
-    this.#log("Preparing the database and the sample products");
-    const inBackend = inApp(this.#backend);
-    await run([medusa, "db:migrate", "--execute-safe-links"], inBackend);
-    await run([medusa, "exec", OPENING_SCRIPT], inBackend);
-    await run([medusa, "exec", "./src/scripts/configure.js"], inBackend);
-    await run([medusa, "exec", SAMPLES_SCRIPT], inBackend);
 
     this.#log("Starting the store");
-    this.#start("backend", [medusa, "start", "--port", String(BACKEND_PORT)], this.#backend);
+    const backend = join(this.#root, "apps/core");
+    const program = join(backend, "src/main.ts");
+    // As at every deployment: it leaves what the operator chose.
+    await run([program, "prepare"], { cwd: backend, env: this.#env });
+    this.#start("backend", [program, "serve"], backend);
     await this.#answers("backend", `http://localhost:${BACKEND_PORT}/health`);
     this.#start("storefront", [next, "start", "--port", String(STOREFRONT_PORT)], storefront);
     await this.#answers("storefront", `${this.url}/api/health`);
   }
 
   /**
-   * Stop the store, and delete its data, its pages and its pictures.
+   * Stop the store, and delete its data and its pages.
    *
    * @param keepLogs Whether the logs stay, to understand what failed.
    */
@@ -168,7 +159,6 @@ export class TestStore {
       await this.#sql(`drop database if exists "${this.#database.name}" with (force)`);
       await this.#emptyRedis();
       this.#forgetPages();
-      this.#forgetPictures();
     }
     if (!keepLogs) rmSync(this.folder, { recursive: true, force: true });
   }
@@ -179,11 +169,6 @@ export class TestStore {
     for (const name of listFolder(build).filter((entry) => entry !== "dev")) {
       rmSync(join(build, name), { recursive: true, force: true });
     }
-  }
-
-  /** Delete the uploads of the built backend. When they are a link, only the link goes. */
-  #forgetPictures(): void {
-    rmSync(join(this.#backend, "static"), { recursive: true, force: true });
   }
 
   /** @param statement A statement for the database server. */

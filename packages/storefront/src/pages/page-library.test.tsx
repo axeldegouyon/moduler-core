@@ -47,7 +47,7 @@ const ADDRESSES: Record<string, object> = {
 /** @returns The pages of a store with these pages of the admin. */
 function library(pages: object[] = WRITTEN) {
   const call = vi.fn(async (path: string, _request?: object) => {
-    if (path === "/store/moduler/pages") return { pages };
+    if (path === "/store/pages") return { pages };
     if (path.includes("/addresses/")) {
       return { found: ADDRESSES[path.split("/").at(-1)!] ?? null };
     }
@@ -90,7 +90,7 @@ describe("PageLibrary", () => {
       media: { m1: { alt: "Une lampe" } },
       paths: { en: "article/lamp", fr: "article/lampe", "fr-BE": "article/lampe" },
     });
-    expect(call).toHaveBeenLastCalledWith("/store/moduler/pages/page_article/content", {
+    expect(call).toHaveBeenLastCalledWith("/store/pages/page_article/content", {
       query: { locale: "fr-BE" },
       cacheTags: ["pages"],
     });

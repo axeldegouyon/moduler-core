@@ -24,7 +24,7 @@ export const stripe = defineModule({
   /** Of the webhook of Stripe Connect, for a store that pays its affiliates with Stripe. */
   optionalSecrets: ["connectWebhookSecret"],
   payoutAccount: "page",
-  saveCard: { setup_future_usage: "off_session" },
+  keepsCards: true,
   methods: ["Visa", "Mastercard", "Apple Pay", "Google Pay"],
   origins: () => ({
     script: STRIPE,

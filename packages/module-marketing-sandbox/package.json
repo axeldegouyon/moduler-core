@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "A marketing tool in memory for a Moduler store, for development.",
   "license": "UNLICENSED",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/axeldegouyon/moduler-core.git",

@@ -1,5 +1,11 @@
-import { serverPurposesOf } from "./public-config.js";
-import { cardModules, findModule, paymentProviderId } from "@moduler/config";
+import type {
+  Account,
+  Address,
+  Cart,
+  CheckoutResult,
+  OpenedPayment,
+  PlacedOrder,
+} from "@moduler/config/shop";
 import { revalidateTag } from "next/cache";
 import { after } from "next/server";
 import { timingSafeEqual } from "node:crypto";
@@ -8,15 +14,16 @@ import { TRAP_FIELD } from "../client/trap.js";
 import { CONSENT_COOKIE, parseChoice } from "../consent/choice.js";
 import { type Backend, BackendError, type BackendRequest } from "./backend.js";
 import { CATALOG_TAG, PAGES_TAG, readChange, SETTINGS_TAG, tagsOf } from "./cache-tags.js";
-import { CART_FIELDS, type RawCart, toCart } from "./cart.js";
 import type { Catalog } from "./catalog.js";
 import { CookieJar } from "./cookies.js";
 import type { EdgeCache } from "./edge-cache.js";
 import type { LiveConfig } from "./live-config.js";
 import type { PageWarmer } from "./page-warmer.js";
+import { serverPurposesOf } from "./public-config.js";
 import { FORWARDED_ROUTES, matchRoute } from "./routes.js";
-import type { Account, Address, Cart, SavedAddress, SavedCard, Subscription } from "./types.js";
 
+/** What the page reads when there is nothing to make an order of. */
+const NOT_PAID = { status: "UNPAID", refusal: null } as const;
 /** Largest body in bytes, unless the route says otherwise. */
 const MAX_BODY = 100_000;
 const REVALIDATE_HEADER = "x-moduler-revalidate";
@@ -38,7 +45,7 @@ type Handler = (call: Call) => Promise<unknown>;
 export interface StoreApiOptions {
   config: Pick<LiveConfig, "read">;
   backend: Backend;
-  catalog: Pick<Catalog, "listPaths" | "readStock" | "regionId">;
+  catalog: Pick<Catalog, "readStock">;
   /**
    * The secret the backend sends when the catalog, a page or a setting changes, and a deployment
    * when it ends.
@@ -71,6 +78,7 @@ export class StoreApi {
       "POST checkout/details": (call) => this.saveDetails(call),
       "GET checkout/shipping": (call) => this.listShipping(call),
       "POST checkout/shipping": (call) => this.chooseShipping(call),
+      "POST checkout/agreement": (call) => this.agree(call),
       "POST checkout/payment": (call) => this.startPayment(call),
       "POST checkout/complete": (call) => this.complete(call),
       "GET checkout/order": (call) => this.lastOrder(call),
@@ -113,7 +121,8 @@ export class StoreApi {
       return answer(403, { message: "Refused" });
     }
     try {
-      const locale = url.searchParams.get("locale") ?? "";
+      const asked = url.searchParams.get("locale") ?? "";
+      const locale = locales.includes(asked) ? asked : defaultLocale;
       url.searchParams.delete("locale");
       // The proxy in front of the store writes the visitor's address last.
       const ip = request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
@@ -121,10 +130,11 @@ export class StoreApi {
         body: await readBody(request, forwarded?.route.maxBody),
         query: url.searchParams,
         params: (own ?? forwarded)!.params,
-        locale: locales.includes(locale) ? locale : defaultLocale,
+        locale,
         cookies,
         userAgent: request.headers.get("user-agent")?.slice(0, 512) ?? "",
-        backend: (to, options) => this.options.backend.call(to, { ...options, ip }),
+        backend: (to, options) =>
+          this.options.backend.call(to, { ...options, query: { locale, ...options?.query }, ip }),
       };
       const result = own ? await own.route(call) : await this.forward(call, forwarded!.route);
       return answer(result ? 200 : 204, result, cookies);
@@ -146,16 +156,12 @@ export class StoreApi {
     // A robot is told that it worked, so that it does not try something else.
     if (route.form && trap) return undefined;
     const token = route.session && this.sessionOf(cookies, route.session);
-    const cartId = cookies.get("cart");
-    if (route.withCart && !cartId) throw new BackendError(404, "No cart");
     const path = route.to.replace(/:(\w+)/g, (_match, name: string) => params[name]!);
     const result = await this.withSession(cookies, route.session, () =>
       backend<unknown>(path, {
         method: route.method,
-        ...(route.method === "POST" && {
-          body: { ...rest, ...(route.withCart && { cart_id: cartId }) },
-        }),
-        ...(route.method === "GET" && { query: toQuery(query) }),
+        ...(route.method === "POST" && { body: rest }),
+        ...(route.method === "GET" && { query: Object.fromEntries(query) }),
         token,
       }),
     );
@@ -164,80 +170,70 @@ export class StoreApi {
 
   /** The current cart, moved to the market of the page when it was opened in another one. */
   private async readCart(call: Call): Promise<{ cart: Cart | null }> {
-    const raw = await this.currentCart(call);
-    if (!raw) return { cart: null };
-    const regionId = await this.options.catalog.regionId(call.locale);
-    if (raw.region_id === regionId) return { cart: await this.view(call, raw) };
-    return { cart: await this.updateCart(call, raw.id, { region_id: regionId }) };
+    const cart = await this.currentCart(call);
+    if (!cart || cart.locale === call.locale) return { cart };
+    return call.backend(`/store/carts/${cart.id}/locale`, { method: "POST" });
   }
 
   /** Add a product, creating the cart when there is none. */
   private async addItem(call: Call): Promise<{ cart: Cart }> {
-    const { body, cookies, backend } = call;
-    const { interval_days, variant_id, quantity } = body;
-    const cart = (await this.currentCart(call)) ?? (await this.createCart(call));
-    if (interval_days) {
-      await this.withSession(cookies, "customer", () =>
-        backend("/store/moduler/subscriptions/items", {
+    const { interval_days, variant_id, quantity } = call.body;
+    const { id } = (await this.currentCart(call)) ?? (await this.createCart(call));
+    const { cart } = await this.withSession(
+      call.cookies,
+      interval_days ? "customer" : undefined,
+      () =>
+        call.backend<{ cart: Cart }>(`/store/carts/${id}/items`, {
           method: "POST",
-          token: this.sessionOf(cookies, "customer"),
-          body: { cart_id: cart.id, variant_id, quantity, interval_days },
+          token: call.cookies.get("customer"),
+          body: { variant_id, quantity, interval_days },
         }),
-      );
-    } else {
-      await backend(`/store/carts/${cart.id}/line-items`, {
-        method: "POST",
-        body: { variant_id, quantity },
-      });
-    }
-    await this.attribute(call, cart.id);
-    await this.applyWaitingCode(call, cart.id);
-    return { cart: await this.view(call, (await this.fetchCart(call, cart.id))!) };
+    );
+    await this.attribute(call, id);
+    return { cart: (await this.applyWaitingCode(call, id)) ?? cart };
   }
 
   /** Change the quantity of an item; zero removes it. */
-  private async changeItem(call: Call): Promise<{ cart: Cart }> {
-    const id = this.cartId(call);
-    const quantity = Number(call.body.quantity);
-    const path = `/store/carts/${id}/line-items/${call.params.id}`;
-    if (quantity > 0) await call.backend(path, { method: "POST", body: { quantity } });
-    else await call.backend(path, { method: "DELETE" });
-    return { cart: await this.view(call, (await this.fetchCart(call, id))!) };
+  private changeItem(call: Call): Promise<{ cart: Cart }> {
+    return call.backend(`/store/carts/${this.cartId(call)}/items/${call.params.id}`, {
+      method: "POST",
+      body: { quantity: Number(call.body.quantity) },
+    });
   }
 
   /** Apply a code, or remove it when it is empty; without a product yet, it waits for one. */
   private async applyCode(call: Call): Promise<{ cart: Cart | null; reason: string | null }> {
     const { code } = call.body;
-    const current = await this.currentCart(call);
-    if (!current?.items?.length) {
+    const cart = await this.currentCart(call);
+    if (!cart?.items.length) {
       call.cookies.set("code", typeof code === "string" && code ? code.slice(0, 64) : null);
-      return { cart: current && (await this.view(call, current)), reason: null };
+      return { cart, reason: null };
     }
     call.cookies.set("code", null);
-    const reason = await this.sendCode(call, current.id, code);
-    return { cart: await this.view(call, (await this.fetchCart(call, current.id))!), reason };
+    return this.sendCode(call, cart.id, code);
   }
 
   /** Apply the code that waited for a first product; one that does not suit it keeps waiting. */
-  private async applyWaitingCode(call: Call, cartId: string): Promise<void> {
+  private async applyWaitingCode(call: Call, cartId: string): Promise<Cart | null> {
     const code = call.cookies.get("code");
-    if (!code) return;
-    const reason = await this.sendCode(call, cartId, code).catch(() => "FAILED");
-    if (reason !== "NOT_APPLICABLE" && reason !== "FAILED") call.cookies.set("code", null);
+    if (!code) return null;
+    const answer = await this.sendCode(call, cartId, code).catch(() => null);
+    if (answer && answer.reason !== "NOT_APPLICABLE") call.cookies.set("code", null);
+    return answer && answer.cart;
   }
 
-  /** @returns Why the backend refuses the code, or null when it applies. */
-  private async sendCode(call: Call, cartId: string, code: unknown): Promise<string | null> {
-    const { reason } = await call.backend<{ reason: string | null }>("/store/moduler/cart-code", {
-      method: "POST",
-      body: { cart_id: cartId, code },
-    });
-    return reason;
+  /** @returns The cart, and why the backend refuses the code; null when it applies. */
+  private sendCode(
+    { backend }: Call,
+    cartId: string,
+    code: unknown,
+  ): Promise<{ cart: Cart; reason: string | null }> {
+    return backend(`/store/carts/${cartId}/code`, { method: "POST", body: { code } });
   }
 
   /** Open the cart of a reminder email. */
   private async resumeCart(call: Call): Promise<{ cart: Cart | null }> {
-    const { cart_id } = await call.backend<{ cart_id: string }>("/store/moduler/cart-resume", {
+    const { cart_id } = await call.backend<{ cart_id: string }>("/store/cart-resume", {
       method: "POST",
       body: { token: call.body.token },
     });
@@ -247,102 +243,92 @@ export class StoreApi {
 
   /** Save who orders and where the parcel goes. */
   private async saveDetails(call: Call): Promise<{ cart: Cart }> {
-    const id = this.cartId(call);
     const { email, address } = call.body as { email: string; address: Address };
     const choice = await this.choiceOf(call.cookies);
-    const raw = await this.currentCart(call);
-    const cart = await this.updateCart(call, id, {
-      email,
-      shipping_address: address,
-      billing_address: address,
-      metadata: {
-        ...raw?.metadata,
-        ...(choice && { moduler_subject_id: choice.subjectId }),
+    return call.backend(`/store/carts/${this.cartId(call)}/details`, {
+      method: "POST",
+      token: call.cookies.get("customer"),
+      body: {
+        email,
+        shipping_address: address,
+        ...(choice && { subject_id: choice.subjectId }),
         // Meta needs the browser of a purchase; it is kept only with marketing consent.
-        moduler_user_agent: choice?.marketing ? call.userAgent : null,
+        user_agent: choice?.marketing ? call.userAgent : null,
       },
     });
-    return { cart };
   }
 
   /** List the ways to ship the cart. */
   private listShipping(call: Call): Promise<unknown> {
-    return call.backend(`/store/moduler/carts/${this.cartId(call)}/shipping`);
+    return call.backend(`/store/carts/${this.cartId(call)}/shipping`);
   }
 
   /** Choose how the cart is shipped. */
-  private async chooseShipping(call: Call): Promise<{ cart: Cart }> {
-    const id = this.cartId(call);
-    await call.backend(`/store/carts/${id}/shipping-methods`, {
+  private chooseShipping(call: Call): Promise<{ cart: Cart }> {
+    return call.backend(`/store/carts/${this.cartId(call)}/shipping`, {
       method: "POST",
       body: { option_id: call.body.option_id },
     });
-    return { cart: await this.view(call, (await this.fetchCart(call, id))!) };
   }
 
-  /** Open a payment with a provider, for the current total of the cart. */
-  private async startPayment(call: Call): Promise<unknown> {
-    const id = this.cartId(call);
-    const { provider, save_card } = call.body as { provider: string; save_card?: boolean };
-    const provider_id = paymentProviderId(provider);
-    const token = call.cookies.get("customer");
-    const config = await this.options.config.read();
-    const saveCard = save_card && findModule(config, "payment", provider)?.saveCard;
-    const { payment_collection } = await call.backend<{ payment_collection: { id: string } }>(
-      "/store/payment-collections",
-      { method: "POST", body: { cart_id: id }, token },
+  /** Keep the agreement of a customer to the automatic payments of a subscription. */
+  private agree(call: Call): Promise<unknown> {
+    return this.withSession(call.cookies, "customer", () =>
+      call.backend(`/store/carts/${this.cartId(call)}/agreement`, {
+        method: "POST",
+        token: this.sessionOf(call.cookies, "customer"),
+        body: { mandate_text: call.body.mandate_text },
+      }),
     );
-    const opened = await call.backend<{
-      payment_collection: {
-        currency_code: string;
-        payment_sessions: { provider_id: string; amount: number; data: Body }[];
-      };
-    }>(`/store/payment-collections/${payment_collection.id}/payment-sessions`, {
+  }
+
+  /** Open a payment with a provider, for the total that the page shows. */
+  private startPayment(call: Call): Promise<OpenedPayment> {
+    const { provider, saves_card, total } = call.body;
+    return call.backend(`/store/carts/${this.cartId(call)}/payment`, {
       method: "POST",
-      token,
       body: {
-        provider_id,
+        provider,
         // Only a signed-in customer has somewhere to keep a card.
-        ...(saveCard && token && { data: saveCard }),
+        saves_card: saves_card === true && call.cookies.get("customer") !== undefined,
+        total,
       },
     });
-    const { currency_code, payment_sessions } = opened.payment_collection;
-    const session = payment_sessions.find((candidate) => candidate.provider_id === provider_id)!;
-    const { id: reference, client_secret } = session.data;
-    return {
-      session: {
-        provider_id,
-        amount: session.amount,
-        currency: currency_code,
-        data: { id: reference, client_secret },
-      },
-    };
   }
 
-  /** Turn the paid cart into an order. Asking again gives the same order. */
-  private async complete(call: Call): Promise<unknown> {
+  /**
+   * Turn the paid cart into an order. Asking again gives the same order. While the bank examines
+   * the payment the cart stays: the customer pays in another way if it refuses.
+   */
+  private async complete(call: Call): Promise<CheckoutResult & { first: boolean }> {
     const id = call.cookies.get("cart");
-    if (!id) return { ...((await this.lastOrder(call)) as object), first: false };
-    const result = await call.backend<{ type: "order" | "cart"; error?: { message: string } }>(
-      `/store/carts/${id}/complete`,
-      { method: "POST", token: call.cookies.get("customer") },
-    );
-    if (result.type === "cart") return { order: null, first: false };
-    call.cookies.set("cart", null);
-    call.cookies.set("order", id);
-    return { ...((await this.lastOrder(call)) as object), first: true };
+    if (!id) {
+      const { order } = await this.lastOrder(call);
+      return { ...(order ? { status: "PLACED", order } : NOT_PAID), first: false };
+    }
+    const result = await call.backend<CheckoutResult>(`/store/carts/${id}/complete`, {
+      method: "POST",
+    });
+    if (result.status !== "UNPAID") call.cookies.set("order", id);
+    if (result.status === "PLACED") call.cookies.set("cart", null);
+    return { ...result, first: result.status === "PLACED" };
   }
 
-  /** The order just placed from this browser. */
-  private async lastOrder({ cookies, backend }: Call): Promise<unknown> {
+  /** The order just placed from this browser, or whether the bank still examines its payment. */
+  private async lastOrder({
+    cookies,
+    backend,
+  }: Call): Promise<{ order: PlacedOrder | null; is_pending: boolean }> {
     const id = cookies.get("order");
-    return id ? backend(`/store/moduler/carts/${id}/order`) : { order: null };
+    if (!id) return { order: null, is_pending: false };
+    const { order } = await backend<{ order: PlacedOrder | null }>(`/store/carts/${id}/order`);
+    return { order, is_pending: order === null };
   }
 
   /** Open a session from the link of an email. */
   private async signIn(call: Call, actor: "customer" | "affiliate"): Promise<unknown> {
     const path = actor === "customer" ? "sign-in" : "affiliate-portal/sign-in";
-    const { token } = await call.backend<{ token: string }>(`/store/moduler/${path}/confirm`, {
+    const { token } = await call.backend<{ token: string }>(`/store/${path}/confirm`, {
       method: "POST",
       body: { token: call.body.token },
     });
@@ -351,7 +337,7 @@ export class StoreApi {
     if (cartId) {
       // The cart keeps its content; a cart that is gone must not stop the sign-in.
       await call
-        .backend(`/store/carts/${cartId}/customer`, { method: "POST", token })
+        .backend(`/store/carts/${cartId}/details`, { method: "POST", token, body: {} })
         .catch(() => call.cookies.set("cart", null));
     }
     return { signed_in: true };
@@ -361,59 +347,8 @@ export class StoreApi {
   private async readAccount(call: Call): Promise<{ account: Account | null }> {
     const token = call.cookies.get("customer");
     if (!token) return { account: null };
-    const config = await this.options.config.read();
-    const { flags } = config;
     try {
-      const [{ customer }, { orders }, cards, subscriptions] = await Promise.all([
-        call.backend<{
-          customer: {
-            email: string;
-            first_name: string | null;
-            last_name: string | null;
-            addresses: SavedAddress[];
-          };
-        }>("/store/customers/me", { token, query: { fields: "*addresses" } }),
-        call.backend<{ orders: RawOrder[] }>("/store/orders", {
-          token,
-          query: {
-            fields: "id,display_id,status,created_at,total,credit_line_total,currency_code,*items",
-            order: "-created_at",
-            limit: 50,
-          },
-        }),
-        cardModules(config).length > 0
-          ? call.backend<{ cards: SavedCard[] }>("/store/moduler/cards", { token })
-          : { cards: [] },
-        flags.subscriptions
-          ? call.backend<{ subscriptions: Subscription[] }>("/store/moduler/subscriptions", {
-              token,
-            })
-          : { subscriptions: [] },
-      ]);
-      return {
-        account: {
-          email: customer.email,
-          first_name: customer.first_name,
-          last_name: customer.last_name,
-          addresses: customer.addresses,
-          orders: orders.map((order) => ({
-            id: order.id,
-            number: order.display_id,
-            created_at: order.created_at,
-            is_cancelled: order.status === "canceled",
-            // A cancellation is a credit that brings Medusa's total to zero.
-            total: order.total + (order.credit_line_total ?? 0),
-            currency: order.currency_code,
-            items: order.items.map((item) => ({
-              title: item.product_title,
-              quantity: item.quantity,
-              variant_id: item.variant_id,
-            })),
-          })),
-          ...cards,
-          ...subscriptions,
-        },
-      };
+      return await call.backend("/store/account", { token });
     } catch (error) {
       if (!(error instanceof BackendError) || error.status !== 401) throw error;
       call.cookies.set("customer", null);
@@ -426,21 +361,21 @@ export class StoreApi {
     const { account } = await this.readAccount(call);
     const order = account?.orders.find((candidate) => candidate.id === call.body.order_id);
     if (!order) throw new BackendError(404, "Unknown order");
-    const cart = (await this.currentCart(call)) ?? (await this.createCart(call));
+    let cart = (await this.currentCart(call)) ?? (await this.createCart(call));
     let missing = 0;
     for (const { variant_id, quantity } of order.items) {
       try {
         if (!variant_id) throw new BackendError(404, "No longer sold");
-        await call.backend(`/store/carts/${cart.id}/line-items`, {
+        ({ cart } = await call.backend<{ cart: Cart }>(`/store/carts/${cart.id}/items`, {
           method: "POST",
           body: { variant_id, quantity },
-        });
+        }));
       } catch {
         // What is no longer sold or in stock must not stop the rest.
         missing += 1;
       }
     }
-    return { cart: await this.view(call, (await this.fetchCart(call, cart.id))!), missing };
+    return { cart, missing };
   }
 
   /** Record a browsing event, only if the visitor accepted a tool that uses it. */
@@ -450,7 +385,7 @@ export class StoreApi {
       (purpose) => choice?.[purpose],
     );
     if (!choice || !isUsed) return undefined;
-    await backend("/store/moduler/events", {
+    await backend("/store/events", {
       method: "POST",
       body: {
         event_id: body.event_id,
@@ -518,7 +453,7 @@ export class StoreApi {
     const handle = parseHandle(cookies.read(REFERRAL_COOKIE));
     const choice = await this.choiceOf(cookies);
     if (!handle || !choice?.marketing) return;
-    await backend("/store/moduler/attribution", {
+    await backend("/store/attribution", {
       method: "POST",
       body: { cart_id: cartId, handle, subject_id: choice.subjectId },
     }).catch(() => undefined);
@@ -538,65 +473,29 @@ export class StoreApi {
   }
 
   /** @returns The open cart of this browser, or null. */
-  private async currentCart(call: Call): Promise<RawCart | null> {
-    const id = call.cookies.get("cart");
-    const cart = id ? await this.fetchCart(call, id) : null;
-    if (id && (!cart || cart.completed_at)) call.cookies.set("cart", null);
-    return cart?.completed_at ? null : cart;
-  }
-
-  /** @returns The cart, or null when it does not exist. */
-  private async fetchCart({ backend }: Call, id: string): Promise<RawCart | null> {
+  private async currentCart({ backend, cookies }: Call): Promise<Cart | null> {
+    const id = cookies.get("cart");
+    if (!id) return null;
     try {
-      const { cart } = await backend<{ cart: RawCart }>(`/store/carts/${id}`, {
-        query: { fields: CART_FIELDS },
-      });
-      return cart;
+      return (await backend<{ cart: Cart }>(`/store/carts/${id}`)).cart;
     } catch (error) {
-      if (error instanceof BackendError && error.status === 404) return null;
-      throw error;
+      // It is gone, or it is an order now.
+      if (!(error instanceof BackendError) || ![404, 409].includes(error.status)) throw error;
+      cookies.set("cart", null);
+      return null;
     }
   }
 
   /** Create a cart in the market of the page. */
-  private async createCart(call: Call): Promise<RawCart> {
+  private async createCart(call: Call): Promise<Cart> {
     const choice = await this.choiceOf(call.cookies);
-    const { cart } = await call.backend<{ cart: RawCart }>("/store/carts", {
+    const { cart } = await call.backend<{ cart: Cart }>("/store/carts", {
       method: "POST",
       token: call.cookies.get("customer"),
-      query: { fields: CART_FIELDS },
-      body: {
-        region_id: await this.options.catalog.regionId(call.locale),
-        locale: call.locale,
-        ...(choice && { metadata: { moduler_subject_id: choice.subjectId } }),
-      },
+      body: { ...(choice && { subject_id: choice.subjectId }) },
     });
     call.cookies.set("cart", cart.id);
     return cart;
-  }
-
-  /** Change the cart itself, and its language with it. */
-  private async updateCart(call: Call, id: string, body: Body): Promise<Cart> {
-    const { cart } = await call.backend<{ cart: RawCart }>(`/store/carts/${id}`, {
-      method: "POST",
-      query: { fields: CART_FIELDS },
-      body: { ...body, locale: call.locale },
-    });
-    return this.view(call, cart);
-  }
-
-  /** @param call The request. @param cart A raw cart. @returns What the pages show. */
-  private async view({ locale }: Call, cart: RawCart): Promise<Cart> {
-    const { config, catalog } = this.options;
-    const [{ shipping }, paths] = await Promise.all([
-      config.read(),
-      catalog.listPaths(cart.items.map(({ product_id }) => product_id)),
-    ]);
-    return toCart(
-      cart,
-      shipping.freeOver as Record<string, number>,
-      Object.fromEntries(Object.entries(paths).map(([id, own]) => [id, own[locale]!])),
-    );
   }
 
   /** @returns The session's token. @throws {BackendError} If nobody is signed in. */
@@ -619,17 +518,6 @@ export class StoreApi {
       throw error;
     }
   }
-}
-
-interface RawOrder {
-  id: string;
-  display_id: number;
-  status: string;
-  created_at: string;
-  total: number;
-  credit_line_total?: number;
-  currency_code: string;
-  items: { product_title: string; quantity: number; variant_id: string | null }[];
 }
 
 /** @param request A request that changes something. @returns Whether it comes from the store's pages. */
@@ -669,16 +557,6 @@ async function readBody(request: Request, limit = MAX_BODY): Promise<Body> {
     // Refused below, like any other body that is not an object.
   }
   throw new BackendError(400, "Invalid request");
-}
-
-/** @param query The address's parameters. @returns Them; one given several times is a list. */
-function toQuery(query: URLSearchParams): Record<string, string | string[]> {
-  return Object.fromEntries(
-    [...new Set(query.keys())].map((key) => {
-      const values = query.getAll(key);
-      return [key, values.length > 1 ? values : values[0]!];
-    }),
-  );
 }
 
 /** @param status The status. @param body The answer. @param cookies The cookies to set. @returns The response. */

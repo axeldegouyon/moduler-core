@@ -162,6 +162,9 @@ export const es: Messages = {
   "checkout.saveCard": "Guardar esta tarjeta para mis próximos pedidos",
   "checkout.failed":
     "El pago no se ha completado y no se ha cobrado nada. Inténtalo de nuevo o elige otra forma de pago.",
+  "checkout.changed":
+    "Algo ha cambiado en tu carrito: un precio o las existencias. Revísalo e inténtalo de nuevo.",
+  "checkout.free": "Hacer el pedido",
   "checkout.finishing": "Estamos confirmando tu pago…",
   "checkout.payTest": "Hacer un pedido de prueba",
   "checkout.agreement": {
@@ -179,6 +182,8 @@ export const es: Messages = {
   "confirmation.email": "Te hemos enviado una confirmación por correo electrónico.",
   "confirmation.status": "Seguir mi pedido",
   "confirmation.next": "Para completar tu pedido",
+  "confirmation.pending":
+    "Tu banco todavía está comprobando el pago. Te escribiremos en cuanto lo acepte: no tienes que hacer nada más.",
   "confirmation.none": "No hay ningún pedido reciente en este dispositivo.",
   "confirmation.account":
     "Crea una cuenta con el mismo correo para encontrar todos tus pedidos en un solo lugar.",

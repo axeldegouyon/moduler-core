@@ -14,6 +14,7 @@ export const googleTag = defineModule({
   family: "analytics",
   name: "googleTag",
   title: "Google Ads",
+  adChannel: "google",
   settings: z.strictObject({
     tagId: z.string().regex(/^AW-\d+$/, 'must be a Google Ads tag, such as "AW-123456789"'),
     /** The label of the purchase conversion. Without it, only remarketing works. */

@@ -163,6 +163,9 @@ export const de: Messages = {
   "checkout.saveCard": "Diese Karte für meine nächsten Bestellungen speichern",
   "checkout.failed":
     "Die Zahlung ist fehlgeschlagen und es wurde nichts abgebucht. Versuchen Sie es erneut oder wählen Sie eine andere Zahlungsart.",
+  "checkout.changed":
+    "In Ihrem Warenkorb hat sich etwas geändert: ein Preis oder der Bestand. Prüfen Sie ihn und versuchen Sie es erneut.",
+  "checkout.free": "Bestellung aufgeben",
   "checkout.finishing": "Wir bestätigen Ihre Zahlung…",
   "checkout.payTest": "Testbestellung aufgeben",
   "checkout.agreement": {
@@ -180,6 +183,8 @@ export const de: Messages = {
   "confirmation.email": "Eine Bestätigung ist per E-Mail unterwegs.",
   "confirmation.status": "Bestellung verfolgen",
   "confirmation.next": "Passend zu Ihrer Bestellung",
+  "confirmation.pending":
+    "Ihre Bank prüft die Zahlung noch. Wir schreiben Ihnen, sobald sie angenommen ist: Sie müssen nichts weiter tun.",
   "confirmation.none": "Auf diesem Gerät gibt es keine aktuelle Bestellung.",
   "confirmation.account":
     "Erstellen Sie ein Konto mit derselben E-Mail-Adresse, um alle Bestellungen an einem Ort zu finden.",

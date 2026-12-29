@@ -49,20 +49,19 @@ export interface Storefront {
 /**
  * Connect a storefront to its backend.
  *
- * @param options Where the backend is, the storefront's public key, the secret that both share, and
- *   the root of the store, whose `local/themes/` it reads.
+ * @param options Where the backend is, the secret that both share, and the root of the store, whose
+ *   `local/themes/` it reads.
  * @returns What the pages of the store read their data from.
  */
 export function createStorefront(options: {
   backendUrl: string;
-  publishableKey: string | (() => string);
   revalidateSecret?: string;
   root: string;
 }): Storefront {
-  const { backendUrl, publishableKey, revalidateSecret, root } = options;
-  const backend = new Backend({ url: backendUrl, publishableKey, secret: revalidateSecret });
+  const { backendUrl, revalidateSecret, root } = options;
+  const backend = new Backend({ url: backendUrl, secret: revalidateSecret });
   const config = new LiveConfig(backend);
-  const catalog = new Catalog(backend, config);
+  const catalog = new Catalog(backend);
   const themes = new ThemeFiles(root);
   const api = new StoreApi({
     config,

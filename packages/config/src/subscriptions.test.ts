@@ -1,27 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { type StoreFileOf, storeFileSchema } from "./store-file.js";
-import { SUBSCRIPTION_INTERVALS_KEY, subscriptionIntervalsOf } from "./subscriptions.js";
+import { subscriptionIntervalsSchema } from "./subscriptions.js";
 
-const of = (value: unknown) => subscriptionIntervalsOf({ [SUBSCRIPTION_INTERVALS_KEY]: value });
-
-describe("subscriptionIntervalsOf", () => {
-  it("gives each interval once, the shortest first", () => {
-    expect(of([60, 14, 60, 45])).toEqual([14, 45, 60]);
-  });
-
-  it("offers no subscription without intervals", () => {
-    expect(of([])).toEqual([]);
-    expect(subscriptionIntervalsOf(null)).toEqual([]);
-    expect(subscriptionIntervalsOf({})).toEqual([]);
+describe("the intervals of a product", () => {
+  it("are given once each, the shortest first", () => {
+    expect(subscriptionIntervalsSchema.parse([60, 14, 60, 45])).toEqual([14, 45, 60]);
+    expect(subscriptionIntervalsSchema.parse([])).toEqual([]);
   });
 
   it.each([
-    ["text", "30"],
+    ["a text", "30"],
     ["zero", [0]],
     ["a fraction", [7.5]],
     ["a negative", [30, -1]],
-  ])("offers no subscription when the metadata holds %s", (_name, value) =>
-    expect(of(value)).toEqual([]),
+  ])("refuse %s", (_name, value) =>
+    expect(subscriptionIntervalsSchema.safeParse(value).success).toBe(false),
   );
 });
 

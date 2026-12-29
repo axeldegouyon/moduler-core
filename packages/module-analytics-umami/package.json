@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Umami for a Moduler store: visits, funnel, revenue and session replays.",
   "license": "UNLICENSED",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/axeldegouyon/moduler-core.git",

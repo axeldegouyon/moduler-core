@@ -7,6 +7,6 @@ describe("LiveConfig", () => {
     const call = vi.fn().mockResolvedValue(storeConfig());
     const { read } = new LiveConfig({ call });
     expect(await read()).toMatchObject({ identity: { name: "Example" } });
-    expect(call).toHaveBeenCalledWith("/store/moduler/config", { cacheTags: ["settings"] });
+    expect(call).toHaveBeenCalledWith("/store/config", { cacheTags: ["settings"] });
   });
 });

@@ -13,17 +13,10 @@ const problems = (file: unknown) =>
 const parse = <Type extends StoreFileType>(type: Type, lists: object) =>
   storeFileSchema.parse({ type, ...lists }) as StoreFileOf<Type>;
 
-/** What scrypt writes before a salt: its name, a version, its cost, its block size and its lanes. */
-const hash = ([cost, size, lanes] = [15, 8, 1], length = 96) => {
-  const bytes = Buffer.alloc(length);
-  bytes.write("scrypt");
-  bytes.writeUInt8(cost!, 7);
-  bytes.writeUInt32BE(size!, 8);
-  bytes.writeUInt32BE(lanes!, 12);
-  return bytes.toString("base64");
-};
+/** What better-auth writes: a salt, then the key that scrypt derives from the password. */
+const hash = "0a".repeat(16) + ":" + "b1".repeat(64);
 const operator = (over = {}) => ({
-  ...{ email: "Owner@Example.com", role: "OWNER", passwordHash: hash() },
+  ...{ email: "Owner@Example.com", role: "OWNER", passwordHash: hash },
   ...over,
 });
 
@@ -35,7 +28,7 @@ describe("the file of a store", () => {
     });
     expect(customers[0]).toMatchObject({ email: "ada@example.com", addresses: [] });
     expect(customers[0]!.marketing).toBeUndefined();
-    expect(operators[0]).toMatchObject({ email: "owner@example.com", firstName: "" });
+    expect(operators[0]).toMatchObject({ email: "owner@example.com", name: "" });
     expect(parse("page", { pages: [page("about")] }).pages[0]).toMatchObject({
       ...{ type: "PAGE", published: true, role: null, hero: null },
     });
@@ -85,7 +78,7 @@ describe("the file of a store", () => {
     ],
     [
       "the password of a customer, who has none",
-      { type: "account", customers: [{ email: "a@b.fr", passwordHash: hash() }] },
+      { type: "account", customers: [{ email: "a@b.fr", passwordHash: hash }] },
       "customers.0",
     ],
     [
@@ -97,11 +90,9 @@ describe("the file of a store", () => {
 
   it.each([
     ["a password that is no hash", "correct horse battery staple"],
-    ["another hash", Buffer.alloc(96, "$2b$10$").toString("base64")],
-    ["half a hash", hash(undefined, 64)],
-    ["a hash that takes minutes to check", hash([30, 8, 1])],
-    ["a hash that takes all the memory", hash([15, 4096, 1])],
-    ["a hash with a thousand lanes", hash([15, 8, 1000])],
+    ["another hash", "$2b$10$abcdefghijklmnopqrstuuJ1h3JX0q0gC1"],
+    ["half a hash", hash.slice(0, 64)],
+    ["a hash with something after it", `${hash}00`],
   ])("refuses %s", (_name, passwordHash) => {
     const file = { type: "account", operators: [operator({ passwordHash })] };
     expect(problems(file)).toEqual(["operators.0.passwordHash"]);

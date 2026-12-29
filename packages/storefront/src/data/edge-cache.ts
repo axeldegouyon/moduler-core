@@ -65,7 +65,7 @@ export class EdgeCache {
         const config = await this.config.read();
         if (!findModule(config, "cdn")) return;
         const pages = changed === "all" ? "all" : pagesOf(changed, config);
-        await this.backend.call("/store/moduler/cdn", {
+        await this.backend.call("/store/cdn", {
           method: "POST",
           body: { pages },
           isOwn: true,

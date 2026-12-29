@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Stripe for a Moduler store: cards, wallets, disputes and the payouts of affiliates.",
   "license": "UNLICENSED",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/axeldegouyon/moduler-core.git",
@@ -31,24 +32,16 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@medusajs/payment-stripe": "2.25.4",
     "@stripe/react-stripe-js": "8.0.1",
     "@stripe/stripe-js": "10.5.1"
   },
   "peerDependencies": {
     "@moduler/config": "^1.0.0",
-    "@medusajs/framework": "2.25.4",
     "react": "^19.3.1"
-  },
-  "peerDependenciesMeta": {
-    "@medusajs/framework": {
-      "optional": true
-    }
   },
   "devDependencies": {
     "@moduler/config": "1.0.0",
     "@moduler/payment-testkit": "1.0.0",
-    "@medusajs/framework": "2.25.4",
     "@types/react": "19.3.4",
     "react": "19.3.1"
   },

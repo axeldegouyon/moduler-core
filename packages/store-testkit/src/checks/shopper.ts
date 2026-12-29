@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 
 /**
- * @returns The address of a new shopper. Each test has its own, because Medusa refuses one of two
- *   carts that name the same new customer at the same moment.
+ * @returns The address of a new shopper. Each test has its own, so that none counts on the orders
+ *   of another.
  */
 export function newEmail(): string {
   return `shopper-${randomUUID()}@example.com`;

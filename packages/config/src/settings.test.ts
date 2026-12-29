@@ -23,7 +23,7 @@ const bank = {
     name: "bank",
     title: "Bank",
     settings: z.strictObject({}),
-    saveCard: { keep: true },
+    keepsCards: true,
     payoutAccount: "page",
   }),
 };

@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Emails of a Moduler store through any SMTP server.",
   "license": "UNLICENSED",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/axeldegouyon/moduler-core.git",

@@ -11,27 +11,32 @@ describe("fileHandler", () => {
       async () => new Response("x", { headers: { "content-type": "image/webp" } }),
     );
     vi.stubGlobal("fetch", fetch);
-    const response = await get("1-a%20b.webp");
+    const response = await get("media/media_1.webp");
     expect(response.status).toBe(200);
     expect(response.headers.get("content-security-policy")).toContain("sandbox");
     expect(fetch).toHaveBeenCalledWith(
-      "http://backend:9000/static/1-a%20b.webp",
+      "http://backend:9000/static/media/media_1.webp",
       expect.anything(),
     );
   });
 
-  it.each(["private-1-orders.csv", "%70rivate-1.png", "PRIVATE-1.png", "..%2fadmin", "a/b", ""])(
-    "never asks for %s",
-    async (path) => {
-      const fetch = vi.fn(
-        async () => new Response("x", { headers: { "content-type": "image/png" } }),
-      );
-      vi.stubGlobal("fetch", fetch);
-      const response = await get(path);
-      expect(response.status).toBe(404);
-      expect(fetch).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    "..%2fadmin",
+    "media/..%2f..%2fadmin",
+    "media/.env",
+    "media//a.webp",
+    "a%5cb",
+    "media/",
+    "",
+  ])("never asks for %s", async (path) => {
+    const fetch = vi.fn(
+      async () => new Response("x", { headers: { "content-type": "image/png" } }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const response = await get(path);
+    expect(response.status).toBe(404);
+    expect(fetch).not.toHaveBeenCalled();
+  });
 
   it("says when the backend does not answer", async () => {
     vi.stubGlobal("fetch", async () => Promise.reject(new TypeError("fetch failed")));

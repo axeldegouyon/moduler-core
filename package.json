@@ -2,14 +2,14 @@
   "name": "moduler-core",
   "version": "0.0.0",
   "private": true,
-  "description": "Moduler packages: a Medusa plugin and a storefront package to open stores from config and content.",
+  "description": "Moduler packages: the backend, the storefront and the modules of an online store.",
   "type": "module",
   "workspaces": [
     "packages/config",
     "packages/languages",
     "packages/module-*",
-    "packages/storefront",
     "packages/core",
+    "packages/storefront",
     "packages/*-testkit",
     "packages/*"
   ],
@@ -41,10 +41,5 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",
     "vitest": "5.1.2"
-  },
-  "overrides": {
-    "@mapbox/node-pre-gyp": {
-      "tar": "8.1.9"
-    }
   }
 }

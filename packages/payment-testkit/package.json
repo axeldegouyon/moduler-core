@@ -32,12 +32,8 @@
   "dependencies": {
     "@moduler/config": "1.0.0"
   },
-  "peerDependencies": {
-    "@medusajs/framework": "2.25.4"
-  },
   "devDependencies": {
-    "@moduler/module-payment-sandbox": "1.0.0",
-    "@medusajs/framework": "2.25.4"
+    "@moduler/module-payment-sandbox": "1.0.0"
   },
   "typedocOptions": {
     "entryPoints": [

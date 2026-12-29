@@ -8,8 +8,6 @@ const TIMEOUT_MS = 2_000;
 /** Where the backend is reached from the storefront's server. */
 export interface BackendSource {
   backendUrl: string;
-  /** The storefront's key, or how to read it once the store has been seeded. */
-  publishableKey: string | (() => string);
 }
 
 /**
@@ -45,10 +43,8 @@ export class Polled<Value> {
   }
 
   private async refresh(): Promise<void> {
-    const { backendUrl, publishableKey: key } = this.source;
     try {
-      const response = await fetch(`${backendUrl}${this.path}`, {
-        headers: { "x-publishable-api-key": typeof key === "string" ? key : key() },
+      const response = await fetch(`${this.source.backendUrl}${this.path}`, {
         signal: AbortSignal.timeout(TIMEOUT_MS),
         cache: "no-store",
       });

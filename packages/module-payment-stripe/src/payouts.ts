@@ -5,12 +5,9 @@ import {
   type PayoutState,
   type PayoutWebhook,
 } from "@moduler/config";
-import { stripeUnits } from "./units.ts";
+import { type StripeClient, StripeError } from "./client.ts";
+import { toMinorUnits } from "./units.ts";
 import { isSignedByStripe } from "./webhooks.ts";
-
-const API = "https://api.stripe.com";
-const TIMEOUT_MS = 20_000;
-type Form = { [key: string]: string | number | boolean | Form };
 
 interface ConnectAccount {
   id: string;
@@ -30,16 +27,13 @@ function isReady({ payouts_enabled, capabilities }: ConnectAccount): boolean {
 
 /** Pays affiliates on their own Stripe account. Stripe checks their identity, not the store. */
 export class StripeConnectGateway implements AffiliatePayoutGateway {
-  private readonly options: { apiKey: string; webhookSecret: string };
-  private readonly http: typeof fetch;
+  readonly #client: StripeClient;
+  readonly #webhookSecret: string;
 
-  /** @param options The store's Stripe keys. @param http The HTTP client. */
-  constructor(
-    options: { apiKey: string; webhookSecret: string },
-    http: typeof fetch = (input, init) => fetch(input, init),
-  ) {
-    this.options = options;
-    this.http = http;
+  /** @param client Stripe's API. @param webhookSecret Of the webhook of Stripe Connect. */
+  constructor(client: StripeClient, webhookSecret: string) {
+    this.#client = client;
+    this.#webhookSecret = webhookSecret;
   }
 
   /** @inheritdoc */
@@ -48,12 +42,10 @@ export class StripeConnectGateway implements AffiliatePayoutGateway {
     returnUrl: string,
   ) {
     const account = affiliate.account
-      ? await this.call<ConnectAccount>(
-          "GET",
+      ? await this.#client.get<ConnectAccount>(
           `/v1/accounts/${encodeURIComponent(affiliate.account)}`,
         )
-      : await this.call<ConnectAccount>(
-          "POST",
+      : await this.#client.post<ConnectAccount>(
           "/v1/accounts",
           {
             type: "express",
@@ -64,7 +56,7 @@ export class StripeConnectGateway implements AffiliatePayoutGateway {
           `connect-account-${affiliate.id}`,
         );
     if (isReady(account)) return { account: account.id, ready: true, url: null };
-    const link = await this.call<{ url: string }>("POST", "/v1/account_links", {
+    const link = await this.#client.post<{ url: string }>("/v1/account_links", {
       account: account.id,
       refresh_url: returnUrl,
       return_url: returnUrl,
@@ -77,24 +69,27 @@ export class StripeConnectGateway implements AffiliatePayoutGateway {
   async send(payout: PayoutRequest): Promise<{ providerRef: string; result: PayoutState }> {
     // A transfer to a connected account is done as soon as Stripe accepts it.
     const currency = payout.currencyCode.toLowerCase();
-    const { id } = await this.call<{ id: string }>(
-      "POST",
-      "/v1/transfers",
-      {
-        amount: Math.round(payout.amount * stripeUnits(currency)),
-        currency,
-        destination: payout.account,
-        metadata: { payout_id: payout.payoutId },
-      },
-      payout.idempotencyKey,
-    );
-    return { providerRef: id, result: { state: "PAID" } };
+    try {
+      const { id } = await this.#client.post<{ id: string }>(
+        "/v1/transfers",
+        {
+          amount: toMinorUnits(payout.amount, currency),
+          currency,
+          destination: payout.account,
+          metadata: { payout_id: payout.payoutId },
+        },
+        payout.idempotencyKey,
+      );
+      return { providerRef: id, result: { state: "PAID" } };
+    } catch (error) {
+      if (!(error instanceof StripeError) || error.retryable) throw error;
+      throw new PayoutRefusedError(error.reason);
+    }
   }
 
   /** @inheritdoc */
   async getStatus(providerRef: string): Promise<PayoutState> {
-    const transfer = await this.call<{ reversed: boolean }>(
-      "GET",
+    const transfer = await this.#client.get<{ reversed: boolean }>(
       `/v1/transfers/${encodeURIComponent(providerRef)}`,
     );
     return transfer.reversed ? { state: "FAILED", reason: "REVERSED" } : { state: "PAID" };
@@ -105,7 +100,7 @@ export class StripeConnectGateway implements AffiliatePayoutGateway {
     rawBody: string,
     headers: Readonly<Record<string, unknown>>,
   ): Promise<PayoutWebhook | null> {
-    if (!isSignedByStripe(rawBody, headers["stripe-signature"], this.options.webhookSecret)) {
+    if (!isSignedByStripe(rawBody, headers["stripe-signature"], this.#webhookSecret)) {
       return null;
     }
     const event = JSON.parse(rawBody) as {
@@ -134,57 +129,4 @@ export class StripeConnectGateway implements AffiliatePayoutGateway {
     }
     return { externalEventId: event.id, kind: "ignored" };
   }
-
-  /**
-   * Call Stripe.
-   *
-   * @param method The HTTP method.
-   * @param path The path.
-   * @param body The parameters.
-   * @param idempotencyKey Makes a repeated request return the first result.
-   * @returns The response.
-   * @throws {PayoutRefusedError} If Stripe refuses for good; other errors can be retried.
-   */
-  private async call<T>(
-    method: "GET" | "POST",
-    path: string,
-    body?: Form,
-    idempotencyKey?: string,
-  ): Promise<T> {
-    const response = await this.http(`${API}${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${this.options.apiKey}`,
-        ...(body && { "content-type": "application/x-www-form-urlencoded" }),
-        ...(idempotencyKey && { "idempotency-key": idempotencyKey }),
-      },
-      ...(body && { body: encodeForm(body).toString() }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (response.ok) return (await response.json()) as T;
-    const { error } = (await response.json().catch(() => ({}))) as {
-      error?: { code?: string; type?: string };
-    };
-    const reason = error?.code ?? error?.type ?? String(response.status);
-    // An empty balance is refilled by the next sales, so that payout is worth another try.
-    const retryable =
-      response.status === 409 ||
-      response.status === 429 ||
-      response.status >= 500 ||
-      reason === "balance_insufficient";
-    if (retryable) throw new Error(`Stripe answered ${response.status}: ${reason}`);
-    throw new PayoutRefusedError(reason);
-  }
-}
-
-/** @param form Nested parameters. @param prefix The parent's key. @returns Stripe's form encoding. */
-function encodeForm(form: Form, prefix = ""): URLSearchParams {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(form)) {
-    const name = prefix ? `${prefix}[${key}]` : key;
-    if (typeof value === "object") {
-      encodeForm(value, name).forEach((nested, nestedName) => params.append(nestedName, nested));
-    } else params.append(name, String(value));
-  }
-  return params;
 }

@@ -48,7 +48,7 @@ export function SignInPage(props: { actor?: "customer" | "affiliate"; nextPath: 
         isPublic
         submit={t("signIn.send")}
         onSubmit={async (values) => {
-          await storeApi(path, { method: "POST", body: { ...values, locale } });
+          await storeApi(path, { method: "POST", query: { locale }, body: values });
           setSent(true);
         }}
       >

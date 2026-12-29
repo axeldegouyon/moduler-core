@@ -1,7 +1,7 @@
 "use client";
 
 import { useStore } from "../client/store.js";
-import type { ProductPrice } from "../data/types.js";
+import type { ProductPrice } from "@moduler/config/shop";
 
 /** A price, with the one before the sale and the lowest of the last 30 days. */
 export function Price(props: { price: ProductPrice | null; isFrom?: boolean; showVat?: boolean }) {
