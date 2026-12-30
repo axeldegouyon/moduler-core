@@ -6,7 +6,7 @@ import {
   type TrackerFactory,
   type TrackingEvent,
   worthOf,
-} from "@moduler/config/browser";
+} from "@moduler/sdk/browser";
 import { contentsOf } from "./contents.ts";
 import { META_EVENTS, type MetaBrowserSettings } from "./index.ts";
 

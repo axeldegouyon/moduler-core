@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type PackageScript, type ThemeContent, themeContentProblems } from "@moduler/config";
-import type { EmailLayout } from "@moduler/config/email";
-import { listThemes, themeFolder } from "@moduler/config/theme";
+import { type PackageScript, type ThemeContent, themeContentProblems } from "@moduler/sdk";
+import type { EmailLayout } from "@moduler/sdk/email";
+import { listThemes, themeFolder } from "@moduler/sdk/theme";
 import { defaultOf } from "../platform/default-of.js";
 import { plainLayout } from "../emails/index.js";
 

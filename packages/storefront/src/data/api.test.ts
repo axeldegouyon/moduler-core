@@ -45,6 +45,18 @@ const api = new StoreApi({
   edge: { isUsed: async () => false, purge: async () => undefined },
   warmer: { run: async () => ({ opened: 3, failed: 1, skipped: 0 }) },
   revalidateSecret: "a-secret",
+  modules: [
+    {
+      folder: "gifts",
+      entry: {
+        routes: {
+          "POST /": { maxBody: 1_000_000 },
+          "POST /sign-in/confirm": { isSignIn: true },
+          "GET /me": { session: "own" },
+        },
+      },
+    },
+  ],
 });
 
 /** Send a request as the browser does. */
@@ -110,8 +122,8 @@ describe("the door", () => {
     const body = { text: "x".repeat(200_000) };
     expect((await send("POST contacts", { body })).status).toBe(413);
     expect(calls).toEqual([]);
-    // Reviews carry photos.
-    expect((await send("POST reviews", { body })).status).toBe(204);
+    // The route of a module can carry pictures.
+    expect((await send("POST gifts", { body })).status).toBe(204);
   });
 
   it("hides internal errors", async () => {
@@ -144,7 +156,9 @@ describe("the door", () => {
 
 describe("the cart", () => {
   it("is empty for a new visitor", async () => {
-    expect(await (await send("GET cart")).json()).toEqual({ cart: null, signed_in: false });
+    expect(await (await send("GET cart")).json()).toEqual({
+      ...{ cart: null, signed_in: false, has_kept: false },
+    });
   });
 
   it("is created with the first product, in the language of the page", async () => {
@@ -185,8 +199,8 @@ describe("the cart", () => {
     expect([response.status, response.headers.getSetCookie()]).toEqual([503, []]);
   });
 
-  it("forgets a session that ended when it starts a subscription", async () => {
-    const body = { variant_id: "variant_1", quantity: 1, interval_days: 30 };
+  it("keeps what is chosen for the modules, and forgets a session that ended", async () => {
+    const body = { variant_id: "variant_1", quantity: 1, choices: { gifts: { name: "Ana" } } };
     await send("POST cart/items", { body, cookies: { moduler_customer: "token" } });
     expect(calls.at(-1)!.request).toMatchObject({ token: "token", body });
     answers["POST /store/carts/cart_1/items"] = new BackendError(401, "Sign in first");
@@ -195,19 +209,47 @@ describe("the cart", () => {
     expect(refused.headers.getSetCookie().join()).toContain("moduler_customer=;");
   });
 
-  it("is credited to an affiliate only with marketing consent", async () => {
-    const body = { variant_id: "variant_1", quantity: 1 };
-    const cookies = { moduler_ref: "anna", moduler_consent: JSON.stringify(CHOICE) };
-    await send("POST cart/items", {
-      body,
-      cookies: { ...cookies, moduler_consent: JSON.stringify({ ...CHOICE, marketing: false }) },
-    });
-    expect(routes()).not.toContain("POST /store/attribution");
-    await send("POST cart/items", { body, cookies });
-    expect(sent("POST /store/attribution")).toEqual({
-      cart_id: "cart_1",
-      handle: "anna",
-      subject_id: CHOICE.subjectId,
+  /** What a request leaves in the cookies, by name. */
+  const kept = (response: Response) =>
+    Object.fromEntries(
+      response.headers
+        .getSetCookie()
+        .map((line) => line.split(";")[0]!.split("=") as [string, string]),
+    );
+  const FULL = { ...CART, items: [{ id: "item_9" }] };
+
+  it("buys a product alone, and gives the former cart back once the customer returns", async () => {
+    answers["GET /store/carts/cart_0"] = { cart: { ...FULL, id: "cart_0" } };
+    const body = { variant_id: "variant_1", quantity: 1, buy_now: true };
+    const bought = await send("POST cart/items", { body, cookies: { moduler_cart: "cart_0" } });
+    expect(kept(bought)).toEqual({ moduler_cart: "cart_1", moduler_kept_cart: "cart_0" });
+    expect(sent("POST /store/carts/cart_1/items")).not.toHaveProperty("buy_now");
+    const cookies = { moduler_cart: "cart_1", moduler_kept_cart: "cart_0" };
+    expect(await (await send("GET cart", { cookies })).json()).toMatchObject({ has_kept: true });
+    const back = await send("POST cart/kept", { cookies });
+    expect(kept(back)).toEqual({ moduler_cart: "cart_0", moduler_kept_cart: "" });
+    expect(await back.json()).toMatchObject({ cart: { id: "cart_0" } });
+  });
+
+  it("keeps the former cart when the product cannot be bought", async () => {
+    answers["GET /store/carts/cart_0"] = { cart: { ...FULL, id: "cart_0" } };
+    answers["POST /store/carts/cart_1/items"] = new BackendError(409, "Not enough stock");
+    const body = { variant_id: "variant_1", quantity: 1, buy_now: true };
+    const refused = await send("POST cart/items", { body, cookies: { moduler_cart: "cart_0" } });
+    expect([refused.status, kept(refused)]).toEqual([409, {}]);
+  });
+
+  it("does not take a cart away while it is being paid, and gives the former one after", async () => {
+    answers["POST /store/carts/cart_1/payment"] = { provider: "bank", next: null };
+    answers["POST /store/carts/cart_1/complete"] = { status: "PLACED", order: { id: "order_1" } };
+    const cookies = { moduler_cart: "cart_1", moduler_kept_cart: "cart_0" };
+    const paid = await send("POST checkout/payment", { body: { provider: "bank" }, cookies });
+    expect(kept(paid)).toEqual({ moduler_paying_cart: "cart_1" });
+    const paying = { ...cookies, moduler_paying_cart: "cart_1" };
+    expect(kept(await send("POST cart/kept", { cookies: paying }))).toEqual({});
+    expect(kept(await send("POST checkout/complete", { cookies: paying }))).toEqual({
+      ...{ moduler_order: "cart_1", moduler_cart: "cart_0" },
+      ...{ moduler_kept_cart: "", moduler_paying_cart: "" },
     });
   });
 
@@ -250,18 +292,6 @@ describe("the checkout", () => {
     expect(calls.at(-1)!.request.body).toEqual({ ...body, saves_card: false });
     await send("POST checkout/payment", { cookies: { ...cookies, moduler_customer: "me" }, body });
     expect(calls.at(-1)!.request.body).toEqual(body);
-  });
-
-  it("keeps an agreement only for a customer", async () => {
-    const body = { mandate_text: "I agree" };
-    expect((await send("POST checkout/agreement", { cookies, body })).status).toBe(401);
-    await send("POST checkout/agreement", {
-      cookies: { ...cookies, moduler_customer: "me" },
-      body,
-    });
-    expect(calls).toMatchObject([
-      { route: "POST /store/carts/cart_1/agreement", request: { token: "me", body } },
-    ]);
   });
 
   const COMPLETE = "POST /store/carts/cart_1/complete";
@@ -315,8 +345,20 @@ describe("sessions", () => {
   });
 
   it("signs out of everything", async () => {
-    const response = await send("POST sign-out");
-    expect(response.headers.getSetCookie()).toHaveLength(5);
+    const known = [
+      "customer",
+      "cart",
+      "kept_cart",
+      "paying_cart",
+      "order",
+      "code",
+      "session_gifts",
+    ];
+    const cookies = Object.fromEntries(known.map((name) => [`moduler_${name}`, "value"]));
+    const response = await send("POST sign-out", { cookies });
+    const left = response.headers.getSetCookie();
+    expect(left.every((line) => line.includes("Max-Age=0"))).toBe(true);
+    expect(left).toHaveLength(known.length);
   });
 
   it("answers no account when the session ended", async () => {
@@ -466,5 +508,25 @@ describe("a code", () => {
     expect((await send("POST cart/items", waiting)).headers.get("set-cookie")).toBeNull();
     answers[CODE] = new BackendError(500, "Down");
     expect((await send("POST cart/items", waiting)).status).toBe(200);
+  });
+});
+
+describe("the people of a module", () => {
+  it("sign in with a token that no script can read, for as long as the module says", async () => {
+    answers["POST /store/gifts/sign-in/confirm"] = { token: "secret", days: 3 };
+    const response = await send("POST gifts/sign-in/confirm", { body: { token: "link" } });
+    expect(await response.json()).toEqual({ signed_in: true });
+    expect(response.headers.getSetCookie().join()).toMatch(
+      /^moduler_session_gifts=secret; Path=\/; Max-Age=259200; HttpOnly/,
+    );
+  });
+
+  it("are signed out with the customer, and refused without a session", async () => {
+    expect((await send("GET gifts/me")).status).toBe(401);
+    expect(calls).toEqual([]);
+    await send("GET gifts/me", { cookies: { moduler_session_gifts: "secret" } });
+    expect(calls).toMatchObject([{ route: "GET /store/gifts/me", request: { token: "secret" } }]);
+    const response = await send("POST sign-out", { cookies: { moduler_session_gifts: "secret" } });
+    expect(response.headers.getSetCookie().join()).toContain("moduler_session_gifts=;");
   });
 });

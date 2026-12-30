@@ -33,6 +33,10 @@
       "types": "./dist/next-config.d.ts",
       "default": "./dist/next-config.js"
     },
+    "./shop": {
+      "types": "./dist/shop.d.ts",
+      "default": "./dist/shop.js"
+    },
     "./theme": {
       "types": "./dist/theme.d.ts",
       "default": "./dist/theme.js"
@@ -49,8 +53,7 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@moduler/config": "1.0.0",
-    "@moduler/languages": "1.0.0",
+    "@moduler/sdk": "1.0.0",
     "next-mdx-remote": "6.0.0",
     "remark-gfm": "4.0.1",
     "unist-util-visit": "5.1.0"
@@ -61,6 +64,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@moduler/tests": "0.0.0",
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.1",
     "@types/react": "19.3.4",
@@ -77,6 +81,7 @@
       "src/server.ts",
       "src/proxy.ts",
       "src/theme.ts",
+      "src/shop.ts",
       "src/next-config.ts"
     ]
   }

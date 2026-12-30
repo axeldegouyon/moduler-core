@@ -1,4 +1,4 @@
-import type { EventName, StoreConfig } from "@moduler/config";
+import type { StoreConfig } from "@moduler/sdk";
 import { sql } from "kysely";
 import type { Alerts } from "../alerts/index.js";
 import type { Changes } from "../platform/changes.js";
@@ -56,7 +56,7 @@ export class Deliveries {
       endpoint_id ? { url: url!, purpose: purpose!, secret_encrypted: secret_encrypted! } : null,
       {
         eventId: delivery.event_id,
-        name: delivery.name as EventName,
+        name: delivery.name,
         schemaVersion: delivery.schema_version,
         occurredAt: delivery.occurred_at,
         subjectId: delivery.subject_id,

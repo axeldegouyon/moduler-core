@@ -1,24 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { parseHandle } from "../affiliates/referral.js";
 import { parseChoice } from "../consent/choice.js";
 import { formatDate, formatPrice } from "../client/format.js";
 import { pickLocale } from "../proxy.js";
 import { storeConfig } from "../testing/fixtures.js";
 import { CookieJar } from "./cookies.js";
-import { regionOf, toPublicConfig } from "./public-config.js";
-import { FORWARDED_ROUTES, matchRoute } from "./routes.js";
-
-describe("regionOf", () => {
-  it.each([
-    ["en", "eu"],
-    ["fr", "eu"],
-    ["fr-BE", "be"],
-    ["fr-DE", "eu"],
-    ["fr-US", "eu"],
-  ])("finds the market of %s", (locale, region) => {
-    expect(regionOf(storeConfig(), locale).id).toBe(region);
-  });
-});
+import { toPublicConfig } from "./public-config.js";
+import { FORWARDED_ROUTES, matchRoute, routesOf } from "./routes.js";
 
 describe("toPublicConfig", () => {
   it("never names a secret, even one of the environment", () => {
@@ -36,11 +23,13 @@ describe("CookieJar", () => {
     expect(jar.read("broken")).toBeUndefined();
     jar.set("customer", "token");
     jar.set("cart", null);
+    jar.set("session:gifts", "other", 2);
     jar.writeTo(headers);
     expect(jar.get("cart")).toBeUndefined();
     expect(headers.getSetCookie()).toEqual([
       "moduler_customer=token; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax; Secure",
       "moduler_cart=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure",
+      "moduler_session_gifts=other; Path=/; Max-Age=172800; HttpOnly; SameSite=Lax; Secure",
     ]);
   });
 });
@@ -49,8 +38,31 @@ describe("matchRoute", () => {
   const find = (method: string, path: string) => matchRoute(FORWARDED_ROUTES, method, path);
 
   it("prefers a route without parameters", () => {
-    expect(find("POST", "subscriptions/link")!.route.session).toBeUndefined();
-    expect(find("POST", "subscriptions/subs_1")).toMatchObject({ params: { id: "subs_1" } });
+    const routes = { "POST gifts/:id": 1, "POST gifts/link": 2 };
+    expect(matchRoute(routes, "POST", "gifts/link")).toEqual({ route: 2, params: {} });
+    expect(matchRoute(routes, "POST", "gifts/g1")).toEqual({ route: 1, params: { id: "g1" } });
+  });
+
+  it("keeps the routes of a module in its own folder", () => {
+    const routes = routesOf({
+      folder: "gifts",
+      entry: {
+        routes: {
+          "GET /": { session: "own" },
+          "POST /sign-in": { isSignIn: true, isForm: true },
+          "POST /:id": { session: "customer", maxBody: 5 },
+        },
+      },
+    });
+    expect(routes).toEqual({
+      "GET gifts": { method: "GET", to: "/store/gifts", session: "session:gifts" },
+      "POST gifts/sign-in": {
+        ...{ method: "POST", to: "/store/gifts/sign-in", form: true, opens: "session:gifts" },
+      },
+      "POST gifts/:id": {
+        ...{ method: "POST", to: "/store/gifts/:id", session: "customer", maxBody: 5 },
+      },
+    });
   });
 
   it.each([
@@ -82,14 +94,6 @@ describe("parseChoice", () => {
     expect(parseChoice("{")).toBeNull();
     expect(parseChoice("null")).toBeNull();
     expect(parseChoice(undefined)).toBeNull();
-  });
-});
-
-describe("parseHandle", () => {
-  it("accepts handles only", () => {
-    expect(parseHandle("Anna-1")).toBe("anna-1");
-    expect(parseHandle("a/b")).toBeNull();
-    expect(parseHandle(undefined)).toBeNull();
   });
 });
 

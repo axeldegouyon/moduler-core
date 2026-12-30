@@ -1,4 +1,5 @@
-import { type StoreConfig, translationFor } from "@moduler/config";
+import { type StoreConfig, translationFor } from "@moduler/sdk";
+import type { Kinds } from "../kernel/index.js";
 import { type Db, json } from "../platform/database.js";
 import { invalid } from "../platform/errors.js";
 import { newId } from "../platform/ids.js";
@@ -149,45 +150,30 @@ export async function readSafety(db: Db, productId: string) {
 }
 
 /**
- * Refuse to sell a product that the law, or the shipping, cannot accept.
+ * Refuse to sell a product that the law, or the module of its kind, cannot accept.
  *
  * @param db The transaction.
  * @param product The product.
- * @param config The languages of the store.
+ * @param store The languages of the store, and the kinds of products that it has.
  * @throws {StoreError} With what is missing.
  */
 export async function assertPublishable(
   db: Db,
-  product: { id: string; title: string },
-  { locales }: Pick<StoreConfig, "locales">,
+  product: { id: string; kind: string; title: string },
+  { locales, kinds }: Pick<StoreConfig, "locales"> & { kinds: Pick<Kinds, "about" | "missing"> },
 ): Promise<void> {
-  const variants = await db
+  const sold = await db
     .selectFrom("variant")
-    .select(["sku", "title", "weight_g"])
-    .select((row) =>
-      row
-        .exists(
-          row
-            .selectFrom("variant_component")
-            .select("variant_id")
-            .whereRef("variant_id", "=", "variant.id"),
-        )
-        .as("is_bundle"),
-    )
+    .select("id")
     .where("product_id", "=", product.id)
     .where("deleted_at", "is", null)
-    .execute();
-  if (variants.length === 0) {
-    throw invalid(`${product.title} cannot be published: it has nothing to sell`);
+    .limit(1)
+    .executeTakeFirst();
+  const missing = sold ? await kinds.missing(db, product) : ["it has nothing to sell"];
+  if (missing.length > 0) {
+    throw invalid(`${product.title} cannot be published: ${missing.join("; ")}`);
   }
-  // A bundle weighs what its parts weigh.
-  const light = variants.filter(({ weight_g, is_bundle }) => !weight_g && !is_bundle);
-  if (light.length > 0) {
-    throw invalid(
-      `${product.title} cannot be published. Variants without a weight: ${light
-        .map(({ sku, title }) => sku ?? title)
-        .join(", ")}`,
-    );
-  }
-  assertComplete(await readSafety(db, product.id), locales);
+  const safety = await readSafety(db, product.id);
+  // What is written is always checked, even where nothing has to be.
+  if (safety || kinds.about(product.kind)?.needsSafety) assertComplete(safety, locales);
 }

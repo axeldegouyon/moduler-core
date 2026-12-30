@@ -1,4 +1,4 @@
-import { editedLocales, mediaInPage, PAGE_ROLES } from "@moduler/config";
+import { editedLocales, mediaInPage, PAGE_ROLES } from "@moduler/sdk";
 import { z } from "zod";
 import { type App, idOf, idText, localeOf, pageQuery, readBody, readQuery } from "../http.js";
 

@@ -1,4 +1,4 @@
-import { publicPath } from "@moduler/languages/addresses";
+import { publicPath } from "@moduler/sdk/browser";
 import type { Catalog } from "./catalog.js";
 import type { LiveConfig } from "./live-config.js";
 

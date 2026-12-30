@@ -1,15 +1,15 @@
 import {
-  EMAIL_MODELS,
+  directionOf,
   type EmailBlock,
-  type EmailTemplate,
   type EmailValue,
   type StoreConfig,
+  PLACEHOLDER,
   storeUrl,
-  valuesOf,
-} from "@moduler/config";
-import type { EmailContent, EmailLayout } from "@moduler/config/email";
-import { directionOf } from "@moduler/languages";
-import { copiesFor, type EmailCopy, PLACEHOLDER } from "@moduler/languages/emails";
+  textsFor,
+} from "@moduler/sdk";
+import type { EmailContent, EmailLayout } from "@moduler/sdk/email";
+import { EMAIL_LABELS } from "../i18n/index.js";
+import type { EmailCatalog, EmailTemplate } from "./catalog.js";
 import type { EmailWords } from "./words.js";
 import { mapText, parseText, plainText } from "./text.js";
 
@@ -52,10 +52,11 @@ const LINE_BREAKS = /\s+/g;
 
 /** Writes the transactional emails, in the design of the store. */
 export class EmailComposer {
-  /** @param config The store config. @param layout The design, which the theme gives. */
+  /** @param config The store config. @param layout The design, which the theme gives. @param catalog The emails of the store. */
   constructor(
     private readonly config: Pick<StoreConfig, "identity">,
     private readonly layout: EmailLayout,
+    private readonly catalog: EmailCatalog,
   ) {}
 
   /**
@@ -66,8 +67,8 @@ export class EmailComposer {
    * @returns The words, as the editor shows them.
    */
   defaultWords(template: EmailTemplate, locale: string): EmailWords {
-    const { subject, text, action } = copiesFor(locale)[template] as EmailCopy;
-    const { link } = EMAIL_MODELS[template];
+    const { subject, text, action } = this.catalog.copy(template, locale);
+    const { link } = this.catalog.model(template);
     return { subject, body: text.join("\n\n"), action: link ? action! : null };
   }
 
@@ -81,9 +82,9 @@ export class EmailComposer {
   compose({ template, locale, data }: EmailRequest, words?: EmailWords | null): ComposedEmail {
     const { identity } = this.config;
     const { subject, body, action } = words ?? this.defaultWords(template, locale);
-    const { link, blocks = [], replyTo } = EMAIL_MODELS[template];
+    const { link, blocks = [], replyTo } = this.catalog.model(template);
     const values = { store_name: identity.name, support_email: identity.supportEmail, ...data };
-    const fill = fillerOf(template, values, locale, identity.timeZone);
+    const fill = fillerOf(this.catalog.values(template), values, locale, identity.timeZone);
     const buttonUrl = link && webAddress(data[link]);
     // The right to withdraw must be one click away from every email about an order.
     const withdrawalUrl = webAddress(data.withdrawal_url);
@@ -100,7 +101,7 @@ export class EmailComposer {
       legalLinks: withdrawalUrl
         ? [
             {
-              label: copiesFor(locale).labels.withdraw,
+              label: textsFor(EMAIL_LABELS, locale).withdraw,
               url: withdrawalUrl,
             },
           ]
@@ -125,14 +126,18 @@ export class EmailComposer {
 /**
  * Prepare what puts the values of an email in its text.
  *
- * @param template The email.
+ * @param known What the email can show.
  * @param data The values.
  * @param locale The language of the dates.
  * @param timeZone Where the store is.
  * @returns It: given a text, the text with its values, or null when an optional one is missing.
  */
-function fillerOf(template: EmailTemplate, data: Data, locale: string, timeZone: string) {
-  const known: Readonly<Record<string, EmailValue>> = valuesOf(template);
+function fillerOf(
+  known: Readonly<Record<string, EmailValue>>,
+  data: Data,
+  locale: string,
+  timeZone: string,
+) {
   return (text: string): string | null => {
     let isMissing = false;
     const filled = text.replace(PLACEHOLDER, (_all, name: string) => {

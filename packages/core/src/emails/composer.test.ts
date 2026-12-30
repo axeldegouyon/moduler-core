@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { EMAIL_TEMPLATES, type EmailTemplate, type StoreConfig } from "@moduler/config";
-import { type EmailLayout, html } from "@moduler/config/email";
+import type { StoreConfig } from "@moduler/sdk";
+import { type EmailLayout, html } from "@moduler/sdk/email";
+import { EmailCatalog, type EmailTemplate } from "./catalog.js";
 import { EmailComposer } from "./composer.js";
 import { plainLayout } from "./plain-layout.js";
 
@@ -22,25 +23,23 @@ const shipped = {
   withdrawal_url: "https://example.com/en/withdrawal#token=b",
 };
 
+const catalog = new EmailCatalog();
 const compose = (
   template: EmailTemplate,
   data: Record<string, unknown> = {},
   locale = "en",
   layout: EmailLayout = plainLayout,
-) => new EmailComposer(config, layout).compose({ template, locale, data });
+) => new EmailComposer(config, layout, catalog).compose({ template, locale, data });
 
 describe("EmailComposer", () => {
-  it.each(EMAIL_TEMPLATES)(
-    "writes %s without leaving a placeholder, whatever is missing",
-    (name) => {
-      for (const locale of ["en", "fr"]) {
-        const { subject, html, text } = compose(name, {}, locale);
-        for (const part of [subject, html, text]) {
-          expect(part).not.toMatch(/\{\w|undefined|null|Invalid/);
-        }
+  it.each(catalog.names)("writes %s without leaving a placeholder, whatever is missing", (name) => {
+    for (const locale of ["en", "fr"]) {
+      const { subject, html, text } = compose(name, {}, locale);
+      for (const part of [subject, html, text]) {
+        expect(part).not.toMatch(/\{\w|undefined|null|Invalid/);
       }
-    },
-  );
+    }
+  });
 
   it("shows the parcel, the items, the order and the right to withdraw", () => {
     const { subject, text, html, replyTo } = compose("order_shipped", shipped);
@@ -107,7 +106,10 @@ describe("EmailComposer", () => {
   it("prefers the words of an operator", () => {
     const words = { subject: "Off it goes", body: "Bye **{order_number}**", action: "Look" };
     const request = { template: "order_shipped", locale: "en", data: shipped } as const;
-    const { subject, html, text } = new EmailComposer(config, plainLayout).compose(request, words);
+    const { subject, html, text } = new EmailComposer(config, plainLayout, catalog).compose(
+      request,
+      words,
+    );
     expect(subject).toBe("Off it goes");
     expect(html).toContain("<strong>1001</strong>");
     expect(text).toContain(`Look: ${shipped.status_url}`);

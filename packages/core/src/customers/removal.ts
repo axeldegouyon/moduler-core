@@ -1,15 +1,15 @@
+import type { Hooks } from "../kernel/index.js";
 import type { SavedCards } from "../payments/index.js";
 import type { Changes } from "../platform/changes.js";
 import type { Db } from "../platform/database.js";
 import { notFound } from "../platform/errors.js";
-import type { Subscriptions } from "../subscriptions/index.js";
 import type { Customers } from "./customers.js";
 
 interface Dependencies {
   db: Db;
   changes: Changes;
   customers: Pick<Customers, "close">;
-  subscriptions: Pick<Subscriptions, "end">;
+  hooks: Pick<Hooks, "call">;
   cards: Pick<SavedCards, "forget">;
 }
 
@@ -19,7 +19,7 @@ export class CustomerRemoval {
   constructor(private readonly deps: Dependencies) {}
 
   /**
-   * Remove a customer: their account, their cards and their subscriptions. The orders stay.
+   * Remove a customer: their account, their cards and what charges them. The orders stay.
    *
    * @param id The customer.
    * @throws {StoreError} If there is none.
@@ -39,19 +39,9 @@ export class CustomerRemoval {
 
   /** @param customerId Someone who must not be charged any more. */
   async stopCharges(customerId: string): Promise<void> {
-    const { db, changes, subscriptions, cards } = this.deps;
-    const active = await db
-      .selectFrom("subscription")
-      .select("id")
-      .where("customer_id", "=", customerId)
-      .where("status", "!=", "CANCELLED")
-      .execute();
+    const { changes, hooks, cards } = this.deps;
     // First: nothing is charged any more, even if a provider does not answer about its cards.
-    await changes.run(async (transaction) => {
-      for (const { id } of active) {
-        await subscriptions.end(transaction, id, "subscription_cancelled");
-      }
-    });
+    await changes.run((db) => hooks.call("customer.leaving", db, { customerId }));
     await cards.forget(customerId);
   }
 }

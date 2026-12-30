@@ -1,16 +1,15 @@
-import type { StoreConfig } from "@moduler/config";
+import type { StoreConfig } from "@moduler/sdk";
 import type { ActivityLog, Operators, SignInGuard } from "../accounts/index.js";
 import type { Alerts } from "../alerts/index.js";
 import type { Carts } from "../cart/index.js";
 import type { Customers } from "../customers/index.js";
 import type { Emails } from "../emails/index.js";
 import type { Browsing, Events } from "../events/index.js";
+import type { Hooks } from "../kernel/index.js";
 import type { Payments } from "../payments/index.js";
 import type { Changes } from "../platform/changes.js";
 import { anyOf, type Db } from "../platform/database.js";
 import { runEach } from "../platform/run-each.js";
-import type { Promotions } from "../promotions/index.js";
-import type { Reviews } from "../reviews/index.js";
 import type { Consents } from "./consents.js";
 import type { Privacy } from "./privacy.js";
 
@@ -26,8 +25,7 @@ interface Dependencies {
   emails: Pick<Emails, "purge">;
   consents: Pick<Consents, "purge">;
   privacy: Pick<Privacy, "purge">;
-  reviews: Pick<Reviews, "purge" | "remove">;
-  promotions: Pick<Promotions, "purge">;
+  hooks: Pick<Hooks, "call">;
   carts: Pick<Carts, "purge">;
   payments: Pick<Payments, "purge">;
   customers: Pick<Customers, "forgetGuests">;
@@ -52,8 +50,8 @@ export class Retention {
    */
   async run(now: Date = new Date()): Promise<void> {
     const { retention } = this.deps.config;
-    const { events, browsing, emails, consents, privacy, reviews, promotions } = this.deps;
-    const { carts, payments, alerts, logs, guard, operators } = this.deps;
+    const { events, browsing, emails, consents, privacy, hooks } = this.deps;
+    const { carts, payments, alerts, logs, guard, operators, changes } = this.deps;
     const since = (days: number) => new Date(now.getTime() - days * DAY_MS);
     await runEach([
       () => browsing.prepare(now),
@@ -62,8 +60,6 @@ export class Retention {
       () => emails.purge(since(retention.emailDays)),
       () => consents.purge(since(retention.consentDays)),
       () => privacy.purge(since(retention.privacyRequestDays)),
-      () => reviews.purge(since(retention.reviewInviteDays)),
-      () => promotions.purge(since(retention.couponDays)),
       () => carts.purge(since(retention.abandonedCartDays)),
       () => payments.purge(since(retention.abandonedCartDays)),
       () => alerts.purge(since(retention.auditLogDays)),
@@ -72,19 +68,19 @@ export class Retention {
       () => guard.purge(since(1)),
       () => operators.purge(now),
       () => this.orders(now),
+      () => changes.run((db) => hooks.call("data.purge", db, { now })),
     ]);
   }
 
   /**
    * Delete the orders that have not changed for the number of years that the store chose, with all
-   * that belongs to them, and the subscriptions that ended as long ago. The commissions stay: they
-   * are the accounts of an affiliate, and name nobody else.
+   * that belongs to them. A module that keeps something of them hears of it first.
    *
    * @param now The current time.
    * @returns How many orders were deleted.
    */
   async orders(now: Date = new Date()): Promise<number> {
-    const { db, changes, reviews, customers, logger, config } = this.deps;
+    const { db, changes, hooks, customers, logger, config } = this.deps;
     const { automatic, years } = config.retention.orders;
     if (!automatic) return 0;
     const before = new Date(now);
@@ -99,27 +95,20 @@ export class Retention {
         .limit(LOT)
         .execute();
       if (old.length === 0) break;
-      const ids = anyOf(old.map(({ id }) => id));
-      // Without its order, a review could not be found when its author asks to be erased.
-      const written = await db
-        .selectFrom("review")
-        .innerJoin("order_line", "order_line.id", "review.order_line_id")
-        .select("review.id")
-        .where("order_line.order_id", "=", ids)
-        .execute();
-      await reviews.remove(written.map(({ id }) => id));
+      const ids = old.map(({ id }) => id);
       await changes.run(async (transaction) => {
-        await transaction.deleteFrom("order").where("id", "=", ids).execute();
+        await hooks.call("orders.deleting", transaction, { ids });
+        await transaction.deleteFrom("order").where("id", "=", anyOf(ids)).execute();
         const buyers = old.flatMap(({ customer_id }) => customer_id ?? []);
-        await customers.forgetGuests(transaction, buyers);
+        const needed = await hooks.call("customers.deleting", transaction, { ids: buyers });
+        const kept = new Set(needed.flatMap(({ answer }) => answer));
+        await customers.forgetGuests(
+          transaction,
+          buyers.filter((id) => !kept.has(id)),
+        );
       });
       deleted += old.length;
     }
-    await db
-      .deleteFrom("subscription")
-      .where("status", "=", "CANCELLED")
-      .where("cancelled_at", "<", before)
-      .execute();
     if (deleted > 0) logger.info(`${deleted} orders older than ${years} years were deleted`);
     return deleted;
   }

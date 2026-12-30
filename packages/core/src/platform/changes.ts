@@ -51,11 +51,17 @@ export class Changes {
 /**
  * Say what a transaction changes, so that nobody reads an old answer after it.
  *
- * @param db The transaction, opened by {@link Changes.run}.
+ * @param db The transaction, opened by `Changes.run`.
  * @param tags What changes.
  */
 export function touch(db: Db, ...tags: string[]): void {
   const own = changed.get(db);
   if (!own) throw new Error("Only a transaction of Changes.run can expire an answer");
   tags.forEach((tag) => own.add(tag));
+}
+
+/** @param own A transaction with other plugins. @param db The one that it was made from. */
+export function adopt(own: Db, db: Db): void {
+  const tags = changed.get(db);
+  if (tags) changed.set(own, tags);
 }

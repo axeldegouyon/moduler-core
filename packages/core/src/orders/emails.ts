@@ -1,18 +1,17 @@
 import type {
   DeliveryResult,
   EmailAttachment,
-  EmailTemplate,
   EventSink,
   OutboundEvent,
   StoreConfig,
-} from "@moduler/config";
-import type { Emails } from "../emails/index.js";
+} from "@moduler/sdk";
+import type { Emails, EmailTemplate } from "../emails/index.js";
 import type { Invoices } from "../invoices/index.js";
 import type { Db } from "../platform/database.js";
 import type { SignedLinks } from "../platform/links.js";
 import { moneyText } from "../platform/money.js";
+import type { Kinds } from "../kernel/index.js";
 import type { Orders } from "./orders.js";
-import { readTrackings } from "./status.js";
 
 const STAGE_TEMPLATES: Readonly<Record<string, EmailTemplate>> = {
   PREPARING: "order_preparing",
@@ -25,6 +24,7 @@ interface Dependencies {
   db: Db;
   emails: Pick<Emails, "send">;
   orders: Pick<Orders, "read">;
+  kinds: Pick<Kinds, "parcels">;
   links: Pick<SignedLinks, "link">;
   config: Pick<StoreConfig, "identity">;
 }
@@ -44,7 +44,7 @@ export class OrderEmails implements EventSink {
 
   /** @inheritdoc */
   async send(event: OutboundEvent): Promise<DeliveryResult> {
-    const { db, emails, orders, links, config } = this.deps;
+    const { db, emails, orders, kinds, links, config } = this.deps;
     const template = templateFor(event);
     if (!template) return { status: "SENT" };
     const { refund_id, value, withdrawal_id } = event.properties as {
@@ -55,13 +55,9 @@ export class OrderEmails implements EventSink {
     const order = await orders.read(event.properties.order_id as string);
     if (!order.email || !order.recipient) return { status: "SKIPPED_NO_EMAIL" };
     const { locale, currency_code: currency } = order;
-    const [trackings, atSupplier, withdrawal] = await Promise.all([
-      readTrackings(db, order.id),
-      db
-        .selectFrom("supplier_order")
-        .select(["estimated_delivery_from as from", "estimated_delivery_to as to"])
-        .where("order_id", "=", order.id)
-        .executeTakeFirst(),
+    const [shipping] = order.shippings;
+    const [{ parcels: trackings }, withdrawal] = await Promise.all([
+      kinds.parcels(db, order),
       withdrawal_id ? this.#withdrawal(withdrawal_id) : {},
     ]);
     await emails.send(db, {
@@ -81,7 +77,8 @@ export class OrderEmails implements EventSink {
         currency,
         status_url: links.link(locale, "order-status", "order-status", order.id),
         withdrawal_url: links.link(locale, "withdrawal", "withdrawal", order.id),
-        ...{ trackings, estimated_from: atSupplier?.from, estimated_to: atSupplier?.to },
+        trackings,
+        ...{ estimated_from: shipping?.estimated_from, estimated_to: shipping?.estimated_to },
         ...(value !== undefined &&
           refund_id && { refunded: value, refunded_text: moneyText(value, currency, locale) }),
         ...withdrawal,
@@ -103,10 +100,9 @@ export class OrderEmails implements EventSink {
     const { db } = this.deps;
     const [statement, items] = await Promise.all([
       db
-        .selectFrom("withdrawal_statement as statement")
-        .leftJoin("return", "return.withdrawal_statement_id", "statement.id")
-        .select(["statement.customer_name", "statement.submitted_at", "return.instructions"])
-        .where("statement.id", "=", id)
+        .selectFrom("withdrawal_statement")
+        .select(["customer_name", "submitted_at", "instructions"])
+        .where("id", "=", id)
         .executeTakeFirstOrThrow(),
       db
         .selectFrom("withdrawal_statement_line as line")

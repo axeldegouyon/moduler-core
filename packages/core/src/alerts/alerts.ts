@@ -1,7 +1,12 @@
-import type { StoreConfig } from "@moduler/config";
-import { type TextValues, translator } from "@moduler/languages";
-import { type AlertName, adminTextsFor } from "@moduler/languages/admin";
+import {
+  type ByLanguage,
+  type StoreConfig,
+  textsFor,
+  type TextValues,
+  translator,
+} from "@moduler/sdk";
 import type { Emails } from "../emails/index.js";
+import { type AlertName, ALERTS } from "../i18n/index.js";
 import type { Db } from "../platform/database.js";
 import { dayIn } from "../platform/day.js";
 import { newId } from "../platform/ids.js";
@@ -19,6 +24,9 @@ export function isAlertDue(alertedAt: Date | null, now: Date): boolean {
   return !alertedAt || now.getTime() - alertedAt.getTime() >= DAY_MS;
 }
 
+/** The texts of the alerts of an owner: `name.title` and `name.text`. */
+export type AlertTexts = ByLanguage<Readonly<Record<string, string>>>;
+
 interface Dependencies {
   db: Db;
   emails: Pick<Emails, "send">;
@@ -27,9 +35,17 @@ interface Dependencies {
 }
 
 /** Tells the operators what they have to do: in the admin, by email and in the logs. */
-export class Alerts {
-  /** @param deps Where the alerts go. */
-  constructor(private readonly deps: Dependencies) {}
+export class Alerts<Name extends string = AlertName> {
+  /** @param deps Where the alerts go. @param texts What they say; those of the core by default. */
+  constructor(
+    private readonly deps: Dependencies,
+    private readonly texts: AlertTexts = ALERTS,
+  ) {}
+
+  /** @param texts What a module alerts about. @returns What raises its alerts. */
+  of(texts: AlertTexts): Alerts<string> {
+    return new Alerts(this.deps, texts);
+  }
 
   /**
    * Raise an alert. The same one is shown once a day.
@@ -38,12 +54,12 @@ export class Alerts {
    * @param values What its text shows.
    * @param db The transaction that it follows; at once by default.
    */
-  async raise(name: AlertName, values: TextValues = {}, db: Db = this.deps.db): Promise<void> {
+  async raise(name: Name, values: TextValues = {}, db: Db = this.deps.db): Promise<void> {
     const { emails, logger, config } = this.deps;
     const { identity, defaultLocale } = config;
-    const english = alertText("en", name, values);
+    const english = this.#write("en", name, values);
     logger.error(`Operator alert: ${english.title}`, { alert: english.description });
-    const alert = alertText(defaultLocale, name, values);
+    const alert = this.#write(defaultLocale, name, values);
     const day = dayIn(identity.timeZone, new Date());
     const key = `alert:${alert.title}:${alert.description}:${day}`;
     await db
@@ -74,10 +90,10 @@ export class Alerts {
   async purge(before: Date): Promise<void> {
     await this.deps.db.deleteFrom("operator_notice").where("created_at", "<", before).execute();
   }
-}
 
-/** @param locale A language. @param name An alert. @param values Its values. @returns Its words. */
-function alertText(locale: string, name: AlertName, values: TextValues) {
-  const t = translator(adminTextsFor(locale), locale);
-  return { title: t(`alert.${name}.title`), description: t(`alert.${name}.text`, values) };
+  /** @param locale A language. @param name An alert. @param values Its values. @returns Its words. */
+  #write(locale: string, name: string, values: TextValues) {
+    const t = translator(textsFor(this.texts, locale), locale);
+    return { title: t(`${name}.title`), description: t(`${name}.text`, values) };
+  }
 }

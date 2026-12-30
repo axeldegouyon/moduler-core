@@ -1,8 +1,6 @@
-export { AccountPage } from "./account/account.js";
-export { OneClickBuy } from "./account/one-click.js";
+export { AccountPage, useCardName } from "./account/account.js";
+export { OneClickBuy, payWithSavedCard } from "./account/one-click.js";
 export { SignInPage, SignOutButton } from "./account/sign-in.js";
-export { SubscriptionCard, SubscriptionLinkPage } from "./subscriptions/subscriptions.js";
-export { AffiliateLanding, AffiliatePortal, ReferralNotice } from "./affiliates/affiliates.js";
 export { AddressFields, Checkout, CheckoutReturn, OrderConfirmation } from "./checkout/checkout.js";
 export { type ApiOptions, storeApi, StoreApiError } from "./client/api.js";
 export {
@@ -13,6 +11,7 @@ export {
   SelectField,
   Status,
   TextField,
+  useErrorText,
   useTask,
 } from "./client/form.js";
 export { useLinkToken } from "./client/link-token.js";
@@ -21,6 +20,8 @@ export {
   type StoreContextValue,
   StoreProvider,
   useCart,
+  useFeature,
+  useOnce,
   useStore,
 } from "./client/store.js";
 export * from "./components/buy-area.js";
@@ -31,15 +32,21 @@ export { Picture } from "./components/picture.js";
 export * from "./components/price.js";
 export * from "./components/product-details.js";
 export * from "./components/products.js";
-export * from "./reviews/reviews.js";
+export { consent, writeCookie } from "./consent/manager.js";
 export { ConsentBanner, ConsentSettingsButton, useConsent } from "./consent/banner.js";
-export { type BrowserModule, type PublicConfig, regionOf } from "./data/public-config.js";
-export type * from "@moduler/config/shop";
+export { type BrowserModule, type PublicConfig } from "./data/public-config.js";
+export type * from "@moduler/sdk/shop";
 export * from "./client/format.js";
-export { directionOf, type Text, type Translate, translator } from "@moduler/languages";
-export { type MessageKey, type Messages, messagesFor } from "@moduler/languages/interface";
+export { directionOf, regionOf, type Text, type Translate, translator } from "@moduler/sdk/browser";
+export { type MessageKey, type Messages, messagesFor } from "./i18n/index.js";
+export {
+  type BeforePayment,
+  Slot,
+  type SlotPart,
+  SlotProvider,
+  useBeforePayment,
+} from "./slots/slots.js";
 export { OrderLookup, OrderStatusPage, OrderTimeline } from "./orders/order-status.js";
-export { ReviewFormPage } from "./reviews/review-form.js";
 export { WithdrawalPage } from "./orders/withdrawal.js";
 export { TrackingScripts } from "./tracking/scripts.js";
 export { track } from "./tracking/track.js";

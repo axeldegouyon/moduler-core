@@ -1,4 +1,4 @@
-import { localeSchema } from "@moduler/config";
+import { localeSchema } from "@moduler/sdk";
 import { z } from "zod";
 import { type App, emailText, readBody, tokenText } from "../http.js";
 import { limit } from "../limits.js";

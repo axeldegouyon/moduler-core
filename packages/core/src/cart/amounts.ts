@@ -1,4 +1,4 @@
-import { decimalsOf, roundMoney } from "@moduler/config";
+import { decimalsOf, roundMoney } from "@moduler/sdk";
 import { splitVat } from "../platform/vat.js";
 
 /** What a promotion takes off. */

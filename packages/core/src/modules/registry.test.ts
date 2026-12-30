@@ -7,13 +7,13 @@ import {
   defaultSettings,
   type PaymentAdapter,
   z,
-} from "@moduler/config";
+} from "@moduler/sdk";
 import type { ModuleRow, StoreState } from "../settings/index.js";
 import { ModuleRegistry } from "./registry.js";
 
 const smtp = defineModule({
   family: "email",
-  name: "smtp",
+  name: "post",
   title: "SMTP",
   settings: z.strictObject({ host: z.string(), port: z.number().default(587) }),
   secrets: ["password"],
@@ -48,7 +48,7 @@ const registry = new ModuleRegistry(modules, "example.com", keys);
 
 const row = (over: Partial<ModuleRow> = {}): ModuleRow => ({
   family: "email",
-  name: "smtp",
+  name: "post",
   is_active: true,
   settings: { host: "mail.example.com" },
   secrets: registry.seal({ password: "never shown" }),
@@ -79,7 +79,7 @@ describe("ModuleRegistry", () => {
     const names = (...rows: ModuleRow[]) =>
       registry.config(stateWith(...rows)).config.modules.map(({ name }) => name);
     expect(names()).toEqual([]);
-    expect(names(row())).toEqual(["smtp"]);
+    expect(names(row())).toEqual(["post"]);
     expect(names(row({ is_active: false }))).toEqual([]);
     expect(names(row({ secrets: null }))).toEqual([]);
     expect(names(row({ name: "removed" }))).toEqual([]);
@@ -88,10 +88,10 @@ describe("ModuleRegistry", () => {
     expect(JSON.stringify(registry.config(stateWith(row())))).not.toContain("never shown");
   });
 
-  it("builds the module in use with its account", () => {
+  it("builds the modules in use with their accounts", () => {
     const state = stateWith(row());
     const { config } = registry.config(state);
-    registry.buildActive("email", { state, config });
+    expect(Object.keys(registry.buildAll("email", { state, config }))).toEqual(["post"]);
     expect(built.at(-1)).toMatchObject({
       settings: { host: "mail.example.com", port: 587 },
       secrets: { password: "never shown" },
@@ -99,16 +99,11 @@ describe("ModuleRegistry", () => {
     });
   });
 
-  it("does nothing, and fails at nothing, in a family that has no module turned on", async () => {
+  it("builds nothing in a family that has no module turned on", () => {
     const count = built.length;
     for (const state of [stateWith(), stateWith(row({ is_active: false }))]) {
-      const context = { state, config: registry.config(state).config };
-      await registry.buildActive("email", context).send({} as never);
-      await registry.buildActive("cdn", context).purge("all");
-      const marketing = registry.buildActive("marketing", context);
-      await marketing.identify({ email: "a@example.com", locale: "en" });
-      expect(await marketing.listOptOuts(["a@example.com"])).toEqual([]);
-      expect(await marketing.listUnengaged(["a@example.com"], new Date())).toEqual([]);
+      const { config } = registry.config(state);
+      expect(registry.buildAll("email", { state, config })).toEqual({});
     }
     expect(built).toHaveLength(count);
   });

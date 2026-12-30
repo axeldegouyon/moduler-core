@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import type { OutboundEvent } from "@moduler/config";
+import type { OutboundEvent } from "@moduler/sdk";
 import { describe, expect, it, vi } from "vitest";
 import { encrypt } from "../platform/crypto.js";
 import { SIGNATURE_HEADER, signedPost } from "../webhooks/index.js";

@@ -6,7 +6,7 @@ create table "order" (
   id text primary key,
   number integer not null unique default nextval('order_number'),
   status text not null default 'OPEN' check (status in ('OPEN', 'CANCELLED')),
-  source text not null default 'STORE' check (source in ('STORE', 'OPERATOR', 'SUBSCRIPTION')),
+  source text not null default 'STORE',
   customer_id text references customer,
   email text not null check (email = lower(email)),
   locale text not null,
@@ -19,8 +19,6 @@ create table "order" (
   shipping_total numeric(14, 3) not null,
   tax_total numeric(14, 3) not null,
   total numeric(14, 3) not null check (total >= 0),
-  affiliate_id text references affiliate,
-  affiliate_source text check (affiliate_source in ('CODE', 'LINK')),
   created_by text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -31,7 +29,6 @@ alter sequence order_number owned by "order".number;
 create index on "order" (created_at desc);
 create index on "order" (customer_id, created_at desc);
 create index on "order" (email);
-create index on "order" (affiliate_id) where affiliate_id is not null;
 create index on "order" (updated_at);
 
 create table order_address (
@@ -60,11 +57,11 @@ create table order_line (
   variant_title text,
   sku text,
   image_url text,
-  weight_g integer,
+  kind text not null,
   components jsonb not null default '[]',
   quantity integer not null check (quantity > 0),
   current_quantity integer not null check (current_quantity >= 0),
-  interval_days integer,
+  choices jsonb not null default '{}',
   unit_price numeric(14, 3) not null,
   discount_total numeric(14, 3) not null default 0,
   vat_rate numeric(6, 3) not null,
@@ -74,12 +71,16 @@ create table order_line (
 create index on order_line (order_id);
 create index on order_line (product_id);
 create index on order_line (variant_id);
+comment on column "order".source is
+  'STORE, OPERATOR, or the module that placed it';
+comment on column order_line.kind is 'The module that sells it';
+comment on column order_line.choices is 'What was chosen for the modules, by their name';
 comment on column order_line.quantity is 'What was bought; current_quantity follows the changes';
 
 create table order_shipping (
   id text primary key,
   order_id text not null references "order" on delete cascade,
-  shipping_method_id text references shipping_method on delete set null,
+  shipping_method_id text,
   method_code text not null,
   name text not null,
   amount numeric(14, 3) not null,
@@ -96,19 +97,18 @@ create index on order_shipping (order_id);
 create table order_discount (
   id text primary key,
   order_id text not null references "order" on delete cascade,
-  promotion_id text references promotion on delete set null,
-  promotion_code_id text references promotion_code on delete set null,
+  source text not null,
+  source_id text not null,
   name text not null,
   code text,
   amount numeric(14, 3) not null
 );
 create index on order_discount (order_id);
-create index on order_discount (promotion_id);
-create index on order_discount (promotion_code_id);
+comment on column order_discount.source is 'The module that gave it, which knows its source_id';
 
 create table cart (
   id text primary key,
-  kind text not null default 'STORE' check (kind in ('STORE', 'ONE_CLICK', 'RENEWAL', 'OPERATOR')),
+  kind text not null default 'STORE',
   region_id text not null,
   currency_code text not null,
   locale text not null,
@@ -116,15 +116,11 @@ create table cart (
   email text check (email = lower(email)),
   shipping_address jsonb,
   billing_address jsonb,
-  shipping_method_id text references shipping_method on delete set null,
-  promotion_code_id text references promotion_code on delete set null,
-  affiliate_id text references affiliate on delete set null,
-  affiliate_source text check (affiliate_source in ('CODE', 'LINK')),
+  shipping_method_id text,
+  code text,
+  choices jsonb not null default '{}',
   subject_id text,
   user_agent text,
-  mandate_text text,
-  mandate_version text,
-  mandate_at timestamptz,
   created_by text,
   order_id text unique references "order" on delete cascade,
   created_at timestamptz not null default now(),
@@ -133,7 +129,10 @@ create table cart (
 create index on cart (updated_at) where order_id is null;
 create index on cart (customer_id);
 create index on cart (email) where order_id is null;
-create index on cart (promotion_code_id) where promotion_code_id is not null;
+comment on column cart.kind is
+  'STORE, ONE_CLICK, OPERATOR, or the module that made it';
+comment on column cart.shipping_method_id is 'Its id in the module that delivers';
+comment on column cart.choices is 'What was chosen for the modules, by their name';
 
 create table cart_line (
   id text primary key,
@@ -141,12 +140,12 @@ create table cart_line (
   variant_id text not null references variant on delete cascade,
   quantity integer not null check (quantity between 1 and 10000),
   unit_price numeric(14, 3),
-  interval_days integer check (interval_days > 0),
+  choices jsonb not null default '{}',
   created_at timestamptz not null default now(),
-  unique nulls not distinct (cart_id, variant_id, interval_days)
+  unique (cart_id, variant_id, choices)
 );
 create index on cart_line (variant_id);
-comment on column cart_line.unit_price is 'Set when the price was agreed before, as for a renewal';
+comment on column cart_line.unit_price is 'Set when the price was agreed before';
 
 create table payment (
   id text primary key,
@@ -215,7 +214,8 @@ create table withdrawal_statement (
   customer_name text not null,
   confirmation_email text not null,
   submitted_at timestamptz not null,
-  acknowledged_at timestamptz
+  acknowledged_at timestamptz,
+  instructions text
 );
 create index on withdrawal_statement (order_id);
 
@@ -227,35 +227,10 @@ create table withdrawal_statement_line (
 );
 create index on withdrawal_statement_line (order_line_id);
 
-create table return (
-  id text primary key,
-  order_id text not null references "order" on delete cascade,
-  order_change_id text not null references order_change on delete cascade,
-  withdrawal_statement_id text references withdrawal_statement on delete set null,
-  status text not null default 'REQUESTED'
-    check (status in ('REQUESTED', 'RECEIVED', 'CANCELLED')),
-  instructions text,
-  created_at timestamptz not null default now(),
-  received_at timestamptz
-);
-create index on return (order_id);
-create index on return (order_change_id);
-create index on return (withdrawal_statement_id);
-
-create table return_line (
-  return_id text not null references return on delete cascade,
-  order_line_id text not null references order_line on delete cascade,
-  quantity integer not null check (quantity > 0),
-  received_quantity integer not null default 0 check (received_quantity >= 0),
-  primary key (return_id, order_line_id)
-);
-create index on return_line (order_line_id);
-
 create table refund (
   id text primary key,
   order_id text not null references "order" on delete cascade,
   payment_id text not null references payment on delete cascade,
-  return_id text references return on delete set null,
   amount numeric(14, 3) not null check (amount > 0),
   currency_code text not null,
   status text not null default 'PENDING' check (status in ('PENDING', 'DONE', 'FAILED')),
@@ -269,7 +244,6 @@ create table refund (
 create index on refund (order_id);
 create index on refund (payment_id);
 create index on refund (created_at);
-create index on refund (return_id);
 
 create table payment_dispute (
   id text primary key,
@@ -293,95 +267,30 @@ create index on payment_dispute (order_id);
 create index on payment_dispute (payment_id);
 create index on payment_dispute (status, due_by);
 
-create table stock_reservation (
-  order_line_id text not null references order_line on delete cascade,
-  variant_id text not null references variant on delete cascade,
-  location_id text not null references stock_location on delete cascade,
-  quantity integer not null check (quantity > 0),
-  primary key (order_line_id, variant_id, location_id)
-);
-create index on stock_reservation (variant_id, location_id);
-create index on stock_reservation (location_id);
-
-create table supplier_order (
+create table fulfilment (
   id text primary key,
-  order_id text not null unique references "order" on delete cascade,
-  supplier_id text references supplier,
-  shipping_method_id text references shipping_method on delete set null,
-  handoff_status text not null default 'UNROUTED' check (handoff_status in
-    ('UNROUTED', 'PENDING', 'SUBMITTED', 'IN_MANUAL_QUEUE', 'BY_HAND', 'CANCELLED')),
+  order_id text not null references "order" on delete cascade,
+  kind text not null,
   stage text check (stage in ('RECEIVED', 'PREPARING', 'SHIPPED', 'DELIVERED', 'CANCELLED')),
-  supplier_stage text
-    check (supplier_stage in ('RECEIVED', 'PREPARING', 'SHIPPED', 'DELIVERED', 'CANCELLED')),
-  on_hold boolean not null default false,
-  hold_reason text,
-  shipping_cost numeric(14, 3),
-  currency_code text,
-  estimated_delivery_from date,
-  estimated_delivery_to date,
-  planned_delivery_at timestamptz,
-  idempotency_key text not null unique,
-  supplier_ref text,
-  sending_since timestamptz,
-  attempts integer not null default 0,
-  next_attempt_at timestamptz,
-  last_error text,
-  submitted_at timestamptz,
-  alerted_at timestamptz,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  unique (order_id, kind)
 );
-create index on supplier_order (handoff_status, next_attempt_at);
-create index on supplier_order (stage, updated_at);
-create index on supplier_order (supplier_id, supplier_ref);
-create index on supplier_order (shipping_method_id);
+create index on fulfilment (stage, updated_at);
+comment on table fulfilment is 'The part of an order that a module takes care of, by its name';
 
-create table supplier_order_line (
+create table fulfilment_event (
   id text primary key,
-  supplier_order_id text not null references supplier_order on delete cascade,
-  order_line_id text not null references order_line on delete cascade,
-  supplier_product_id text references supplier_product on delete set null,
-  supplier_sku text not null,
-  quantity integer not null check (quantity > 0),
-  unit_cost numeric(14, 3) not null,
-  currency_code text not null,
-  unique (supplier_order_id, order_line_id, supplier_sku)
-);
-create index on supplier_order_line (order_line_id);
-create index on supplier_order_line (supplier_product_id);
-
-create table order_stage_event (
-  id text primary key,
-  supplier_order_id text not null references supplier_order on delete cascade,
+  fulfilment_id text not null references fulfilment on delete cascade,
   stage text not null
     check (stage in ('RECEIVED', 'PREPARING', 'SHIPPED', 'DELIVERED', 'CANCELLED')),
-  supplier_status text,
-  source text not null check (source in ('callback', 'poll', 'operator', 'store')),
+  source text not null,
+  note text,
   recorded_by text,
   occurred_at timestamptz not null
 );
-create index on order_stage_event (supplier_order_id, occurred_at);
-create index on order_stage_event (occurred_at) where stage = 'DELIVERED';
-
-create table shipment (
-  id text primary key,
-  supplier_order_id text not null references supplier_order on delete cascade,
-  carrier text not null,
-  tracking_number text not null,
-  tracking_url text,
-  shipped_at timestamptz,
-  delivered_at timestamptz,
-  created_at timestamptz not null default now(),
-  unique (supplier_order_id, tracking_number)
-);
-
-create table shipment_line (
-  shipment_id text not null references shipment on delete cascade,
-  order_line_id text not null references order_line on delete cascade,
-  quantity integer not null check (quantity > 0),
-  primary key (shipment_id, order_line_id)
-);
-create index on shipment_line (order_line_id);
+create index on fulfilment_event (fulfilment_id, occurred_at);
+create index on fulfilment_event (occurred_at) where stage = 'DELIVERED';
 
 create table invoice_series (
   type text not null check (type in ('INVOICE', 'CREDIT_NOTE')),

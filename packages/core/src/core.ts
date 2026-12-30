@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 import { serve, type ServerType } from "@hono/node-server";
-import type { InstalledModule } from "@moduler/config";
+import type { InstalledModule } from "@moduler/sdk";
 import type { Redis } from "ioredis";
 import type { Kysely } from "kysely";
 import type pg from "pg";
@@ -8,6 +8,7 @@ import { buildApp } from "./app.js";
 import { type Environment, readEnvironment } from "./environment.js";
 import { buildFeatures, type Features, jobHandlers, type Platform, tasksOf } from "./features.js";
 import type { App } from "./http.js";
+import { installedFeatures } from "./kernel/index.js";
 import { ModuleRegistry } from "./modules/index.js";
 import { Cache } from "./platform/cache.js";
 import { Changes } from "./platform/changes.js";
@@ -19,7 +20,6 @@ import { Queue } from "./platform/queue.js";
 import { RateLimiter } from "./platform/rate-limit.js";
 import { openRedis, RedisAnswers, RedisCounter } from "./platform/redis.js";
 import { SETTINGS_CHANNEL, SettingsStore, type StoreState } from "./settings/index.js";
-import { SupplierGatewayRegistry } from "./supply/index.js";
 import type { Tables } from "./tables.js";
 import type { StoreTheme } from "./themes/index.js";
 
@@ -36,6 +36,8 @@ export interface CoreOptions {
   modules?: readonly InstalledModule[];
   /** What is in `local/themes/`. */
   themes?: Readonly<Record<string, StoreTheme>>;
+  /** The build of the admin, which has the pages of the modules. Without it there is no admin. */
+  adminFolder?: string;
   /** Told about each error, without what is private. */
   onError?: (error: LoggedError) => void;
   /** Where the logs go; the standard output by default. */
@@ -98,12 +100,12 @@ export class Core {
         away("The requests of the visitors have no limit"),
       ),
       registry,
-      gateways: new SupplierGatewayRegistry(registry),
+      installed: installedFeatures(registry.list()),
       themes: options.themes ?? {},
       settings: new SettingsStore(db, () => this.refresh()),
       features: () => this.features,
     };
-    this.app = buildApp(() => this.features, this.#platform);
+    this.app = buildApp(() => this.features, this.#platform, options.adminFolder);
   }
 
   /**
@@ -157,12 +159,22 @@ export class Core {
     if (text === this.#state) return this.features.state;
     this.#state = text;
     this.#features = buildFeatures(this.#platform, state);
+    this.#warnOfSandboxes();
     const { timeZone } = this.#features.config.identity;
     if (this.#isWorking && timeZone !== this.#timeZone) {
       this.#timeZone = timeZone;
       await this.#platform.queue.plan(timeZone);
     }
     return state;
+  }
+
+  /** Tell the operator of a real store that a service does nothing, such as emails kept in files. */
+  #warnOfSandboxes(): void {
+    const { environment, logger, registry } = this.#platform;
+    if (!environment.isProduction) return;
+    for (const { isSandbox, title, family } of registry.active(this.features.config)) {
+      if (isSandbox) logger.warn(`"${title}" (${family}) is for development: it does nothing real`);
+    }
   }
 
   /** Start to do the jobs. */

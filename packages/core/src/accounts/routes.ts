@@ -155,6 +155,7 @@ export function accountAdminRoutes(app: App): void {
     return c.json({
       operator: { id, email, name, role },
       has_second_factor: session?.hasSecondFactor ?? false,
+      access: Object.fromEntries(c.var.features.access),
       store: { name: config.identity.name, default_locale: config.defaultLocale },
     });
   });

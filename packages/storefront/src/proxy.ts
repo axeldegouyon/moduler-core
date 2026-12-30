@@ -1,5 +1,5 @@
-import { findModule, labelsOf, type StorefrontConfig } from "@moduler/config";
-import { publicPath, readAddress } from "@moduler/languages/addresses";
+import { labelsOf, type StorefrontConfig } from "@moduler/sdk";
+import { publicPath, readAddress } from "@moduler/sdk/browser";
 import { type NextRequest, NextResponse } from "next/server";
 import { LOCALE_COOKIE } from "./data/cookies.js";
 import { type BackendSource, Polled } from "./polled.js";
@@ -40,16 +40,18 @@ export function storeProxy(options: StoreProxyOptions) {
 function prepare(config: StorefrontConfig, options: SecurityPolicyOptions) {
   const policy = securityPolicy(config, options);
   const permissions = permissionsPolicy(config);
-  const labels = findModule(config, "cdn")?.pageLabels;
+  const formats = config.modules.flatMap(({ family, pageLabels }) =>
+    family === "cdn" && pageLabels ? [pageLabels] : [],
+  );
   const isLocal = config.identity.domain.startsWith("localhost");
   return {
     config,
     headers: (pathname: string): [string, string][] => [
       ["Content-Security-Policy", policy],
       ["Permissions-Policy", permissions],
-      ...(labels
-        ? [[labels.header, labelsOf(pathname).join(labels.separator)] as [string, string]]
-        : []),
+      ...formats.map(
+        ({ header, separator }) => [header, labelsOf(pathname).join(separator)] as [string, string],
+      ),
       ...(isLocal ? [] : [["Strict-Transport-Security", "max-age=31536000"] as [string, string]]),
     ],
   };

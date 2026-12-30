@@ -119,7 +119,7 @@ create trigger audit_log_append_only before update on audit_log
 
 create table auth_log (
   id text primary key,
-  actor_type text not null check (actor_type in ('user', 'customer', 'affiliate')),
+  actor_type text not null,
   email text,
   method text not null check (method in
     ('PASSWORD', 'SECOND_FACTOR', 'EMAIL_LINK', 'PASSWORD_RESET', 'PASSWORD_CHANGE')),

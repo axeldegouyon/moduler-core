@@ -1,10 +1,9 @@
 "use client";
 
-import { subscriptionPrice } from "@moduler/config/browser";
-import Link from "next/link";
 import {
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -12,10 +11,12 @@ import {
   useRef,
   useState,
 } from "react";
+import { useRouter } from "next/navigation";
 import { storeApi } from "../client/api.js";
 import { ErrorMessage, useTask } from "../client/form.js";
 import { useCart, useOnce, useStore } from "../client/store.js";
-import type { DeliveryMethod, ProductPrice, Product, Variant } from "@moduler/config/shop";
+import type { Choices, DeliveryMethod, ProductPrice, Product, Variant } from "@moduler/sdk/shop";
+import { countryIn, countryOf } from "@moduler/sdk/browser";
 import { track } from "../tracking/track.js";
 import { Price } from "./price.js";
 
@@ -26,11 +27,24 @@ interface Selection {
   choose: (option: string, value: string) => void;
   quantity: number;
   setQuantity: (quantity: number) => void;
-  /** Days between two deliveries, or null for a single purchase. */
-  interval: number | null;
-  setInterval: (interval: number | null) => void;
-  /** The price of one unit for the chosen quantity and purchase type. */
+  /** @param module A module. @param choice What is chosen for it; null for nothing. */
+  setChoice: (module: string, choice: ModuleChoice | null) => void;
+  /** What the cart receives for the modules, by their name. */
+  choices: Choices;
+  /** Whether a module still waits for something, such as a customer who signs in. */
+  isBlocked: boolean;
+  /** The price of one unit for the chosen quantity and what is chosen for the modules. */
   unitPrice: ProductPrice | null;
+}
+
+/** What the customer chooses for a module, such as how often they receive the product. */
+export interface ModuleChoice {
+  /** What the module receives with the line of the cart. */
+  value: unknown;
+  /** Writes the price of a unit as the module changes it. The backend has the last word. */
+  priceOf?: (price: ProductPrice) => ProductPrice;
+  /** Whether the product cannot go in the cart like this yet. The module says why. */
+  isBlocked?: boolean;
 }
 
 const SelectionContext = createContext<Selection | null>(null);
@@ -48,12 +62,11 @@ export function useSelection(): Selection {
  */
 export function ProductProvider(props: { product: Product; children: ReactNode }) {
   const { children } = props;
-  const { config } = useStore();
   const product = useLiveStock(props.product);
   const first = product.variants.find((variant) => variant.inStock) ?? product.variants[0];
   const [options, setOptions] = useState<Record<string, string>>(first?.options ?? {});
   const [quantity, setQuantity] = useState(1);
-  const [interval, setInterval] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<Readonly<Record<string, ModuleChoice>>>({});
 
   useOnce(() =>
     track("product.viewed", {
@@ -63,11 +76,18 @@ export function ProductProvider(props: { product: Product; children: ReactNode }
     }),
   );
 
+  const setChoice = useCallback((module: string, choice: ModuleChoice | null) => {
+    setChosen(({ [module]: _former, ...others }) =>
+      choice ? { ...others, [module]: choice } : others,
+    );
+  }, []);
   const value = useMemo((): Selection => {
     const variant =
       product.variants.find((candidate) =>
         Object.entries(candidate.options).every(([title, choice]) => options[title] === choice),
       ) ?? null;
+    const price = variant && unitPrice(variant, quantity);
+    const all = Object.entries(chosen);
     return {
       product,
       variant,
@@ -75,11 +95,12 @@ export function ProductProvider(props: { product: Product; children: ReactNode }
       choose: (option, choice) => setOptions({ ...options, [option]: choice }),
       quantity,
       setQuantity,
-      interval,
-      setInterval,
-      unitPrice: variant && unitPrice(variant, quantity, interval && config.subscriptions),
+      setChoice,
+      choices: Object.fromEntries(all.map(([module, { value }]) => [module, value])),
+      isBlocked: all.some(([, choice]) => choice.isBlocked),
+      unitPrice: price && all.reduce((last, [, { priceOf }]) => priceOf?.(last) ?? last, price),
     };
-  }, [product, options, quantity, interval, config.subscriptions]);
+  }, [product, options, quantity, chosen, setChoice]);
   return <SelectionContext.Provider value={value}>{children}</SelectionContext.Provider>;
 }
 
@@ -115,23 +136,13 @@ function useLiveStock(product: Product): Product {
  *
  * @param variant The variant.
  * @param quantity How many are bought.
- * @param subscription The subscriber's discount, when it is a subscription.
  * @returns The price, or null when the variant has none.
  */
-export function unitPrice(
-  variant: Variant,
-  quantity: number,
-  subscription?: { discountPercent: number } | null | 0,
-): ProductPrice | null {
+export function unitPrice(variant: Variant, quantity: number): ProductPrice | null {
   const { price, tiers } = variant;
   if (!price) return null;
   const tier = tiers.findLast(({ from }) => from <= quantity);
-  const amount = Math.min(price.amount, tier?.amount ?? price.amount);
-  if (!subscription) return { ...price, amount };
-  return {
-    ...price,
-    amount: subscriptionPrice(amount, price.currency, subscription.discountPercent),
-  };
+  return { ...price, amount: Math.min(price.amount, tier?.amount ?? price.amount) };
 }
 
 /** The price of what is chosen. */
@@ -199,69 +210,6 @@ export function VolumeTiers() {
   );
 }
 
-/** One purchase or a subscription; the subscription is never chosen in advance. */
-export function SubscriptionOption() {
-  const { product, variant, quantity, interval, setInterval } = useSelection();
-  const { config, t, money, href } = useStore();
-  const { isSignedIn } = useCart();
-  const name = useId();
-  const settings = config.subscriptions;
-  const [shortest] = product.subscriptionIntervals;
-  if (!settings || !shortest || !variant) return null;
-  const { discountPercent } = settings;
-  const price = unitPrice(variant, quantity, settings);
-  return (
-    <fieldset className="mk-purchase">
-      <label>
-        <input
-          type="radio"
-          name={name}
-          checked={interval === null}
-          onChange={() => setInterval(null)}
-        />
-        <span>{t("product.oneTime")}</span>
-      </label>
-      <label>
-        <input
-          type="radio"
-          name={name}
-          checked={interval !== null}
-          onChange={() => setInterval(shortest)}
-        />
-        <span>
-          {discountPercent > 0
-            ? t("product.subscribeSave", { percent: discountPercent })
-            : t("product.subscribe")}
-        </span>
-      </label>
-      {interval !== null && price && (
-        <div className="mk-purchase-details">
-          <select
-            aria-label={t("subscription.every")}
-            value={interval}
-            onChange={(event) => setInterval(Number(event.target.value))}
-          >
-            {product.subscriptionIntervals.map((days) => (
-              <option key={days} value={days}>
-                {t("product.every", { days })}
-              </option>
-            ))}
-          </select>
-          <p>
-            {t("product.subscribeInfo", {
-              price: money(price.amount * quantity, price.currency),
-              days: interval,
-            })}
-          </p>
-          {!isSignedIn && (
-            <Link href={href("/account/sign-in")}>{t("product.signInToSubscribe")}</Link>
-          )}
-        </div>
-      )}
-    </fieldset>
-  );
-}
-
 /** Buttons and a field to choose a quantity. */
 export function QuantityPicker(props: { value: number; onChange: (value: number) => void }) {
   const { value, onChange } = props;
@@ -289,29 +237,39 @@ export function QuantityPicker(props: { value: number; onChange: (value: number)
   );
 }
 
-/** Puts what is chosen in the cart. */
-export function AddToCart({ label }: { label?: ReactNode }) {
-  const { variant, quantity, interval } = useSelection();
-  const { t } = useStore();
-  const { add, isSignedIn } = useCart();
-  const task = useTask(() =>
-    add({ variantId: variant!.id, quantity, intervalDays: interval ?? undefined }),
-  );
-  const canBuy = Boolean(variant?.inStock && variant.price) && (interval === null || isSignedIn);
+/**
+ * The buttons that the store chose: one puts what is chosen in the cart, the other one goes to the
+ * checkout with this product only.
+ *
+ * @param props Another text for the first button, and whether there is room for only one.
+ */
+export function BuyButtons({ label, isCompact }: { label?: ReactNode; isCompact?: boolean }) {
+  const { variant, quantity, choices, isBlocked } = useSelection();
+  const { t, config, href } = useStore();
+  const { add } = useCart();
+  const router = useRouter();
+  const task = useTask(async (buyNow: boolean) => {
+    await add({ variantId: variant!.id, quantity, choices, buyNow });
+    if (buyNow) router.push(href("/checkout"));
+  });
+  const { buttons } = config.cart;
+  const problem = !variant ? t("product.choose") : !variant.inStock && t("product.soldOut");
+  const isDisabled = Boolean(problem) || !variant?.price || isBlocked || task.isRunning;
+  const first = buttons === "buy_now";
+  const shown = buttons === "both" && !problem && !isCompact ? [first, !first] : [first];
   return (
     <div className="mk-add">
-      <button
-        type="button"
-        className="mk-button"
-        disabled={!canBuy || task.isRunning}
-        onClick={() => void task.run()}
-      >
-        {!variant
-          ? t("product.choose")
-          : variant.inStock
-            ? (label ?? t("product.addToCart"))
-            : t("product.soldOut")}
-      </button>
+      {shown.map((buyNow, index) => (
+        <button
+          key={String(buyNow)}
+          type="button"
+          className={index === 0 ? "mk-button" : "mk-button-secondary"}
+          disabled={isDisabled}
+          onClick={() => void task.run(buyNow)}
+        >
+          {problem || (index === 0 && label) || t(buyNow ? "product.buyNow" : "product.addToCart")}
+        </button>
+      ))}
       <ErrorMessage>{task.error}</ErrorMessage>
     </div>
   );
@@ -335,7 +293,7 @@ export function StickyBuyBar({ children }: { children: ReactNode }) {
       <div className="mk-sticky" hidden={!isShown}>
         <span className="mk-sticky-title">{product.title}</span>
         <SelectedPrice />
-        <AddToCart />
+        <BuyButtons isCompact />
       </div>
     </>
   );
@@ -343,25 +301,22 @@ export function StickyBuyBar({ children }: { children: ReactNode }) {
 
 /** When the product would arrive if it were ordered today, and what delivery costs. */
 export function DeliveryEstimate() {
-  const { variant, quantity, interval } = useSelection();
+  const { variant, quantity } = useSelection();
   const { region, locale, t, money, date } = useStore();
-  const country = locale.split("-")[1]?.toLowerCase() ?? region.countries[0]!;
+  const country = countryIn(region.countries, countryOf(locale));
   const [methods, setMethods] = useState<DeliveryMethod[] | null>(null);
   useEffect(() => {
     if (!variant) return;
     let isCurrent = true;
     storeApi<{ methods: DeliveryMethod[] }>("delivery-estimate", {
-      query: {
-        ...{ locale, country, variant_id: variant.id, quantity },
-        interval_days: interval ?? undefined,
-      },
+      query: { locale, country, variant_id: variant.id, quantity },
     })
       .then((answer) => isCurrent && setMethods(answer.methods))
       .catch(() => undefined);
     return () => {
       isCurrent = false;
     };
-  }, [variant, country, locale, quantity, interval]);
+  }, [variant, country, locale, quantity]);
   const [cheapest] = methods ?? [];
   return (
     // The space is kept, so that the page does not move when the answer arrives.

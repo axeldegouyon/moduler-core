@@ -1,4 +1,4 @@
-import type { FulfilmentStage } from "@moduler/config";
+import type { FulfilmentStage } from "@moduler/sdk";
 import { stableUuid } from "../platform/subject.js";
 
 /**

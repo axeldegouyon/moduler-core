@@ -41,6 +41,26 @@ export interface JobHandler {
   onFailure?(data: object, error: Error): Promise<void>;
 }
 
+/**
+ * Say what the jobs of a kind do.
+ *
+ * @param kind A kind of job.
+ * @param run What one does. When it throws, it is tried again.
+ * @param onFailure What follows its last try.
+ * @returns The handler.
+ */
+export function jobOf<Data extends object>(
+  kind: JobKind<Data>,
+  run: (data: Data) => Promise<unknown>,
+  onFailure?: (data: Data, error: Error) => Promise<void>,
+): JobHandler {
+  return {
+    kind,
+    run: async ([data]) => void (await run(data as Data)),
+    ...(onFailure && { onFailure: (data, error) => onFailure(data as Data, error) }),
+  };
+}
+
 /** Work that comes back at a time of the day. */
 export interface Task {
   name: string;

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { customersOnly } from "../customers/guards.js";
-import { type App, idOf, idText, longText, readBody } from "../http.js";
+import { type App, idOf, idText, readBody } from "../http.js";
 import { limit } from "../limits.js";
 import { notFound } from "../platform/errors.js";
 import { describeCard } from "../payments/index.js";
@@ -30,15 +30,6 @@ export function checkoutShopRoutes(app: App): void {
   app.get("/carts/:id/order", limit("checkout", 4), async (c) =>
     c.json({ order: await c.var.features.checkout.order(idOf(c)) }),
   );
-  // Whoever subscribes is signed in: the cart is theirs from now on.
-  app.post("/carts/:id/agreement", customersOnly, async (c) => {
-    const { mandate_text } = await readBody(c, z.object({ mandate_text: longText }));
-    const { carts, config, customers } = c.var.features;
-    await carts.setDetails(idOf(c), {}, await customers.ownerOf(c.req.raw));
-    const { mandateVersion } = config.subscriptions;
-    await carts.agree(idOf(c), { text: mandate_text, version: mandateVersion });
-    return c.body(null, 204);
-  });
 
   app.use("/one-click", customersOnly);
   app.use("/one-click/*", customersOnly);
@@ -73,9 +64,11 @@ export function paymentHooks(app: App): void {
     throw notFound("Unknown message");
   });
   app.post("/payouts/:name", async (c) => {
-    const { payouts } = c.var.features;
+    const { paymentMessages } = c.var.features;
     const body = await c.req.text();
-    if (await payouts.receive(idOf(c, "name"), body, c.req.header())) return c.body(null, 200);
+    if (await paymentMessages.receivePayout(idOf(c, "name"), body, c.req.header())) {
+      return c.body(null, 200);
+    }
     throw notFound("Unknown message");
   });
 }

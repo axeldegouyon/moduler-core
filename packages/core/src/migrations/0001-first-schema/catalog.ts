@@ -1,4 +1,4 @@
-/** Pictures, products, categories, prices and stock. */
+/** Pictures, products, categories and prices. */
 export const catalog = `
 create table media_file (
   id text primary key,
@@ -25,9 +25,9 @@ create table media_text (
 create table product (
   id text primary key,
   handle text not null,
+  kind text not null,
   status text not null default 'DRAFT' check (status in ('DRAFT', 'PUBLISHED')),
   vat_class text not null default 'NORMAL' check (vat_class in ('NORMAL', 'REDUCED', 'ZERO')),
-  subscription_intervals integer[] not null default '{}',
   sold_recently integer not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -84,7 +84,6 @@ create table variant (
   sku text,
   title text not null,
   translations jsonb not null default '{}',
-  weight_g integer check (weight_g > 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   deleted_at timestamptz
@@ -223,23 +222,8 @@ create table price_change (
   primary key (variant_id, currency_code, changed_at)
 );
 
-create table stock_location (
-  id text primary key,
-  name text not null,
-  supplier_id text,
-  is_active boolean not null default true,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+create table price_rule (
+  changed_at timestamptz primary key,
+  rules jsonb not null
 );
-
-create table stock_level (
-  variant_id text not null references variant on delete cascade,
-  location_id text not null references stock_location on delete cascade,
-  on_hand integer check (on_hand >= 0),
-  reserved integer not null default 0 check (reserved >= 0),
-  updated_at timestamptz not null default now(),
-  primary key (variant_id, location_id)
-) with (fillfactor = 70);
-create index on stock_level (location_id);
-comment on column stock_level.on_hand is 'Null when it is never out of stock';
 `;

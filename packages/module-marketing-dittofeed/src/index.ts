@@ -1,4 +1,4 @@
-import { defineModule, z } from "@moduler/config";
+import { defineModule, z } from "@moduler/sdk";
 
 /** Dittofeed, which sends the campaigns to the people who agreed. */
 export const dittofeedMarketing = defineModule({

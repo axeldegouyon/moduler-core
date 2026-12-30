@@ -1,5 +1,4 @@
-import { type StoreConfig, storeUrl } from "@moduler/config";
-import { publicPath } from "@moduler/languages/addresses";
+import { publicPath, type StoreConfig, storeUrl } from "@moduler/sdk";
 import { signToken, type TokenPurpose, verifyToken } from "./crypto.js";
 
 const DAY_MS = 86_400_000;
@@ -8,7 +7,7 @@ const DAY_MS = 86_400_000;
 export class SignedLinks {
   /** @param config The address of the store and how long its links work. @param secret Signs them. */
   constructor(
-    private readonly config: Pick<StoreConfig, "identity" | "links" | "defaultLocale">,
+    private readonly config: Pick<StoreConfig, "identity" | "links" | "defaultLocale" | "modules">,
     private readonly secret: string,
   ) {}
 

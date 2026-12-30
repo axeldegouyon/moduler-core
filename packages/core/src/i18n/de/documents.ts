@@ -1,0 +1,33 @@
+import type { TextsLike } from "@moduler/sdk";
+import type { documents as en } from "../en/documents.js";
+
+/** The words of the invoices and credit notes. */
+export const documents: TextsLike<typeof en> = {
+  invoice: "Rechnung",
+  creditNote: "Gutschrift",
+  number: "Nummer",
+  date: "Datum",
+  order: "Bestellung",
+  orderDate: "Bestelldatum",
+  corrects: "Korrigiert die Rechnung {number} vom {date}",
+  seller: "Verkäufer",
+  buyer: "Rechnungsempfänger",
+  deliveredTo: "Lieferadresse",
+  registrationNumber: "Registernummer",
+  vatNumber: "USt-IdNr.",
+  description: "Bezeichnung",
+  quantity: "Menge",
+  unitNet: "Einzelpreis netto",
+  rate: "USt.",
+  net: "Netto",
+  gross: "Brutto",
+  shipping: "Versand",
+  discount: "Enthaltener Rabatt: {amount}",
+  vatAt: "USt. {rate}",
+  totalNet: "Gesamt netto",
+  totalGross: "Gesamt brutto",
+  refund: "Erstattung zur Bestellung {number}",
+  cancellation: "Stornierung der Bestellung {number}",
+  correction: "Korrektur zur Bestellung {number}",
+  page: "Seite {page} von {pages}",
+};

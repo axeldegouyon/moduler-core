@@ -1,5 +1,5 @@
-import { roundMoney } from "@moduler/config";
-import { documentTextsFor } from "@moduler/languages/documents";
+import { roundMoney } from "@moduler/sdk";
+import { documentTextsFor } from "../i18n/index.js";
 import { moneyText } from "../platform/money.js";
 import type { InvoiceItem, InvoiceParty, InvoiceRecord } from "./content.js";
 import { GREY, MARGIN, PdfPages, WIDTH } from "../platform/pdf.js";

@@ -1,4 +1,4 @@
-import type { Tracker, TrackingEvent } from "@moduler/config/browser";
+import type { Tracker, TrackingEvent } from "@moduler/sdk/browser";
 import { storeApi } from "../client/api.js";
 
 /** Gives the browsing events to the backend, which passes them on to its own tools. */

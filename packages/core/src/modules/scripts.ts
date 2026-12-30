@@ -1,12 +1,14 @@
 import {
   type InstalledModule,
+  isFeature,
   moduleFolder,
   MODULES_FOLDER,
   type PackageScript,
   type ScriptContext,
-} from "@moduler/config";
-import { THEMES_FOLDER } from "@moduler/config/theme";
+} from "@moduler/sdk";
+import { THEMES_FOLDER } from "@moduler/sdk/theme";
 import { CompiledQuery, sql, type Transaction } from "kysely";
+import { featureOf, schemaOf } from "../kernel/index.js";
 import { notAllowed } from "../platform/errors.js";
 import { moduleKey, type SettingsStore, type StoreState } from "../settings/index.js";
 import type { Tables } from "../tables.js";
@@ -29,6 +31,8 @@ interface Scripted {
   remove?: PackageScript;
   /** Where its tables are; a theme has none. */
   schema?: string;
+  /** The tables that its code names. */
+  tables?: readonly string[];
   dataWith: (query: Query) => ScriptContext["data"];
 }
 
@@ -49,7 +53,7 @@ export class PackageScripts {
   /**
    * Run the remove script of a theme or of a module, before its folder goes.
    *
-   * @param folder Its folder, such as `local/modules/email-smtp`.
+   * @param folder Its folder, such as `local/modules/payment-stripe`.
    * @param keepsData Whether the store keeps what it wrote, to find it again if it comes back.
    * @throws {StoreError} If the store uses it, or does not have it.
    */
@@ -70,17 +74,21 @@ export class PackageScripts {
         ...{ folder: `${THEMES_FOLDER}/${name}`, install, remove },
         dataWith: (query: Query) => themeData(query, name, themes),
       })),
-      ...registry.list().map(({ definition, install, remove }) => ({
-        ...{ folder: `${MODULES_FOLDER}/${moduleFolder(definition)}`, install, remove },
-        schema: schemaOf(definition),
-        dataWith: (query: Query) => moduleData(query, definition),
-      })),
+      ...registry.list().map((module) => {
+        const { definition, install, remove } = module;
+        return {
+          ...{ folder: `${MODULES_FOLDER}/${moduleFolder(definition)}`, install, remove },
+          schema: schemaOf(definition),
+          ...(isFeature(definition) && { tables: featureOf(module).tables?.names }),
+          dataWith: (query: Query) => moduleData(query, definition),
+        };
+      }),
     ];
   }
 
   /** @param one A package. @param name Its script. @param keepsData What `remove` is told. */
   async #run(
-    { folder, schema, dataWith, ...scripts }: Scripted,
+    { folder, schema, tables = [], dataWith, ...scripts }: Scripted,
     name: "install" | "remove",
     keepsData = false,
   ): Promise<void> {
@@ -99,6 +107,7 @@ export class PackageScripts {
           keepsData,
           query,
         });
+        if (schema && name === "install") await assertTables(query, schema, tables);
       });
     } catch (error) {
       throw new Error(`${folder}/${name}: ${(error as Error).message}`, { cause: error });
@@ -106,9 +115,26 @@ export class PackageScripts {
   }
 }
 
-/** @param module A module. @returns The schema of its tables, such as `module_payment_stripe`. */
-export function schemaOf(module: InstalledModule["definition"]): string {
-  return `module_${moduleFolder(module).replaceAll("-", "_")}`;
+/**
+ * Check that a feature has its tables, and that no other table answers to their names: a query
+ * that forgets where they are would read the wrong one.
+ *
+ * @param query Runs SQL.
+ * @param schema The schema of the feature.
+ * @param tables The tables that its code names.
+ * @throws {Error} If one is missing, or has the name of a table of the store.
+ */
+async function assertTables(query: Query, schema: string, tables: readonly string[]) {
+  if (tables.length === 0) return;
+  const rows = await query<{ table_schema: string; table_name: string }>(
+    `select table_schema, table_name from information_schema.tables
+     where table_schema in ($1, 'public') and table_name = any($2::text[])`,
+    [schema, tables],
+  );
+  const taken = rows.find(({ table_schema }) => table_schema === "public");
+  if (taken) throw new Error(`the store already has a table named ${taken.table_name}`);
+  const missing = tables.filter((name) => !rows.some(({ table_name }) => table_name === name));
+  if (missing.length > 0) throw new Error(`it does not create ${missing.join(", ")}`);
 }
 
 /** @param db A transaction. @returns What runs the SQL of a script in it. */

@@ -39,8 +39,8 @@ export class PeopleCommands {
   }
 
   /**
-   * Remove someone. A customer loses their account, their cards and their subscriptions, and the
-   * store keeps their orders; an operator loses the admin.
+   * Remove someone. A customer loses their account, their cards and what charges them, and the store
+   * keeps their orders; an operator loses the admin.
    *
    * @param name Their id or their email.
    * @param isErased Whether everything that names them goes too. For a customer only.
@@ -73,7 +73,7 @@ export class PeopleCommands {
       return `The data of ${customer.email} is erased; the orders stay, as the law asks`;
     }
     await customerRemoval.remove(customer.id);
-    return `The customer ${customer.email} is removed, with their subscriptions; the orders stay`;
+    return `The customer ${customer.email} is removed, with what charged them; the orders stay`;
   }
 
   /** @returns The customers who did not leave. */

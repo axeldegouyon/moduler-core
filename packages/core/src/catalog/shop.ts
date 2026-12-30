@@ -1,4 +1,4 @@
-import { regionOf, type StoreConfig, translationFor } from "@moduler/config";
+import { marketOf, type StoreConfig, translationFor } from "@moduler/sdk";
 import type {
   Category,
   CategoryDetails,
@@ -6,10 +6,12 @@ import type {
   Product,
   ProductSummary,
   Variant,
-} from "@moduler/config/shop";
+} from "@moduler/sdk/shop";
 import { sql } from "kysely";
 import type { Addresses, LocalPath } from "../addresses/index.js";
 import type { Cache } from "../platform/cache.js";
+import type { Hooks, Kinds } from "../kernel/index.js";
+import { hashToken } from "../platform/crypto.js";
 import { anyOf, type Db } from "../platform/database.js";
 import { notFound } from "../platform/errors.js";
 import {
@@ -19,7 +21,6 @@ import {
   unitPrice,
   type VariantPrice,
 } from "../prices/index.js";
-import { readStock } from "../stock/index.js";
 import { firstPictures, readChoices, readOptions } from "./products.js";
 import { readSafety } from "./safety.js";
 import { CATEGORIES, LISTS, productsIn, productTag } from "../tags/index.js";
@@ -50,13 +51,24 @@ interface Dependencies {
   cache: Cache;
   addresses: Addresses;
   prices: Prices;
-  config: Pick<StoreConfig, "locales" | "defaultLocale" | "defaultRegion" | "regions" | "flags">;
+  hooks: Pick<Hooks, "call" | "version">;
+  kinds: Pick<Kinds, "available">;
+  config: Pick<StoreConfig, "locales" | "defaultLocale" | "defaultRegion" | "regions" | "prices">;
 }
 
 /** The catalog, as the visitors see it. */
 export class ShopCatalog {
+  #version: string | null = null;
+
   /** @param deps The database, the cache and the languages. */
   constructor(private readonly deps: Dependencies) {}
+
+  /** What tells the answers of these settings from those of others: they show a price. */
+  get version(): string {
+    const { config, hooks } = this.deps;
+    const parts = [hooks.version, config.regions, config.defaultRegion, config.prices];
+    return (this.#version ??= hashToken(JSON.stringify(parts)).slice(0, 12));
+  }
 
   /**
    * List published products, the last one first.
@@ -73,7 +85,7 @@ export class ShopCatalog {
     // after each changed product, which may have entered it or left it.
     const tags = query.ids ? query.ids.map(productTag) : [LISTS, CATEGORIES];
     const { db, cache } = this.deps;
-    return cache.read(tags, `list|${locale}|${JSON.stringify(query)}`, async () => {
+    return cache.read(tags, `list|${locale}|${this.version}|${JSON.stringify(query)}`, async () => {
       const rows = db
         .selectFrom("product")
         .where("status", "=", "PUBLISHED")
@@ -115,7 +127,8 @@ export class ShopCatalog {
    */
   async product(id: { id: string } | { handle: string }, locale: string): Promise<Product | null> {
     if ("id" in id) {
-      return this.deps.cache.read([productTag(id.id), CATEGORIES], `product|${locale}`, () =>
+      const tags = [productTag(id.id), CATEGORIES];
+      return this.deps.cache.read(tags, `product|${locale}|${this.version}`, () =>
         this.#read(id.id, locale),
       );
     }
@@ -145,11 +158,13 @@ export class ShopCatalog {
       .where("variant.deleted_at", "is", null)
       .execute();
     if (rows.length === 0) throw notFound("Unknown product");
-    const units = await readStock(
+    const units = await this.deps.kinds.available(
       this.deps.db,
       rows.map((row) => row.id),
     );
-    return Object.fromEntries([...units].map(([variant, left]) => [variant, left > 0]));
+    return Object.fromEntries(
+      rows.map(({ id: variant }) => [variant, (units.get(variant) ?? 0) > 0]),
+    );
   }
 
   /** @returns The addresses of the products that sell the most, then of the last ones. */
@@ -277,7 +292,7 @@ export class ShopCatalog {
     const { db, config, addresses } = this.deps;
     const ids = rows.map(({ id }) => id);
     if (ids.length === 0) return [];
-    const { currency } = regionOf(config, locale);
+    const market = marketOf(config, locale);
     const [texts, images, variants] = await Promise.all([
       readProductTexts(db, ids),
       firstPictures(db, ids),
@@ -290,8 +305,8 @@ export class ShopCatalog {
     ]);
     const variantIds = variants.map(({ id }) => id);
     const [prices, stock] = await Promise.all([
-      readPrices(db, variantIds, currency),
-      readStock(db, variantIds),
+      readPrices(db, config, variantIds, market),
+      this.deps.kinds.available(db, variantIds),
     ]);
     return rows.map(({ id, handle }) => {
       const own = variants.filter(({ product_id }) => product_id === id);
@@ -309,7 +324,7 @@ export class ShopCatalog {
         image: images.get(id) ?? null,
         ...cheapest(
           own.flatMap((variant) => prices.get(variant.id) ?? []),
-          currency,
+          market.currency,
         ),
         inStock: own.some((variant) => (stock.get(variant.id) ?? 0) > 0),
       };
@@ -318,45 +333,56 @@ export class ShopCatalog {
 
   /** @param id A product. @param locale The language. @returns Everything its page shows. */
   async #read(id: string, locale: string): Promise<Product | null> {
-    const { db, config } = this.deps;
+    const { db, config, hooks } = this.deps;
     const row = await db
       .selectFrom("product")
-      .select(["id", "handle", "subscription_intervals"])
+      .select(["id", "handle"])
       .where("id", "=", id)
       .where("status", "=", "PUBLISHED")
       .where("deleted_at", "is", null)
       .executeTakeFirst();
     if (!row) return null;
-    const [[summary], texts, images, categories, tree, options, variants, safety, claims, rating] =
-      await Promise.all([
-        this.#summarize([row], locale),
-        readProductTexts(db, [id]),
-        db
-          .selectFrom("product_media")
-          .innerJoin("media_file", "media_file.id", "product_media.media_id")
-          .select("media_file.url")
-          .where("product_id", "=", id)
-          .orderBy("position")
-          .execute(),
-        db
-          .selectFrom("product_category")
-          .select("category_id")
-          .where("product_id", "=", id)
-          .execute(),
-        this.categories(locale),
-        readOptions(db, [id]),
-        this.#variants(id, locale),
-        readSafety(db, id),
-        db
-          .selectFrom("approved_claim")
-          .select("claim_text")
-          .where("product_id", "=", id)
-          .where("locale", "=", locale)
-          .where("approved_at", "is not", null)
-          .orderBy("created_at")
-          .execute(),
-        this.#rating(id),
-      ]);
+    const [
+      [summary],
+      texts,
+      images,
+      categories,
+      tree,
+      options,
+      variants,
+      safety,
+      claims,
+      additions,
+    ] = await Promise.all([
+      this.#summarize([row], locale),
+      readProductTexts(db, [id]),
+      db
+        .selectFrom("product_media")
+        .innerJoin("media_file", "media_file.id", "product_media.media_id")
+        .select("media_file.url")
+        .where("product_id", "=", id)
+        .orderBy("position")
+        .execute(),
+      db
+        .selectFrom("product_category")
+        .select("category_id")
+        .where("product_id", "=", id)
+        .execute(),
+      this.categories(locale),
+      readOptions(db, [id]),
+      this.#variants(id, locale),
+      readSafety(db, id),
+      db
+        .selectFrom("approved_claim")
+        .select("claim_text")
+        .where("product_id", "=", id)
+        .where("locale", "=", locale)
+        .where("approved_at", "is not", null)
+        .orderBy("created_at")
+        .execute(),
+      hooks.call("products.shown", db, { ids: [id], locale }),
+    ]);
+    const added = additions.map(({ answer }) => answer.get(id) ?? {});
     const words = texts.get(id) ?? {};
     const own = new Set(categories.map(({ category_id }) => category_id));
     const { addresses } = this.deps;
@@ -389,7 +415,6 @@ export class ShopCatalog {
         ...translationFor(words, locale)?.attributes,
         ...words[locale]?.attributes,
       },
-      subscriptionIntervals: config.flags.subscriptions ? row.subscription_intervals : [],
       safety: safety && {
         manufacturer_name: safety.manufacturer_name,
         manufacturer_address: safety.manufacturer_address,
@@ -400,15 +425,20 @@ export class ShopCatalog {
           translationFor(safety.warnings, locale) ?? safety.warnings[config.defaultLocale] ?? null,
       },
       claims: claims.map(({ claim_text }) => claim_text),
-      rating,
+      rating: added.find(({ rating }) => rating)?.rating ?? null,
+      extras: Object.fromEntries(
+        additions.flatMap(({ module }, index) =>
+          added[index]?.extra ? [[module, added[index].extra]] : [],
+        ),
+      ),
       seo: seoOf(words, locale),
     };
   }
 
   /** @param id A product. @param locale The language. @returns What it sells. */
   async #variants(id: string, locale: string): Promise<Variant[]> {
-    const { db, config, prices: allPrices } = this.deps;
-    const { currency } = regionOf(config, locale);
+    const { db, config, kinds, prices: allPrices } = this.deps;
+    const market = marketOf(config, locale);
     const rows = await db
       .selectFrom("variant")
       .select(["id", "sku", "title", "translations"])
@@ -418,8 +448,8 @@ export class ShopCatalog {
       .execute();
     const ids = rows.map((row) => row.id);
     const [prices, stock, choices, parts] = await Promise.all([
-      readPrices(db, ids, currency),
-      readStock(db, ids),
+      readPrices(db, config, ids, market),
+      kinds.available(db, ids),
       readChoices(db, ids),
       db
         .selectFrom("variant_component as held")
@@ -433,7 +463,7 @@ export class ShopCatalog {
       unitPrice(price, 1) < price.base ? [variant] : [],
     );
     const [lowest, titles] = await Promise.all([
-      allPrices.lowestPrior(onSale, currency),
+      allPrices.lowestPrior(onSale, market),
       readProductTexts(
         db,
         parts.map(({ product_id }) => product_id),
@@ -451,7 +481,7 @@ export class ShopCatalog {
             translationFor(value.translations, locale) ?? value.value,
           ]),
         ),
-        price: price ? shownPrice(price, currency, lowest.get(variant)) : null,
+        price: price ? shownPrice(price, market.currency, lowest.get(variant)) : null,
         inStock: (stock.get(variant) ?? 0) > 0,
         tiers: price?.tiers ?? [],
         components: parts
@@ -464,21 +494,6 @@ export class ShopCatalog {
           })),
       };
     });
-  }
-
-  /** @param id A product. @returns How many published reviews it has, and their average. */
-  async #rating(id: string): Promise<Product["rating"]> {
-    if (!this.deps.config.flags.reviews) return { count: 0, average: null };
-    const row = await this.deps.db
-      .selectFrom("review")
-      .select([
-        sql<number>`count(*)`.as("count"),
-        sql<number | null>`round(avg(rating), 2)`.as("average"),
-      ])
-      .where("product_id", "=", id)
-      .where("status", "=", "PUBLISHED")
-      .executeTakeFirstOrThrow();
-    return row;
   }
 }
 

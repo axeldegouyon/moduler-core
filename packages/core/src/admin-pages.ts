@@ -1,11 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { serveStatic } from "@hono/node-server/serve-static";
 import type { App } from "./http.js";
 
-/** Where the build of the admin is: beside the compiled files of the core. */
-const FOLDER = fileURLToPath(new URL("./admin", import.meta.url));
 /**
  * The admin runs its own scripts only, and no other site may show it in a frame.
  * The pictures are at the address of the store or on a CDN. The windows place themselves with
@@ -29,7 +26,8 @@ const policyOf = (filesUrl: string): string =>
  * @param filesUrl Where the pictures are read.
  * @param folder The build of the admin. Without one, such as in a test, there is no admin.
  */
-export function adminPages(app: App, filesUrl: string, folder: string = FOLDER): void {
+export function adminPages(app: App, filesUrl: string, folder?: string): void {
+  if (!folder) return;
   const index = join(folder, "index.html");
   if (!existsSync(index)) return;
   const page = readFileSync(index, "utf8");

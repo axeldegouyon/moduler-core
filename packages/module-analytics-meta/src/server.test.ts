@@ -1,7 +1,7 @@
 // @vitest-environment node
-import type { OutboundEvent } from "@moduler/config";
-import { sampleConfig, sampleContext } from "@moduler/config/testing";
-import { sampleContact, sinkContract } from "@moduler/analytics-testkit";
+import type { OutboundEvent } from "@moduler/sdk";
+import { sampleConfig, sampleContext } from "@moduler/tests/contracts";
+import { sampleContact, sinkContract } from "@moduler/tests/contracts";
 import { describe, expect, it, vi } from "vitest";
 import meta from "./index.ts";
 import { MetaSink } from "./server.ts";

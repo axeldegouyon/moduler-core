@@ -4,7 +4,7 @@ import {
   type MarketingGateway,
   type OutboundEvent,
   type SetupReport,
-} from "@moduler/config";
+} from "@moduler/sdk";
 import { createDittofeedClient, type DittofeedClient } from "./client.ts";
 import type dittofeedMarketing from "./index.ts";
 import { createMissingCampaigns } from "./setup.ts";

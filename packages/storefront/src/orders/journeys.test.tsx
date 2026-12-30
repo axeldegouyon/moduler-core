@@ -4,12 +4,9 @@ import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountPage } from "../account/account.js";
 import { SignInPage } from "../account/sign-in.js";
-import { SubscriptionLinkPage } from "../subscriptions/subscriptions.js";
-import { AffiliatePortal } from "../affiliates/affiliates.js";
 import { ContactForm, EmailCapture, PrivacyRequestPage } from "../components/forms.js";
 import { account, fakeStoreApi, IMAGE, Store } from "../testing/fixtures.js";
 import { OrderStatusPage } from "./order-status.js";
-import { ReviewFormPage } from "../reviews/review-form.js";
 import { WithdrawalPage } from "./withdrawal.js";
 
 /** Shows what the bank asks. */
@@ -117,38 +114,6 @@ describe("WithdrawalPage", () => {
   });
 });
 
-describe("ReviewFormPage", () => {
-  const answers = { "POST reviews/lookup": { lines: [{ id: "l1", title: "Wooden lamp" }] } };
-
-  it("sends a rating and a text with the consent to publish them", async () => {
-    const { calls } = await open(<ReviewFormPage />, answers, "abc");
-    await userEvent.click(screen.getByRole("radio", { name: "4 out of 5" }));
-    await type("Your review", "Good light");
-    await type("Name shown with your review", "Ana");
-    await userEvent.click(screen.getByRole("checkbox"));
-    await click("Send my review");
-    await screen.findByText(/Thank you/);
-    expect(calls.at(-1)!.body).toMatchObject({
-      token: "abc",
-      reviews: [
-        {
-          line_id: "l1",
-          rating: 4,
-          body: "Good light",
-          display_name: "Ana",
-          publish_consent: true,
-          photos: [],
-        },
-      ],
-    });
-  });
-
-  it("explains a link that does not work", async () => {
-    await open(<ReviewFormPage />);
-    expect(screen.getByRole("alert").textContent).toMatch("expired or has already been used");
-  });
-});
-
 describe("SignInPage", () => {
   it("sends a link, whatever the email", async () => {
     const { calls } = await open(<SignInPage nextPath="/account" />);
@@ -175,48 +140,35 @@ describe("SignInPage", () => {
 });
 
 describe("AccountPage", () => {
-  it("shows orders, addresses, cards and subscriptions", async () => {
+  it("shows orders, addresses and cards", async () => {
     await open(<AccountPage />, { "GET account": { account } });
     expect(screen.getByText("Order 12, January 5, 2026")).toBeDefined();
     expect(
       screen.getByText("visa ending in 4242, expires 04/30", { selector: "li" }),
     ).toBeDefined();
-    expect(screen.getByText("Next payment on February 5, 2026: €22.90")).toBeDefined();
     expect(screen.getByText("Default delivery address")).toBeDefined();
-  });
-
-  it("cancels a subscription online, after a second click", async () => {
-    const { calls } = await open(<AccountPage />, { "GET account": { account } });
-    await click("Cancel my subscription");
-    expect(calls.map((call) => call.route)).not.toContain("POST subscriptions/subs_1/cancel");
-    await click("Yes, cancel it");
-    expect(calls.map((call) => call.route)).toContain("POST subscriptions/subs_1/cancel");
   });
 });
 
-describe("a subscription the store no longer offers", () => {
-  const show = (over: object) => {
-    const [subscription] = account.subscriptions;
-    const ending = { ...subscription, is_last_delivery: true, ...over };
-    return open(<AccountPage />, {
-      "GET account": { account: { ...account, subscriptions: [ending] } },
-    });
-  };
-  const intervals = () =>
-    [...screen.getByLabelText<HTMLSelectElement>("Every").options].map(({ value }) => value);
+describe("what the modules add", () => {
+  const parts = [
+    { name: "account", folder: "gifts", Component: () => <p>Your gifts</p> },
+    { name: "account", folder: "raffle", Component: () => <p>Your tickets</p> },
+    { name: "background", folder: "gifts", Component: () => <i data-testid="everywhere" /> },
+  ];
 
-  it("says that the next delivery is the last one, and how to keep it", async () => {
-    await show({ intervals_days: [60, 90] });
-    expect(screen.getByText(/This is the last delivery/).textContent).toMatch(
-      "Choose another interval to keep it.",
+  it("shows while the module is on, and only then", async () => {
+    vi.stubGlobal("fetch", fakeStoreApi({ "GET account": { account } }).fetch);
+    await act(async () =>
+      render(
+        <Store parts={parts}>
+          <AccountPage />
+        </Store>,
+      ),
     );
-    expect(intervals()).toEqual(["30", "60", "90"]);
-  });
-
-  it("proposes no other interval when the product has none", async () => {
-    await show({ intervals_days: [] });
-    expect(screen.getByText(/This is the last delivery/).textContent).not.toMatch("Choose");
-    expect(intervals()).toEqual(["30"]);
+    expect(screen.getByText("Your gifts")).toBeDefined();
+    expect(screen.queryByText("Your tickets")).toBeNull();
+    expect(screen.getByTestId("everywhere")).toBeDefined();
   });
 });
 
@@ -282,56 +234,6 @@ describe("one-click purchase", () => {
     await click("Order and pay");
     expect((await screen.findByRole("alert")).textContent).toMatch("nothing was charged");
     expect(screen.getByRole("link", { name: "Continue with the normal checkout" })).toBeDefined();
-  });
-});
-
-describe("SubscriptionLinkPage", () => {
-  it("skips from an email without signing in", async () => {
-    const [subscription] = account.subscriptions;
-    const { calls } = await open(
-      <SubscriptionLinkPage />,
-      { "POST subscriptions/link": { subscription } },
-      "abc",
-    );
-    await click("Skip the next delivery");
-    expect(calls.at(-1)!.body).toEqual({ token: "abc", action: "skip" });
-    expect(screen.getByRole("status").textContent).toBe("Your subscription is up to date.");
-  });
-});
-
-describe("AffiliatePortal", () => {
-  const me = {
-    name: "Anna",
-    status: "ACTIVE",
-    commission_rate: 0.125,
-    link: "https://example.test/r/anna",
-    codes: ["ANNA"],
-    payout_method: {
-      available: [
-        { name: "wallet", title: "Wallet", asks_email: true },
-        { name: "bank", title: "Bank", asks_email: false },
-      ],
-      provider: null,
-      ready: false,
-      account: null,
-    },
-    totals: [{ currency_code: "eur", status: "PENDING", amount: 12 }],
-    commissions: [],
-    payouts: [],
-  };
-
-  it("shows what was earned, and asks to sign in again before changing the account", async () => {
-    const { calls } = await open(<AffiliatePortal />, {
-      "GET affiliate": me,
-      "POST affiliate/payout-method": 403,
-    });
-    expect(screen.getByText("Your commission: 12.5%")).toBeDefined();
-    expect(screen.getByText(/€12.00/)).toBeDefined();
-    expect(screen.getByRole("button", { name: "Pay me with Bank" })).toBeDefined();
-    await type("Your email at Wallet", "anna@example.test");
-    await click("Pay me with Wallet");
-    expect(calls.at(-1)!.body).toMatchObject({ provider: "wallet", email: "anna@example.test" });
-    expect((await screen.findByRole("alert")).textContent).toMatch("sign in again");
   });
 });
 

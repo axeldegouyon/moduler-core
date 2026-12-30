@@ -4,7 +4,7 @@ import {
   type PaymentAdapter,
   type PaymentReport,
   type PaymentRequest,
-} from "@moduler/config";
+} from "@moduler/sdk";
 
 /** Between the parts of a reference. */
 const SEPARATOR = "|";

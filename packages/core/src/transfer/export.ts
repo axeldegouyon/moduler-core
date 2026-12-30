@@ -5,7 +5,7 @@ import {
   type StoreFileInput,
   storeFileSchema,
   type StoreFileType,
-} from "@moduler/config";
+} from "../platform/store-file.js";
 import { OperatorsTransfer } from "../accounts/index.js";
 import { CatalogExport } from "../catalog/index.js";
 import { exportCustomers } from "../customers/index.js";

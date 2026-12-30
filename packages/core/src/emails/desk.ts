@@ -1,16 +1,7 @@
 import { randomUUID } from "node:crypto";
-import {
-  editedLocales,
-  EMAIL_MODELS,
-  EMAIL_TEMPLATES,
-  type EmailGroup,
-  type EmailTemplate,
-  findModule,
-  type StoreConfig,
-  storeUrl,
-  valuesOf,
-} from "@moduler/config";
+import { editedLocales, findModule, type StoreConfig, storeUrl } from "@moduler/sdk";
 import type { Db } from "../platform/database.js";
+import type { EmailCatalog, EmailTemplate } from "./catalog.js";
 import type { EmailKey, EmailTexts, EmailWords } from "./words.js";
 import type { Emails } from "./service.js";
 import type { ComposedEmail, EmailComposer } from "./composer.js";
@@ -22,6 +13,7 @@ const BRACES = /\{([^{}]*)\}/g;
 interface Dependencies {
   db: Db;
   store: EmailTexts;
+  catalog: EmailCatalog;
   composer: EmailComposer;
   emails: Pick<Emails, "send">;
   config: Pick<StoreConfig, "identity" | "locales" | "preparing" | "modules">;
@@ -30,7 +22,8 @@ interface Dependencies {
 /** An email of the list. */
 interface EmailSummary {
   template: EmailTemplate;
-  group: EmailGroup;
+  /** Who it is for, or the module that sends it. */
+  group: string;
   subject: string;
   /** The languages an operator changed. */
   changed: string[];
@@ -52,15 +45,15 @@ export class EmailDesk {
 
   /** @returns Every email, with its subject in the first language of the store. */
   async list(): Promise<EmailSummary[]> {
-    const { store, composer, config } = this.deps;
+    const { store, composer, catalog, config } = this.deps;
     const locale = config.locales[0]!;
     const rows = await store.list();
-    return EMAIL_TEMPLATES.map((template) => {
+    return catalog.names.map((template) => {
       const changed = rows.filter((row) => row.template === template);
       const own = changed.find((row) => row.locale === locale);
       return {
         template,
-        group: EMAIL_MODELS[template].group,
+        group: catalog.model(template).group,
         subject: (own ?? composer.defaultWords(template, locale)).subject,
         changed: changed.map((row) => row.locale).sort(),
       };
@@ -69,16 +62,18 @@ export class EmailDesk {
 
   /** @param template An email. @returns Its words in every language of the store. */
   async read(template: EmailTemplate): Promise<EmailForm> {
-    const { store, composer, config } = this.deps;
+    const { store, composer, catalog, config } = this.deps;
     const rows = await store.list(template);
     return {
       template,
-      hasButton: Boolean(EMAIL_MODELS[template].link),
-      values: Object.entries(valuesOf(template)).map(([name, { isOptional, isEssential }]) => ({
-        name,
-        isOptional: Boolean(isOptional),
-        isEssential: Boolean(isEssential),
-      })),
+      hasButton: Boolean(catalog.model(template).link),
+      values: Object.entries(catalog.values(template)).map(
+        ([name, { isOptional, isEssential }]) => ({
+          name,
+          isOptional: Boolean(isOptional),
+          isEssential: Boolean(isEssential),
+        }),
+      ),
       texts: Object.fromEntries(
         editedLocales(config).map((locale) => {
           const usual = composer.defaultWords(template, locale);
@@ -156,7 +151,7 @@ export class EmailDesk {
     if (!editedLocales(this.deps.config).includes(locale)) {
       throw refuse(`The store has no language ${locale}`);
     }
-    const values = valuesOf(template);
+    const values = this.deps.catalog.values(template);
     const inSubject = namesIn(words.subject);
     const inBody = namesIn(words.body);
     const unknown = [...inSubject, ...inBody].find((name) => !Object.hasOwn(values, name));
@@ -167,7 +162,7 @@ export class EmailDesk {
     if (lost) throw refuse(`The text must show {${lost}}`);
     const uncertain = inSubject.find((name) => values[name]!.isOptional);
     if (uncertain) throw refuse(`{${uncertain}} can be missing: use it in the text only`);
-    if (!EMAIL_MODELS[template].link) return { ...words, action: null };
+    if (!this.deps.catalog.model(template).link) return { ...words, action: null };
     if (!action) throw refuse("Write the text of the button");
     if (namesIn(action).length > 0) throw refuse("The button cannot show a value");
     return { ...words, action };
@@ -175,10 +170,14 @@ export class EmailDesk {
 
   /** @param template An email. @returns Values for a preview, with links to the store. */
   private sampleOf(template: EmailTemplate): Record<string, unknown> {
-    const { link, group, replyTo } = EMAIL_MODELS[template];
-    const { identity } = this.deps.config;
-    const url = storeUrl(this.deps.config);
-    const samples = Object.entries(valuesOf(template)).map(([name, { sample }]) => [name, sample]);
+    const { catalog, config } = this.deps;
+    const { link, group, replyTo } = catalog.model(template);
+    const { identity } = config;
+    const url = storeUrl(config);
+    const samples = Object.entries(catalog.values(template)).map(([name, { sample }]) => [
+      name,
+      sample,
+    ]);
     return {
       ...Object.fromEntries(samples),
       store_name: identity.name,

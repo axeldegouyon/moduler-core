@@ -1,5 +1,5 @@
-import type { TrackingEvent } from "@moduler/config/browser";
-import { trackerContract } from "@moduler/analytics-testkit";
+import type { TrackingEvent } from "@moduler/sdk/browser";
+import { trackerContract } from "@moduler/tests/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 import { googleTagTrackers } from "./browser.ts";
 import { googleTag } from "./index.ts";

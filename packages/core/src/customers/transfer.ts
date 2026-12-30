@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { StoreFileInputOf, StoreFileOf } from "@moduler/config";
+import type { StoreFileInputOf, StoreFileOf } from "../platform/store-file.js";
 import { sql } from "kysely";
 import { syncProfile } from "../marketing/index.js";
 import type { Address } from "../platform/address.js";

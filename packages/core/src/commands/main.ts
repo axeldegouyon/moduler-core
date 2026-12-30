@@ -1,3 +1,5 @@
+import { join } from "node:path";
+import { ADMIN_FOLDER } from "@moduler/sdk";
 import { ZodError } from "zod";
 import { Core, type CoreOptions } from "../core.js";
 import { loadModules } from "../modules/index.js";
@@ -45,7 +47,9 @@ export async function main(name: string | undefined, options: ProgramOptions): P
   const { env } = process;
   const say: Say = (line) => process.stdout.write(`${line}\n`);
   const made = { modules: loadModules(root), themes: loadThemes(root), onError };
-  if (name === "serve") return serve(await Core.open(made));
+  if (name === "serve") {
+    return serve(await Core.open({ ...made, adminFolder: join(root, ADMIN_FOLDER) }));
+  }
   const work = programOf(name, env, say);
   if (!work) throw new Error(`Give serve, prepare, setup, operator or command, not "${name}"`);
   const core = await Core.open(made);

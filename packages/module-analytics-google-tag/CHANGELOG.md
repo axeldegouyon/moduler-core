@@ -4,5 +4,4 @@
 
 ### Major Changes
 
-- First version: catalog, checkout with Stripe and PayPal, supplier orders, events with consent,
-  reviews, affiliates, subscriptions, privacy tools, admin extensions and the storefront package.
+- First version. Google Ads for a Moduler store: conversions and remarketing, with Consent Mode.

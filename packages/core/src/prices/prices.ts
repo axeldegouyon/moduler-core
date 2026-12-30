@@ -1,13 +1,22 @@
-import { roundMoney } from "@moduler/config";
-import type { ProductPrice } from "@moduler/config/shop";
+import { isDeepStrictEqual } from "node:util";
+import { roundMoney } from "@moduler/sdk";
+import type { ProductPrice } from "@moduler/sdk/shop";
 import { type RawBuilder, sql } from "kysely";
 import { touchVariants } from "../tags/index.js";
 import type { Changes } from "../platform/changes.js";
-import { anyOf, type Db } from "../platform/database.js";
+import { anyOf, type Db, json } from "../platform/database.js";
 import { invalid, notFound } from "../platform/errors.js";
 import { newId } from "../platform/ids.js";
 import { defineJob, type Queue } from "../platform/queue.js";
 import { lowestPriorPrice } from "./history.js";
+import {
+  type Market,
+  type PriceConfig,
+  type PriceRules,
+  rulesOf,
+  shownHistory,
+  sourceOf,
+} from "./rules.js";
 
 /** What a variant costs in a currency. */
 export interface VariantPrice {
@@ -47,19 +56,23 @@ const isOn = (now: Date): RawBuilder<boolean> =>
  * Read what variants cost.
  *
  * @param db The database.
+ * @param config How the store makes its prices.
  * @param variantIds The variants.
- * @param currency The currency.
+ * @param market Who sees them.
  * @param now The moment, for the sales.
  * @returns Their prices by id. One without a price in this currency is left out.
  */
 export async function readPrices(
   db: Db,
+  config: PriceConfig,
   variantIds: readonly string[],
-  currency: string,
+  market: Market,
   now: Date = new Date(),
 ): Promise<Map<string, VariantPrice>> {
   const prices = new Map<string, VariantPrice>();
-  if (variantIds.length === 0) return prices;
+  const source = sourceOf(rulesOf(config), market);
+  if (variantIds.length === 0 || !source) return prices;
+  const { compute } = source;
   const { rows } = await sql<{ id: string; from: number; amount: number; sale: number | null }>`
     select price.variant_id as id, price.min_quantity as "from", price.amount, sale.amount as sale
     from variant_price price
@@ -69,11 +82,11 @@ export async function readPrices(
       where price.min_quantity = 1 and cut.variant_id = price.variant_id
         and cut.currency_code = price.currency_code and ${isOn(now)}
     ) sale on true
-    where price.variant_id = ${anyOf(variantIds)} and price.currency_code = ${currency}
+    where price.variant_id = ${anyOf(variantIds)} and price.currency_code = ${source.currency}
     order by price.variant_id, price.min_quantity`.execute(db);
   for (const { id, from, amount, sale } of rows) {
-    if (from === 1) prices.set(id, { base: amount, tiers: [], sale });
-    else prices.get(id)?.tiers.push({ from, amount });
+    if (from > 1) prices.get(id)?.tiers.push({ from, amount: compute(amount) });
+    else prices.set(id, { base: compute(amount), tiers: [], sale: sale && compute(sale) });
   }
   return prices;
 }
@@ -117,11 +130,12 @@ interface Dependencies {
   db: Db;
   changes: Changes;
   queue: Pick<Queue, "send">;
+  config: PriceConfig;
 }
 
 /** The prices of the variants, their sales and their history. */
 export class Prices {
-  /** @param deps The database and the queue. */
+  /** @param deps The database, the queue and how the store makes its prices. */
   constructor(private readonly deps: Dependencies) {}
 
   /**
@@ -186,23 +200,46 @@ export class Prices {
    * Find the lowest price of the 30 days before the sale of variants.
    *
    * @param variantIds The variants that are on sale.
-   * @param currency The currency.
+   * @param market Who sees them.
    * @returns The prices by id, for those that have one.
    */
-  async lowestPrior(variantIds: readonly string[], currency: string): Promise<Map<string, number>> {
+  async lowestPrior(variantIds: readonly string[], market: Market): Promise<Map<string, number>> {
     const lowest = new Map<string, number>();
     if (variantIds.length === 0) return lowest;
-    const rows = await this.deps.db
-      .selectFrom("price_change")
-      .select(["variant_id", "changed_at", "amount", "on_sale"])
-      .where("variant_id", "=", anyOf(variantIds))
-      .where("currency_code", "=", currency)
-      .execute();
-    for (const [id, history] of Map.groupBy(rows, ({ variant_id }) => variant_id)) {
-      const price = lowestPriorPrice(history);
+    const { db, config } = this.deps;
+    const [known, typed] = await Promise.all([
+      db.selectFrom("price_rule").selectAll().orderBy("changed_at").execute(),
+      db
+        .selectFrom("price_change")
+        .select(["variant_id", "currency_code", "changed_at", "amount", "on_sale"])
+        .where("variant_id", "=", anyOf(variantIds))
+        .execute(),
+    ]);
+    // Nothing is written until the rules change for the first time.
+    const rules = known.length > 0 ? known : [{ changed_at: new Date(0), rules: rulesOf(config) }];
+    for (const [id, history] of Map.groupBy(typed, ({ variant_id }) => variant_id)) {
+      const price = lowestPriorPrice(shownHistory(history, rules, market));
       if (price !== null) lowest.set(id, price);
     }
     return lowest;
+  }
+
+  /**
+   * Keep how the prices were made, for the lowest price of 30 days, when it changes.
+   *
+   * @param before The store before the change.
+   * @param after The store after.
+   */
+  async keepRules(before: PriceConfig, after: PriceConfig): Promise<void> {
+    const [old, rules] = [rulesOf(before), rulesOf(after)];
+    if (isDeepStrictEqual(old, rules)) return;
+    const row = (changed_at: Date, value: PriceRules) => ({ changed_at, rules: json(value) });
+    await this.deps.db
+      .insertInto("price_rule")
+      // The first change also says how the prices were made until then.
+      .values([row(new Date(0), old), row(new Date(), rules)])
+      .onConflict((conflict) => conflict.column("changed_at").doNothing())
+      .execute();
   }
 
   /**

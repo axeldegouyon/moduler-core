@@ -1,25 +1,18 @@
 import {
+  countryIn,
+  countryOf,
   type RegionSetup,
   roundMoney,
   type StoreConfig,
-  subscriptionPrice,
   translationFor,
-} from "@moduler/config";
-import type { CodeRefusal } from "@moduler/config/shop";
+} from "@moduler/sdk";
+import type { Choices, CodeRefusal } from "@moduler/sdk/shop";
 import { type LineComponent, readSoldVariants, textOf } from "../catalog/index.js";
+import type { CartOffer, DeliveryOption, DiscountRequest, Hooks, Kinds } from "../kernel/index.js";
 import type { Db } from "../platform/database.js";
 import { notFound } from "../platform/errors.js";
 import { vatRateOf } from "../platform/money.js";
 import { readPrices, unitPrice } from "../prices/index.js";
-import {
-  type CartPromotions,
-  codeRefusalOf,
-  concerns,
-  type PromotionRule,
-  readPromotions,
-  refusalOf,
-} from "../promotions/index.js";
-import type { ShippingQuote, ShippingQuotes } from "../supply/index.js";
 import { discountOf, vatInside } from "./amounts.js";
 
 /** What someone wants to buy. */
@@ -28,7 +21,10 @@ export interface CartContent {
   locale: string;
   /** Who buys, for the codes that belong to one person. */
   email: string | null;
-  /** Where it goes. Until it is known, the VAT is the one of the first country of the region. */
+  /**
+   * Where it goes. Until it is known, the prices and the VAT are those of the country of the page,
+   * or of the first one of the region.
+   */
   country_code: string | null;
   lines: readonly {
     id: string;
@@ -36,13 +32,14 @@ export interface CartContent {
     quantity: number;
     /** Set when the price was agreed before, as for a renewal. */
     unit_price: number | null;
-    interval_days: number | null;
+    /** What was chosen for the modules, by their name. */
+    choices: Choices;
   }[];
   /** The method that was chosen, by its id or its code. */
   shipping_method?: string | null;
   /** Take the cheapest method when the chosen one is not offered any more. */
   needsShipping?: boolean;
-  promotion_code_id: string | null;
+  code: string | null;
 }
 
 /** A line, with everything that its order keeps. */
@@ -56,11 +53,12 @@ export interface PricedLine {
   variant_title: string;
   sku: string | null;
   image_url: string | null;
-  /** What one unit weighs, and what it is made of when it is a bundle. */
-  weight_g: number;
+  /** The module that sells it. */
+  kind: string;
+  /** What it is made of when it is a bundle. */
   components: LineComponent[];
   quantity: number;
-  interval_days: number | null;
+  choices: Choices;
   unit_price: number;
   discount_total: number;
   vat_rate: number;
@@ -76,25 +74,26 @@ export interface PricedCart {
   country_code: string;
   lines: PricedLine[];
   /** The ways to ship it, the cheapest first; none without an address. */
-  quotes: ShippingQuote[];
+  quotes: DeliveryOption[];
   shipping: {
-    quote: ShippingQuote;
+    quote: DeliveryOption;
     amount: number;
     discount_total: number;
     vat_rate: number;
     tax_total: number;
     total: number;
   } | null;
-  /** What each promotion took off. */
+  /** What each offer took off, and the module that it comes from. */
   discounts: {
-    promotion_id: string;
-    promotion_code_id: string | null;
+    source: string;
+    source_id: string;
     name: string;
     code: string | null;
     amount: number;
   }[];
-  code: { id: string; code: string; affiliate_id: string | null } | null;
-  /** Why the code of the cart does not apply. */
+  /** The code of the cart, when it applies. */
+  code: string | null;
+  /** Why it does not. */
   code_refusal: CodeRefusal | null;
   item_total: number;
   discount_total: number;
@@ -105,16 +104,21 @@ export interface PricedCart {
 
 interface Dependencies {
   db: Db;
-  quotes: ShippingQuotes;
-  config: Pick<StoreConfig, "regions" | "defaultLocale" | "subscriptions">;
+  kinds: Pick<Kinds, "deliveries" | "delivered" | "isOn">;
+  hooks: Pick<Hooks, "call" | "isOn">;
+  config: Pick<StoreConfig, "regions" | "defaultRegion" | "defaultLocale" | "prices">;
 }
+
+/** An offer, and the module that makes it. */
+type OwnedOffer = CartOffer & { source: string };
 
 /**
  * The one place that computes what a cart costs. The page of the cart, the checkout, the purchases
- * in one click and the subscriptions all ask it, so they cannot disagree. It writes nothing.
+ * in one click and the charges of the modules all ask it, so they cannot disagree. It writes
+ * nothing.
  */
 export class CartPricing {
-  /** @param deps The database, the shipping and the settings. */
+  /** @param deps The database, the kinds of products, the modules and the settings. */
   constructor(private readonly deps: Dependencies) {}
 
   /**
@@ -133,50 +137,43 @@ export class CartPricing {
     const region = this.deps.config.regions.find(({ id }) => id === cart.region_id);
     if (!region) throw notFound("The store does not sell in this region any more");
     const { currency } = region;
-    const country = region.countries.includes(cart.country_code ?? "")
-      ? cart.country_code!
-      : region.countries[0]!;
-    const promotions = await readPromotions(db, cart.promotion_code_id);
-    const items = await this.#items(db, cart, { region, country, promotions, now });
-    const subtotal = sum(
-      items.map(({ line }) => line.unit_price * line.quantity),
-      currency,
-    );
-    const { applied, code_refusal } = choose(promotions, cart.email, { now, currency, subtotal });
-    const discounts = new Map(applied.map((rule) => [rule.id, 0]));
-    const take = (rule: PromotionRule, amounts: readonly number[]) => {
-      const off = discountOf(amounts, rule, currency);
-      discounts.set(rule.id, sum([discounts.get(rule.id)!, ...off], currency));
+    const country = countryIn(region.countries, cart.country_code, countryOf(cart.locale));
+    const lines = await this.#lines(db, cart, { region, country, now });
+    const { offers, refusal } = await this.#offers(db, {
+      ...{ code: cart.code, email: cart.email, currency, now },
+      subtotal: sum(
+        lines.map(({ total }) => total),
+        currency,
+      ),
+      lines: lines.map(({ id, product_id, quantity, total }) => ({
+        ...{ id, product_id, quantity, total },
+      })),
+    });
+    const taken = offers.map(() => 0);
+    const take = (index: number, amounts: readonly number[]) => {
+      const off = discountOf(amounts, offers[index]!, currency);
+      taken[index] = sum([taken[index]!, ...off], currency);
       return off;
     };
-    for (const rule of applied.filter(({ applies_to }) => applies_to === "ITEMS")) {
-      const off = take(
-        rule,
-        items.map(({ line, categories }) =>
-          concerns(rule, { id: line.product_id, categories }) ? line.total : 0,
-        ),
+    for (const [index, { appliesTo, lineIds }] of offers.entries()) {
+      if (appliesTo !== "ITEMS") continue;
+      const concerned = lines.map(({ id, total }) =>
+        !lineIds || lineIds.includes(id) ? total : 0,
       );
-      items.forEach(({ line }, index) => {
-        line.discount_total = roundMoney(line.discount_total + off[index]!, currency);
-        line.total = roundMoney(line.total - off[index]!, currency);
+      take(index, concerned).forEach((off, position) => {
+        const line = lines[position]!;
+        line.discount_total = roundMoney(line.discount_total + off, currency);
+        line.total = roundMoney(line.total - off, currency);
       });
     }
-    const lines = items.map(({ line }) => line);
     const item_total = sum(
       lines.map(({ total }) => total),
       currency,
     );
     const quotes = cart.country_code
-      ? await this.deps.quotes.available(
-          {
-            countryCode: country,
-            currencyCode: currency,
-            weightG: lines.reduce((all, line) => all + line.weight_g * line.quantity, 0),
-            total: item_total,
-          },
-          db,
-          now,
-        )
+      ? await this.deps.kinds.deliveries(db, {
+          ...{ countryCode: country, currencyCode: currency, now, total: item_total, lines },
+        })
       : [];
     const quote =
       quotes.find(
@@ -188,13 +185,13 @@ export class CartPricing {
       amount: quote.price,
       discount_total: 0,
       // The shipping follows what it carries: the highest of its rates never declares too little.
-      vat_rate: Math.max(0, ...lines.map(({ vat_rate }) => vat_rate)),
+      vat_rate: Math.max(0, ...this.deps.kinds.delivered(lines).map(({ vat_rate }) => vat_rate)),
       tax_total: 0,
       total: quote.price,
     };
-    for (const rule of applied.filter(({ applies_to }) => applies_to === "SHIPPING")) {
-      if (!shipping) continue;
-      const [off = 0] = take(rule, [shipping.total]);
+    for (const [index, { appliesTo }] of offers.entries()) {
+      if (appliesTo !== "SHIPPING" || !shipping) continue;
+      const [off = 0] = take(index, [shipping.total]);
       shipping.discount_total = roundMoney(shipping.discount_total + off, currency);
       shipping.total = roundMoney(shipping.total - off, currency);
     }
@@ -204,11 +201,14 @@ export class CartPricing {
       currency,
     );
     parts.forEach((part, index) => (part.tax_total = taxes[index]!));
-    const code = promotions.code;
     // A code that takes nothing off is told as such, or its last use would be lost for nothing.
-    const isCodeIdle = Boolean(code && !code_refusal && !discounts.get(code.rule.id));
-    const isWaiting = code?.rule.applies_to === "SHIPPING" && !shipping;
-    const isUsed = Boolean(code && !code_refusal && (!isCodeIdle || isWaiting));
+    const coded = offers.flatMap((offer, index) => (offer.isCoded ? [{ ...offer, index }] : []));
+    const isIdle =
+      coded.length > 0 &&
+      coded.every(
+        ({ appliesTo, index }) => taken[index] === 0 && (appliesTo === "ITEMS" || shipping),
+      );
+    const code_refusal = refusal ?? (isIdle ? "NOT_APPLICABLE" : null);
     return {
       region,
       currency_code: currency,
@@ -216,25 +216,21 @@ export class CartPricing {
       lines,
       quotes,
       shipping: shipping ?? null,
-      discounts: applied.flatMap((rule) => {
-        const amount = discounts.get(rule.id)!;
-        if (amount === 0) return [];
-        const own = code?.rule.id === rule.id ? code.row : null;
-        return [
-          {
-            promotion_id: rule.id,
-            promotion_code_id: own?.id ?? null,
-            name: rule.name,
-            code: own?.code ?? null,
-            amount,
-          },
-        ];
-      }),
-      code:
-        code && isUsed
-          ? { id: code.row.id, code: code.row.code, affiliate_id: code.row.affiliate_id }
-          : null,
-      code_refusal: code && !isUsed ? (code_refusal ?? "NOT_APPLICABLE") : null,
+      discounts: offers.flatMap(({ source, id, name, isCoded }, index) =>
+        taken[index]! > 0
+          ? [
+              {
+                source,
+                source_id: id,
+                name,
+                code: isCoded ? cart.code : null,
+                amount: taken[index]!,
+              },
+            ]
+          : [],
+      ),
+      code: code_refusal ? null : cart.code,
+      code_refusal,
       item_total,
       discount_total: sum(
         parts.map(({ discount_total }) => discount_total),
@@ -246,85 +242,97 @@ export class CartPricing {
     };
   }
 
-  /** @param db The database. @param cart What someone wants. @param about What the prices depend on. @returns The lines that can be sold, before any discount. */
-  async #items(
+  /**
+   * Ask the modules what they take off a cart.
+   *
+   * @param db The database.
+   * @param request The cart.
+   * @returns The offers, those that need the code last, and why the code does not apply. One module
+   *   that refuses it is enough: another one only knows it for its own reasons.
+   */
+  async #offers(
+    db: Db,
+    request: DiscountRequest,
+  ): Promise<{ offers: OwnedOffer[]; refusal: CodeRefusal | null }> {
+    const answers =
+      request.lines.length > 0 ? await this.deps.hooks.call("cart.discounts", db, request) : [];
+    const refusals = answers.map(({ answer }) => answer.refusal).filter((one) => one !== undefined);
+    // Without a line nothing was asked: the code may still be good.
+    const isUnknown = request.code && refusals.length === 0 && request.lines.length > 0;
+    const refusal = isUnknown ? "UNKNOWN" : (refusals.find((one) => one !== null) ?? null);
+    const offers = answers
+      .flatMap(({ module, answer }) =>
+        answer.offers.map((offer): OwnedOffer => ({ ...offer, source: module })),
+      )
+      .filter(({ isCoded }) => !isCoded || !refusal);
+    return { offers: offers.sort((a, b) => Number(a.isCoded) - Number(b.isCoded)), refusal };
+  }
+
+  /**
+   * @param db The database.
+   * @param cart What someone wants.
+   * @param about What the prices depend on.
+   * @returns The lines that can be sold, before any discount.
+   */
+  async #lines(
     db: Db,
     cart: CartContent,
-    about: { region: RegionSetup; country: string; promotions: CartPromotions; now: Date },
-  ): Promise<{ line: PricedLine; categories: string[] }[]> {
+    about: { region: RegionSetup; country: string; now: Date },
+  ): Promise<PricedLine[]> {
     if (cart.lines.length === 0) return [];
-    const { region, country, promotions, now } = about;
-    const { config } = this.deps;
+    const { region, country, now } = about;
+    const { currency } = region;
+    const { config, hooks, kinds } = this.deps;
     const variantIds = cart.lines.map(({ variant_id }) => variant_id);
-    const rules = [...promotions.automatic, ...(promotions.code ? [promotions.code.rule] : [])];
     const [variants, prices] = await Promise.all([
-      readSoldVariants(
-        db,
-        variantIds,
-        rules.some((rule) => rule.categories.length > 0),
-      ),
-      readPrices(db, variantIds, region.currency, now),
+      readSoldVariants(db, variantIds),
+      readPrices(db, config, variantIds, { currency, country }, now),
     ]);
-    return cart.lines.flatMap(({ id, variant_id, quantity, unit_price, interval_days }) => {
-      const variant = variants.find((one) => one.id === variant_id);
-      const known = prices.get(variant_id);
-      if (!variant || (!known && unit_price === null)) return [];
-      const { discountPercent } = config.subscriptions;
-      const today = known ? unitPrice(known, quantity) : 0;
-      const price =
-        unit_price ??
-        (interval_days ? subscriptionPrice(today, region.currency, discountPercent) : today);
+    const wanted = cart.lines.flatMap((line) => {
+      const variant = variants.find(({ id }) => id === line.variant_id);
+      // Without the module that sells it, or one that was chosen with it, it cannot be delivered.
+      if (!variant || !kinds.isOn(variant.kind)) return [];
+      if (!Object.keys(line.choices).every((module) => hooks.isOn(module))) return [];
+      const known = prices.get(line.variant_id);
+      return [{ line, variant, today: known ? unitPrice(known, line.quantity) : null }];
+    });
+    const open = wanted.filter(({ line }) => line.unit_price === null);
+    const answers = await hooks.call("cart.prices", db, {
+      ...{ currency, now },
+      lines: open.map(({ line: { id, variant_id, quantity, choices }, today }) => ({
+        ...{ id, variant_id, quantity, unit_price: today, choices },
+      })),
+    });
+    const own = new Map(answers.flatMap(({ answer }) => [...answer]));
+    return wanted.flatMap(({ line, variant, today }): PricedLine[] => {
+      const { id, variant_id, quantity, choices } = line;
+      const price = line.unit_price ?? own.get(id) ?? today;
+      if (price === null) return [];
       const { components, texts } = variant;
       const read = (field: "title" | "path") =>
         textOf(texts, field, cart.locale, config.defaultLocale) ?? variant.product_id;
       return [
         {
-          categories: variant.categories,
-          line: {
-            id,
-            product_id: variant.product_id,
-            variant_id,
-            path: read("path"),
-            title: read("title"),
-            variant_title: translationFor(variant.translations, cart.locale) ?? variant.title,
-            sku: variant.sku,
-            image_url: variant.image_url,
-            weight_g:
-              variant.weight_g ??
-              components.reduce((all, part) => all + (part.weight_g ?? 0) * part.quantity, 0),
-            components: components.map(({ weight_g: _weight, ...part }) => part),
-            quantity,
-            interval_days,
-            unit_price: price,
-            discount_total: 0,
-            vat_rate: vatRateOf(region, country, variant.vat_class),
-            tax_total: 0,
-            total: roundMoney(price * quantity, region.currency),
-          },
+          id,
+          product_id: variant.product_id,
+          variant_id,
+          path: read("path"),
+          title: read("title"),
+          variant_title: translationFor(variant.translations, cart.locale) ?? variant.title,
+          sku: variant.sku,
+          image_url: variant.image_url,
+          ...{ kind: variant.kind, components },
+          quantity,
+          choices,
+          unit_price: price,
+          discount_total: 0,
+          vat_rate: vatRateOf(region, country, variant.vat_class),
+          tax_total: 0,
+          total: roundMoney(price * quantity, currency),
         },
       ];
     });
   }
-}
-
-/**
- * Choose the promotions that apply: the automatic ones first, then the code on what is left.
- *
- * @param promotions Those that may.
- * @param email Who buys.
- * @param cart What they look at.
- * @returns The promotions, and why the code is not among them.
- */
-function choose(
-  { automatic, code }: CartPromotions,
-  email: string | null,
-  cart: Parameters<typeof refusalOf>[1],
-): { applied: PromotionRule[]; code_refusal: CodeRefusal | null } {
-  const code_refusal = code && codeRefusalOf(code, cart, email);
-  const applied = automatic.filter(
-    (rule) => rule.id !== code?.rule.id && refusalOf(rule, cart) === null,
-  );
-  return { applied: code && !code_refusal ? [...applied, code.rule] : applied, code_refusal };
 }
 
 /** @param amounts Amounts. @param currency Their currency. @returns Their sum, without the dust of binary numbers. */

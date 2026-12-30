@@ -1,0 +1,205 @@
+import type { TextsLike } from "@moduler/sdk";
+import type * as en from "./en.ts";
+
+/** What the operators are alerted about, in French. */
+export const alerts: TextsLike<typeof en.alerts> = {
+  "supplierCancelled.title": "Le fournisseur a annulé une commande",
+  "supplierCancelled.text":
+    "Commande {number} : expédiez-la autrement, ou annulez-la. Le client l’attend toujours",
+  "orderNotRouted.title": "Une commande payée n’est pas chez le fournisseur",
+  "orderNotRouted.text":
+    "Commande {number} : vérifiez que ses produits et son mode de livraison sont associés",
+  "cancelAtSupplier.title": "Annulez une commande sur le portail du fournisseur",
+  "cancelAtSupplier.text": "La commande {number} (référence fournisseur {reference}) a été annulée",
+  "returnAtSupplier.title": "Ouvrez un retour sur le portail du fournisseur",
+  "returnAtSupplier.text": "Le client renvoie la commande {number}",
+  "returnToStore.title": "Un client renvoie une commande",
+  "returnToStore.text": "Commande {number} : dites au client où l’envoyer",
+  "orderWaiting.title": "Une commande attend d’être passée",
+  "orderWaiting.text": "La commande {number} n’est pas chez le fournisseur après {hours} heures",
+  "orderByHand.title": "Une commande doit être passée à la main",
+  "orderByHand.text": "La commande {number} n’a pas pu être transmise au fournisseur",
+  "orderOnHold.title": "Le fournisseur a bloqué une commande",
+  "orderOnHold.text": "Commande {number} : {reason}",
+  "progressNotSaved.title": "L’avancement d’une commande n’a pas pu être enregistré",
+  "progressNotSaved.text": "Commande fournisseur {id} : {error}",
+  "ratesChanged.title": "Les tarifs de livraison du fournisseur ont changé",
+  "ratesChanged.text": "{changes}",
+};
+
+/** The words of the packing slip, in French. */
+export const documents: TextsLike<typeof en.documents> = {
+  packingSlip: "Bon de livraison",
+  reference: "Référence",
+  order: "Commande",
+  deliveredTo: "Livré à",
+  description: "Désignation",
+  quantity: "Qté",
+  shipping: "Livraison",
+  page: "Page {page} sur {pages}",
+};
+
+/** What the admin shows, in French. */
+export const admin: TextsLike<typeof en.admin> = {
+  "code.SUBMITTED": "Transmis au fournisseur",
+  "code.IN_MANUAL_QUEUE": "À passer à la main",
+  "code.ON_HOLD": "Bloquée",
+  "code.callback": "le fournisseur",
+  "code.poll": "le fournisseur",
+  "code.BY_HAND": "Expédiée par la boutique",
+  "code.TO_PREPARE": "À préparer",
+  "code.UNROUTED": "Personne ne peut la préparer",
+
+  "supplierPage.supplier": "Fournisseur",
+  "parcels.notSent":
+    "Personne ne prépare encore cette commande : elle n’est pas payée, ou n’a pas pu être envoyée.",
+  "parcels.progress": "Avancement",
+  "parcels.history": "Historique",
+  "parcels.expected": "Livraison prévue",
+  "parcels.expectedDates": "du {from} au {to}",
+  "returns.title": "Retours",
+  "returns.none": "Aucun retour",
+  "returns.open": "Ouvrir un retour",
+  "returns.openText":
+    "Indiquez combien d’unités reviennent. Le client reçoit un e-mail qui dit comment les renvoyer.",
+  "returns.opened": "Le retour est ouvert",
+  "returns.receive": "Reçu",
+  "returns.receiveText": "Indiquez ce qui est arrivé. Le client est remboursé d’autant.",
+  "returns.received": "Le retour est reçu",
+  "returns.isSellable": "C’est revendable",
+  "returns.isSellableHint": "Les unités reviennent dans le stock.",
+  "returns.cancel": "Fermer le retour",
+  "returns.cancelText": "Rien ne revient et rien n’est remboursé.",
+  "returns.cancelled": "Le retour est fermé",
+  "setting.price": "Prix payé par le client",
+  "setting.freeOver": "Offerte à partir d’un panier de",
+  "setting.packagingAllowanceG": "Poids de l’emballage (g)",
+  "setting.rateChangeAlertPercent": "Alerte quand un tarif du fournisseur change de (%)",
+  "setting.attempts": "Échecs avant de demander un opérateur",
+  "setting.alertAfterHours": "Heures avant une alerte pour une commande en attente",
+  "variant.stockHint": "Vide, il est toujours disponible.",
+  "variant.weight": "Poids (grammes)",
+  "variant.weightHint": "Le prix de la livraison en dépend.",
+
+  "menu.toShip": "À expédier",
+  "menu.delivery": "Livraison et fournisseurs",
+  "suppliers.title": "Fournisseurs",
+  "menu.stock": "Stock",
+
+  "supplierOrder.placed": "Passée à la main",
+  "supplierOrder.placedTitle": "Enregistrer la commande passée sur le portail du fournisseur",
+  "supplierOrder.placedRef": "Référence donnée par le fournisseur",
+  "supplierOrder.placedDone": "La commande a quitté la file d’attente",
+  "supplierOrder.update": "Changer le statut",
+  "supplierOrder.updateTitle": "Changer le statut de la commande",
+  "supplierOrder.updateText":
+    "Tout statut, même antérieur. Le client reçoit l’e-mail habituel. Une commande qui n’est pas encore chez le fournisseur n’y est plus envoyée. Pour l’annuler, utilisez le bouton en haut de sa page : l’argent est rendu aussi.",
+  "supplierOrder.updateTextOwn":
+    "Tout statut, même antérieur. Le client reçoit l’e-mail habituel. Pour l’annuler, utilisez le bouton en haut de sa page : l’argent est rendu aussi.",
+  "supplierOrder.updateDone": "Statut enregistré",
+  "supplierOrder.parcelHint": "Indiquez le transporteur et le numéro pour ajouter un colis.",
+  "supplierOrder.correct": "Corriger",
+  "supplierOrder.correctTitle": "Corriger le colis",
+  "supplierOrder.corrected": "Colis enregistré",
+  "supplierOrder.packingSlip": "Bon de livraison",
+  "supplierOrder.stage": "Statut",
+  "supplierOrder.carrier": "Transporteur",
+  "supplierOrder.trackingNumber": "Numéro de suivi",
+  "supplierOrder.trackingLink": "Lien de suivi",
+
+  "toShip.intro":
+    "Les commandes partent d’elles-mêmes chez le fournisseur. Celles qu’il a refusées vous attendent ici.",
+  "toShip.introOwn":
+    "Les commandes payées, à préparer et à expédier. Changez leur statut au fur et à mesure : les clients reçoivent un e-mail à chaque étape.",
+  "toShip.onlyQueue": "Seulement celles qui vous attendent",
+  "toShip.emptyQueue": "Aucune commande ne vous attend.",
+  "toShip.noOrders": "Aucune commande à expédier pour le moment.",
+  "toShip.content": "Contenu",
+  "toShip.supplierRef": "Référence fournisseur",
+  "supplierPage.syncRates": "Actualiser les tarifs de livraison",
+  "supplierPage.syncStock": "Actualiser les stocks et les coûts",
+  "supplierPage.synced": "À jour",
+  "supplierPage.map": "Associer un produit",
+  "supplierPage.mapTitle": "Associer une variante à un produit du fournisseur",
+  "supplierPage.mapped": "Produit associé",
+  "supplierPage.supplierSku": "SKU du fournisseur",
+  "supplierPage.unitCost": "Coût unitaire",
+  "supplierPage.stock": "Stock",
+  "supplierPage.import": "Importer un CSV",
+  "supplierPage.importTitle": "Importer des produits du fournisseur",
+  "supplierPage.importText":
+    "Colonnes : {columns}. Rien n’est enregistré si une ligne est incorrecte.",
+  "supplierPage.imported": "Produits importés",
+  "supplierPage.noProducts": "Aucun produit n’est encore associé.",
+  "supplierPage.noMethods": "Aucun mode de livraison : actualisez les tarifs.",
+  "supplierPage.method": "Mode de livraison",
+  "supplierPage.code": "Code",
+  "supplierPage.offered": "Proposé",
+  "supplierPage.rates": "Tarifs",
+
+  "suppliers.intro":
+    "Le fournisseur actif reçoit les prochaines commandes. Celles déjà envoyées restent chez leur fournisseur.",
+  "suppliers.add": "Ajouter un fournisseur",
+  "suppliers.addText": "Il ne reçoit aucune commande avant son activation.",
+  "suppliers.added": "Fournisseur ajouté",
+  "suppliers.edit": "Modifier le fournisseur",
+  "suppliers.saved": "Fournisseur enregistré",
+  "suppliers.none": "Aucun fournisseur pour l’instant.",
+  "suppliers.connector": "Module",
+  "suppliers.connectorHint":
+    "La façon dont la boutique parle à ce fournisseur. Elle ne peut plus changer ensuite. Les autres s’activent dans les modules.",
+  "suppliers.country": "Expédie depuis (deux lettres)",
+  "suppliers.keys": "Clés",
+  "suppliers.noKeys": "Aucune clé nécessaire",
+  "suppliers.allKeys": "Toutes présentes",
+  "suppliers.missingKeys": "Manquantes : {names}",
+  "suppliers.activate": "Activer",
+  "suppliers.activateTitle": "Envoyer les prochaines commandes à {name} ?",
+  "suppliers.activateText":
+    "Ses tarifs de livraison et son stock remplacent ceux du fournisseur actuel. Les clients en train de payer peuvent devoir choisir à nouveau leur livraison.",
+  "suppliers.activated": "Fournisseur activé",
+  "delivery.external": "Fournisseur externe",
+  "delivery.externalText":
+    "Activé : un fournisseur prépare et expédie les commandes. Désactivé : vous le faites vous-même, depuis la page « À expédier ».",
+  "delivery.onTitle": "Envoyer les prochaines commandes à un fournisseur ?",
+  "delivery.onText":
+    "Elles vont au dernier fournisseur utilisé, avec ses tarifs de livraison. Associez-lui chaque produit que vous vendez : une commande avec un produit qu’il n’a pas vous attend.",
+  "delivery.offTitle": "Expédier vous-même les prochaines commandes ?",
+  "delivery.offText":
+    "Vérifiez vos prix de livraison ci-dessous, et votre stock dans les pages des produits. Les commandes en cours restent chez leur fournisseur.",
+  "delivery.turnOn": "Activer",
+  "delivery.saved": "Enregistré. Les prochaines commandes en tiennent compte.",
+  "delivery.prices": "Prix de livraison",
+  "delivery.pricesOwn":
+    "Ce que paient les clients, TVA comprise. La livraison reste gratuite au-dessus du montant des réglages de la boutique.",
+  "delivery.pricesSupplier":
+    "Ce que vous facture {supplier}. Les réglages de la boutique disent ce que paient les clients.",
+  "delivery.addMethod": "Ajouter un mode",
+  "delivery.editMethod": "Modifier le mode",
+  "delivery.removeTitle": "Retirer {name} ?",
+  "delivery.removeText":
+    "Les clients ne peuvent plus le choisir. Les commandes qui l’ont ne changent pas.",
+  "delivery.handling": "Jours ouvrés de préparation",
+  "delivery.transit": "Jours ouvrés de livraison",
+  "delivery.daysHint": "Un nombre, ou deux comme 2-5.",
+  "delivery.priceLines": "Prix",
+  "delivery.priceLinesHint":
+    "Une ligne par prix : les pays (deux lettres, ou * pour tous les autres), le colis le plus lourd en grammes, le prix. Par exemple « fr be 2000 4.90 », puis « * 2000 9.90 ».",
+  "delivery.others": "Autres pays",
+  "delivery.upTo": "jusqu’à {weight} g",
+  "delivery.pricesSaved": "Prix enregistrés",
+  "delivery.costs": "Coût des produits",
+  "delivery.costsText":
+    "Seulement pour les marges et le bénéfice. Les clients ne les voient jamais.",
+  "delivery.setCost": "Indiquer un coût",
+  "delivery.costSaved": "Coût enregistré",
+  "delivery.noCosts": "Aucun coût n’est encore connu.",
+
+  "stock.intro": "Ce que vous comptez en rayon. Un nombre vide est un produit toujours disponible.",
+  "stock.search": "Nom ou référence",
+  "stock.reserved": "Dans des commandes en cours",
+  "stock.onHand": "En rayon",
+  "stock.countOf": "Unités de {name}",
+  "stock.save": "Enregistrer ({count})",
+  "stock.saved": "Stock enregistré",
+};

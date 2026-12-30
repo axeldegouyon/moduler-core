@@ -1,46 +1,63 @@
 import {
   checkAccount,
   describeFields,
+  type DnsRecord,
   type InstalledModule,
   MODULE_FAMILIES,
   type ModuleDefinition,
   type ModuleFamily,
+  missingNeeds,
+  isFeature,
   moduleFolder,
+  type ModuleNeed,
   MODULES_FOLDER,
   NO_MODULE,
   type SchemaField,
   type SetupReport,
+  type StoreAround,
   SINGLE_FAMILIES,
-} from "@moduler/config";
+} from "@moduler/sdk";
+import type { Hooks } from "../kernel/index.js";
 import type { Db } from "../platform/database.js";
 import type { FirstModule } from "../settings/index.js";
 import type { ModuleRow, SettingsStore, StoreState } from "../settings/index.js";
-import { hasOwnRates } from "../supply/index.js";
-import type { ModuleRegistry } from "./registry.js";
+import { type ModuleRegistry, WITHOUT_PAYMENT } from "./registry.js";
 import { invalid, notAllowed, notFound } from "../platform/errors.js";
+
+/** Something that the admin asks for a module. */
+export interface ModuleField extends SchemaField {
+  /** The names of its options, when they come from the other modules. */
+  titles?: Record<string, string>;
+}
 
 /** A module, as the admin shows it. */
 interface ModuleView {
   family: ModuleFamily;
   name: string;
-  /** Its folder, such as `local/modules/email-smtp`; null for the choice of none. */
+  /** Its folder, such as `local/modules/payment-stripe`; null for the choice of none. */
   folder: string | null;
   title: string;
   isSandbox: boolean;
+  /** Whether turning it on turns off the others of its family. */
+  isSingle: boolean;
   is_active: boolean;
   /** What the operator types in about the account. */
-  fields: SchemaField[];
+  fields: ModuleField[];
   values: Record<string, unknown>;
   /** The keys of the account. Their values never leave the server. */
   secrets: { name: string; isRequired: boolean; is_set: boolean }[];
   /** What prevents a module that is turned on from working. */
   problems: string[];
+  /** What the store lacks for it to be turned on. */
+  needs: ModuleNeed[];
   /** The addresses that the service must call, to type in there. */
-  webhooks: { use: "payments" | "payouts" | "supplier"; url: string }[];
+  webhooks: { use: "payments" | "payouts"; url: string }[];
+  /** What to add to the DNS of the store for it to work. */
+  records: DnsRecord[];
   /** Whether it can prepare its service, for example create the campaigns. */
   canPrepare: boolean;
-  /** The subscriptions that it charges, which stop without it. */
-  subscriptions: number;
+  /** The charges that the features planned with it, which fail without it. */
+  planned_charges: number;
 }
 
 /** What an operator says about a module. */
@@ -55,6 +72,7 @@ interface Dependencies {
   registry: ModuleRegistry;
   store: Pick<SettingsStore, "saveModule" | "turnOff">;
   db: Db;
+  hooks: Pick<Hooks, "call">;
   state: StoreState;
   /** Draws again every page: each one shows what the modules bring. */
   refreshShop: () => Promise<void>;
@@ -64,7 +82,14 @@ interface Dependencies {
 }
 
 /** What the admin shows of the choice of no module. */
-const NO_ACCOUNT = { fields: [], values: {}, secrets: [], problems: [], webhooks: [] };
+const NO_ACCOUNT = {
+  ...{ fields: [], values: {}, secrets: [], problems: [], needs: [], webhooks: [], records: [] },
+};
+
+/** What a feature can lack, for the operator who turns it on. */
+const NEEDS: Readonly<Record<ModuleNeed, string>> = {
+  cards: "a payment that keeps cards",
+};
 
 /** @param family A family. @returns Whether it uses one module at a time. */
 const isSingle = (family: ModuleFamily) =>
@@ -76,28 +101,28 @@ export class ModulesDesk {
   constructor(private readonly deps: Dependencies) {}
 
   /**
-   * @returns Every module, by family, after the choice of none. The supplier that every store has
-   *   is not one to turn on.
+   * @returns Every module, by family, after the choice of none.
    */
   async list(): Promise<ModuleView[]> {
     const { registry, state } = this.deps;
-    const charged = await this.countSubscriptions();
+    const planned = await this.plannedCharges();
     return MODULE_FAMILIES.flatMap((family) => {
-      const modules = registry
-        .list(family)
-        .filter(
-          ({ definition }) =>
-            !(family === "supplier" && hasOwnRates({ adapter_key: definition.name })),
-        )
-        .map((module) => ({
-          ...this.view(state, module),
-          subscriptions: (family === "payment" && charged.get(module.definition.name)) || 0,
-        }));
-      // A store always has a payment: "Orders without payment" is its choice of none.
-      if (family === "payment") return modules;
+      const modules = registry.list(family).map((module) => ({
+        ...this.view(state, module),
+        planned_charges: (family === "payment" && planned.get(module.definition.name)) || 0,
+      }));
+      // Each one is turned on and off by itself.
+      if (family === "payment" || isFeature({ family })) return modules;
       const none = {
-        ...{ family, name: NO_MODULE, folder: null, title: "", isSandbox: false },
-        ...{ canPrepare: false, subscriptions: 0 },
+        ...{
+          family,
+          name: NO_MODULE,
+          folder: null,
+          title: "",
+          isSandbox: false,
+          isSingle: isSingle(family),
+        },
+        ...{ canPrepare: false, planned_charges: 0 },
         ...NO_ACCOUNT,
         is_active: modules.every((module) => !module.is_active),
       };
@@ -108,7 +133,7 @@ export class ModulesDesk {
   /**
    * Turn a module on or off with the account that it has.
    *
-   * @param folder Its folder, such as `local/modules/email-smtp`, or `local/modules/email-none` to
+   * @param folder Its folder, such as `local/modules/payment-stripe`, or `local/modules/email-none` to
    *   use no module of a family.
    * @param isOn Whether the store uses it.
    * @param operatorId Who changes it; null for a command of the server.
@@ -152,11 +177,17 @@ export class ModulesDesk {
       settings: input.settings,
       secrets: registry.open(secrets),
     });
+    const { base } = registry.config(state);
+    if (problems.length === 0) {
+      problems.push(...(definition.check?.(settings, base) ?? []));
+      problems.push(...missingNeeds(definition, base).map((need) => `needs ${NEEDS[need]}`));
+    }
     // The account of a supplier is with the supplier: there can be several.
     if (family !== "supplier" && input.is_active && problems.length > 0) {
       throw invalid(problems.join("; "));
     }
     if (before.is_active && !input.is_active) await this.assertCanStop(state, module);
+    if (!before.is_active && input.is_active) await this.assertFreeAddresses(definition);
     const turnOff = input.is_active && isSingle(family) ? this.others(module) : [];
     const row = { family, name, is_active: input.is_active, settings, secrets };
     await store.saveModule(row, turnOff, operatorId);
@@ -205,19 +236,41 @@ export class ModulesDesk {
     return { family, name, is_active: true, settings: checked.settings, secrets: sealed };
   }
 
-  /** @returns How many subscriptions each payment charges, by its name. */
-  private async countSubscriptions(): Promise<Map<string, number>> {
-    const rows = await this.deps.db
-      .selectFrom("subscription")
-      .select(["payment_provider", (row) => row.fn.countAll<number>().as("count")])
-      .where("status", "!=", "CANCELLED")
-      .groupBy("payment_provider")
-      .execute();
-    return new Map(rows.map((row) => [row.payment_provider, Number(row.count)]));
+  /**
+   * Turn on the first kind of product that the store has, when none is: it sells nothing without.
+   */
+  async ensureKind(): Promise<void> {
+    const { state, logger } = this.deps;
+    const kinds = this.#kinds();
+    if (kinds.some((module) => this.#isOn(state, module))) return;
+    const [first] = kinds;
+    if (first) await this.turn(`${MODULES_FOLDER}/${moduleFolder(first.definition)}`, true, null);
+    else logger.info("The store has no module for a kind of product: it cannot sell anything yet");
+  }
+
+  /** @returns The modules that bring a kind of product. */
+  #kinds(): InstalledModule[] {
+    const { registry } = this.deps;
+    return [...registry.list("product")];
+  }
+
+  /** @param state The state of the store. @param module A module. @returns Whether it is on. */
+  #isOn(state: StoreState, { definition: { family, name } }: InstalledModule): boolean {
+    return this.deps.registry.row(state, family, name).is_active;
+  }
+
+  /** @returns How many charges the features planned with each payment, by its name. */
+  private async plannedCharges(): Promise<Map<string, number>> {
+    const { db, hooks } = this.deps;
+    const planned = new Map<string, number>();
+    for (const { answer } of await hooks.call("payments.planned", db, {})) {
+      for (const [name, count] of answer) planned.set(name, (planned.get(name) ?? 0) + count);
+    }
+    return planned;
   }
 
   /** @param state The state of the store. @param module A module. @returns What the admin shows. */
-  private view(state: StoreState, module: InstalledModule): Omit<ModuleView, "subscriptions"> {
+  private view(state: StoreState, module: InstalledModule): Omit<ModuleView, "planned_charges"> {
     const { registry, adminUrl } = this.deps;
     const { definition } = module;
     const { family, name, title, isSandbox = false } = definition;
@@ -230,14 +283,16 @@ export class ModulesDesk {
       is_set: Boolean(known[key]),
     });
     const isSupplier = family === "supplier";
+    const { base } = registry.config(state);
     return {
       family,
       name,
       folder: `${MODULES_FOLDER}/${moduleFolder(definition)}`,
       title,
       isSandbox,
+      isSingle: isSingle(family),
       is_active: row.is_active,
-      fields: isSupplier ? [] : describeFields(definition.settings),
+      fields: isSupplier ? [] : fieldsOf(definition, base),
       values: isSupplier ? {} : settings,
       secrets: isSupplier
         ? []
@@ -246,12 +301,25 @@ export class ModulesDesk {
             ...(definition.optionalSecrets ?? []).map(secret(false)),
           ],
       problems: row.is_active && !isSupplier ? problems : [],
+      needs: missingNeeds(definition, base),
       webhooks: webhooksOf(definition).map(({ use, path }) => ({
         use,
         url: new URL(path, adminUrl).href,
       })),
+      records: problems.length > 0 ? [] : this.records(state, definition, settings, known),
       canPrepare: family === "marketing" && row.is_active && !isSandbox,
     };
+  }
+
+  /** @returns What a module needs in the DNS, with the address that the emails come from. */
+  private records(
+    { settings: { emails, identity } }: StoreState,
+    { dnsRecords }: ModuleDefinition,
+    settings: Record<string, unknown>,
+    secrets: Readonly<Record<string, string>>,
+  ): DnsRecord[] {
+    const fromAddress = emails.fromAddress ?? identity.supportEmail;
+    return dnsRecords?.({ settings, secrets, fromAddress }) ?? [];
   }
 
   /** @param family A family. @param name A name. @returns The module. @throws {StoreError} If none has it. */
@@ -278,7 +346,7 @@ export class ModulesDesk {
     const { registry, store, state, refreshShop, logger } = this.deps;
     const refuse = (message: string) => notAllowed(message);
     if (!isOn) throw refuse("Turn on a module of this family instead");
-    if (family === "payment") throw refuse("Turn on the orders without payment instead");
+    if (isFeature({ family }) || family === "payment") throw refuse("Turn off each module instead");
     const active = registry
       .list(family)
       .filter(({ definition }) => registry.row(state, family, definition.name).is_active);
@@ -304,41 +372,72 @@ export class ModulesDesk {
    *
    * @param state The state of the store.
    * @param module The module.
-   * @throws {StoreError} If it is the last payment, or a supplier uses it.
+   * @throws {StoreError} If it is the last payment of a store that sells, or the last kind of
+   *   product, or if a feature uses it.
    */
   private async assertCanStop(state: StoreState, module: InstalledModule): Promise<void> {
-    const { family, name, title } = module.definition;
+    const { hooks, db } = this.deps;
+    const { family, name, title, productKind } = module.definition;
     const refuse = (message: string) => notAllowed(message);
-    if (family === "payment") {
+    if (family === "payment" && !state.settings.checkout.disabled) {
       const others = this.others(module);
       const isLast = !state.modules.some(
         (row) => row.family === family && row.is_active && others.includes(row.name),
       );
       if (isLast) throw refuse("Turn on another payment first: customers could not pay any more");
     }
-    if (family === "supplier") {
-      const supplier = await this.deps.db
-        .selectFrom("supplier")
-        .select("name")
-        .where("adapter_key", "=", name)
-        .where("deleted_at", "is", null)
-        .executeTakeFirst();
-      if (supplier) throw refuse(`${title} cannot be turned off: ${supplier.name} uses it`);
+    if (productKind && !this.#kinds().some((one) => one !== module && this.#isOn(state, one))) {
+      throw refuse("A store needs a kind of product: turn on another one first");
     }
+    const [needed] = await hooks.call("module.stopping", db, { family, name });
+    if (needed) throw refuse(`${title} cannot be turned off: ${needed.answer}`);
+  }
+
+  /**
+   * The pages of a module come before those of the operator, which nobody could read any more.
+   *
+   * @param definition A module to turn on.
+   * @throws {StoreError} If a page of the store has an address that the module needs.
+   */
+  private async assertFreeAddresses({ title, addresses = {} }: ModuleDefinition): Promise<void> {
+    const words = Object.entries(addresses).flatMap(([word, own]) => [word, ...Object.values(own)]);
+    if (words.length === 0) return;
+    const page = await this.deps.db
+      .selectFrom("page_text")
+      .innerJoin("page", "page.id", "page_text.page_id")
+      .select(["page_text.path", "page_text.title"])
+      // The articles have a section of their own.
+      .where("page.type", "!=", "ARTICLE")
+      .where("page_text.path", "in", words)
+      .executeTakeFirst();
+    if (!page) return;
+    throw notAllowed(
+      `${title} needs the address "${page.path}": change the one of the page "${page.title}" first`,
+    );
   }
 }
 
 /** @param definition A module. @returns The addresses that its service calls. */
 function webhooksOf({ family, name, isSandbox, payoutAccount }: ModuleDefinition) {
-  if (isSandbox) return [];
-  if (family === "supplier") {
-    return [{ use: "supplier" as const, path: "/hooks/supplier" }];
-  }
-  if (family !== "payment") return [];
+  if (isSandbox || family !== "payment" || name === WITHOUT_PAYMENT) return [];
   return [
     { use: "payments" as const, path: `/hooks/payment/${name}` },
     ...(payoutAccount ? [{ use: "payouts" as const, path: `/hooks/payouts/${name}` }] : []),
   ];
+}
+
+/** @param definition A module. @param store What is around it. @returns What the admin asks for it. */
+function fieldsOf({ settings, options }: ModuleDefinition, store: StoreAround): ModuleField[] {
+  const known = options?.(store) ?? {};
+  return describeFields(settings).map((field) => {
+    const choices = known[field.key];
+    if (!choices) return field;
+    return {
+      ...field,
+      options: choices.map(({ value }) => value),
+      titles: Object.fromEntries(choices.map(({ value, title }) => [value, title])),
+    };
+  });
 }
 
 /**

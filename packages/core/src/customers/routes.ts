@@ -1,54 +1,33 @@
 import { z } from "zod";
+import { signInRoutes } from "../accounts/index.js";
 import {
   type App,
   addressSchema,
   emailText,
   idOf,
-  localeOf,
-  originOf,
   pageQuery,
   readBody,
   readQuery,
-  tokenText,
 } from "../http.js";
-import { limit } from "../limits.js";
 import { describeCard } from "../payments/index.js";
-import type { SessionActor } from "../platform/sessions.js";
 import { customersOnly } from "./guards.js";
 
 const savedAddressSchema = addressSchema.extend({
   is_default_shipping: z.boolean().default(false),
 });
 
-/** @param app Where the customers and the affiliates sign in, and where the customers read their account. */
+/** @param app Where the customers sign in and read their account. */
 export function customerShopRoutes(app: App): void {
-  const signIns: Record<string, SessionActor> = {
-    "/sign-in": "customer",
-    "/affiliate-portal/sign-in": "affiliate",
-  };
-  for (const [path, actor] of Object.entries(signIns)) {
-    app.post(path, limit("sign-in"), async (c) => {
-      const { email } = await readBody(c, z.object({ email: emailText }));
-      await c.var.features.signIn.request(actor, email, localeOf(c));
-      return c.body(null, 202);
-    });
-    app.post(`${path}/confirm`, limit("sign-in"), async (c) => {
-      const { token } = await readBody(c, z.object({ token: tokenText }));
-      return c.json({ token: await c.var.features.signIn.confirm(actor, token, originOf(c)) });
-    });
-  }
+  signInRoutes(app, (c) => c.var.features.customers.audience);
   app.use("/account", customersOnly);
   app.use("/account/*", customersOnly);
   app.get("/account", async (c) => {
     const { customer, features } = c.var;
-    const [profile, cards, subscriptions] = await Promise.all([
+    const [profile, cards] = await Promise.all([
       features.customers.profile(customer),
       features.cards.usable(customer.id),
-      features.config.flags.subscriptions
-        ? features.subscriptions.list(customer.id, localeOf(c))
-        : [],
     ]);
-    return c.json({ account: { ...profile, cards: cards.map(describeCard), subscriptions } });
+    return c.json({ account: { ...profile, cards: cards.map(describeCard) } });
   });
   app.post("/account/addresses", async (c) => {
     const { is_default_shipping, ...address } = await readBody(c, savedAddressSchema);
@@ -98,18 +77,11 @@ export function customerAdminRoutes(app: App): void {
     c.json(await c.var.features.customers.list(readQuery(c, pageQuery))),
   );
   app.get("/customers/:id", async (c) => {
-    const { customers, cards, subscriptions } = c.var.features;
+    const { customers, cards } = c.var.features;
     const found = await customers.read(idOf(c));
-    const { id } = found.customer;
-    const [kept, subscribed] = await Promise.all([
-      // A provider that does not answer must not hide the customer.
-      cards.list(id).catch(() => null),
-      subscriptions.search({ customerId: id, limit: 100, offset: 0 }),
-    ]);
-    return c.json({
-      ...{ ...found, cards: kept && kept.map(describeCard) },
-      subscriptions: subscribed.subscriptions,
-    });
+    // A provider that does not answer must not hide the customer.
+    const kept = await cards.list(found.customer.id).catch(() => null);
+    return c.json({ ...found, cards: kept && kept.map(describeCard) });
   });
   app.post("/customers/:id", async (c) => {
     await c.var.features.customers.change(idOf(c), await readBody(c, changeSchema));

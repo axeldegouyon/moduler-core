@@ -7,7 +7,7 @@ import {
   type EventSink,
   type OutboundEvent,
   storeUrl,
-} from "@moduler/config";
+} from "@moduler/sdk";
 import { contentsOf } from "./contents.ts";
 import meta, { META_EVENTS } from "./index.ts";
 

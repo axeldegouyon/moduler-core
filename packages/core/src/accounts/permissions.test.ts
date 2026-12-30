@@ -22,13 +22,13 @@ describe("what a role may do", () => {
     check("OWNER", [...requests, "DELETE /admin/something-new/x"], []);
   });
 
-  it("keeps managers out of the accounts, the settings and the suppliers", () => {
+  it("keeps managers out of the accounts, the settings and the modules", () => {
     check(
       "MANAGER",
-      ["POST /admin/products", "POST /admin/orders/order_1/cancel", "POST /admin/supplier/sync"],
+      ["POST /admin/products", "POST /admin/orders/order_1/cancel", "POST /admin/sales"],
       [
         ...["GET /admin/accounts", "GET /admin/logs/auth", "GET /admin/settings"],
-        ...["GET /admin/suppliers", "POST /admin/webhooks", "POST /admin/store"],
+        ...["POST /admin/webhooks", "POST /admin/store"],
         ...["GET /admin/modules", "GET /admin/something-new"],
       ],
     );
@@ -39,11 +39,11 @@ describe("what a role may do", () => {
       "SUPPORT",
       [
         ...["GET /admin/orders", "POST /admin/orders/order_1/refunds", "GET /admin/products"],
-        ...["POST /admin/customers/cus_1", "GET /admin/supplier-orders", "GET /admin/store"],
+        ...["POST /admin/customers/cus_1", "GET /admin/store"],
       ],
       [
-        ...["POST /admin/products/prod_1", "GET /admin/economics", "GET /admin/affiliates"],
-        ...["GET /admin/reviews", "POST /admin/media", "GET /admin/accounts"],
+        ...["POST /admin/products/prod_1", "GET /admin/emails", "GET /admin/affiliates"],
+        ...["GET /admin/pages", "POST /admin/media", "GET /admin/accounts"],
       ],
     );
   });
@@ -54,6 +54,21 @@ describe("what a role may do", () => {
       ["POST /admin/accounts/me"],
       ["GET /admin/orders", "GET /admin/accounts/me/../../orders"],
     );
+  });
+
+  it("follows what a feature says of its own parts, never of the core", () => {
+    const features = new Map([
+      ["parcels", "management"],
+      ["parcels/labels", "care"],
+      ["parcels/rates", "owners"],
+      ["accounts", "care"],
+    ] as const);
+    const may = (role: "MANAGER" | "SUPPORT", path: string) =>
+      isAllowed(role, "POST", `/admin/${path}`, features);
+    expect(may("SUPPORT", "parcels/labels/1")).toBe(true);
+    expect(may("SUPPORT", "parcels/zones")).toBe(false);
+    expect(may("MANAGER", "parcels")).toBe(true);
+    expect(may("MANAGER", "parcels/rates")).toBe(false);
   });
 
   it("is not misled by the way a path is written", () => {

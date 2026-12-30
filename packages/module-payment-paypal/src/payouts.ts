@@ -4,7 +4,7 @@ import {
   type PayoutRequest,
   type PayoutState,
   type PayoutWebhook,
-} from "@moduler/config";
+} from "@moduler/sdk";
 import { type PayPalClient, PayPalError, toMoney } from "./client.ts";
 
 interface PayoutBatch {

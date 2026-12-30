@@ -1,4 +1,4 @@
-import type { Tracker } from "@moduler/config/browser";
+import type { Tracker } from "@moduler/sdk/browser";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,20 +31,16 @@ let recorder = tool(["analytics"]);
 let ads = tool(["marketing"]);
 
 /** Load the modules again, so that each test starts like a new visit. */
-async function visit(page?: "landing" | "referred", overrides = EVERYTHING) {
+async function visit(overrides = EVERYTHING) {
   vi.resetModules();
   const { ConsentBanner, ConsentSettingsButton } = await import("../consent/banner.js");
   const { TrackingScripts } = await import("./scripts.js");
-  const { AffiliateLanding, ReferralNotice } = await import("../affiliates/affiliates.js");
   const { ProductProvider } = await import("../components/buy-area.js");
   const { StoreProvider } = await import("../client/store.js");
-  const { messagesFor } = await import("@moduler/languages/interface");
+  const { messagesFor } = await import("../i18n/index.js");
   const { toPublicConfig } = await import("../data/public-config.js");
   const { storeConfig } = await import("../testing/fixtures.js");
-  const api = fakeStoreApi({
-    "GET affiliates/anna": { affiliate: { name: "Anna", code: "ANNA" } },
-    "POST cart/code": { cart: null, reason: null },
-  });
+  const api = fakeStoreApi({});
   vi.stubGlobal("fetch", api.fetch);
   const folders: Record<string, unknown> = {
     "analytics-stats": () => [counter, recorder],
@@ -59,12 +55,7 @@ async function visit(page?: "landing" | "referred", overrides = EVERYTHING) {
         policyVersion="7"
         loadModule={async (folder) => ({ default: folders[folder] })}
       >
-        <ReferralNotice />
-        {page === "landing" ? (
-          <AffiliateLanding handle="Anna" />
-        ) : (
-          <ProductProvider product={product}>.</ProductProvider>
-        )}
+        <ProductProvider product={product}>.</ProductProvider>
         <ConsentBanner policyPath="/cookies" />
         <ConsentSettingsButton />
         <TrackingScripts />
@@ -178,17 +169,14 @@ describe("after a choice", () => {
 
 describe("a store that asks less", () => {
   it("shows no banner when nothing needs consent", async () => {
-    await visit(undefined, {
-      settings: { "flags.affiliates": false },
-      modules: [{ module: stats, settings: { site: "7" } }],
-    });
+    await visit({ modules: [{ module: stats, settings: { site: "7" } }], features: [] });
     expect(counter.start).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("region", { name: "Your privacy" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Privacy choices" })).toBeNull();
   });
 
   it("asks one question when there is one purpose, and records only that one", async () => {
-    await visit(undefined, {});
+    await visit({});
     expect(screen.queryByRole("button", { name: "Choose" })).toBeNull();
     await click("Accept");
     expect(parseChoice(cookies().get(CONSENT_COOKIE))).toMatchObject({
@@ -211,36 +199,6 @@ describe("a store that asks less", () => {
     );
     expect(failed.mock.calls.join()).toContain('The module "analytics-stats" did not load');
     failed.mockRestore();
-  });
-});
-
-describe("an affiliate link", () => {
-  it("shows the code and remembers the affiliate only once marketing is accepted", async () => {
-    await visit("landing");
-    expect(screen.getByText("Anna recommends us")).toBeDefined();
-    expect(screen.getByText(/ANNA/)).toBeDefined();
-    expect(cookies().has("moduler_ref")).toBe(false);
-    await click("Accept");
-    expect(cookies().get("moduler_ref")).toBe("anna");
-  });
-
-  it("works on any page, and applies the code in one tap without any cookie", async () => {
-    window.history.replaceState(null, "", "/en/products/mug?ref=Anna");
-    const { calls } = await visit("referred");
-    window.history.replaceState(null, "", "/");
-    expect(screen.getByText("Anna recommends us")).toBeDefined();
-    await click("Apply the code");
-    expect(calls.at(-1)).toMatchObject({ route: "POST cart/code", body: { code: "ANNA" } });
-    expect(screen.getByText("The code ANNA applies to your cart")).toBeDefined();
-    expect(cookies().has("moduler_ref")).toBe(false);
-    await click("Accept");
-    expect(cookies().get("moduler_ref")).toBe("anna");
-  });
-
-  it("remembers nothing after a refusal", async () => {
-    await visit("landing");
-    await click("Refuse");
-    expect(cookies().has("moduler_ref")).toBe(false);
   });
 });
 

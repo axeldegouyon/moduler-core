@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import type { DeliveryResult } from "@moduler/config";
+import type { DeliveryResult } from "@moduler/sdk";
 import { decrypt } from "../platform/crypto.js";
 import { ForbiddenDestinationError, postToPublicHttps } from "../platform/public-https.js";
 

@@ -1,5 +1,5 @@
-import { isPath } from "@moduler/config";
-import type { CategoryDetails, Product, ProductSummary, ReviewPage } from "@moduler/config/shop";
+import { isPath } from "@moduler/sdk";
+import type { CategoryDetails, Product, ProductSummary } from "@moduler/sdk/shop";
 import { type Backend, BackendError } from "./backend.js";
 import { CATALOG_TAG, categoryTag, LISTS_TAG, productTag } from "./cache-tags.js";
 
@@ -15,6 +15,12 @@ export interface Located {
   /** The language in which the address is, or was, its own. */
   locale: string;
 }
+
+/** Reads a route of a module, for one of its parts of a page. */
+export type ModuleReader = <Answer>(
+  path: string,
+  options?: { query?: Record<string, string | number>; productIds?: readonly string[] },
+) => Promise<Answer>;
 
 export interface ProductQuery {
   /** Only the products of a category. */
@@ -182,18 +188,18 @@ export class Catalog {
   }
 
   /**
-   * Read the first reviews of a product.
+   * Read what a module says about products. The answer is kept until one of them changes.
    *
-   * @param productId The product.
-   * @param limit How many.
-   * @returns The reviews, those with photos first.
+   * @param path A route of a module, such as `reviews/products/prod_1`.
+   * @param options What to ask, and the products that it is about.
+   * @returns The answer of the module.
+   * @throws {BackendError} If the backend refuses.
    */
-  listReviews(productId: string, limit = 10): Promise<ReviewPage> {
-    return this.backend.call(`/store/products/${productId}/reviews`, {
-      query: { limit },
-      cacheTags: [CATALOG_TAG, productTag(productId)],
+  readonly readModule: ModuleReader = (path, { query, productIds = [] } = {}) =>
+    this.backend.call(`/store/${path}`, {
+      query,
+      cacheTags: [CATALOG_TAG, ...productIds.map(productTag)],
     });
-  }
 
   /**
    * Suggest products from the same categories.

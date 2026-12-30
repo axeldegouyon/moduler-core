@@ -4,8 +4,9 @@ import {
   EVENT_SCHEMA_VERSION,
   type EventName,
   type EventProperties,
+  type EventSchemas,
   parseEventProperties,
-} from "@moduler/config";
+} from "@moduler/sdk";
 import { sql } from "kysely";
 import type { Changes } from "../platform/changes.js";
 import { anyOf, type Db, json } from "../platform/database.js";
@@ -38,6 +39,8 @@ interface Dependencies {
   changes: Changes;
   queue: Pick<Queue, "sendAll">;
   sinks: Pick<Sinks, "namesFor">;
+  /** The events that the store knows: its own, and those of its modules. */
+  schemas: EventSchemas;
 }
 
 const isBrowsing = (name: EventName) => (BROWSER_EVENTS as readonly EventName[]).includes(name);
@@ -59,7 +62,7 @@ export class Events {
     db?: Db,
   ): Promise<{ eventId: string; isNew: boolean }> {
     const eventId = event.eventId ?? randomUUID();
-    const properties = parseEventProperties(event.name, event.properties);
+    const properties = parseEventProperties(event.name, event.properties, this.deps.schemas);
     const occurred_at = event.occurredAt ?? new Date();
     return this.deps.changes.run(async (transaction) => {
       const row = { id: eventId, name: event.name, subject_id: event.subjectId, occurred_at };

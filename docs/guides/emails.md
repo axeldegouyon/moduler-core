@@ -2,10 +2,10 @@
 
 | Emails | Written in | Sent by |
 |---|---|---|
-| What customers wait for: orders, sign-in, privacy, subscriptions; and the alerts of operators | The admin, **Content**, **Emails** | The module **SMTP** |
+| What customers wait for: orders, sign-in, privacy, subscriptions; and the alerts of operators | The admin, **Content**, **Emails** | The store, [by one of three ways](#send-the-emails) |
 | Campaigns: abandoned carts, review requests, offers | The marketing tool | The module **Dittofeed** |
 
-An owner turns the two [modules](modules.md) on in the admin, under **Configuration**, **Modules and themes**. They are independent.
+An owner sets both up in the admin, under **Configuration**, **Modules and themes**. They are independent.
 
 ## Change the words
 
@@ -31,20 +31,44 @@ const standard = standardEmail({
 
 Use a PNG or a JPEG for the logo: many mailboxes do not show SVG or WebP. [Themes](themes.md#emails) explains how to write another design.
 
-## SMTP
+## Send the emails
 
-Every email provider gives an SMTP account: Amazon SES, Brevo, Mailgun, Postmark, Resend and the others.
+Every store has the three ways, without any module to install. One is used at a time.
 
-Set up the module **SMTP** with its server, its port, its user and its password. The emails come from the support email, or from the address you choose in **Store settings**, **Emails**.
+| Way | For |
+|---|---|
+| **SMTP** | An email provider: Amazon SES, Brevo, Mailgun, Postmark, Resend and the others. We recommend it: it has servers that the mailboxes already trust |
+| **This server** | The store delivers each email to the mail server of its recipient, without a provider |
+| **Development: files** | Nothing leaves: [the emails are files](#see-the-emails-during-development) |
+
+The emails come from the support email, or from the address you choose in **Store settings**, **Emails**.
+
+### SMTP
+
+Set it up with the server, the port, the user and the password that your provider gives.
 
 - Publish the SPF, DKIM and DMARC records your provider gives for your domain.
-- The connection must be encrypted. Port 465 is encrypted from the start, which the module asks. A test mailbox on your computer can go without encryption.
+- The connection must be encrypted. Port 465 is encrypted from the start. A test mailbox on your computer can go without encryption.
+
+### This server
+
+It costs nothing, but a new server is unknown to the mailboxes, and some put its first emails in the spam. Many hosts also close the port 25: ask yours to open it.
+
+1. Give the name of the server on the internet, such as `shop.example.com`.
+2. The page shows the records to add to your DNS: SPF, DKIM and DMARC. The store makes the DKIM key by itself.
+3. At the host of the server, set the reverse DNS of its address to the same name.
+4. Send yourself a test from **Content**, **Emails**, and look where it arrives.
+
+An email is encrypted on its way when the server of the recipient can, but the store cannot check who this server is, as between most mail servers. With SMTP, the store checks the provider.
+
+### In both cases
+
 - The invoice is attached to the order confirmation, and the credit note to the refund email.
 - An order email that is refused is tried again for a day. The others are not: the person asks again.
 
 ## See the emails during development
 
-With the sandbox of the emails turned on, no email leaves. Each one is a page in `apps/core/.sandbox/emails`, with its attachments: open it in a browser.
+Turn on **Development: files**: no email leaves. Each one is a page in `apps/core/.sandbox/emails`, with its attachments: open it in a browser. The backend warns when a store in production uses it.
 
 ## Dittofeed
 
@@ -75,6 +99,6 @@ Review the campaigns, then start each journey in Dittofeed. They go only to peop
 
 - The withdrawal link is in every email about an order: EU law requires it. A design of your own must show `legalLinks`.
 - Keep marketing content out of the emails about orders and accounts: they are sent whether or not the person agreed to it.
-- The delays of the campaigns are in the admin, under **Store settings**, **Reminders and follow-up emails**. For a code in the third cart email and in the last inactivity email, create a promotion and give its code there: each person gets their own single-use copy.
+- The delays of the campaigns are in the admin, under **Store settings**, **Reminders and follow-up emails**. For a code in the third cart email and in the last inactivity email, create a promotion and give its name in the settings of the module **Promotions**: each person gets their own single-use code.
 
 To use another service, see [Modules](modules.md#write-a-module).

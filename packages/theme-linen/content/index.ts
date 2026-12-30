@@ -1,4 +1,4 @@
-import type { ThemeContent } from "@moduler/config/theme";
+import type { ThemeContent } from "@moduler/sdk/theme";
 import { de } from "./de.ts";
 import { en } from "./en.ts";
 import { es } from "./es.ts";

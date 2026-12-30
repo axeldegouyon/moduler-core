@@ -1,13 +1,13 @@
-import { regionOf, roundMoney, type StoreConfig } from "@moduler/config";
-import type { Cart, CodeRefusal, DeliveryMethod, ShippingOption } from "@moduler/config/shop";
+import { isDeepStrictEqual } from "node:util";
+import { regionOf, roundMoney, type StoreConfig } from "@moduler/sdk";
+import type { Cart, Choices, CodeRefusal, DeliveryMethod, ShippingOption } from "@moduler/sdk/shop";
 import { type Selectable, sql } from "kysely";
+import type { DeliveryOption, Hooks, Kinds } from "../kernel/index.js";
 import type { Address } from "../platform/address.js";
 import type { Changes } from "../platform/changes.js";
 import { anyOf, type Db, json } from "../platform/database.js";
 import { conflict, invalid, notAllowed, notFound } from "../platform/errors.js";
 import { newId } from "../platform/ids.js";
-import { readStock } from "../stock/index.js";
-import type { ShippingQuote } from "../supply/index.js";
 import type { CartPricing, PricedCart } from "./pricing.js";
 import type { CartLineTable, CartTable } from "./tables.js";
 
@@ -27,6 +27,14 @@ export interface CartOwner {
   user_agent?: string | null;
 }
 
+/** What someone adds to a cart. */
+export interface CartItemInput {
+  variant_id: string;
+  quantity: number;
+  /** What they chose for the modules, by their name, such as the days between two deliveries. */
+  choices?: Choices;
+}
+
 /** What a customer writes at the checkout. What is not given is kept. */
 export interface CartDetails {
   email?: string;
@@ -39,10 +47,9 @@ interface Dependencies {
   db: Db;
   changes: Changes;
   pricing: CartPricing;
-  config: Pick<
-    StoreConfig,
-    "regions" | "defaultRegion" | "locales" | "shipping" | "promotions" | "flags"
-  >;
+  hooks: Pick<Hooks, "call">;
+  kinds: Pick<Kinds, "available" | "delivered" | "freeDeliveryFrom">;
+  config: Pick<StoreConfig, "regions" | "defaultRegion" | "locales" | "cart">;
 }
 
 /** The carts. Nothing in them is an amount: a cart is priced each time that it is read. */
@@ -136,19 +143,16 @@ export class Carts {
    * Add a product to a cart.
    *
    * @param id The cart.
-   * @param item What, how many, and every how many days for a subscription.
+   * @param item What, how many, and what was chosen for the modules.
+   * @param customer_id Who is signed in, if somebody is.
    * @returns The cart.
    * @throws {StoreError} If it is not sold, or not in stock.
    */
-  async add(
-    id: string,
-    item: { variant_id: string; quantity: number; interval_days?: number | null },
-  ): Promise<Cart> {
-    const interval_days = item.interval_days ?? null;
+  async add(id: string, item: CartItemInput, customer_id: string | null = null): Promise<Cart> {
     return this.#change(id, async (db, { cart, lines }) => {
-      if (interval_days) await this.#assertSubscription(db, item.variant_id, interval_days);
+      const choices = await this.#check(db, item, customer_id);
       const same = lines.find(
-        (line) => line.variant_id === item.variant_id && line.interval_days === interval_days,
+        (line) => line.variant_id === item.variant_id && isDeepStrictEqual(line.choices, choices),
       );
       if (!same && lines.length >= MAX_LINES) throw notAllowed("The cart is full");
       const quantity = (same?.quantity ?? 0) + item.quantity;
@@ -159,7 +163,7 @@ export class Carts {
         const row = { id: newId("item"), cart_id: cart.id, variant_id: item.variant_id };
         await db
           .insertInto("cart_line")
-          .values({ ...row, quantity, interval_days })
+          .values({ ...row, quantity, choices: json(choices) })
           .execute();
       }
     });
@@ -197,34 +201,23 @@ export class Carts {
    * @returns The cart, and why the code is refused. The former one then stays.
    */
   async applyCode(id: string, text: string): Promise<{ cart: Cart; reason: CodeRefusal | null }> {
-    const { promotions } = this.deps.config;
+    const { secondCode } = this.deps.config.cart;
     let reason: CodeRefusal | null = null;
     const cart = await this.#change(id, async (db, { cart: known, lines }) => {
-      const change = (promotion_code_id: string | null) =>
-        db.updateTable("cart").set({ promotion_code_id }).where("id", "=", id).execute();
-      const typed = text.trim().toUpperCase();
-      if (!typed) {
+      const change = (code: string | null) =>
+        db.updateTable("cart").set({ code }).where("id", "=", id).execute();
+      const code = text.trim().toUpperCase();
+      if (!code) {
         await change(null);
         return;
       }
-      const code = await db
-        .selectFrom("promotion_code")
-        .select("id")
-        .where("code", "=", typed)
-        .executeTakeFirst();
-      if (!code) {
-        reason = "UNKNOWN";
-        return;
-      }
-      const isSecond = known.promotion_code_id && known.promotion_code_id !== code.id;
-      const priced = await this.price({ ...known, promotion_code_id: code.id }, lines, db);
-      reason = priced.code_refusal;
-      if (!reason && isSecond && promotions.secondCode === "refuse") {
+      reason = (await this.price({ ...known, code }, lines, db)).code_refusal;
+      if (!reason && known.code && known.code !== code && secondCode === "refuse") {
         const now = await this.price(known, lines, db);
         // A code that does not apply any more is not in the way.
         if (now.code) reason = "ONE_CODE_PER_ORDER";
       }
-      if (!reason) await change(code.id);
+      if (!reason) await change(code);
     });
     return { cart, reason };
   }
@@ -321,15 +314,16 @@ export class Carts {
   }
 
   /**
-   * Remember who brought the visitor.
+   * Keep what a module has to know of a cart until it becomes an order.
    *
-   * @param id The cart.
-   * @param affiliateId The affiliate whose link they followed.
+   * @param id The cart. Nothing happens when there is none, or when it is an order.
+   * @param module The name of the module, which replaces what it wrote before.
+   * @param choice What it keeps.
    */
-  async attribute(id: string, affiliateId: string): Promise<void> {
+  async choose(id: string, module: string, choice: Record<string, unknown>): Promise<void> {
     await this.deps.db
       .updateTable("cart")
-      .set({ affiliate_id: affiliateId, affiliate_source: "LINK" })
+      .set({ choices: sql`cart.choices || ${JSON.stringify({ [module]: choice })}::jsonb` })
       .where("id", "=", id)
       .where("order_id", "is", null)
       .execute();
@@ -342,26 +336,6 @@ export class Carts {
       .set({ order_id: orderId, updated_at: new Date() })
       .where("id", "=", id)
       .execute();
-  }
-
-  /**
-   * Keep the agreement of a customer to be charged again and again.
-   *
-   * @param id The cart.
-   * @param mandate What they read, and its version.
-   */
-  async agree(id: string, mandate: { text: string; version: string }): Promise<void> {
-    await this.#change(id, async (db) => {
-      await db
-        .updateTable("cart")
-        .set({
-          mandate_text: mandate.text,
-          mandate_version: mandate.version,
-          mandate_at: new Date(),
-        })
-        .where("id", "=", id)
-        .execute();
-    });
   }
 
   /** @param db The database. @param id The cart. @returns Its lines, in the order they were added. */
@@ -411,26 +385,36 @@ export class Carts {
       .where("product.status", "=", "PUBLISHED")
       .executeTakeFirst();
     if (!sold) throw notFound("This product is not sold any more");
-    const units = (await readStock(db, [wanted.variant_id])).get(wanted.variant_id) ?? 0;
-    // The same variant may be on another line, as a subscription.
+    const stock = await this.deps.kinds.available(db, [wanted.variant_id]);
+    const units = stock.get(wanted.variant_id) ?? 0;
+    // The same variant may be on another line, with other choices.
     const others = lines
       .filter((line) => line.variant_id === wanted.variant_id && line.id !== wanted.id)
       .reduce((all, line) => all + line.quantity, 0);
     if (others + wanted.quantity > units) throw notAllowed("There is not enough stock left");
   }
 
-  /** @param db The transaction. @param variantId A variant. @param days The interval that is asked. */
-  async #assertSubscription(db: Db, variantId: string, days: number): Promise<void> {
-    if (!this.deps.config.flags.subscriptions) throw notAllowed("This store has no subscriptions");
-    const product = await db
-      .selectFrom("variant")
-      .innerJoin("product", "product.id", "variant.product_id")
-      .select("product.subscription_intervals")
-      .where("variant.id", "=", variantId)
-      .executeTakeFirst();
-    const offered = product?.subscription_intervals ?? [];
-    if (offered.length === 0) throw notAllowed("This product has no subscription");
-    if (!offered.includes(days)) throw notAllowed("This interval is not offered");
+  /**
+   * Ask the modules about what someone adds.
+   *
+   * @param db The transaction.
+   * @param item What they add.
+   * @param customer_id Who is signed in, if somebody is.
+   * @returns What they chose for each module, once it checked it.
+   * @throws {StoreError} If a module refuses, or if none answers for a choice.
+   */
+  async #check(
+    db: Db,
+    { variant_id, quantity, choices = {} }: CartItemInput,
+    customer_id: string | null,
+  ): Promise<Choices> {
+    const input = { variant_id, quantity, choices, customer_id };
+    const answers = await this.deps.hooks.call("cart.adding", db, input);
+    const checked = Object.fromEntries(answers.map(({ module, answer }) => [module, answer]));
+    if (Object.keys(choices).some((module) => !(module in checked))) {
+      throw notAllowed("This store does not offer this choice");
+    }
+    return checked;
   }
 
   /** @param cart A cart. @returns Its region. */
@@ -443,7 +427,9 @@ export class Carts {
   /** @param cart A cart. @param priced What it costs. @returns It, as the pages show it. */
   #describe(cart: CartRecord, priced: PricedCart): Cart {
     const { currency_code: currency, region } = priced;
-    const threshold = this.deps.config.shipping.freeOver[currency];
+    const { kinds } = this.deps;
+    const threshold =
+      kinds.delivered(priced.lines).length > 0 ? kinds.freeDeliveryFrom(currency) : null;
     const address = cart.shipping_address;
     return {
       id: cart.id,
@@ -472,9 +458,9 @@ export class Carts {
         quantity: line.quantity,
         unit_price: line.unit_price,
         total: line.total,
-        interval_days: line.interval_days,
+        choices: line.choices,
       })),
-      code: priced.code?.code ?? null,
+      code: priced.code,
       code_refusal: priced.code_refusal,
       item_total: priced.item_total,
       discount_total: priced.discount_total,
@@ -482,8 +468,9 @@ export class Carts {
       tax_total: priced.tax_total,
       total: priced.total,
       shipping_option_id: priced.shipping?.quote.methodId ?? null,
+      free_shipping_from: threshold,
       free_shipping_missing:
-        threshold === undefined
+        threshold === null
           ? null
           : Math.max(0, roundMoney(threshold - priced.item_total, currency)),
     };
@@ -529,7 +516,7 @@ export class Carts {
 }
 
 /** @param quote A way to ship. @returns It, as the pages show it. */
-export function methodOf(quote: Omit<ShippingQuote, "methodId">): DeliveryMethod {
+export function methodOf(quote: Omit<DeliveryOption, "methodId">): DeliveryMethod {
   return {
     code: quote.methodCode,
     name: quote.name,

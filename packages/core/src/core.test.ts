@@ -40,6 +40,17 @@ it("hears that another server changed a setting", async () => {
   await vi.waitFor(() => expect(other.features.config.returns.windowDays).toBe(30));
 });
 
+it("warns a store in production that its emails stay in files", async () => {
+  const lines: string[] = [];
+  const write = (line: string) => void lines.push(line);
+  const warnings = () => lines.filter((line) => line.includes("does nothing real"));
+  const { core } = await store({ env: { NODE_ENV: "production" }, write });
+  await core.features.modules.turn("local/modules/email-none", true, null);
+  expect(warnings()).toEqual([]);
+  await core.features.modules.turn("local/modules/email-sandbox", true, null);
+  expect(warnings()).toHaveLength(1);
+});
+
 it("does a job only if the change that asks for it succeeds", async () => {
   const { core } = await store();
   const { changes, queue, db } = core.platform;

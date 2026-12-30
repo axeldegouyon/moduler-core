@@ -1,4 +1,4 @@
-import type { StoreConfig } from "@moduler/config";
+import type { StoreConfig } from "@moduler/sdk";
 import { type Auth, betterAuth } from "better-auth";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import type { Emails } from "../emails/index.js";

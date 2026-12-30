@@ -26,8 +26,6 @@ export interface AppEnv {
     operator: SignedInOperator;
     /** Only where a customer must be signed in. */
     customer: CustomerRecord;
-    /** Only where an affiliate must be signed in. */
-    affiliateId: string;
     /** What the log of the operators says of a change, when the names of its fields are not enough. */
     changes: string[] | undefined;
   };

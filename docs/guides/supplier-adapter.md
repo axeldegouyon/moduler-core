@@ -1,6 +1,6 @@
 # Ship the orders
 
-**Configuration**, **Shipping and suppliers** says who ships the orders. The switch **External supplier** changes it at any time, for the next orders:
+The module `product-physical` brings the products that are delivered. Once it is on, **Configuration**, **Shipping and suppliers** says who ships the orders. The switch **External supplier** changes it at any time, for the next orders:
 
 | | On | Off |
 |---|---|---|
@@ -38,13 +38,13 @@ For a supplier without a module: add a supplier with the module **By hand**, and
 
 ## Connect a supplier
 
-A supplier is a [module](modules.md#write-a-module) of the family `supplier`. Its code is one class that implements `SupplierGateway`. `local/modules/supplier-sandbox` is one that is not real, and its code is an example. It also needs the [two scripts](modules.md#its-data) of every module.
+A supplier is a [module](modules.md#write-a-module) of the family `supplier`. Its code is one class that implements `SupplierGateway`. The tests of Moduler have one that is not real, [`tests/support/supplier/`](../../tests/support/supplier/adapter.ts): its code is an example. It also needs the [two scripts](modules.md#its-data) of every module.
 
 ### 1. Write the module
 
 ```ts
 // local/modules/supplier-sample/src/index.ts
-import { defineModule, z } from "@moduler/config";
+import { defineModule, z } from "@moduler/sdk";
 
 export default defineModule({
   family: "supplier",
@@ -57,7 +57,7 @@ export default defineModule({
 
 ```ts
 // local/modules/supplier-sample/src/server.ts
-import { defineServer } from "@moduler/config";
+import { defineServer } from "@moduler/sdk";
 import { SampleSupplier } from "./adapter.ts";
 import sample from "./index.ts";
 
@@ -69,7 +69,7 @@ export default defineServer(sample, ({ settings, secrets }) =>
 The adapter translates the statuses of the supplier:
 
 ```ts
-import { StatusMap } from "@moduler/config";
+import { StatusMap } from "@moduler/sdk";
 
 const statuses = new StatusMap({
   NEW: { stage: "RECEIVED" },
@@ -94,10 +94,10 @@ Give every request a timeout. After three failures, an order waits in **To ship*
 
 ### 2. Prove it
 
-`@moduler/supplier-testkit` has the tests that every adapter must pass. Run them on recorded answers of the supplier, without any personal data.
+`supplierContract` has the tests that every adapter must pass, in the folder [`tests/contracts/`](../../tests/contracts/supplier.ts) of [Moduler Core](modules.md#prove-it). Run them on recorded answers of the supplier, without any personal data.
 
 ```ts
-import { supplierContract } from "@moduler/supplier-testkit";
+import { supplierContract } from "@moduler/tests/contracts";
 
 describe("supplier contract", () => {
   for (const { name, run } of supplierContract(createHarness)) it(name, run);

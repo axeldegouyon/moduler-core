@@ -1,4 +1,4 @@
-import type { Contact, ContactResolver, OutboundEvent } from "@moduler/config";
+import type { Contact, ContactResolver, OutboundEvent } from "@moduler/sdk";
 import type { Db } from "../platform/database.js";
 
 /** Finds whom an event is about, for the tools that write to them. */

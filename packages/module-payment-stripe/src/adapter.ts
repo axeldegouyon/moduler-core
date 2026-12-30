@@ -8,7 +8,7 @@ import {
   type PaymentReport,
   type PaymentRequest,
   type PaymentStatus,
-} from "@moduler/config";
+} from "@moduler/sdk";
 import { StripeCards } from "./cards.ts";
 import { type PaymentIntent, type StripeClient, StripeError } from "./client.ts";
 import { readDispute, type StripeDispute } from "./disputes.ts";

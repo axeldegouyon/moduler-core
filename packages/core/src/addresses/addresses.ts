@@ -4,7 +4,7 @@ import {
   pathFromTitle,
   type StoreConfig,
   translationFor,
-} from "@moduler/config";
+} from "@moduler/sdk";
 import { sql } from "kysely";
 import type { Changes } from "../platform/changes.js";
 import { anyOf, type Db, lockKey } from "../platform/database.js";

@@ -4,7 +4,7 @@ import {
   paymentContract,
   type PayoutHarness,
   payoutContract,
-} from "@moduler/payment-testkit";
+} from "@moduler/tests/contracts";
 import { describe, it } from "vitest";
 import { StripePayments } from "./adapter.ts";
 import { StripeClient } from "./client.ts";

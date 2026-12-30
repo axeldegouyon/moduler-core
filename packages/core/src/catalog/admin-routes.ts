@@ -1,9 +1,4 @@
-import {
-  countryCodeSchema,
-  editedLocales,
-  localeSchema,
-  subscriptionIntervalsSchema,
-} from "@moduler/config";
+import { countryCodeSchema, editedLocales, localeSchema } from "@moduler/sdk";
 import { z } from "zod";
 import {
   type App,
@@ -35,12 +30,14 @@ const searchTexts = {
   seo_description: optional(320).optional(),
 };
 const amount = z.number().nonnegative().max(1e9);
+/** What the modules keep, by their name. Each one checks its own part. */
+const modules = z.record(idText, z.record(idText, z.json())).optional();
 
 const productSchema = z.strictObject({
   handle: HANDLE.optional(),
+  kind: idText.optional(),
   status: z.enum(["DRAFT", "PUBLISHED"]).optional(),
   vat_class: z.enum(["NORMAL", "REDUCED", "ZERO"]).optional(),
-  subscription_intervals: subscriptionIntervalsSchema.optional(),
   texts: z
     .record(
       localeSchema,
@@ -75,7 +72,6 @@ const productSchema = z.strictObject({
         sku: optional(100),
         title: z.string().trim().max(200).optional(),
         translations: words.optional(),
-        weight_g: z.number().int().min(0).max(1_000_000).nullable().default(null),
         options: z.record(z.string().max(200), z.string().max(200)).default({}),
         prices: z
           .array(
@@ -91,7 +87,7 @@ const productSchema = z.strictObject({
           .array(z.strictObject({ variant_id: idText, quantity: z.number().int().min(1).max(100) }))
           .max(50)
           .optional(),
-        stock: z.number().int().min(0).max(100_000_000).nullable().optional(),
+        modules,
       }),
     )
     .max(500)
@@ -107,6 +103,7 @@ const productSchema = z.strictObject({
       warnings: z.record(localeSchema, longText),
     })
     .optional(),
+  modules,
 });
 const categorySchema = z.strictObject({
   handle: HANDLE.optional(),
@@ -145,15 +142,9 @@ export function catalogAdminRoutes(app: App): void {
     return c.json({ id }, 201);
   });
   app.get("/products/:id", async (c) => {
-    const { products, subscriptions, config } = c.var.features;
-    const [product, subscribers] = await Promise.all([
-      products.read(idOf(c)),
-      subscriptions.subscribersOf(idOf(c)),
-    ]);
-    return c.json({
-      ...{ product, subscribers, locales: editedLocales(config) },
-      notice_days: config.subscriptions.noticeDays,
-    });
+    const { products, config } = c.var.features;
+    const product = await products.read(idOf(c));
+    return c.json({ product, locales: editedLocales(config) });
   });
   app.post("/products/:id", async (c) => {
     const { products } = c.var.features;

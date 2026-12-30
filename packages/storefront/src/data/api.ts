@@ -5,22 +5,22 @@ import type {
   CheckoutResult,
   OpenedPayment,
   PlacedOrder,
-} from "@moduler/config/shop";
+} from "@moduler/sdk/shop";
 import { revalidateTag } from "next/cache";
 import { after } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-import { parseHandle, REFERRAL_COOKIE } from "../affiliates/referral.js";
 import { TRAP_FIELD } from "../client/trap.js";
 import { CONSENT_COOKIE, parseChoice } from "../consent/choice.js";
 import { type Backend, BackendError, type BackendRequest } from "./backend.js";
 import { CATALOG_TAG, PAGES_TAG, readChange, SETTINGS_TAG, tagsOf } from "./cache-tags.js";
 import type { Catalog } from "./catalog.js";
-import { CookieJar } from "./cookies.js";
+import { type CookieKey, CookieJar, OWN_KEYS, type SessionKey } from "./cookies.js";
 import type { EdgeCache } from "./edge-cache.js";
 import type { LiveConfig } from "./live-config.js";
 import type { PageWarmer } from "./page-warmer.js";
 import { serverPurposesOf } from "./public-config.js";
-import { FORWARDED_ROUTES, matchRoute } from "./routes.js";
+import type { ShopModule } from "../shop.js";
+import { type ForwardedRoute, FORWARDED_ROUTES, matchRoute, routesOf } from "./routes.js";
 
 /** What the page reads when there is nothing to make an order of. */
 const NOT_PAID = { status: "UNPAID", refusal: null } as const;
@@ -53,6 +53,8 @@ export interface StoreApiOptions {
   revalidateSecret?: string;
   /** Opens the most visited pages after a deployment. */
   warmer: Pick<PageWarmer, "run">;
+  /** The modules of the store, whose routes the browser may call. */
+  modules?: readonly ShopModule[];
   /** The cache in front of the store, which only some stores use. */
   edge: Pick<EdgeCache, "isUsed" | "purge">;
 }
@@ -63,29 +65,37 @@ export interface StoreApiOptions {
  */
 export class StoreApi {
   readonly #handlers: Readonly<Record<string, Handler>>;
+  readonly #forwarded: Readonly<Record<string, ForwardedRoute>>;
+  /** The modules with people of their own, who sign in. */
+  readonly #sessions: readonly SessionKey[];
 
   /** @param options The store config, the backend and the catalog. */
   constructor(private readonly options: StoreApiOptions) {
+    const { modules = [] } = options;
+    this.#forwarded = Object.assign({}, ...modules.map(routesOf), FORWARDED_ROUTES) as Readonly<
+      Record<string, ForwardedRoute>
+    >;
+    this.#sessions = Object.values(this.#forwarded).flatMap(({ opens }) => opens ?? []);
     this.#handlers = {
       "GET cart": async (call) => ({
         ...(await this.readCart(call)),
         signed_in: call.cookies.get("customer") !== undefined,
+        has_kept: call.cookies.get("kept") !== undefined,
       }),
       "POST cart/items": (call) => this.addItem(call),
       "POST cart/items/:id": (call) => this.changeItem(call),
       "POST cart/code": (call) => this.applyCode(call),
       "POST cart/resume": (call) => this.resumeCart(call),
+      "POST cart/kept": (call) => this.takeKeptCart(call),
       "POST checkout/details": (call) => this.saveDetails(call),
       "GET checkout/shipping": (call) => this.listShipping(call),
       "POST checkout/shipping": (call) => this.chooseShipping(call),
-      "POST checkout/agreement": (call) => this.agree(call),
       "POST checkout/payment": (call) => this.startPayment(call),
       "POST checkout/complete": (call) => this.complete(call),
       "GET checkout/order": (call) => this.lastOrder(call),
-      "POST sign-in/confirm": (call) => this.signIn(call, "customer"),
-      "POST affiliate/sign-in/confirm": (call) => this.signIn(call, "affiliate"),
+      "POST sign-in/confirm": (call) => this.signIn(call),
       "POST sign-out": async ({ cookies }) => {
-        for (const key of ["customer", "affiliate", "cart", "order", "code"] as const) {
+        for (const key of [...OWN_KEYS, ...this.#sessions]) {
           cookies.set(key, null);
         }
       },
@@ -115,7 +125,7 @@ export class StoreApi {
       !identity.domain.startsWith("localhost"),
     );
     const own = matchRoute(this.#handlers, request.method, path);
-    const forwarded = own ? null : matchRoute(FORWARDED_ROUTES, request.method, path);
+    const forwarded = own ? null : matchRoute(this.#forwarded, request.method, path);
     if (!own && !forwarded) return answer(404, { message: "Unknown route" });
     if (request.method !== "GET" && !isSameOrigin(request)) {
       return answer(403, { message: "Refused" });
@@ -150,7 +160,7 @@ export class StoreApi {
   /** Pass a request on to the backend, as the route describes. */
   private async forward(
     { body, query, params, cookies, backend }: Call,
-    route: (typeof FORWARDED_ROUTES)[string],
+    route: ForwardedRoute,
   ): Promise<unknown> {
     const { [TRAP_FIELD]: trap, ...rest } = body;
     // A robot is told that it worked, so that it does not try something else.
@@ -165,6 +175,11 @@ export class StoreApi {
         token,
       }),
     );
+    if (route.opens) {
+      const { token: opened, days } = result as { token: string; days: number };
+      cookies.set(route.opens, opened, days);
+      return { signed_in: true };
+    }
     return typeof result === "object" ? result : undefined;
   }
 
@@ -175,22 +190,37 @@ export class StoreApi {
     return call.backend(`/store/carts/${cart.id}/locale`, { method: "POST" });
   }
 
-  /** Add a product, creating the cart when there is none. */
+  /** Add a product, creating the cart when there is none, or when it is bought alone. */
   private async addItem(call: Call): Promise<{ cart: Cart }> {
-    const { interval_days, variant_id, quantity } = call.body;
-    const { id } = (await this.currentCart(call)) ?? (await this.createCart(call));
-    const { cart } = await this.withSession(
-      call.cookies,
-      interval_days ? "customer" : undefined,
-      () =>
-        call.backend<{ cart: Cart }>(`/store/carts/${id}/items`, {
-          method: "POST",
-          token: call.cookies.get("customer"),
-          body: { variant_id, quantity, interval_days },
-        }),
+    const { variant_id, quantity, choices, buy_now } = call.body;
+    const former = await this.currentCart(call);
+    const { id } = (buy_now !== true && former) || (await this.createCart(call));
+    const token = call.cookies.get("customer");
+    const { cart } = await this.withSession(call.cookies, token ? "customer" : undefined, () =>
+      call.backend<{ cart: Cart }>(`/store/carts/${id}/items`, {
+        method: "POST",
+        token,
+        body: { variant_id, quantity, choices },
+      }),
     );
-    await this.attribute(call, id);
+    if (id !== former?.id) {
+      call.cookies.set("cart", id);
+      // One that already waits stays: this one was also made to buy a product alone.
+      const isKept = former !== null && former.items.length > 0 && !call.cookies.get("kept");
+      if (isKept) call.cookies.set("kept", former.id);
+    }
     return { cart: (await this.applyWaitingCode(call, id)) ?? cart };
+  }
+
+  /** Give back the cart that "Buy now" put aside, once the customer is back in the shop. */
+  private async takeKeptCart(call: Call): Promise<{ cart: Cart | null }> {
+    const { cookies } = call;
+    const kept = cookies.get("kept");
+    if (kept && cookies.get("paying") !== cookies.get("cart")) {
+      cookies.set("cart", kept);
+      cookies.set("kept", null);
+    }
+    return this.readCart(call);
   }
 
   /** Change the quantity of an item; zero removes it. */
@@ -271,21 +301,11 @@ export class StoreApi {
     });
   }
 
-  /** Keep the agreement of a customer to the automatic payments of a subscription. */
-  private agree(call: Call): Promise<unknown> {
-    return this.withSession(call.cookies, "customer", () =>
-      call.backend(`/store/carts/${this.cartId(call)}/agreement`, {
-        method: "POST",
-        token: this.sessionOf(call.cookies, "customer"),
-        body: { mandate_text: call.body.mandate_text },
-      }),
-    );
-  }
-
   /** Open a payment with a provider, for the total that the page shows. */
-  private startPayment(call: Call): Promise<OpenedPayment> {
+  private async startPayment(call: Call): Promise<OpenedPayment> {
     const { provider, saves_card, total } = call.body;
-    return call.backend(`/store/carts/${this.cartId(call)}/payment`, {
+    const id = this.cartId(call);
+    const opened = await call.backend<OpenedPayment>(`/store/carts/${id}/payment`, {
       method: "POST",
       body: {
         provider,
@@ -294,6 +314,8 @@ export class StoreApi {
         total,
       },
     });
+    call.cookies.set("paying", id);
+    return opened;
   }
 
   /**
@@ -310,7 +332,11 @@ export class StoreApi {
       method: "POST",
     });
     if (result.status !== "UNPAID") call.cookies.set("order", id);
-    if (result.status === "PLACED") call.cookies.set("cart", null);
+    if (result.status !== "PENDING") call.cookies.set("paying", null);
+    if (result.status === "PLACED") {
+      call.cookies.set("cart", call.cookies.get("kept") ?? null);
+      call.cookies.set("kept", null);
+    }
     return { ...result, first: result.status === "PLACED" };
   }
 
@@ -325,15 +351,14 @@ export class StoreApi {
     return { order, is_pending: order === null };
   }
 
-  /** Open a session from the link of an email. */
-  private async signIn(call: Call, actor: "customer" | "affiliate"): Promise<unknown> {
-    const path = actor === "customer" ? "sign-in" : "affiliate-portal/sign-in";
-    const { token } = await call.backend<{ token: string }>(`/store/${path}/confirm`, {
-      method: "POST",
-      body: { token: call.body.token },
-    });
-    call.cookies.set(actor, token);
-    const cartId = actor === "customer" && call.cookies.get("cart");
+  /** Open the session of a customer from the link of an email. */
+  private async signIn(call: Call): Promise<unknown> {
+    const { token, days } = await call.backend<{ token: string; days: number }>(
+      "/store/sign-in/confirm",
+      { method: "POST", body: { token: call.body.token } },
+    );
+    call.cookies.set("customer", token, days);
+    const cartId = call.cookies.get("cart");
     if (cartId) {
       // The cart keeps its content; a cart that is gone must not stop the sign-in.
       await call
@@ -362,6 +387,7 @@ export class StoreApi {
     const order = account?.orders.find((candidate) => candidate.id === call.body.order_id);
     if (!order) throw new BackendError(404, "Unknown order");
     let cart = (await this.currentCart(call)) ?? (await this.createCart(call));
+    call.cookies.set("cart", cart.id);
     let missing = 0;
     for (const { variant_id, quantity } of order.items) {
       try {
@@ -448,17 +474,6 @@ export class StoreApi {
     );
   }
 
-  /** Credit the cart to the affiliate whose link was followed; the backend checks the consent. */
-  private async attribute({ cookies, backend }: Call, cartId: string): Promise<void> {
-    const handle = parseHandle(cookies.read(REFERRAL_COOKIE));
-    const choice = await this.choiceOf(cookies);
-    if (!handle || !choice?.marketing) return;
-    await backend("/store/attribution", {
-      method: "POST",
-      body: { cart_id: cartId, handle, subject_id: choice.subjectId },
-    }).catch(() => undefined);
-  }
-
   /** @returns The visitor's privacy choice, if they made one. */
   private async choiceOf(cookies: CookieJar) {
     const { consent } = await this.options.config.read();
@@ -486,7 +501,7 @@ export class StoreApi {
     }
   }
 
-  /** Create a cart in the market of the page. */
+  /** Create a cart in the market of the page. The caller says when it is the one of the visitor. */
   private async createCart(call: Call): Promise<Cart> {
     const choice = await this.choiceOf(call.cookies);
     const { cart } = await call.backend<{ cart: Cart }>("/store/carts", {
@@ -494,12 +509,11 @@ export class StoreApi {
       token: call.cookies.get("customer"),
       body: { ...(choice && { subject_id: choice.subjectId }) },
     });
-    call.cookies.set("cart", cart.id);
     return cart;
   }
 
   /** @returns The session's token. @throws {BackendError} If nobody is signed in. */
-  private sessionOf(cookies: CookieJar, key: "customer" | "affiliate"): string {
+  private sessionOf(cookies: CookieJar, key: CookieKey): string {
     const token = cookies.get(key);
     if (!token) throw new BackendError(401, "Sign in first");
     return token;
@@ -508,7 +522,7 @@ export class StoreApi {
   /** Forget a session that the backend no longer accepts. */
   private async withSession<T>(
     cookies: CookieJar,
-    key: "customer" | "affiliate" | undefined,
+    key: CookieKey | undefined,
     action: () => Promise<T>,
   ): Promise<T> {
     try {

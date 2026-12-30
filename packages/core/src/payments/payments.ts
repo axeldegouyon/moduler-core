@@ -3,8 +3,8 @@ import {
   type PaymentReport,
   PaymentRefusedError,
   type StoreConfig,
-} from "@moduler/config";
-import type { NextStep } from "@moduler/config/shop";
+} from "@moduler/sdk";
+import type { NextStep } from "@moduler/sdk/shop";
 import type { Selectable } from "kysely";
 import type { Changes } from "../platform/changes.js";
 import { anyOf, type Db, lockKey } from "../platform/database.js";

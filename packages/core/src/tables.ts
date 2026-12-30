@@ -9,11 +9,6 @@ import type {
   SignInThrottleTable,
 } from "./accounts/tables.js";
 import type { PathRecordTable } from "./addresses/tables.js";
-import type {
-  AffiliatePayoutTable,
-  AffiliateTable,
-  CommissionEntryTable,
-} from "./affiliates/tables.js";
 import type { OperatorNoticeTable } from "./alerts/tables.js";
 import type { CartLineTable, CartTable } from "./cart/tables.js";
 import type {
@@ -39,6 +34,8 @@ import type { BrowsingEventTable, EventDeliveryTable, EventOutboxTable } from ".
 import type { InvoiceSeriesTable, InvoiceTable, InvoiceVatLineTable } from "./invoices/tables.js";
 import type { MediaFileTable, MediaTextTable } from "./media/tables.js";
 import type {
+  FulfilmentEventTable,
+  FulfilmentTable,
   OrderAddressTable,
   OrderChangeLineTable,
   OrderChangeTable,
@@ -46,8 +43,6 @@ import type {
   OrderLineTable,
   OrderShippingTable,
   OrderTable,
-  ReturnLineTable,
-  ReturnTable,
   WithdrawalStatementLineTable,
   WithdrawalStatementTable,
 } from "./orders/tables.js";
@@ -55,34 +50,15 @@ import type { PageMediaTable, PageTable, PageTextTable } from "./pages/tables.js
 import type { PaymentCustomerTable, PaymentTable, RefundTable } from "./payments/tables.js";
 import type {
   PriceChangeTable,
+  PriceRuleTable,
   PriceListPriceTable,
   PriceListTable,
   VariantPriceTable,
 } from "./prices/tables.js";
 import type { ConsentRecordTable, PrivacyRequestTable } from "./privacy/tables.js";
-import type {
-  PromotionCodeTable,
-  PromotionTable,
-  PromotionTargetTable,
-} from "./promotions/tables.js";
-import type { AdSpendDayTable, PnlDayNoteTable } from "./reporting/tables.js";
-import type { ReviewInviteTable, ReviewPhotoTable, ReviewTable } from "./reviews/tables.js";
 import type { SearchEntryTable } from "./search/tables.js";
 import type { StoreModuleTable, StoreSettingTable } from "./settings/tables.js";
 import type { ShopPictureTable, ShopTextTable } from "./shop/tables.js";
-import type { StockLevelTable, StockLocationTable, StockReservationTable } from "./stock/tables.js";
-import type { SubscriptionRenewalTable, SubscriptionTable } from "./subscriptions/tables.js";
-import type {
-  OrderStageEventTable,
-  ShipmentLineTable,
-  ShipmentTable,
-  ShippingMethodTable,
-  ShippingRateTable,
-  SupplierOrderLineTable,
-  SupplierOrderTable,
-  SupplierProductTable,
-  SupplierTable,
-} from "./supply/tables.js";
 import type { InboundWebhookTable, WebhookEndpointTable } from "./webhooks/tables.js";
 
 /** Every table of the store. Only the feature of a table writes in it; the others may read it. */
@@ -98,10 +74,6 @@ export interface Tables {
   auth_log: AuthLogTable;
   // addresses
   path_record: PathRecordTable;
-  // affiliates
-  affiliate: AffiliateTable;
-  affiliate_payout: AffiliatePayoutTable;
-  commission_entry: CommissionEntryTable;
   // alerts
   operator_notice: OperatorNoticeTable;
   // cart
@@ -149,8 +121,8 @@ export interface Tables {
   order_discount: OrderDiscountTable;
   order_change: OrderChangeTable;
   order_change_line: OrderChangeLineTable;
-  return: ReturnTable;
-  return_line: ReturnLineTable;
+  fulfilment: FulfilmentTable;
+  fulfilment_event: FulfilmentEventTable;
   withdrawal_statement: WithdrawalStatementTable;
   withdrawal_statement_line: WithdrawalStatementLineTable;
   // pages
@@ -166,20 +138,10 @@ export interface Tables {
   price_list: PriceListTable;
   price_list_price: PriceListPriceTable;
   price_change: PriceChangeTable;
+  price_rule: PriceRuleTable;
   // privacy
   consent_record: ConsentRecordTable;
   privacy_request: PrivacyRequestTable;
-  // promotions
-  promotion: PromotionTable;
-  promotion_target: PromotionTargetTable;
-  promotion_code: PromotionCodeTable;
-  // reporting
-  ad_spend_day: AdSpendDayTable;
-  pnl_day_note: PnlDayNoteTable;
-  // reviews
-  review: ReviewTable;
-  review_photo: ReviewPhotoTable;
-  review_invite: ReviewInviteTable;
   // search
   search_entry: SearchEntryTable;
   // settings
@@ -188,23 +150,6 @@ export interface Tables {
   // shop
   shop_text: ShopTextTable;
   shop_picture: ShopPictureTable;
-  // stock
-  stock_location: StockLocationTable;
-  stock_level: StockLevelTable;
-  stock_reservation: StockReservationTable;
-  // subscriptions
-  subscription: SubscriptionTable;
-  subscription_renewal: SubscriptionRenewalTable;
-  // supply
-  supplier: SupplierTable;
-  supplier_product: SupplierProductTable;
-  shipping_method: ShippingMethodTable;
-  shipping_rate: ShippingRateTable;
-  supplier_order: SupplierOrderTable;
-  supplier_order_line: SupplierOrderLineTable;
-  order_stage_event: OrderStageEventTable;
-  shipment: ShipmentTable;
-  shipment_line: ShipmentLineTable;
   // webhooks
   webhook_endpoint: WebhookEndpointTable;
   inbound_webhook: InboundWebhookTable;

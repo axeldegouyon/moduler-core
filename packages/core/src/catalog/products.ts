@@ -1,12 +1,12 @@
-import { pathFromTitle, type StoreConfig } from "@moduler/config";
+import { pathFromTitle, type StoreConfig } from "@moduler/sdk";
 import { type Selectable, sql } from "kysely";
 import type { Addresses } from "../addresses/index.js";
+import type { Hooks, Kinds } from "../kernel/index.js";
 import type { PriceInput, Prices } from "../prices/index.js";
 import { type Changes, touch } from "../platform/changes.js";
 import { anyOf, type Db, isDuplicate, json } from "../platform/database.js";
 import { conflict, invalid, notAllowed, notFound } from "../platform/errors.js";
 import { newId } from "../platform/ids.js";
-import { readStock, type Stock } from "../stock/index.js";
 import { assertPublishable, readSafety, type SafetyInput, saveSafety } from "./safety.js";
 import type { ProductTable } from "./tables.js";
 import { LISTS, touchProducts } from "../tags/index.js";
@@ -38,24 +38,23 @@ export interface VariantInput {
   /** By default, the choices that make it. */
   title?: string;
   translations?: Record<string, string>;
-  /** Null for a bundle: its parts give it. */
-  weight_g: number | null;
   /** The choice for each option, by title. */
   options: Record<string, string>;
   /** Not given: those that it has are kept. */
   prices?: PriceInput[];
   /** What a bundle holds; not given: what it holds is kept. */
   components?: { variant_id: string; quantity: number }[];
-  /** What the main place holds: null when it is never out of stock. Not given: kept. */
-  stock?: number | null;
+  /** What each module keeps about it, by its name. */
+  modules?: Record<string, unknown>;
 }
 
 /** What someone writes of a product. What is not given is kept. */
 export interface ProductInput {
   handle?: string;
+  /** The module that sells it, for a new product; the first one of the store by default. */
+  kind?: string;
   status?: ProductRecord["status"];
   vat_class?: ProductRecord["vat_class"];
-  subscription_intervals?: number[];
   texts?: Record<string, TextInput<ProductText>>;
   /** The first one stands for the product. */
   media_ids?: string[];
@@ -64,6 +63,8 @@ export interface ProductInput {
   /** Every variant: one that is missing is deleted. */
   variants?: VariantInput[];
   safety?: SafetyInput;
+  /** What each module keeps about it, by its name. */
+  modules?: Record<string, unknown>;
 }
 
 interface Dependencies {
@@ -72,8 +73,9 @@ interface Dependencies {
   addresses: Addresses;
   texts: CatalogTexts;
   prices: Prices;
-  stock: Stock;
-  config: Pick<StoreConfig, "locales" | "defaultLocale" | "subscriptions">;
+  kinds: Kinds;
+  hooks: Pick<Hooks, "call" | "has" | "isOn">;
+  config: Pick<StoreConfig, "locales" | "defaultLocale">;
 }
 
 /** The products, as the operators change them. */
@@ -87,12 +89,17 @@ export class Products {
    * @param id The product; null for a new one.
    * @param input What is written.
    * @param operatorId Who does it.
-   * @param db A transaction, if there is one.
+   * @param options A transaction, if there is one, and whether it comes from a file.
    * @returns Its id.
    * @throws {StoreError} If something cannot be, or is missing for a product that is published.
    */
-  async save(id: string | null, input: ProductInput, operatorId: string, db?: Db): Promise<string> {
-    const { changes, texts, prices, config } = this.deps;
+  async save(
+    id: string | null,
+    input: ProductInput,
+    operatorId: string,
+    { db, isImport = false }: { db?: Db; isImport?: boolean } = {},
+  ): Promise<string> {
+    const { changes, texts, prices, kinds, hooks, config } = this.deps;
     this.#check(input);
     try {
       return await changes.run(async (transaction) => {
@@ -103,15 +110,30 @@ export class Products {
         if (input.media_ids) await this.#savePictures(transaction, product.id, input.media_ids);
         if (input.category_ids) await this.#classify(transaction, product.id, input.category_ids);
         if (input.options) await this.#saveOptions(transaction, product.id, input.options);
-        if (input.variants) await this.#saveVariants(transaction, product.id, input.variants);
+        const saved = input.variants
+          ? await this.#saveVariants(transaction, product.id, input.variants)
+          : [];
         if (input.safety) {
           await saveSafety(transaction, product.id, input.safety, operatorId, config.locales);
         }
+        await hooks.call("product.saved", transaction, {
+          ...{ id: product.id, kind: product.kind, isImport, modules: input.modules ?? {} },
+          variants: saved.map(({ id: variantId, components = [], modules = {} }) => ({
+            ...{ id: variantId, isBundle: components.length > 0, modules },
+          })),
+        });
         if (product.status === "PUBLISHED") {
           const own = (await readProductTexts(transaction, [product.id])).get(product.id) ?? {};
           const title = textOf(own, "title", config.defaultLocale, config.defaultLocale);
           if (!title) throw invalid(`${product.handle} cannot be published without a title`);
-          await assertPublishable(transaction, { id: product.id, title }, config);
+          await assertPublishable(
+            transaction,
+            { id: product.id, kind: product.kind, title },
+            {
+              locales: config.locales,
+              kinds,
+            },
+          );
         }
         await prices.record(transaction, await variantsOf(transaction, product.id));
         await touchProducts(transaction, [product.id]);
@@ -127,7 +149,7 @@ export class Products {
   }
 
   /**
-   * Delete a product. Its orders and its subscriptions still name it.
+   * Delete a product. Its orders still name it, and so may the modules.
    *
    * @param id The product.
    */
@@ -165,7 +187,7 @@ export class Products {
         .where("product_id", "=", id)
         .execute();
       await addresses.remember(db, "PRODUCT", id, left);
-      // Its words stay for the subscriptions; its addresses are free for another product.
+      // Its words stay for the modules that name it; its addresses are free for another product.
       await db
         .updateTable("product_text")
         .set({ path: id.replace("_", "-") })
@@ -239,7 +261,15 @@ export class Products {
       );
     const [products, { count }] = await Promise.all([
       found
-        .select(["product.id", "handle", "status", "created_at", "updated_at", "sold_recently"])
+        .select([
+          "product.id",
+          "handle",
+          "kind",
+          "status",
+          "created_at",
+          "updated_at",
+          "sold_recently",
+        ])
         .orderBy("created_at", "desc")
         .orderBy("product.id")
         .limit(query.limit)
@@ -259,7 +289,7 @@ export class Products {
         .orderBy("position")
         .execute(),
     ]);
-    const stock = await readStock(
+    const stock = await this.deps.kinds.available(
       db,
       variants.map(({ id }) => id),
     );
@@ -296,7 +326,7 @@ export class Products {
    * @returns It, with what {@link save} takes.
    */
   async read(id: string) {
-    const { db } = this.deps;
+    const { db, hooks } = this.deps;
     const product = await db
       .selectFrom("product")
       .selectAll()
@@ -304,7 +334,7 @@ export class Products {
       .where("deleted_at", "is", null)
       .executeTakeFirst();
     if (!product) throw notFound("Unknown product");
-    const [texts, media, categories, options, variants, safety, claims] = await Promise.all([
+    const [texts, media, categories, options, variants, safety, claims, own] = await Promise.all([
       readProductTexts(db, [id]),
       db
         .selectFrom("product_media")
@@ -327,7 +357,12 @@ export class Products {
         .where("product_id", "=", id)
         .orderBy("created_at")
         .execute(),
+      hooks.call("products.read", db, { ids: [id] }),
     ]);
+    const fields = own.flatMap(({ module, answer }) => {
+      const kept = answer.get(id);
+      return kept ? [{ module, ...kept }] : [];
+    });
     const { deleted_at: _deleted, ...known } = product;
     return {
       ...known,
@@ -339,25 +374,36 @@ export class Products {
         translations,
         values: values.map(({ value, translations: words }) => ({ value, translations: words })),
       })),
-      variants,
+      variants: variants.map((variant) => ({
+        ...variant,
+        modules: Object.fromEntries(
+          fields.flatMap(({ module, variants: all }) => {
+            const its = all?.[variant.id];
+            return its ? [[module, its]] : [];
+          }),
+        ),
+      })),
       safety,
       claims,
+      /** What each module keeps about it, by its name. */
+      modules: Object.fromEntries(
+        fields.flatMap(({ module, product: its }) => (its ? [[module, its]] : [])),
+      ),
     };
   }
 
   /** @param id A product. @returns Its variants, as the admin changes them. */
   async #readVariants(id: string) {
-    const { db, stock } = this.deps;
+    const { db, kinds } = this.deps;
     const variants = await db
       .selectFrom("variant")
-      .select(["id", "sku", "title", "translations", "weight_g"])
+      .select(["id", "sku", "title", "translations"])
       .where("product_id", "=", id)
       .where("deleted_at", "is", null)
       .orderBy("position")
       .execute();
     const ids = variants.map((variant) => variant.id);
-    const main = await stock.mainPlace();
-    const [choices, prices, components, levels, units] = await Promise.all([
+    const [choices, prices, components, units] = await Promise.all([
       readChoices(db, ids),
       db
         .selectFrom("variant_price")
@@ -374,42 +420,29 @@ export class Products {
         .where("held.variant_id", "=", anyOf(ids))
         .orderBy("part.sku")
         .execute(),
-      db
-        .selectFrom("stock_level")
-        .select(["variant_id", "on_hand", "reserved"])
-        .where("variant_id", "=", anyOf(ids))
-        .where("location_id", "=", main)
-        .execute(),
-      readStock(db, ids),
+      kinds.available(db, ids),
     ]);
-    return variants.map((variant) => {
-      const level = levels.find(({ variant_id }) => variant_id === variant.id);
-      return {
-        ...variant,
-        options: Object.fromEntries(
-          (choices.get(variant.id) ?? []).map(({ option, value }) => [option.title, value.value]),
-        ),
-        prices: prices.flatMap(({ variant_id, ...price }) =>
-          variant_id === variant.id ? [price] : [],
-        ),
-        components: components.flatMap(({ owner, ...part }) =>
-          owner === variant.id ? [part] : [],
-        ),
-        /** What the main place holds; null when it is never out of stock. */
-        stock: level ? level.on_hand : 0,
-        reserved: level?.reserved ?? 0,
-        /** What can still be sold, everywhere; null when it is never out of stock. */
-        available: finite(units.get(variant.id) ?? 0),
-      };
-    });
+    return variants.map((variant) => ({
+      ...variant,
+      options: Object.fromEntries(
+        (choices.get(variant.id) ?? []).map(({ option, value }) => [option.title, value.value]),
+      ),
+      prices: prices.flatMap(({ variant_id, ...price }) =>
+        variant_id === variant.id ? [price] : [],
+      ),
+      components: components.flatMap(({ owner, ...part }) => (owner === variant.id ? [part] : [])),
+      /** What can still be sold; null when there is no limit. */
+      available: finite(units.get(variant.id) ?? 0),
+    }));
   }
 
   /** @param input What someone writes. @throws {StoreError} If it cannot be. */
-  #check({ subscription_intervals = [], options, variants }: ProductInput): void {
-    const { noticeDays } = this.deps.config.subscriptions;
-    if (subscription_intervals.some((days) => days <= noticeDays)) {
-      throw invalid(`A subscription interval must be longer than the notice of ${noticeDays} days`);
-    }
+  #check({ options, variants, modules }: ProductInput): void {
+    const named = [modules, ...(variants ?? []).map((variant) => variant.modules)].flatMap((one) =>
+      Object.keys(one ?? {}),
+    );
+    const missing = named.find((name) => !this.deps.hooks.isOn(name));
+    if (missing) throw invalid(`The module ${missing} is not turned on`);
     if (options && !variants) throw invalid("The options change with the variants");
     const skus = (variants ?? []).flatMap(({ sku }) => sku ?? []);
     if (new Set(skus).size < skus.length) throw invalid("Two variants have the same SKU");
@@ -421,8 +454,8 @@ export class Products {
 
   /** @param db The transaction. @param id The product. @param input What is written. @returns Its row. */
   async #write(db: Db, id: string | null, input: ProductInput) {
-    const { handle, status, vat_class, subscription_intervals } = input;
-    const known = { handle, status, vat_class, subscription_intervals };
+    const { handle, status, vat_class } = input;
+    const known = { handle, status, vat_class };
     const values = Object.fromEntries(
       Object.entries(known).filter(([, value]) => value !== undefined),
     ) as typeof known;
@@ -435,12 +468,18 @@ export class Products {
         .returningAll()
         .executeTakeFirst();
       if (!row) throw notFound("Unknown product");
+      if (input.kind && input.kind !== row.kind) {
+        throw invalid("A product keeps its kind: create another one");
+      }
       return row;
     }
     const own = newId("prod");
     return db
       .insertInto("product")
-      .values({ ...values, id: own, handle: await freeHandle(db, this.#handleOf(input, own)) })
+      .values({
+        ...{ ...values, id: own, kind: this.deps.kinds.choose(input.kind) },
+        handle: await freeHandle(db, this.#handleOf(input, own)),
+      })
       .returningAll()
       .executeTakeFirstOrThrow();
   }
@@ -527,9 +566,13 @@ export class Products {
     }
   }
 
-  /** @param db The transaction. @param id The product. @param variants Every variant. */
-  async #saveVariants(db: Db, id: string, variants: readonly VariantInput[]): Promise<void> {
-    const { prices, stock } = this.deps;
+  /** @param db The transaction. @param id The product. @param variants Every variant. @returns Them, with the id of each one. */
+  async #saveVariants(
+    db: Db,
+    id: string,
+    variants: readonly VariantInput[],
+  ): Promise<(VariantInput & { id: string })[]> {
+    const { prices } = this.deps;
     const known = new Set(await variantsOf(db, id));
     const unknown = variants.find((variant) => variant.id && !known.has(variant.id));
     if (unknown) throw invalid("A variant belongs to another product");
@@ -552,7 +595,6 @@ export class Products {
         position,
         sku: variant.sku || null,
         title: variant.title || chosenWords(options, variant.options) || "Default",
-        weight_g: variant.weight_g || null,
         ...(translations && { translations: json(translations) }),
       };
       const own = variant.id ?? newId("var");
@@ -576,15 +618,7 @@ export class Products {
       db,
       new Map(saved.flatMap((one) => (one.prices ? [[one.id, one.prices] as const] : []))),
     );
-    const counted = saved.filter(({ stock: units }) => units !== undefined);
-    if (counted.length > 0) {
-      const location_id = await stock.mainPlace(db);
-      const rows = counted.map(({ id: variant_id, stock: units }) => ({
-        ...{ variant_id, location_id },
-        on_hand: units!,
-      }));
-      await stock.set(rows, db);
-    }
+    return saved;
   }
 
   /** @param db The transaction. @param variants The variants. @param options The options of the product. */

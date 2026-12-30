@@ -12,7 +12,7 @@ import {
   type StoreSettings,
   type StoreSetup,
   type StoreSetupInput,
-} from "@moduler/config";
+} from "@moduler/sdk";
 import { sql, type Transaction } from "kysely";
 import { type Db, json, lockKey } from "../platform/database.js";
 import type { Tables } from "../tables.js";
@@ -41,19 +41,10 @@ export interface StoreState {
   modules: readonly ModuleRow[];
 }
 
-/** What a new store sells with until its operator chooses a payment. */
-const NO_PAYMENT: ModuleRow = {
-  family: "payment",
-  name: "system",
-  is_active: true,
-  settings: {},
-  secrets: null,
-};
-
 /** What the operator answered when they opened the store. */
 export interface FirstState {
   setup?: Partial<StoreSetupInput>;
-  /** The modules that it starts with; orders without payment by default. */
+  /** The modules that it starts with; none by default. */
   modules?: readonly ModuleRow[];
 }
 
@@ -106,7 +97,7 @@ export class SettingsStore {
    *
    * @param first What its operator answered.
    */
-  async open({ setup, modules = [NO_PAYMENT] }: FirstState = {}): Promise<void> {
+  async open({ setup, modules = [] }: FirstState = {}): Promise<void> {
     await this.#write(async (db) => {
       const rows = await settingRows(db);
       if (rows.some(({ key }) => key === SETUP_KEY)) return;

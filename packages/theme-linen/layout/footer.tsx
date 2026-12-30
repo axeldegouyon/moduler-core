@@ -6,12 +6,11 @@ import type { LinenText } from "../content/index.ts";
 /** The links that the law asks for in every page, the languages and the company. */
 export function Footer({ context }: LogoProps<LinenText>) {
   const { t, href, config, pages } = context;
-  const { identity, flags } = config;
+  const { identity } = config;
   const help = [
     { path: "/order-status", label: t("footer.order") },
     { path: "/withdrawal", label: t("withdrawal.link") },
     { path: "/privacy-request", label: t("footer.privacy") },
-    ...(flags.affiliates ? [{ path: "/affiliates", label: t("footer.affiliates") }] : []),
   ];
   return (
     <footer className="site-footer">
@@ -35,6 +34,7 @@ export function Footer({ context }: LogoProps<LinenText>) {
               <Link href={href(path)}>{label}</Link>
             </li>
           ))}
+          <context.Slot name="footer.links" />
           <li>
             <ConsentSettingsButton />
           </li>

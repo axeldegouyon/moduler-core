@@ -1,0 +1,16 @@
+/* How often a product is delivered, and the subscriptions of a customer. A theme can change any rule. */
+.mk-purchase {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+}
+.mk-purchase label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+}
+.mk-subscription {
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}

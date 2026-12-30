@@ -1,7 +1,10 @@
-import type { Account, AccountOrder, SavedAddress } from "@moduler/config/shop";
+import type { StoreConfig } from "@moduler/sdk";
+import type { Account, AccountOrder, SavedAddress } from "@moduler/sdk/shop";
 import type { Selectable } from "kysely";
 import { sql } from "kysely";
+import type { Audience } from "../accounts/index.js";
 import type { CartOwner } from "../cart/index.js";
+import type { Hooks } from "../kernel/index.js";
 import type { Address } from "../platform/address.js";
 import type { Changes } from "../platform/changes.js";
 import { anyOf, anywhere, type Db, isDuplicate } from "../platform/database.js";
@@ -32,12 +35,23 @@ interface Dependencies {
   db: Db;
   changes: Changes;
   sessions: Sessions;
+  hooks: Pick<Hooks, "call">;
+  config: Pick<StoreConfig, "security">;
 }
 
 /** The customers and their addresses. One email is one person, with an account or without. */
 export class Customers {
   /** @param deps The database and the sessions. */
   constructor(private readonly deps: Dependencies) {}
+
+  /** How they sign in: whoever reads an email may have an account with it. */
+  get audience(): Audience {
+    return {
+      ...{ name: "customer", template: "customer_sign_in", page: "account/sign-in" },
+      sessionDays: this.deps.config.security.customerSessionDays,
+      enter: (db, email) => this.openAccount(db, email),
+    };
+  }
 
   /**
    * Find who makes a request.
@@ -119,8 +133,8 @@ export class Customers {
     return id;
   }
 
-  /** @param customer A customer. @returns What their page shows, without the cards and the subscriptions. */
-  async profile(customer: CustomerRecord): Promise<Omit<Account, "cards" | "subscriptions">> {
+  /** @param customer A customer. @returns What their page shows, without the cards. */
+  async profile(customer: CustomerRecord): Promise<Omit<Account, "cards">> {
     const [addresses, orders] = await Promise.all([
       this.addresses(customer.id),
       this.#orders(customer.id),
@@ -285,18 +299,11 @@ export class Customers {
    *
    * @param customerId The customer.
    * @param id The address.
-   * @throws {StoreError} If a subscription is delivered there.
+   * @throws {StoreError} If a module still delivers there.
    */
   async removeAddress(customerId: string, id: string): Promise<void> {
     await this.deps.changes.run(async (db) => {
-      const used = await db
-        .selectFrom("subscription")
-        .select("id")
-        .where("shipping_address_id", "=", id)
-        .where("status", "!=", "CANCELLED")
-        .limit(1)
-        .executeTakeFirst();
-      if (used) throw notAllowed("A subscription is delivered there: choose another address first");
+      await this.deps.hooks.call("address.removing", db, { customerId, addressId: id });
       const removed = await db
         .updateTable("customer_address")
         .set({ deleted_at: new Date(), is_default: false })
@@ -497,13 +504,6 @@ export class Customers {
       .where("has_account", "=", false)
       .where(({ not, exists, selectFrom }) =>
         not(exists(selectFrom("order").select("id").whereRef("customer_id", "=", "customer.id"))),
-      )
-      .where(({ not, exists, selectFrom }) =>
-        not(
-          exists(
-            selectFrom("subscription").select("id").whereRef("customer_id", "=", "customer.id"),
-          ),
-        ),
       )
       .where(sql<boolean>`marketing_opt_in is not true`)
       .execute();

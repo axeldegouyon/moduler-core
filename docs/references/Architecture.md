@@ -10,7 +10,7 @@
 |---|---|
 | TypeScript | Core, storefront package, modules, themes, template |
 | TSX (React) | Pages of the admin and components of the storefront |
-| SQL | The schema of the database, in the migrations of the core |
+| SQL | The schema of the database, in the migrations of the core and in the `install.ts` of the features |
 | Markdown | Pages and emails written in the admin |
 | Shell | Database creation and backups of the template |
 | CSS | Design tokens, components of the storefront package, themes |
@@ -25,7 +25,7 @@
 | Customer | Shopper with an account | Everything a shopper can do, plus see past orders, reorder, save cards, manage subscriptions |
 | Operator | Person who runs the store from the admin | Manage catalog, orders, supplier queue, claims, reviews, subscriptions, affiliates, webhooks, reports, invoices, disputes, pages, texts, pictures, suppliers, modules, themes, accounts and the settings of the store, within their role: owner, manager or support. In the supplier queue, sees customer addresses only for orders in that queue |
 | Affiliate | Partner who promotes the store | Share a code or a link, earn commissions, follow payouts |
-| Store developer | Developer who opens a store from the template | Write a theme, a file to import, or a module for a service |
+| Store developer | Developer who opens a store from the template | Write a theme, a file to import, or a module for a service or for a feature |
 
 ## Interactions
 
@@ -48,8 +48,8 @@
 | Storefront: addresses | Internal | Calls us | `GET /store/addresses/<kind>/<path>` when a page is built, to know what an address shows, or where an old one leads; shared secret |
 | Stripe | Third party | Both | Payment Element in the browser (publishable key); Stripe API from the backend (secret key), including Connect for affiliate payouts; signed webhooks on `/hooks/payment/stripe`, disputes included |
 | PayPal | Third party | Both | JS SDK buttons in the browser (client id); REST Orders API and Payouts from the backend (secret); verified webhooks on `/hooks/payment/paypal` |
-| Supplier | Third party | Both | Supplier API through the module of the store (API key); callbacks on `/hooks/supplier`, with a signature or token |
-| Email service | Third party | Called by us | Emails from the backend, by SMTP (user and password) or through a module of the store |
+| Supplier | Third party | Both | Supplier API through the module of the store (API key); callbacks on `/hooks/product-physical`, with a signature or token |
+| Email service | Third party | Called by us | Emails from the backend, by SMTP (user and password), straight to the mail server of each recipient (port 25, DKIM signature), or through a module of the store |
 | S3 bucket | Third party, optional | Called by us and the browser | The pictures of the store, written by the backend (access key) and read by everybody |
 | Marketing tool | Third party, or a server of the operator, outside of the store | Called by us | Profiles, events from the outbox and hourly reading of opt-outs, through `MarketingGateway`; with Dittofeed, write key and admin key |
 | Analytics tool | Third party, or a server of the operator, outside of the store | Called by the browser, or by us for a server-side sink | Script loaded by a `Tracker`; with Umami, website id |
@@ -90,77 +90,109 @@
 
 ### Modules
 
-#### Class
+The backend has two parts. **The core** is what every store has: a catalog, a cart, payments, orders, pages. **The features** are what a store can do without: each one is a module, with its own tables, settings, screens and texts. The core never names a feature, and works without any.
 
-One folder of `packages/core/src/` for each feature. It has its tables, its rules and its routes, and the others only use what its `index.ts` gives: the linter refuses the rest.
+#### Core
+
+One folder of `packages/core/src/` for each part. It has its tables, its rules and its routes, and the others only use what its `index.ts` gives: the linter refuses the rest.
 
 | Folder | Role | Main classes |
 |---|---|---|
 | `catalog` | Products, variants, bundles, categories, safety information, approved claims, texts in each language; what the shop shows of them | `Products`, `Categories`, `CatalogTexts`, `Claims`, `ShopCatalog`, `CatalogImport`, `CatalogExport` |
-| `prices` | Prices, sales, lowest price of the 30 days before | `Prices` |
-| `stock` | What each place has, and what is promised to orders | `Stock` |
-| `promotions` | Discounts, codes, single-use coupons | `Promotions` |
+| `prices` | Prices, conversion and rounding, sales, lowest price of the 30 days before | `Prices` |
 | `cart` | Carts and their totals: prices, discounts, shipping, VAT | `Carts`, `CartPricing`, `AccountCarts` |
 | `checkout` | From a cart to an order, once; one-click buy; messages of the payment providers | `Checkout`, `OneClick`, `PaymentMessages` |
 | `payments` | Payments, refunds and saved cards, whatever the provider | `Payments`, `PaymentAdapters`, `Refunds`, `SavedCards`, `FreeOrders` |
-| `orders` | Orders, what is settled after them, their progress, cancellation, returns, withdrawal | `Orders`, `Settlement`, `OrderProgress`, `OrderChanges`, `Withdrawals`, `OrderDesk`, `OrderStatusPage`, `OrderEmails` |
-| `supply` | Suppliers, what they sell, shipping methods and rates, orders handed off to them | `Suppliers`, `SupplierDesk`, `SupplierSync`, `SupplierOrders`, `SupplierGatewayRegistry`, `ManualSupplierAdapter`, `ShippingQuotes` |
+| `orders` | Orders, where each of their parts is, what is settled after them, cancellation, withdrawal | `Orders`, `Fulfilments`, `Settlement`, `OrderChanges`, `Withdrawals`, `OrderDesk`, `OrderStatusPage`, `OrderEmails` |
 | `disputes` | Payments contested at any provider | `Disputes` |
 | `invoices` | Invoices, credit notes, VAT per country | `Invoices` |
-| `subscriptions` | Subscriptions, renewals and their notices | `Subscriptions`, `SubscriptionRenewals`, `SubscriptionNotices` |
-| `affiliates` | Creators, attribution, commissions, payouts | `Affiliates`, `Commissions`, `Payouts` |
-| `customers` | Customers, their addresses, sign-in by email, removal | `Customers`, `SignIn`, `Contacts`, `CustomerRemoval` |
-| `accounts` | Operators, their roles, sign-in, delays after failed attempts, logs | `Operators`, `SignInGuard`, `ActivityLog` |
+| `customers` | Customers, their addresses, removal | `Customers`, `Contacts`, `CustomerRemoval` |
+| `accounts` | Operators, their roles, sign-in, delays after failed attempts, logs; sign-in by email of the customers and of the people of a module | `Operators`, `LinkSignIn`, `SignInGuard`, `ActivityLog` |
 | `privacy` | Consents, export and erasure of personal data, retention | `Consents`, `Privacy`, `Retention` |
-| `reviews` | Invitations, reviews, photos, moderation | `Reviews` |
 | `events` | What happened, told once to each tool; steps of the visitors | `Events`, `Deliveries`, `Sinks`, `Browsing` |
-| `marketing` | Profiles, opt-outs, abandoned carts and other moments to write to someone | `MarketingProfiles`, `MarketingSink`, `Lifecycle` |
+| `marketing` | Profiles, opt-outs, abandoned carts and other moments to write to someone | `MarketingProfiles`, `MarketingTools`, `MarketingSink`, `Lifecycle` |
 | `webhooks` | Outgoing webhooks, and incoming messages processed once | `WebhookEndpoints` |
-| `emails` | Words written in the admin, the making and the sending of each email | `Emails`, `EmailComposer`, `EmailTexts`, `EmailDesk` |
+| `emails` | Words written in the admin, the making and the sending of each email | `Emails`, `EmailComposer`, `EmailTexts`, `EmailDesk`, `SmtpMailer`, `DirectMailer`, `SandboxMailer` |
 | `alerts` | What the operators are told, in the admin and by email | `Alerts` |
 | `pages`, `shop`, `media` | Pages and articles; texts and pictures of the theme; library of pictures | `Pages`, `ShopTexts`, `MediaLibrary` |
 | `addresses` | Addresses of the products, the categories and the pages in each language, and the former ones | `Addresses` |
 | `search` | Search of the admin in orders, customers and products | - |
-| `reporting` | Unit economics and daily P&L | `Reports` |
 | `settings` | What the operators choose: settings, regions, languages, theme | `SettingsStore`, `SettingsDesk`, `SetupDesk` |
-| `modules`, `themes` | The modules and the themes that the store has, their accounts, their scripts, their installation from the admin | `ModuleRegistry`, `ModulesDesk`, `PackagesDesk`, `PackageScripts` |
+| `modules`, `themes` | The modules and the themes that the store has, their accounts, their scripts, their installation from the admin | `ModuleRegistry`, `ModulesDesk`, `Connectors`, `Edges`, `PackagesDesk`, `PackageScripts` |
+| `kernel` | How a feature joins the core: hooks, kinds of products, tables of its own | `Hooks`, `Kinds`, `OwnTables` |
 | `transfer`, `commands` | Files to import and to export; the programs of a store, and its commands | `PictureFiles`, `CatalogCommands`, `PeopleCommands` |
+| `i18n` | The words of the core on the server: emails, alerts, invoices, first pages | - |
 | `platform` | What all of them stand on: database, transactions, queue, cache, files, limits, links, errors, logger. It knows no feature | `Changes`, `Queue`, `Cache`, `LocalFiles`, `BucketFiles`, `RateLimiter`, `Sessions`, `SignedLinks`, `Storefront`, `JsonLogger` |
 
 `features.ts` is the one place that builds all these services, says what each kind of job does, and gives the schedule. `Core` opens a store, and builds the services again when a setting or a module changes. `app.ts` puts the routes together.
+
+#### Features
+
+| Module | Role | Main classes |
+|---|---|---|
+| `product-physical` | A kind of product: what is delivered. Stock, shipping prices, suppliers, orders handed off to them, parcels, returns | `Stock`, `ShippingQuotes`, `Suppliers`, `SupplierSync`, `SupplierOrders`, `OrderProgress`, `Returns` |
+| `subscriptions` | Subscriptions, renewals and their notices | `Subscriptions`, `SubscriptionRenewals`, `SubscriptionNotices`, `SubscriptionOffers` |
+| `promotions` | Discounts, codes, single-use coupons | `Promotions` |
+| `reviews` | Invitations, reviews, photos, moderation | `Reviews` |
+| `affiliates` | Creators, attribution, commissions, payouts | `Affiliates`, `Commissions`, `Payouts` |
+| `reporting` | Unit economics and daily result | `Reports` |
+
+| Rule | Why |
+|---|---|
+| Only the owner writes in a table. A module may read the tables of the core; the core never reads those of a module | A module can go, with its tables, and the store still works |
+| Two modules never import each other. They meet through a hook, an event or a service of the core | Any set of modules works, also one that nobody tried |
+| A feature receives `CoreServices`, and nothing else of the core | It is a promise: the rest of the core can change without the modules |
+| A hook receives the transaction, and calls no other server | An order is written whole or not at all, in milliseconds |
+| The routes, the menus and the pages of a module that is off answer as if they did not exist. Turning it on or off needs no build | An operator tries a feature without a deployment |
+| The screens are built with the store | The shop looks for nothing while it runs, and a visitor downloads nothing of a module that the store does not have |
+
+`product.kind` is the name of the module that sells a product. The core asks this module, through `Kinds`, how many units there are, what a delivery costs, and what follows an order. An order with two kinds has two rows in `fulfilment`, one for each. [Write a feature](../guides/write-a-feature.md) lists the hooks and what a kind of product answers.
+
+#### Services
+
+A module of a service has a family: payment, marketing, analytics, supplier or CDN. It only translates between a port of `@moduler/sdk` and the service. What all the modules of a family need, such as the consent, the retries, the inbox of the webhooks or the list of the pages to forget, is in the core, once.
 
 #### How an order is made
 
 1. The browser opens a payment: `Checkout` computes the total of the cart again, and refuses when it is not the one that the page shows.
 2. The provider accepts it. The browser says so, or a message of the provider does, or the job that reads the waiting payments every 10 minutes. Each one only asks to read the payment again.
-3. **One transaction** writes the order, its lines, the stock it keeps, the use of its code, the commission, the supplier order, the event and the jobs. It calls no other server. A cart becomes one order at most, whoever comes first.
-4. The jobs then take the money, issue the invoice, send the email and hand the order off, each one apart, and again until it works. An operator is alerted when one gives up.
+3. **One transaction** writes the order, its lines, what each module adds (its commission, the use of its code, its supplier order), the event and the jobs. The stock comes last, because the other orders wait for it. It calls no other server. A cart becomes one order at most, whoever comes first.
+4. The jobs then take the money, issue the invoice, send the email and ask each kind of product to do its part, each one apart, and again until it works. An operator is alerted when one gives up.
 
 When the order cannot be placed, because the last piece was sold meanwhile, nothing is written and the payment is given back.
 
 #### Where a setting is
 
+Each owner has its settings in a file, with the type, the limits and the default together: `packages/sdk/src/settings/<part>.ts` for the core, `src/settings.ts` for a module. A new store gets the defaults, and the answers to the questions of its setup. After that, the database has every value, so an update that changes a default changes no store that exists.
+
 | Place | Content | Read by |
 |---|---|---|
-| Table `store_setting`, one row per setting | What an operator decides. `packages/config/src/settings.ts` has the schema, the defaults, and the checks between settings | Backend: `SettingsStore`; PostgreSQL tells every process that something changed. Storefront: `LiveConfig`, through `/store/config` |
-| Table `store_setting`, row `setup` | Regions, languages and theme. The schema is in `packages/config/src/store-setup.ts` | The same |
+| Table `store_setting`, one row per setting | What an operator decides about the core | Backend: `SettingsStore`; PostgreSQL tells every process that something changed. Storefront: `LiveConfig`, through `/store/config` |
+| Table `store_setting`, row `setup` | Regions, languages and theme. The schema is in `packages/sdk/src/store-setup.ts` | The same |
 | Table `store_module` | Which modules are on, with their settings and their encrypted keys | `ModuleRegistry`. The storefront receives only what a page needs of those in use |
-| Table `supplier` | The suppliers and their accounts, with their encrypted keys | `Suppliers` |
+| Table `module_product_physical.supplier` | The suppliers and their accounts, with their encrypted keys | `Suppliers` |
 | Environment | What the server needs before it can read the database: its addresses, Redis, the addresses of the store, the security keys | Both, at start |
 
-`Environment` is what is known at start, `StoreState` what the database holds, and `StoreConfig` what the services receive of both. A setting has one place only. To add one, add it to the schema with a default, and its label to `@moduler/languages`: the admin page, the validation and the row in each store follow.
+`Environment` is what is known at start, `StoreState` what the database holds, and `StoreConfig` what the services receive of both. A setting has one place only. To add one, add it to the schema with a default, and its label to the texts of its owner: the admin page, the validation and the row in each store follow.
+
+#### Where a text is
+
+Each owner has the texts that it shows, in an `i18n/` folder with one file for each language: the core for the emails and the documents, the storefront package for the shop, `@moduler/admin` for the admin, each module and each theme for theirs. A text without a translation shows in English, one by one. A test keeps the official packages complete in the four languages.
+
+The address words of a page, such as `avis` for the reviews in French, come from its owner too. The core gathers them, and refuses a page of the store that would take one.
 
 #### Modules and themes of a store
 
-`local/modules/<family>-<name>/` and `local/themes/<name>/` hold source files that the store owns. The packages of Moduler are copied there. The folders are the only list: there is no file and no table of what is installed.
+`local/modules/<name>/` and `local/themes/<name>/` hold source files that the store owns. The packages of Moduler are copied there. The folders are the only list: there is no file and no table of what is installed.
 
 | Who | Reads |
 |---|---|
 | Backend | `loadModules` runs `index.ts` and `server.ts` of each module at start, `loadThemes` the emails and the texts of each theme. `PackageScripts` runs `install.ts` of each one at every deployment, and `remove.ts` when one goes, with its data or without |
-| Storefront | Its build takes `browser.ts` of each module and every theme. The database says which ones a page uses, so turning a module on or changing the theme needs no build |
+| Storefront | Before each build, `writeShop` writes a page for each page of a module, and which file draws each screen in each theme: the one of the theme, in `overrides/`, or the one of its owner. The build also takes `browser.ts` of each service. The database says which ones a page uses, so turning a module on or changing the theme needs no build |
+| Admin | `moduler-admin build` builds the pages of the admin with the `admin.ts` of each module, on the server of the store. The backend serves them at `/app` |
 | Commands of the store | The version is in the `package.json` of the folder. npm gives the others, with the versions of Moduler that each one accepts. To know whether the store changed a folder, they compare it with the same version from npm; for one that came from an archive, with the hash in its `.archive.json` |
 | Git | The themes and the modules that the store writes. What a command installs has a `.gitignore` of its own that leaves it out: a server keeps it through the updates and in its nightly backup |
-| Database | `store_module`: which ones are on, their settings and their keys. The schema `module_<family>_<name>`: the tables that a module creates. Both stay after a removal, unless its data is deleted too |
+| Database | `store_module`: which ones are on, their settings and their keys. The schema `module_<name>`: the tables that a module creates. Both stay after a removal, unless its data is deleted too |
 | `local/.env` | The variables that the package names in its `.env.example`, if any. The commands copy them to `local/state/modules.env` and `local/state/themes.env`, which the containers read |
 | Caddy | The networks and the header of the CDN, from the `visitors.json` of its module. The commands write them in `local/state/visitors.env` |
 
@@ -168,17 +200,16 @@ A removal goes in this order: the new version of the store starts without the pa
 
 #### One name per feature
 
-A feature that a store can have or not, such as subscriptions, affiliates or reviews, has one plural name, used everywhere:
+A feature has one plural name, used everywhere:
 
-| Where | Content | Example |
-|---|---|---|
-| `packages/core/src/<name>/` | Its tables, its rules, its jobs and its routes, for the shop and for the admin | `core/src/subscriptions/` |
-| `packages/core/admin/src/<area>/` | Its page in the admin, in the area of the menu where an operator looks for it | `admin/src/customers/subscriptions-page.tsx` |
-| `/store/<name>`, `/admin/<name>` | Its addresses. What is about one product is under `products/:id/`, and the signed-in space of affiliates is `affiliate-portal` | `/store/subscriptions` |
-| `packages/storefront/src/<name>/` | Its pages in the storefront | `storefront/src/subscriptions/` |
-| `flags.<name>` and `<name>` in the settings | Its switch and its settings | `flags.subscriptions`, `subscriptions` |
-
-The tables and the routes of a feature are in its folder. Only the list of all tables, `tables.ts`, and the migrations are for the whole store.
+| Where | Example |
+|---|---|
+| The package, and its folder in the store | `@moduler/module-reviews`, `local/modules/reviews/` |
+| Its addresses in the backend | `/store/reviews`, `/admin/reviews`, `/hooks/reviews` |
+| Its row in `store_module`, its schema | `feature:reviews`, `module_reviews` |
+| Its pages in the admin | `/app/reviews` |
+| Its settings in a page | `{{subscriptions.noticeDays}}` |
+| What a theme replaces | `overrides/reviews/` |
 
 ### Packages
 
@@ -191,7 +222,7 @@ The tables and the routes of a feature are in its folder. Only the list of all t
 | jose | Sessions of the customers and of the affiliates |
 | aws4fetch | Files in an S3 bucket |
 | Stripe SDK | Payments, saved cards and payouts, in `module-payment-stripe`; PayPal is called directly |
-| React Router, Radix, Tailwind, Vite | The admin |
+| React Router, Radix, Tailwind, Vite | The admin. Vite builds it on the server of the store |
 | uqr | The code to scan of the second factor |
 | `Intl` of JavaScript | Plural rules, dates, amounts and language names, without a library |
 | Next.js, React | Storefront package and themes |
@@ -199,22 +230,26 @@ The tables and the routes of a feature are in its folder. Only the list of all t
 | react-markdown, remark-gfm | Preview of a page in the admin |
 | PDFKit, DejaVu fonts | Invoices and packing slips in PDF |
 | Zod | Validates the settings and incoming requests; its schemas also give the forms of the settings and of the modules |
-| Nodemailer | Sends the emails by SMTP, in `module-email-smtp` |
+| Nodemailer | Sends the emails by SMTP, to the server of a provider or of each recipient |
 | sharp | Re-encodes the pictures of reviews and of the media library, which removes their metadata |
 | PostgreSQL | Store data |
 | Redis, ioredis | The cache of the catalog, and the counts of the rate limiter. A server needs it; in development, a store also runs without it |
 | Vitest | Tests |
-| Playwright, axe, Lighthouse | Test purchase, accessibility and performance budgets of the template |
+| Playwright, axe, Lighthouse | Test purchase, accessibility and performance budgets of a store, in `tests/browser` |
 | TypeDoc | Documentation site and API reference |
 
 ### Patterns
 
 | Pattern | Where | Why |
 |---|---|---|
+| Kernel + plugins | `kernel/`, `defineFeature`, `defineShop`, `defineAdmin` | A store has only the features that it installed. A new one, from us or from anybody, changes no line of the core |
+| Observer in the transaction | `Hooks`, `StoreHooks` | Each module adds its part to a change of the store, and any of them can refuse it. The hooks of a module run in one order |
 | Port + Strategy | `SupplierGateway`, `TransactionalMailer`, `MarketingGateway`, `EventSink`, `Tracker`, `PaymentAdapter`, `CardPort`, `AffiliatePayoutGateway`, `ContentDeliveryNetwork` | A store changes its supplier, email, marketing, analytics or payment service with one module and one choice, without a Moduler release |
 | Descriptor + Factory | `defineModule`, `defineServer`, `ModuleRegistry` | One definition gives the form, the secrets, the consent and the security policy of a service, so that neither the core nor the storefront package knows any service; the registry builds the adapter of each module in use, and again when its account changes |
-| Factory | `SupplierGatewayRegistry`, `PaymentAdapters` | One adapter for each supplier of the database, and for each payment that is turned on |
-| Null object | `NO_ADAPTERS`, suppliers `own` and `manual` | A family without any module has an adapter that does nothing, so no service asks whether there is one. A store that ships by itself, or by hand, goes through the same checkout and the same order pages as one with a supplier |
+| Factory | `SupplierGateways`, `PaymentAdapters` | One adapter for each supplier of the database, and for each payment that is turned on |
+| Strategy + registry | `ProductKind`, `Kinds` | The checkout and the order pages are the same for what is delivered, downloaded or rented: each module answers for its products |
+| Composite | `MarketingTools`, `Edges` | Several marketing tools or CDN are one for the services that use them, and none is an adapter that does nothing |
+| Null object | Suppliers `own` and `manual` | A store that ships by itself, or by hand, goes through the same checkout and the same order pages as one with a supplier |
 | Anti-corruption layer | `SupplierOrderSnapshot`, `StatusMap` | Translates supplier status codes to Moduler's stages, so no service or customer page depends on a supplier string; the raw status is kept for operators only |
 | Strategy + Decorator | `ShippingPricePolicy`, `FreeOverThresholdPolicy` | Lets each store price shipping its own way and keeps supplier cost separate from the customer price |
 | Read model | `ShippingQuotes`, `SupplierSync` | Checkout reads only local rates, so a supplier outage never stops a payment |
@@ -224,8 +259,10 @@ The tables and the routes of a feature are in its folder. Only the list of all t
 | Transactional outbox + Observer | `Events`, `Deliveries`, `EventSink` | An event is written with what it tells, so none is lost; it goes to every tool, with an id that lets the tool drop a repeat |
 | Inbox | `isFirstTime` in `webhooks/inbound.ts` | Suppliers and payout providers may send a webhook twice; each one is recorded and processed once |
 | Single gate | `Sinks` | Every event passes there, and is kept from each tool whose purpose the person did not accept |
+| Single decision | `Consents.allows` in the core, `consent.allows` in the browser, `countryIn` in the SDK | Whether someone may be followed, and in which country they probably are, are each decided in one place. Rules per country and a way to locate visitors will change only these |
 | Idempotent job | Capture, invoice, hand-off, refund, returns, payouts, renewals | Each step is safe to repeat and a job repeats what is not finished, written with the order, so a crash or an outage at a supplier or a bank needs no rollback across systems |
 | Backend for frontend | `StoreApi` | The browser never holds a key or a session token, and the backend is not on the public internet except for webhooks and the admin |
+| Slots | `context.Slot`, `Slot` in the storefront package | A theme leaves places, and the modules fill them: neither knows the name of the other |
 | Port + fakes | `Prompter`, `Runner` in the commands of the store | The same deployment asks a person or reads variables, and its tests need neither a terminal nor Docker |
 | Composition root | `features.ts`, `StoreConfig` | Single entry point for the settings and the adapters. What is known at start is checked at start, and a changed setting is checked before it is saved |
 | Mailbox | `PackagesDesk` in the core, `Applier` in the commands of the store | The backend writes a request, a script outside of the containers does it, then stops: the backend has no right on the server |
@@ -242,55 +279,66 @@ moduler-core/
   .github/workflows/       CI: lint, types, tests, audit, docs, release
   .changeset/              pending version bumps and changelogs
   packages/
-    config/                @moduler/config: StoreConfig, settings, setup and event schemas (Zod), the definition of a module and of the content of a theme, ports for suppliers, emails, marketing, events, trackers and payments, status map
-    languages/             @moduler/languages: texts of the interface, emails and admin, one folder per language
+    sdk/                   @moduler/sdk: what a module and a theme are written with. The settings (Zod) in settings/, the schemas of the setup and of the events, the definition of a module, the ports for suppliers, emails, marketing, events, trackers and payments
     core/                  @moduler/core, the backend
       src/
-        <feature>/         one folder per feature above: tables.ts, its services, routes.ts, and index.ts for the others
+        <part>/            one folder per part above: tables.ts, its services, routes.ts, and index.ts for the others
+        kernel/            how a feature joins the core: hooks, kinds of products, defineFeature, CoreServices
         platform/          what they stand on: database, transactions, queue, cache, files, limits, errors, logger
         migrations/        the schema of the database, and its changes
         commands/          the programs of a store: serve, prepare, setup, operator, command
-        tables.ts          every table, with its types
+        i18n/              the words of the emails, the alerts, the invoices and the first pages
+        tables.ts          every table of the core, with its types
         features.ts        builds the services, names the jobs and the schedule
         app.ts             puts the routes together: /store, /hooks, /auth, /admin, /app, /static, /health
         core.ts            opens a store, and follows its settings
+        module.ts          what a feature may import: @moduler/core/module
         testing.ts         what the tests of other packages need
-      admin/               the admin (React + Vite), built into the package and served at /app
-        src/shell/         menu, search, alerts
-        src/ui/            components, forms, calls to the API and texts, for every page
-        src/<area>/        the pages, by area of the menu: orders, catalog, customers, offers, content, marketing, results, configuration, account
-    core-testkit/          @moduler/core-testkit, a whole store for the tests of a module; and the tests of the core over HTTP
-    storefront/        @moduler/storefront
+    admin/                 @moduler/admin (React + Vite), built on the server of the store with its modules, and served by the core at /app
+      src/shell/           menu, search, alerts
+      src/ui/              components, forms, calls to the API and texts, for every page and for the modules
+      src/<area>/          the pages of the core, by area of the menu: orders, catalog, customers, offers, content, configuration, account
+      src/entry.ts         defineAdmin: what a module adds
+    storefront/            @moduler/storefront
       src/
         data/              backend client, live settings, texts of the shop, theme in use, catalog, StoreApi (the handler of /api/store), tags of the cache, preparation of the pages, what a CDN has to forget
+        build/             writeShop: the pages of the modules, and what the themes replace
+        slots/             the places where the modules show their part
+        shop.ts            defineShop: what a module adds
         client/            store and cart context, forms
         checkout/          checkout, payment renderers
         components/        unstyled components
         orders/            order status and withdrawal pages
-        reviews/           reviews of a product, and the form of the email
         account/           account, sign-in, one-click buy
-        subscriptions/     a subscription in the account, and from an email
-        affiliates/        affiliate links and portal
         consent/           banner and ConsentManager
         tracking/          track(), TrackingScripts, events to the backend
         pages/             pages of the admin, and what they may show
         theme/             what a theme provides and receives, and what each page gives it
         proxy.ts           language of an address, security headers, rules of the caches
         seo/               sitemap, robots, canonical URLs, structured data
-    module-*/              @moduler/module-<family>-<name>, one per outside service, and a sandbox per family
+    module-<name>/         @moduler/module-<name>, one per feature
       src/
-        index.ts           definition: settings, secrets, consent, addresses
-        server.ts          adapters for the backend
+        index.ts           definition: settings, addresses, access, events, kind of product
+        settings.ts        each setting, with its limits and its default
+        server.ts          its services, its hooks and its jobs
+        install.ts         its tables, at each deployment
+        remove.ts          deletes them when the module goes, unless its data is kept
+        admin.ts           its pages, its menu and its parts of the pages of the admin
+        shop/              its pages, its slots, its styles and what the browser may ask
+        i18n/              its texts, one file per language
+    module-<family>-<name>/  one per outside service
+      src/                 the same files, those that it needs, and
         browser.ts         trackers or payment component for the storefront
-        install.ts         prepares the database for it, at each deployment
-        remove.ts          undoes it when the module goes, with its data or without
       visitors.json        for a CDN: how to know the address of a visitor behind it
     theme-linen/           @moduler/theme-linen, the first theme: one file for each design, in layout, pages, product, category and email
-    <family>-testkit/      @moduler/<family>-testkit, the tests that every module of a family must pass
-    theme-testkit/         @moduler/theme-testkit, a command that checks the themes of a store
-    store-testkit/         @moduler/store-testkit, a command that tests a whole store in a browser
-      demo/                sample products, their pictures and an article
-      src/checks/          test purchase, accessibility and performance budgets
+  tests/                   not published
+    contracts/             what every module of a family must do
+    store/                 a whole store over HTTP, with its modules
+    shop/, theme/          the screens of the features, and the checks of a theme
+    texts/                 the official packages have every text in every language
+    browser/               a store in a browser: purchase, admin, accessibility, performance budgets
+    support/               TestStore, and the shopper who buys in it
+    demo/                  sample products, their pictures and an article
   scripts/                 local registry
   docs/
     README.md
@@ -306,10 +354,10 @@ moduler/                   the template, in its own repository, copied to open a
     .env                   variables of the store, with its secrets
     backups/, state/       copies of its data; what the commands keep for themselves
     themes/<name>/         design of the shop and of the emails, with its words: Linen at first, downloaded from npm; the admin chooses one
-    modules/<family>-<name>/ the outside services, downloaded from npm; empty at first, and the admin turns them on
+    modules/<name>/        the features and the outside services, downloaded from npm; the admin turns them on
   apps/
     core/                  starts the core with the modules and the themes of `local/`: `node src/main.ts <program>`
-    storefront/            Next.js app: pages that load the data and give it to the theme, list of the themes and of the browser parts of the modules
+    storefront/            Next.js app: pages that load the data and give it to the theme; the pages of the modules and the list of the themes, written at each build
   infra/                   Caddy, Postgres, backup, uptime checks, and `server/`: its preparation, and the script that does what the admin asks for
   compose.yaml             one stack per store
   .env.example             names of the variables, without the secret values
@@ -320,19 +368,15 @@ moduler/                   the template, in its own repository, copied to open a
 An arrow reads "depends on".
 
 ```
-store apps    -> storefront, core, config
-store themes  -> storefront; config, for the emails. Found by name, from the database
-store modules -> config. Found by folder
-storefront    -> config, languages
-core          -> config, languages
-core-testkit  -> core, config, languages; the sandboxes
-module-marketing-dittofeed -> languages
-languages        -> config
-<family>-testkit -> config; the sandbox of the family in its tests
-theme-testkit    -> config; the storefront package and the React of the store it checks
-store-testkit    -> config; the core of the store it fills
-module-*         -> config; the testkit of the family, in its tests
-cli of a store   -> nothing of Moduler: a server runs it without a build and without the rest of the store
+store apps              -> storefront, core, admin, sdk
+store themes            -> storefront; sdk, for the emails. Found by name, from the database
+store modules, feature  -> core, admin, storefront, sdk. Found by folder
+store modules, service  -> sdk; admin and storefront, if it has screens. Found by folder
+storefront              -> sdk
+admin                   -> core, for the types of its answers and the roles; sdk
+core                    -> sdk
+tests                   -> all of them. A package only uses it in its own tests
+cli of a store          -> nothing of Moduler: a server runs it without a build and without the rest of the store
 ```
 
-The ports are in `@moduler/config`, and those of the browser in its entry `browser`, so that a module depends on neither the core nor the storefront package.
+The ports are in `@moduler/sdk`, and those of the browser in its entry `browser`, so that a module of a service depends on neither the core nor the storefront package.

@@ -1,5 +1,6 @@
 import {
   editedLocales,
+  isPagePath,
   isPath,
   mediaInPage,
   PAGE_ROLES,
@@ -8,8 +9,7 @@ import {
   type StoreConfig,
   translationFor,
   unknownPageSettings,
-} from "@moduler/config";
-import { isPagePath } from "@moduler/languages/addresses";
+} from "@moduler/sdk";
 import { type Selectable, sql } from "kysely";
 import { type Addresses, languageOf } from "../addresses/index.js";
 import type { MediaLibrary, Picture } from "../media/index.js";
@@ -64,7 +64,7 @@ interface Dependencies {
   changes: Changes;
   addresses: Pick<Addresses, "remember" | "forget">;
   media: Pick<MediaLibrary, "pictures">;
-  config: Pick<StoreConfig, "locales" | "preparing" | "defaultLocale">;
+  config: Pick<StoreConfig, "locales" | "preparing" | "defaultLocale" | "modules">;
 }
 
 /** The pages, the legal texts and the articles that the operators write. */
@@ -91,7 +91,7 @@ export class Pages {
     const texts = Object.fromEntries(
       Object.entries(draft.texts).map(([locale, text]) => [
         locale,
-        { ...text, path: addressOf(draft.type, locale, text) },
+        { ...text, path: addressOf(draft.type, locale, text, this.deps.config.modules) },
       ]),
     );
     const mediaIds = await this.#picturesOf(draft);
@@ -321,7 +321,7 @@ export class Pages {
     if (unknown.length > 0) throw invalid(`The store has no language ${unknown.join(", ")}`);
     if (role && !(PAGE_ROLES as readonly string[]).includes(role)) throw invalid("Unknown use");
     for (const [locale, { content }] of Object.entries(texts)) {
-      const [key] = unknownPageSettings(content);
+      const [key] = unknownPageSettings(content, this.deps.config);
       if (key) throw invalid(`The page (${locale}) names a setting it cannot show: ${key}`);
     }
   }
@@ -430,10 +430,16 @@ const needed = () =>
  * @param type The type of the page: the articles have a section of their own.
  * @param locale Its language, for the message.
  * @param text Its texts.
+ * @param modules The modules of the store, which have pages too.
  * @returns The last part of the address.
  * @throws {StoreError} If it cannot be one.
  */
-function addressOf(type: PageRow["type"], locale: string, text: PageTextInput): string {
+function addressOf(
+  type: PageRow["type"],
+  locale: string,
+  text: PageTextInput,
+  modules: StoreConfig["modules"],
+): string {
   const path = text.path.replace(/^\//, "") || pathFromTitle(text.title);
   if (!path) {
     throw invalid(`Write the address of the page (${locale}): its title has no plain letters`);
@@ -444,7 +450,7 @@ function addressOf(type: PageRow["type"], locale: string, text: PageTextInput): 
     );
   }
   // Only what is no article lives beside the addresses of the store.
-  if (type !== "ARTICLE" && !isPagePath(path)) {
+  if (type !== "ARTICLE" && !isPagePath(path, modules)) {
     throw invalid(`The store uses "${path}" (${locale}) itself: choose another address`);
   }
   return path;

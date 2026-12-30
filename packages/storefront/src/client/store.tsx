@@ -10,11 +10,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { type Translate, translator } from "@moduler/languages";
-import { publicPath } from "@moduler/languages/addresses";
-import type { MessageKey, Messages } from "@moduler/languages/interface";
-import { type PublicConfig, regionOf } from "../data/public-config.js";
-import type { Cart } from "@moduler/config/shop";
+import { publicPath, regionOf, type Text, type Translate, translator } from "@moduler/sdk/browser";
+import type { MessageKey } from "../i18n/index.js";
+import type { PublicConfig } from "../data/public-config.js";
+import type { Cart, Choices } from "@moduler/sdk/shop";
 import { formatDate, formatPrice } from "./format.js";
 import { track } from "../tracking/track.js";
 import { storeApi } from "./api.js";
@@ -30,8 +29,10 @@ export type ModuleLoader = (
 interface AddInput {
   variantId: string;
   quantity?: number;
-  /** Subscribe instead of buying once. */
-  intervalDays?: number;
+  /** What was chosen for the modules, by their name. */
+  choices?: Choices;
+  /** Whether it is bought alone, at once: the cart waits until the customer is back in the shop. */
+  buyNow?: boolean;
 }
 
 interface CartActions {
@@ -45,6 +46,9 @@ interface CartActions {
   /** Replace the cart after an action that returned a new one. */
   setCart: (cart: Cart | null) => void;
   refresh: () => Promise<Cart | null>;
+  /** Give back the cart that a product bought at once has put aside, if there is one. */
+  takeKept: () => Promise<void>;
+  /** Add a product, and show the cart unless it is bought at once. */
   add: (input: AddInput) => Promise<void>;
   /** Change a quantity; zero removes the item. */
   change: (itemId: string, quantity: number) => Promise<void>;
@@ -52,11 +56,11 @@ interface CartActions {
   applyCode: (code: string) => Promise<string | null>;
 }
 
-export interface StoreContextValue {
+export interface StoreContextValue<Own extends string = never> {
   config: PublicConfig;
   locale: string;
   region: PublicConfig["regions"][number];
-  t: Translate<MessageKey>;
+  t: Translate<MessageKey | Own>;
   /** Write a price in the reader's way. */
   money: (amount: number, currency?: string) => string;
   date: (value: string, withYear?: boolean) => string;
@@ -78,7 +82,8 @@ const CartContext = createContext<CartActions | null>(null);
 export function StoreProvider(props: {
   config: PublicConfig;
   locale: string;
-  messages: Messages;
+  /** The texts of the storefront and of the modules, in the language of the page. */
+  messages: Readonly<Record<string, Text>>;
   policyVersion: string;
   loadModule?: ModuleLoader;
   children: ReactNode;
@@ -91,7 +96,7 @@ export function StoreProvider(props: {
       config,
       locale,
       region,
-      t: translator<MessageKey>(messages, locale),
+      t: translator(messages, locale),
       money: (amount, currency = region.currency) => formatPrice(amount, currency, locale),
       date: (day, withYear) => formatDate(day, locale, withYear),
       href: (path) => publicPath(config, locale, path),
@@ -116,14 +121,26 @@ function CartProvider({ locale, children }: { locale: string; children: ReactNod
   const [isReady, setReady] = useState(false);
   const [isSignedIn, setSignedIn] = useState(false);
   const [isOpen, setOpen] = useState(false);
+  const hasKept = useRef(false);
   const query = useMemo(() => ({ locale }), [locale]);
 
   const refresh = useCallback(async () => {
-    const answer = await storeApi<{ cart: Cart | null; signed_in: boolean }>("cart", { query });
+    const answer = await storeApi<{ cart: Cart | null; signed_in: boolean; has_kept?: boolean }>(
+      "cart",
+      { query },
+    );
+    hasKept.current = answer.has_kept === true;
     setCart(answer.cart);
     setSignedIn(answer.signed_in);
     setReady(true);
     return answer.cart;
+  }, [query]);
+
+  const takeKept = useCallback(async () => {
+    if (!hasKept.current) return;
+    hasKept.current = false;
+    const answer = await storeApi<{ cart: Cart | null }>("cart/kept", { method: "POST", query });
+    setCart(answer.cart);
   }, [query]);
 
   // An empty cart shows nothing worse than a visitor's first visit, so a failure is not shown.
@@ -139,14 +156,16 @@ function CartProvider({ locale, children }: { locale: string; children: ReactNod
       setOpen,
       setCart,
       refresh,
-      add: async ({ variantId, quantity = 1, intervalDays }) => {
+      takeKept,
+      add: async ({ variantId, quantity = 1, choices, buyNow = false }) => {
         const answer = await storeApi<{ cart: Cart }>("cart/items", {
           method: "POST",
           query,
-          body: { variant_id: variantId, quantity, interval_days: intervalDays },
+          body: { variant_id: variantId, quantity, choices, ...(buyNow && { buy_now: true }) },
         });
         setCart(answer.cart);
-        setOpen(true);
+        if (buyNow) hasKept.current = true;
+        else setOpen(true);
         track("cart.updated", cartEvent(answer.cart));
       },
       change: async (itemId, quantity) => {
@@ -167,7 +186,7 @@ function CartProvider({ locale, children }: { locale: string; children: ReactNod
         return answer.reason;
       },
     }),
-    [cart, isReady, isSignedIn, isOpen, query, refresh],
+    [cart, isReady, isSignedIn, isOpen, query, refresh, takeKept],
   );
   return <CartContext.Provider value={actions}>{children}</CartContext.Provider>;
 }
@@ -187,11 +206,29 @@ export function cartEvent(cart: Cart) {
   };
 }
 
-/** @returns The store's config, texts and formats. @throws {Error} Outside `StoreProvider`. */
-export function useStore(): StoreContextValue {
+/**
+ * Read the config of the store, its texts and its formats.
+ *
+ * @template Own The names of the texts of a module, for its own screens.
+ * @returns Them.
+ * @throws {Error} Outside `StoreProvider`.
+ */
+export function useStore<Own extends string = never>(): StoreContextValue<Own> {
   const value = useContext(StoreContext);
   if (!value) throw new Error("Wrap the page in <StoreProvider>");
-  return value;
+  // The texts of the modules are there, but only a module knows their names.
+  return value as unknown as StoreContextValue<Own>;
+}
+
+/**
+ * Read what a module lets browsers know of its settings.
+ *
+ * @template Settings What its definition gives with `forBrowser`.
+ * @param folder Its folder, such as `reviews`.
+ * @returns It, or null while the module is off.
+ */
+export function useFeature<Settings extends object>(folder: string): Settings | null {
+  return (useStore().config.features[folder] as Settings | undefined) ?? null;
 }
 
 /** @returns The cart and what can be done with it. @throws {Error} Outside `StoreProvider`. */

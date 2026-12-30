@@ -6,7 +6,6 @@ import { sql } from "kysely";
 import { operatorsOnly, recordChanges, sameOriginOnly } from "./accounts/guards.js";
 import { accountAdminRoutes, authRoutes } from "./accounts/routes.js";
 import { adminPages } from "./admin-pages.js";
-import { affiliateAdminRoutes, affiliateShopRoutes } from "./affiliates/routes.js";
 import { alertAdminRoutes } from "./alerts/routes.js";
 import { cartShopRoutes } from "./cart/routes.js";
 import { catalogAdminRoutes } from "./catalog/admin-routes.js";
@@ -16,28 +15,23 @@ import { customerAdminRoutes, customerShopRoutes } from "./customers/routes.js";
 import { disputeAdminRoutes } from "./disputes/routes.js";
 import { emailAdminRoutes } from "./emails/routes.js";
 import type { Features, Platform } from "./features.js";
-import { type App, type AppEnv, newApp, readableOnly } from "./http.js";
+import { type App, type AppEnv, newApp, readableOnly, type Request } from "./http.js";
 import { invoiceAdminRoutes } from "./invoices/routes.js";
+import type { InstalledFeature } from "./kernel/index.js";
 import { limit, maxBody } from "./limits.js";
 import { marketingShopRoutes } from "./marketing/routes.js";
 import { MEDIA_BODY, mediaAdminRoutes } from "./media/routes.js";
 import { ARCHIVE_BODY, cdnRoutes, moduleAdminRoutes } from "./modules/routes.js";
-import { orderAdminRoutes, orderShopRoutes, supplierHooks } from "./orders/routes.js";
+import { orderAdminRoutes, orderShopRoutes } from "./orders/routes.js";
 import { pageAdminRoutes, pageShopRoutes } from "./pages/routes.js";
 import { isBrokenLink } from "./platform/database.js";
-import { StoreError } from "./platform/errors.js";
+import { notFound, StoreError } from "./platform/errors.js";
 import { LocalFiles } from "./platform/files.js";
 import { priceAdminRoutes } from "./prices/routes.js";
 import { privacyShopRoutes } from "./privacy/routes.js";
-import { promotionAdminRoutes } from "./promotions/routes.js";
-import { reportingAdminRoutes } from "./reporting/routes.js";
-import { reviewAdminRoutes, REVIEWS_BODY, reviewShopRoutes } from "./reviews/routes.js";
 import { searchAdminRoutes } from "./search/routes.js";
 import { settingsAdminRoutes } from "./settings/routes.js";
 import { shopAdminRoutes, shopRoutes } from "./shop/routes.js";
-import { stockAdminRoutes } from "./stock/routes.js";
-import { subscriptionAdminRoutes, subscriptionShopRoutes } from "./subscriptions/routes.js";
-import { supplyAdminRoutes } from "./supply/routes.js";
 import { webhookAdminRoutes } from "./webhooks/routes.js";
 
 /** What a request may weigh, in megabytes. */
@@ -46,7 +40,6 @@ const MAX_ADMIN_BODY = 8;
 const IS_CART = /^\/store\/carts(\/|$)/;
 /** The few that carry files. The first part of their address that matches gives their limit. */
 const LARGE_BODIES: Readonly<Record<string, number>> = {
-  "/store/reviews": REVIEWS_BODY,
   "/admin/packages/archive": ARCHIVE_BODY,
   "/admin/media": MEDIA_BODY,
 };
@@ -56,9 +49,10 @@ const LARGE_BODIES: Readonly<Record<string, number>> = {
  *
  * @param features The services of the moment.
  * @param platform What they rely on.
+ * @param adminFolder The build of the admin, if there is one.
  * @returns The routes.
  */
-export function buildApp(features: () => Features, platform: Platform): App {
+export function buildApp(features: () => Features, platform: Platform, adminFolder?: string): App {
   const { db, logger, files } = platform;
   const app = newApp();
   app.onError((error, c) => {
@@ -96,7 +90,7 @@ export function buildApp(features: () => Features, platform: Platform): App {
       }),
     );
   }
-  adminPages(app, files.url);
+  adminPages(app, files.url, adminFolder);
   app.use(async (c, next) => {
     c.set("features", features());
     c.set("latest", async () => {
@@ -105,26 +99,55 @@ export function buildApp(features: () => Features, platform: Platform): App {
     });
     await next();
   });
-  app.use("*", bodyLimits());
-  app.route("/store", buildShop());
-  app.route("/hooks", buildHooks());
+  const { installed } = platform;
+  app.use("*", bodyLimits(installed));
+  app.route("/store", buildShop(installed));
+  app.route("/hooks", buildHooks(installed));
   app.route("/auth", buildSignIn());
-  app.route("/admin", buildAdmin());
+  app.route("/admin", buildAdmin(installed));
   return app;
 }
 
-/** @returns What refuses a request that weighs too much. */
-function bodyLimits(): MiddlewareHandler<AppEnv> {
+type Installed = readonly InstalledFeature[];
+
+/** @param installed The features. @returns What refuses a request that weighs too much. */
+function bodyLimits(installed: Installed): MiddlewareHandler<AppEnv> {
   const [usual, admin] = [maxBody(MAX_BODY), maxBody(MAX_ADMIN_BODY)];
-  const large = new Map(Object.entries(LARGE_BODIES).map(([path, size]) => [path, maxBody(size)]));
+  const sizes = [LARGE_BODIES, ...installed.map(({ server }) => server.routes?.bodies ?? {})];
+  const large = new Map(
+    sizes.flatMap(Object.entries<number>).map(([path, size]) => [path, maxBody(size)]),
+  );
   return (c, next) => {
     const own = large.get(c.req.path) ?? (c.req.path.startsWith("/admin/") ? admin : usual);
     return own(c, next);
   };
 }
 
-/** @returns What the storefront calls. */
-function buildShop(): App {
+/**
+ * Add the routes of the features. Each one has a folder of its own, so none can take the address of
+ * another, or of the core.
+ *
+ * @param app Where they go.
+ * @param installed The features.
+ * @param part Who calls them.
+ */
+function addFeatures(app: App, installed: Installed, part: "shop" | "admin" | "hooks"): void {
+  for (const { folder, server } of installed) {
+    const addRoutes = server.routes?.[part];
+    if (!addRoutes) continue;
+    const own = newApp();
+    const featureOf = (c: Request) => c.var.features.installed.get(folder);
+    own.use(async (c, next) => {
+      if (!featureOf(c)?.isActive) throw notFound(`This store does not use ${folder}`);
+      await next();
+    });
+    addRoutes(own, (c) => featureOf(c)!.parts.services);
+    app.route(`/${folder}`, own);
+  }
+}
+
+/** @param installed The features. @returns What the storefront calls. */
+function buildShop(installed: Installed): App {
   const shop = newApp();
   // The carts have limits of their own: a customer changes theirs often.
   const forms = limit("forms", 2);
@@ -137,9 +160,6 @@ function buildShop(): App {
     checkoutShopRoutes,
     customerShopRoutes,
     orderShopRoutes,
-    subscriptionShopRoutes,
-    affiliateShopRoutes,
-    reviewShopRoutes,
     pageShopRoutes,
     shopRoutes,
     marketingShopRoutes,
@@ -148,14 +168,18 @@ function buildShop(): App {
   ]) {
     addRoutes(shop);
   }
+  addFeatures(shop, installed, "shop");
   return shop;
 }
 
-/** @returns What the payment providers and the suppliers call. Each one signs its messages. */
-function buildHooks(): App {
+/**
+ * @param installed The features.
+ * @returns What the payment providers and the services of the features call. Each one signs its messages.
+ */
+function buildHooks(installed: Installed): App {
   const hooks = newApp();
   paymentHooks(hooks);
-  supplierHooks(hooks);
+  addFeatures(hooks, installed, "hooks");
   return hooks;
 }
 
@@ -166,8 +190,8 @@ function buildSignIn(): App {
   return signIn;
 }
 
-/** @returns What the admin calls. */
-function buildAdmin(): App {
+/** @param installed The features. @returns What the admin calls. */
+function buildAdmin(installed: Installed): App {
   const admin = newApp();
   admin.use(sameOriginOnly, recordChanges, operatorsOnly);
   for (const addRoutes of [
@@ -178,15 +202,8 @@ function buildAdmin(): App {
     disputeAdminRoutes,
     invoiceAdminRoutes,
     customerAdminRoutes,
-    subscriptionAdminRoutes,
-    reviewAdminRoutes,
     catalogAdminRoutes,
     priceAdminRoutes,
-    stockAdminRoutes,
-    promotionAdminRoutes,
-    affiliateAdminRoutes,
-    supplyAdminRoutes,
-    reportingAdminRoutes,
     pageAdminRoutes,
     shopAdminRoutes,
     mediaAdminRoutes,
@@ -197,5 +214,6 @@ function buildAdmin(): App {
   ]) {
     addRoutes(admin);
   }
+  addFeatures(admin, installed, "admin");
   return admin;
 }

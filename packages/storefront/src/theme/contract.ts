@@ -1,17 +1,13 @@
-import type { RequiredText, StorefrontConfig, ThemeContent } from "@moduler/config";
-import type { MessageKey } from "@moduler/languages/interface";
+import type { RequiredText, StorefrontConfig, ThemeContent } from "@moduler/sdk";
+import type { MessageKey } from "../i18n/index.js";
 import type { ComponentType, ReactNode } from "react";
-import type {
-  Category,
-  CategoryDetails,
-  Product,
-  ProductSummary,
-  ReviewPage,
-} from "@moduler/config/shop";
+import type { Category, CategoryDetails, Product, ProductSummary } from "@moduler/sdk/shop";
+import type { ModuleReader } from "../data/catalog.js";
+import type { PageSlot } from "../slots/page-slots.js";
 import type { Page, PageSummary } from "../pages/page-library.js";
 import type { Picture } from "../pages/picture.js";
 
-export type { ThemeContent } from "@moduler/config";
+export type { ThemeContent } from "@moduler/sdk";
 
 /**
  * What a theme and the store agree on. A new version of Moduler can give a theme more, but it
@@ -41,6 +37,13 @@ export interface ThemeContext<Key extends string = never> {
   paymentMethods: string[];
   /** Build the address of a page in the language of the visitor. */
   href: (path: string) => string;
+  /**
+   * The place where the modules add their part: `<context.Slot name="product.after" … />`. A theme
+   * that leaves one out hides what the modules show there.
+   */
+  Slot: PageSlot;
+  /** Reads a route of a module, for one of its parts. */
+  readModule: ModuleReader;
 }
 
 interface WithContext<Key extends string> {
@@ -62,8 +65,6 @@ export interface HomeProps<Key extends string = never> extends WithContext<Key> 
 
 export interface ProductProps<Key extends string = never> extends WithContext<Key> {
   product: Product;
-  /** Null when the store has no reviews. */
-  reviews: ReviewPage | null;
   /** Products of the same category. */
   related: ProductSummary[];
   /** A bundle that holds this product, when there is one. */
@@ -76,7 +77,6 @@ export interface ProductProps<Key extends string = never> extends WithContext<Ke
 export interface LandingProps<Key extends string = never> extends WithContext<Key> {
   bundle: Product;
   parts: ProductSummary[];
-  reviews: ReviewPage | null;
 }
 
 export interface CategoryProps<Key extends string = never> extends WithContext<Key> {

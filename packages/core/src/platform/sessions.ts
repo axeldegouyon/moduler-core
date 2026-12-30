@@ -2,15 +2,12 @@ import { jwtVerify, SignJWT } from "jose";
 import { deriveKey } from "./crypto.js";
 import { unauthorized } from "./errors.js";
 
-/** Who signs in with a link that they receive by email. */
-export type SessionActor = "customer" | "affiliate";
-
 export interface Session {
   id: string;
   signedInAt: Date;
 }
 
-/** The sessions of the customers and of the affiliates: a signed token, which the store keeps in a cookie. */
+/** The sessions of the shop: a signed token, which the storefront keeps in a cookie. */
 export class Sessions {
   readonly #key: Buffer;
 
@@ -22,12 +19,12 @@ export class Sessions {
   /**
    * Open a session.
    *
-   * @param actor Whose.
+   * @param actor What they are, such as `customer`. No other one accepts the token.
    * @param id Their id.
    * @param days How long it lasts.
    * @returns The token.
    */
-  issue(actor: SessionActor, id: string, days: number): Promise<string> {
+  issue(actor: string, id: string, days: number): Promise<string> {
     return new SignJWT()
       .setProtectedHeader({ alg: "HS256" })
       .setSubject(id)
@@ -41,11 +38,11 @@ export class Sessions {
    * Read the session of a request. Whoever it names may have left since: the caller checks it.
    *
    * @param request The request.
-   * @param actor Who should be signed in.
+   * @param actor What they should be, such as `customer`.
    * @returns Who it is; null without a token.
    * @throws {StoreError} If the token is not valid any more.
    */
-  async read(request: Request, actor: SessionActor): Promise<Session | null> {
+  async read(request: Request, actor: string): Promise<Session | null> {
     const token = /^Bearer (.+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
     if (!token) return null;
     try {

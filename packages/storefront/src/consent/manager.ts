@@ -1,6 +1,5 @@
-import type { ConsentChoice, TrackingPurpose } from "@moduler/config/browser";
+import type { ConsentChoice, TrackingPurpose } from "@moduler/sdk/browser";
 import { CONSENT_COOKIE, parseChoice } from "./choice.js";
-import { REFERRAL_COOKIE } from "../affiliates/referral.js";
 import { storeApi } from "../client/api.js";
 import { parseCookies } from "../data/cookies.js";
 
@@ -18,6 +17,15 @@ class ConsentManager {
     this.#choice ??= parseChoice(parseCookies(document.cookie).get(CONSENT_COOKIE));
     return this.#choice;
   };
+
+  /**
+   * Tell whether the visitor may be followed. What runs in the browser asks here and never reads
+   * the choice itself, so that a rule of a country has one place to change.
+   *
+   * @param purpose What for.
+   * @returns False until they accept it.
+   */
+  readonly allows = (purpose: TrackingPurpose): boolean => this.get()?.[purpose] === true;
 
   /** @returns Whether the visitor asked to change their choice. */
   readonly isAsking = (): boolean => this.#isAsking;
@@ -54,7 +62,6 @@ class ConsentManager {
       at: Date.now(),
     };
     writeCookie(CONSENT_COOKIE, JSON.stringify(choice), validDays);
-    if (!purposes.marketing) writeCookie(REFERRAL_COOKIE, "", 0);
     this.#choice = choice;
     this.#isAsking = false;
     this.#notify();

@@ -1,4 +1,4 @@
-import { defineModule, z } from "@moduler/config";
+import { defineModule, z } from "@moduler/sdk";
 
 /** Cloudflare, when the domain of the store goes through it. */
 export const cloudflare = defineModule({

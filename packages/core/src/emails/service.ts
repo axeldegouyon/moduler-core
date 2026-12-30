@@ -1,14 +1,16 @@
-import type {
-  EmailAttachment,
-  EmailTemplate,
-  StoreConfig,
-  TransactionalMailer,
-} from "@moduler/config";
-import { languageOf } from "@moduler/languages";
+import {
+  type EmailAttachment,
+  EmailRefusedError,
+  languageOf,
+  type StoreConfig,
+  type TransactionalMailer,
+  type TransactionalMessage,
+} from "@moduler/sdk";
 import { type Db, json } from "../platform/database.js";
 import { newId } from "../platform/ids.js";
 import { defineJob, type Queue } from "../platform/queue.js";
 import { stableUuid } from "../platform/subject.js";
+import type { EmailTemplate } from "./catalog.js";
 import type { EmailComposer } from "./composer.js";
 import type { EmailTexts, EmailWords } from "./words.js";
 
@@ -84,13 +86,12 @@ export class Emails {
       .executeTakeFirst();
     // It was sent, or the person it was for asked to be forgotten.
     if (!email) return;
-    const template = email.template as EmailTemplate;
-    const { locale } = email;
+    const { template, locale } = email;
     const { draft, ...data } = email.data as { draft?: EmailWords } & Record<string, unknown>;
     const words =
       draft ?? (await texts.wordsFor(template, [...new Set([locale, languageOf(locale)])]));
     const attachments = draft ? [] : await attach(template, data);
-    await mailer.send({
+    const message: TransactionalMessage = {
       // The same for each attempt, so that a server which knows it sends one email only.
       messageId: stableUuid(`email:${email.idempotency_key}`),
       template,
@@ -102,7 +103,14 @@ export class Emails {
       locale,
       ...composer.compose({ template, locale, data }, words),
       ...(attachments.length > 0 && { attachments }),
-    });
+    };
+    try {
+      await mailer.send(message);
+    } catch (error) {
+      if (!(error instanceof EmailRefusedError)) throw error;
+      await this.giveUp(id, error);
+      return;
+    }
     await db
       .updateTable("email_log")
       // What it said may hold a link that signs someone in: it is not kept.

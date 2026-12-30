@@ -1,4 +1,4 @@
-import { defineScript } from "@moduler/config";
+import { defineScript } from "@moduler/sdk";
 
 /** Shows this theme, when the store does not have the one it shows. */
 export default defineScript(({ data }) => data.add());

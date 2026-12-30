@@ -1,4 +1,4 @@
-import { sampleContext } from "@moduler/config/testing";
+import { sampleContext } from "@moduler/tests/contracts";
 import { describe, expect, it, vi } from "vitest";
 import dittofeed from "./index.ts";
 import { DittofeedClient, DittofeedMarketing } from "./server.ts";

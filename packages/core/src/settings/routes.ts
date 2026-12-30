@@ -1,4 +1,12 @@
-import { editedLocales, type SettingValues, type StoreSetup } from "@moduler/config";
+import {
+  editedLocales,
+  mainCurrency,
+  isFeature,
+  moduleFolder,
+  type SettingValues,
+  type StoreConfig,
+  type StoreSetup,
+} from "@moduler/sdk";
 import { z } from "zod";
 import { type App, readBody } from "../http.js";
 
@@ -16,11 +24,17 @@ const setupSchema = z.strictObject({
   regions: z.array(z.record(z.string().max(60), z.unknown())).max(50),
 });
 
+/** @param config The store. @returns The currencies that the prices of the products are typed in. */
+function typedCurrencies(config: StoreConfig): string[] {
+  if (config.prices.method === "converted") return [mainCurrency(config)];
+  return [...new Set(config.regions.map(({ currency }) => currency))];
+}
+
 /** @param app Where the owners decide how the store works. */
 export function settingsAdminRoutes(app: App): void {
   // What every page of the admin needs to know, whoever reads it.
   app.get("/store", (c) => {
-    const { config, links } = c.var.features;
+    const { config, links, kinds } = c.var.features;
     return c.json({
       name: config.identity.name,
       time_zone: config.identity.timeZone,
@@ -28,11 +42,14 @@ export function settingsAdminRoutes(app: App): void {
       locales: config.locales,
       edited_locales: editedLocales(config),
       currencies: [...new Set(config.regions.map(({ currency }) => currency))],
+      price_currencies: typedCurrencies(config),
       regions: config.regions.map(({ id, name, currency, countries }) => ({
         ...{ id, name, currency, countries },
       })),
-      flags: config.flags,
+      features: config.modules.flatMap((one) => (isFeature(one) ? moduleFolder(one) : [])),
+      product_kinds: kinds.choices,
       store_url: links.storeUrl,
+      is_checkout_disabled: config.checkout.disabled,
     });
   });
   app.get("/settings", async (c) => {

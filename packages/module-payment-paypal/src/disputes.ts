@@ -1,4 +1,4 @@
-import type { DisputeReport, DisputeStatus } from "@moduler/config";
+import type { DisputeReport, DisputeStatus } from "@moduler/sdk";
 
 /** What each result means for the store. */
 const OUTCOMES: Readonly<Record<string, DisputeStatus>> = {

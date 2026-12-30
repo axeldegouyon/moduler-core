@@ -1,11 +1,4 @@
-import {
-  BundleContent,
-  Gallery,
-  ProductProvider,
-  RatingSummary,
-  Reviews,
-  SafetyInfo,
-} from "@moduler/storefront";
+import { BundleContent, Gallery, ProductProvider, SafetyInfo } from "@moduler/storefront";
 import type { LandingProps } from "@moduler/storefront/theme";
 import { BuyArea } from "../parts/buy-area.tsx";
 import { ProductStory } from "../parts/product-story.tsx";
@@ -13,7 +6,8 @@ import type { LinenText } from "../content/index.ts";
 
 /** The landing page of a bundle, for emails and other warm traffic, with one thing to do. */
 export function Landing(props: LandingProps<LinenText>) {
-  const { context, bundle, parts, reviews } = props;
+  const { context, bundle, parts } = props;
+  const { Slot } = context;
   const [first] = bundle.variants[0]?.components ?? [];
   return (
     <ProductProvider product={bundle}>
@@ -22,13 +16,13 @@ export function Landing(props: LandingProps<LinenText>) {
         <div>
           <h1>{bundle.title}</h1>
           {bundle.subtitle && <p className="lead">{bundle.subtitle}</p>}
-          <RatingSummary rating={bundle.rating} />
-          <BuyArea context={context} />
+          <Slot name="product.summary" product={bundle} />
+          <BuyArea context={context} product={bundle} />
         </div>
       </div>
       <BundleContent bundle={bundle} products={parts} />
       <ProductStory context={context} />
-      {reviews && first && <Reviews productId={first.product_id} first={reviews} />}
+      {first && <Slot name="product.after" productId={first.product_id} />}
       <SafetyInfo safety={bundle.safety} />
     </ProductProvider>
   );

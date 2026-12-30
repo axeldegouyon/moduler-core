@@ -1,7 +1,7 @@
-import type { DisputeReport, StoreConfig } from "@moduler/config";
+import type { DisputeReport, StoreConfig } from "@moduler/sdk";
 import type { Selectable } from "kysely";
-import type { Commissions } from "../affiliates/index.js";
 import type { Alerts } from "../alerts/index.js";
+import type { Hooks } from "../kernel/index.js";
 import type { OrderChanges } from "../orders/index.js";
 import type { PaymentAdapters, Payments } from "../payments/index.js";
 import type { Changes } from "../platform/changes.js";
@@ -24,7 +24,7 @@ interface Dependencies {
   changes: Changes;
   payments: Pick<Payments, "byRef">;
   adapters: Pick<PaymentAdapters, "find" | "list">;
-  commissions: Pick<Commissions, "hold">;
+  hooks: Pick<Hooks, "call">;
   orderChanges: Pick<OrderChanges, "takeBack">;
   alerts: Pick<Alerts, "raise">;
   config: Pick<StoreConfig, "defaultLocale">;
@@ -168,8 +168,8 @@ export class Disputes {
   /** @param db The transaction. @param dispute A dispute that has just changed. */
   async #settle(db: Db, { order_id, id, amount, status }: DisputeRecord): Promise<void> {
     if (!order_id) return;
-    const { commissions, orderChanges } = this.deps;
-    // What is lost is taken off first, so that a commission is never released at its full amount.
+    const { hooks, orderChanges } = this.deps;
+    // What is lost is told first, so that a commission is never released at its full amount.
     if (status === "LOST") await orderChanges.takeBack(db, order_id, id, amount);
     const open = await db
       .selectFrom("payment_dispute")
@@ -178,7 +178,7 @@ export class Disputes {
       .where("status", "in", ["OPEN", "UNDER_REVIEW"])
       .limit(1)
       .executeTakeFirst();
-    await commissions.hold(db, order_id, open !== undefined);
+    await hooks.call("order.disputed", db, { orderId: order_id, isOpen: open !== undefined });
   }
 
   /** @param db The transaction. @param name What happened. @param dispute The dispute. */

@@ -1,0 +1,41 @@
+/* The reviews of the products. A theme can change any rule. */
+.mk-stars {
+  color: var(--color-accent);
+  letter-spacing: 0.1em;
+}
+.mk-rating {
+  display: inline-block;
+  padding-block: var(--space-1);
+}
+.mk-photos {
+  display: flex;
+  gap: var(--space-3);
+  overflow-x: auto;
+}
+.mk-photos img,
+.mk-reviews img {
+  width: 8rem;
+  height: 8rem;
+  border-radius: var(--radius-small);
+  object-fit: cover;
+}
+.mk-reviews ul {
+  display: grid;
+  gap: var(--space-5);
+  margin-block: var(--space-4);
+}
+.mk-reviews li {
+  max-width: var(--width-text);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+.mk-reviews-origin,
+.mk-reviews-author {
+  font-size: var(--text-small);
+  color: var(--color-muted);
+}
+.mk-rating-field label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}

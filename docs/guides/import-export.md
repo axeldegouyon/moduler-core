@@ -28,11 +28,11 @@ Inside the store, Git ignores what you put at the root of `local/`, and it never
 | Type | Found again by | Content |
 |---|---|---|
 | `category`: `categories` | Handle | Texts in every language, place, whether visitors see it |
-| `product`: `products`, with `attributes` and `words` | Handle; SKU for a variant | Texts in every language, pictures, categories, options, bundles, prices, prices by quantity, stock, weight, supplier SKU and cost, subscriptions, safety information, claims, search engines |
+| `product`: `products`, with `attributes` and `words` | Handle; SKU for a variant | Texts in every language, pictures, categories, options, bundles, prices, prices by quantity, safety information, claims, search engines, and what each module keeps, in `modules` |
 | `page`: `pages`, with `pictures` | Its use, such as `terms`, or its address | Drafts and published pages, in every language |
 | `account`: `customers`, `operators` | Email | Name, phone, hashed password. For a customer: language, addresses, agreement to receive offers. For an operator: role |
 
-These stay in the store: orders, reviews, subscriptions, affiliates, settings, keys of the modules, collections, tags, sales, and prices of one region or group. Only a [backup](operations.md#backups) holds them.
+These stay in the store: orders, reviews, subscriptions, affiliates, promotions, settings, keys of the modules and sales. Only a [backup](operations.md#backups) holds them.
 
 | | Import and export | [Backup](operations.md#backups) |
 |---|---|---|
@@ -45,7 +45,7 @@ These stay in the store: orders, reviews, subscriptions, affiliates, settings, k
 - **Nothing is deleted.** What the file does not name stays as it is. Importing a file twice changes nothing the second time.
 - **The files are checked first.** A mistake is named with its place, and nothing is written. If something fails later, such as a missing picture, correct it and import again.
 - **A published product** needs its safety information, as in the admin. Without it, the product stays a draft and the command stops: write it, or `"published": false`.
-- **Products** become what the file says: an import replaces what was changed in the admin. The stock, the supplier's cost and what search engines show are the exceptions: the first two are only set for a new variant, the third only when the file has it.
+- **Products** become what the file says: an import replaces what was changed in the admin. The stock, the supplier's cost and what search engines show are the exceptions: the first two are only set for a new variant, the third only when the file has it. What a file says to a module that is not turned on is left out, and the command says so.
 - **A product whose category is missing** comes without it, and the command says so. Import the categories first, or together.
 - **Claims** wait for an approval in the admin, also those that were approved in the other store.
 - **Pages** must be in a language of the store. A draft never replaces a published page.
@@ -85,7 +85,14 @@ The products:
       "description": "Holds 300 ml.",
       "categories": ["mugs"],
       "images": ["images/mug.webp"],
-      "variants": [{ "sku": "MUG-1", "title": "Slate", "weightG": 350, "prices": { "eur": 18 } }],
+      "variants": [
+        {
+          "sku": "MUG-1",
+          "title": "Slate",
+          "prices": { "eur": 18 },
+          "modules": { "physical": { "weightG": 350, "stock": 40 } }
+        }
+      ],
       "translations": { "fr": { "title": "Tasse en grès", "description": "Contient 300 ml." } }
     }
   ]
@@ -125,9 +132,10 @@ The accounts:
 - The operators of a file come from an export, because each one needs `passwordHash`. Invite a new one in the admin.
 - `published` is `true` unless you write `false`, for a product, a category or a page.
 - A page shows a picture of `pictures` by its `id`: `"hero": "team"`, or `![](media:team)` in its text.
-- `subscriptionIntervalsDays`, such as `[14, 30]`, offers a product [by subscription](open-a-store.md#sell-by-subscription).
+- `modules` says what each module keeps, by its name. A product has `{ "subscriptions": { "intervals": [14, 30] } }` to be sold [by subscription](open-a-store.md#sell-by-subscription), and each of its variants `physical`, with its weight, its stock and its `supplier`.
+- `kind`, such as `"physical"`, is the name of the module that sells the product, without its family: `product-physical` sells `"physical"`. Without it, it is the first one of the store.
 
-The [sample products](../../packages/store-testkit/demo/products.json) show the other fields: options, bundles, prices by quantity, safety information. An export of your own store shows them all.
+The [sample products](../../tests/demo/products.json) show the other fields: options, bundles, prices by quantity, safety information. An export of your own store shows them all.
 
 ## Remove content
 

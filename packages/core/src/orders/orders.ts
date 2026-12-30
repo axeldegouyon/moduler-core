@@ -1,4 +1,4 @@
-import type { PlacedOrder } from "@moduler/config/shop";
+import type { PlacedOrder } from "@moduler/sdk/shop";
 import { type Selectable, sql } from "kysely";
 import type { PricedCart } from "../cart/index.js";
 import { partsOf, type ShippedLine } from "../catalog/index.js";
@@ -28,6 +28,9 @@ export interface WholeOrder extends OrderRecord {
   recipient: OrderAddressRecord | null;
 }
 
+/** An order that has something to say after a while. */
+export type PastOrder = Pick<OrderRecord, "id" | "number" | "email" | "customer_id" | "subject_id">;
+
 /** An order to write down. */
 export interface NewOrder {
   priced: PricedCart;
@@ -42,13 +45,62 @@ export interface NewOrder {
   shippingAddress: Address;
   /** Null: the same as the delivery. */
   billingAddress: Address | null;
-  affiliate: { id: string; source: "CODE" | "LINK" } | null;
 }
 
 /** The orders: what was bought, by whom and at which price. */
 export class Orders {
   /** @param deps The database and the links. */
   constructor(private readonly deps: { db: Db; links: Pick<SignedLinks, "link"> }) {}
+
+  /**
+   * List the orders that were delivered between two moments. It is read from their steps, because
+   * the events are deleted before most delays that are counted from a delivery.
+   *
+   * @param from The first moment.
+   * @param to The last one.
+   * @returns The orders. An operator may have moved one back since: it is not among them.
+   */
+  delivered(from: Date, to: Date): Promise<PastOrder[]> {
+    return (
+      this.deps.db
+        .selectFrom("order")
+        .select([
+          "order.id",
+          "order.number",
+          "order.email",
+          "order.customer_id",
+          "order.subject_id",
+        ])
+        .where("order.status", "=", "OPEN")
+        .where("order.id", "in", (query) =>
+          query
+            .selectFrom("fulfilment as part")
+            .innerJoin("fulfilment_event as step", "step.fulfilment_id", "part.id")
+            .select("part.order_id")
+            .where("part.stage", "=", "DELIVERED")
+            .where("step.stage", "=", "DELIVERED")
+            .where("step.occurred_at", ">=", from)
+            .where("step.occurred_at", "<=", to),
+        )
+        // The last part to arrive is the one that counts.
+        .where(({ not, exists, selectFrom }) =>
+          not(
+            exists(
+              selectFrom("fulfilment as part")
+                .select("part.id")
+                .whereRef("part.order_id", "=", "order.id")
+                .where((part) =>
+                  part.or([
+                    part("part.stage", "is", null),
+                    part("part.stage", "not in", ["DELIVERED", "CANCELLED"]),
+                  ]),
+                ),
+            ),
+          ),
+        )
+        .execute()
+    );
+  }
 
   /**
    * Write an order down, as it was priced.
@@ -69,8 +121,6 @@ export class Orders {
         ...{ item_total: priced.item_total, discount_total: priced.discount_total },
         ...{ shipping_total: priced.shipping_total, tax_total: priced.tax_total },
         total: priced.total,
-        affiliate_id: input.affiliate?.id ?? null,
-        affiliate_source: input.affiliate?.source ?? null,
         created_by: input.createdBy,
       })
       .returningAll()
@@ -82,9 +132,9 @@ export class Orders {
           ...{ id: newId("line"), order_id: id, position },
           ...{ product_id: line.product_id, variant_id: line.variant_id, title: line.title },
           ...{ variant_title: line.variant_title, sku: line.sku, image_url: line.image_url },
-          ...{ weight_g: line.weight_g, components: json(line.components) },
+          ...{ kind: line.kind, components: json(line.components) },
           ...{ quantity: line.quantity, current_quantity: line.quantity },
-          ...{ interval_days: line.interval_days, unit_price: line.unit_price },
+          ...{ choices: json(line.choices), unit_price: line.unit_price },
           ...{ discount_total: line.discount_total, vat_rate: line.vat_rate },
           ...{ tax_total: line.tax_total, total: line.total },
         })),
@@ -263,7 +313,7 @@ export function stockOf(order: Pick<WholeOrder, "lines">) {
   );
 }
 
-/** @param order An order. @returns What its lines cost without the VAT: what an affiliate earns on. */
+/** @param order An order. @returns What its lines cost without the VAT: what they are worth to the store. */
 export function netTotalOf(order: Pick<WholeOrder, "lines">): number {
   return order.lines.reduce((sum, { total, tax_total }) => sum + total - tax_total, 0);
 }

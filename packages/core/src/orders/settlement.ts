@@ -1,4 +1,4 @@
-import { roundMoney } from "@moduler/config";
+import { roundMoney } from "@moduler/sdk";
 import type { Alerts } from "../alerts/index.js";
 import type { Invoices } from "../invoices/index.js";
 import type { PaymentRecord, Payments, Refunds } from "../payments/index.js";
@@ -6,11 +6,10 @@ import type { Changes } from "../platform/changes.js";
 import type { Db } from "../platform/database.js";
 import { notAllowed } from "../platform/errors.js";
 import { defineJob, type Queue } from "../platform/queue.js";
-import type { SupplierOrders } from "../supply/index.js";
+import type { Kinds } from "../kernel/index.js";
 import type { OrderRecord, Orders } from "./orders.js";
-import { handOff } from "./progress.js";
 
-/** Takes the money of an order, then sends it to its supplier. For a cancelled one, gives it back. */
+/** Takes the money of an order, then lets its modules do their part. For a cancelled one, gives it back. */
 export const settleOrder = defineJob<{ id: string }>("settle-order", { tries: 5 });
 /** Writes the invoice of an order, and its credit notes. */
 export const issueInvoices = defineJob<{ id: string }>("issue-invoices");
@@ -23,27 +22,27 @@ interface Dependencies {
   db: Db;
   changes: Changes;
   queue: Pick<Queue, "send" | "sendAll">;
-  orders: Pick<Orders, "lock">;
+  orders: Pick<Orders, "lock" | "read">;
   payments: Payments;
   refunds: Pick<Refunds, "ask">;
-  supplierOrders: Pick<SupplierOrders, "lock" | "complete">;
+  kinds: Pick<Kinds, "partsOf">;
   invoices: Pick<Invoices, "settle">;
   alerts: Pick<Alerts, "raise">;
 }
 
 /** The money of the orders: taken before they leave, given back when they are cancelled. */
 export class Settlement {
-  /** @param deps The payments, the suppliers and the invoices. */
+  /** @param deps The payments, the kinds of products and the invoices. */
   constructor(private readonly deps: Dependencies) {}
 
   /**
-   * Take the money of an order, then let it go to its supplier. Done again, it changes nothing.
+   * Take the money of an order, then let its modules do their part. Done again, it changes nothing.
    *
    * @param id The order.
    * @throws {Error} If the money cannot be taken, so that the job tries again.
    */
   async settle(id: string): Promise<void> {
-    const { db, changes, queue, payments, orders, supplierOrders, alerts } = this.deps;
+    const { db, changes, queue, payments, orders, kinds } = this.deps;
     const order = await db.selectFrom("order").selectAll().where("id", "=", id).executeTakeFirst();
     if (!order) return;
     const known = await payments.ofOrder(id);
@@ -63,15 +62,10 @@ export class Settlement {
       const locked = await orders.lock(transaction, id);
       if (locked.status === "CANCELLED") return queue.send(transaction, settleOrder, { id });
       await queue.send(transaction, issueInvoices, { id });
-      const waiting = await supplierOrders.lock(transaction, { orderId: id });
-      const isRouted =
-        waiting?.handoff_status !== "UNROUTED" ||
-        (await supplierOrders.complete(transaction, waiting));
-      if (!isRouted) {
-        return alerts.raise("orderNotRouted", { number: order.number }, transaction);
+      const whole = await orders.read(id, transaction);
+      for (const { kind, order: part } of kinds.partsOf(whole)) {
+        await kind.fulfil(transaction, { order: part });
       }
-      const isToSend = waiting && ["UNROUTED", "PENDING"].includes(waiting.handoff_status);
-      if (isToSend) await queue.send(transaction, handOff, { id: waiting.id });
     });
   }
 
@@ -88,34 +82,22 @@ export class Settlement {
     await queue.send(db, settleOrder, { id }, new Date(Date.now() + HOUR_MS));
   }
 
-  /** Look after the orders whose payment the bank still examines, or that no supplier can ship yet. */
+  /** Look after the orders whose payment the bank still examines. */
   async followAll(): Promise<void> {
     const { db, queue } = this.deps;
-    const before = new Date(Date.now() - GRACE_MS);
-    const [unpaid, unrouted] = await Promise.all([
-      db
-        .selectFrom("payment")
-        .select("order_id as id")
-        .distinct()
-        .where("order_id", "is not", null)
-        .where("status", "in", ["PENDING", "HELD"])
-        .where("created_at", "<", before)
-        .$narrowType<{ id: string }>()
-        .execute(),
-      db
-        .selectFrom("supplier_order")
-        .innerJoin("order", "order.id", "supplier_order.order_id")
-        .select("order.id")
-        .where("supplier_order.handoff_status", "=", "UNROUTED")
-        .where("order.status", "=", "OPEN")
-        .where("supplier_order.created_at", "<", before)
-        .execute(),
-    ]);
-    const ids = new Set([...unpaid, ...unrouted].map(({ id }) => id));
+    const unpaid = await db
+      .selectFrom("payment")
+      .select("order_id as id")
+      .distinct()
+      .where("order_id", "is not", null)
+      .where("status", "in", ["PENDING", "HELD"])
+      .where("created_at", "<", new Date(Date.now() - GRACE_MS))
+      .$narrowType<{ id: string }>()
+      .execute();
     await queue.sendAll(
       db,
       settleOrder,
-      [...ids].map((id) => ({ id })),
+      unpaid.map(({ id }) => ({ id })),
     );
   }
 

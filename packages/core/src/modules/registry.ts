@@ -6,46 +6,29 @@ import {
   type ContactResolver,
   describeActive,
   defineModule,
-  findModule,
+  EVENT_PROPERTIES,
+  type EventSchemas,
   type InstalledModule,
   type ModuleAccount,
   type ModuleAdapters,
   type ModuleDefinition,
   type ModuleFamily,
+  isFeature,
   moduleFolder,
   MODULES_FOLDER,
-  type SingleFamily,
+  missingNeeds,
   type StoreConfig,
   withSettings,
   z,
-} from "@moduler/config";
-import { ManualSupplierAdapter } from "../supply/index.js";
-import { NO_ADAPTERS } from "./no-module.js";
+} from "@moduler/sdk";
+import { MAILERS } from "../emails/index.js";
 import { FreeOrders } from "../payments/index.js";
 import { decrypt, encrypt } from "../platform/crypto.js";
-import { type OwnRates, ownRatesSchema, toRateTable } from "../supply/index.js";
 import type { ModuleRow, StoreState } from "../settings/index.js";
 import { invalid } from "../platform/errors.js";
 
-/**
- * Define a supplier without an API, whose shipping prices are written in the admin.
- *
- * @param name Its name.
- * @param title What the operators read.
- * @returns The module.
- */
-function ownRatesSupplier(name: string, title: string): InstalledModule {
-  return {
-    definition: defineModule({
-      family: "supplier",
-      name,
-      title,
-      settings: ownRatesSchema,
-    }) as unknown as ModuleDefinition,
-    create: ({ settings, config }) =>
-      new ManualSupplierAdapter(toRateTable(settings as OwnRates, config.regions)),
-  };
-}
+/** The name of the payment that places the orders and asks for nothing. */
+export const WITHOUT_PAYMENT = "system";
 
 /** What every store has, without any folder in `local/modules/`. */
 const BUILT_IN: readonly InstalledModule[] = [
@@ -53,17 +36,19 @@ const BUILT_IN: readonly InstalledModule[] = [
     // An order is placed at once, and nobody pays.
     definition: defineModule({
       family: "payment",
-      name: "system",
+      name: WITHOUT_PAYMENT,
       title: "Orders without payment",
       settings: z.strictObject({}),
-      methods: ["Test"],
-      isSandbox: true,
     }),
     create: () => new FreeOrders(),
   },
-  ownRatesSupplier("manual", "By hand"),
-  ownRatesSupplier("own", "The store itself"),
+  ...MAILERS,
 ];
+
+/** The events of the core that run the orders. The rest tells how people behave. */
+const CORE_OPERATIONS = Object.keys(EVENT_PROPERTIES).filter(
+  (name) => name.startsWith("order.") && name !== "order.cross_sell_due",
+);
 
 /** What a module is before an operator says anything about it. */
 const NOTHING = { is_active: false, settings: {}, secrets: null };
@@ -123,6 +108,11 @@ export class ModuleRegistry {
     );
   }
 
+  /** @param config The store. @returns The modules that work now. */
+  active({ modules }: Pick<StoreConfig, "modules">): ModuleDefinition[] {
+    return modules.map(({ family, name }) => this.find(family, name)!.definition);
+  }
+
   /** @param state The state of the store. @returns The folders of the modules that are turned on. */
   activeFolders(state: StoreState): string[] {
     return this.#modules
@@ -163,7 +153,7 @@ export class ModuleRegistry {
   }
 
   /**
-   * Change the keys of an account.
+   * Change the keys of an account. Those that the store makes by itself come with them.
    *
    * @param definition The module.
    * @param sealed What the database keeps.
@@ -172,7 +162,7 @@ export class ModuleRegistry {
    * @throws {StoreError} If the module has no such key.
    */
   changeSecrets(
-    { secrets = [], optionalSecrets = [] }: ModuleDefinition,
+    { secrets = [], optionalSecrets = [], makeSecrets = {} }: ModuleDefinition,
     sealed: string | null,
     changes: Readonly<Record<string, string>>,
   ): string | null {
@@ -182,28 +172,77 @@ export class ModuleRegistry {
       const message = `The module has no key named ${unknown.join(", ")}`;
       throw invalid(message);
     }
-    if (Object.keys(changes).length === 0) return sealed;
-    const merged = Object.entries({ ...this.tryOpen(sealed), ...changes });
-    return this.seal(Object.fromEntries(merged.filter(([, value]) => value.trim())));
+    const kept = Object.entries({ ...this.tryOpen(sealed), ...changes });
+    const all = Object.fromEntries(kept.filter(([, value]) => value.trim()));
+    const missing = Object.entries(makeSecrets).filter(([name]) => !all[name]);
+    if (Object.keys(changes).length === 0 && missing.length === 0) return sealed;
+    for (const [name, make] of missing) all[name] = make!();
+    return this.seal(all);
   }
 
   /**
    * Put together everything about the store.
    *
    * @param state What the operators decided.
-   * @returns The config, with the modules that are turned on. One whose account a new version no
-   *   longer accepts is left out, because the store must open.
+   * @returns The config, with the modules that are turned on. A service whose account a new
+   *   version no longer accepts is left out, and so is a feature that lacks what it needs: the
+   *   store must open.
    */
   config(state: StoreState): { base: BaseConfig; config: StoreConfig } {
     const countries = state.setup.regions.flatMap((region) => region.countries);
-    const active = this.#modules.flatMap((module): ActiveModule[] => {
+    const services: ActiveModule[] = [];
+    const features: InstalledModule[] = [];
+    for (const module of this.#modules) {
       const { family, name } = module.definition;
-      if (!this.row(state, family, name).is_active) return [];
-      const { settings, problems } = this.check(state, module);
-      return problems.length > 0 ? [] : [describeActive(module, settings, { countries })];
-    });
+      if (!this.row(state, family, name).is_active) continue;
+      if (isFeature(module.definition)) features.push(module);
+      else {
+        const { settings, problems } = this.check(state, module);
+        if (problems.length === 0) services.push(describeActive(module, settings, { countries }));
+      }
+    }
+    const active = [
+      ...services,
+      ...features
+        .filter(({ definition }) => missingNeeds(definition, { modules: services }).length === 0)
+        .map((module) => describeActive(module, this.settingsOf(state, module), { countries })),
+    ];
     const base = baseConfig(state.setup, this.domain, active);
     return { base, config: withSettings(base, state.settings) };
+  }
+
+  /**
+   * Read the settings of a feature. One that this version no longer accepts gets its default, so
+   * that an update never stops a feature.
+   *
+   * @param state The state of the store.
+   * @param module The feature.
+   * @returns Every setting.
+   */
+  settingsOf(
+    state: StoreState,
+    { definition: { family, name, settings: schema } }: InstalledModule,
+  ): Record<string, unknown> {
+    let kept: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(this.row(state, family, name).settings)) {
+      if (schema.safeParse({ ...kept, [key]: value }).success) kept = { ...kept, [key]: value };
+    }
+    return schema.parse(kept);
+  }
+
+  /** @returns The events that the store knows: those of the core, and of its modules. */
+  events(): { schemas: EventSchemas; operations: ReadonlySet<string> } {
+    const own = this.#modules.flatMap(({ definition }) => Object.entries(definition.events ?? {}));
+    return {
+      schemas: {
+        ...EVENT_PROPERTIES,
+        ...Object.fromEntries(own.map(([name, { properties }]) => [name, properties])),
+      },
+      operations: new Set([
+        ...CORE_OPERATIONS,
+        ...own.flatMap(([name, { isOperation }]) => (isOperation ? [name] : [])),
+      ]),
+    };
   }
 
   /**
@@ -258,19 +297,22 @@ export class ModuleRegistry {
   }
 
   /**
-   * Build the module in use of a family that has one at a time.
+   * Build the modules of a family that are turned on.
    *
    * @param family The family.
    * @param context The state of the store.
-   * @returns The adapter; one that does nothing when no module of the family is turned on.
+   * @returns The adapters, by the name of their module.
    */
-  buildActive<Family extends SingleFamily>(
+  buildAll<Family extends ModuleFamily>(
     family: Family,
-    context: { state: StoreState; config: StoreConfig },
-  ): ModuleAdapters[Family] {
-    const active = findModule(context.config, family);
-    const adapter = active && this.build(family, active.name, context);
-    return adapter ?? (NO_ADAPTERS[family] as ModuleAdapters[Family]);
+    context: { state: StoreState; config: StoreConfig; contacts?: ContactResolver },
+  ): Record<string, ModuleAdapters[Family]> {
+    return Object.fromEntries(
+      context.config.modules.flatMap((module) => {
+        const adapter = module.family === family && this.build(family, module.name, context);
+        return adapter ? [[module.name, adapter]] : [];
+      }),
+    );
   }
 
   /** @param row A row. @returns The account it holds. */

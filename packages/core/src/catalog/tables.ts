@@ -4,9 +4,10 @@ import type { Default, DefaultJson, Json } from "../platform/database.js";
 export interface ProductTable {
   id: string;
   handle: string;
+  /** The module that sells it, such as `physical`. It never changes. */
+  kind: string;
   status: Default<"DRAFT" | "PUBLISHED">;
   vat_class: Default<"NORMAL" | "REDUCED" | "ZERO">;
-  subscription_intervals: Default<number[]>;
   sold_recently: Default<number>;
   created_at: Default<Date>;
   updated_at: Default<Date>;
@@ -59,7 +60,6 @@ export interface VariantTable {
   sku: string | null;
   title: string;
   translations: DefaultJson<Record<string, string>>;
-  weight_g: number | null;
   created_at: Default<Date>;
   updated_at: Default<Date>;
   deleted_at: Date | null;

@@ -8,3 +8,4 @@ export {
   unitPrice,
   type VariantPrice,
 } from "./prices.js";
+export { type Market, type PriceConfig, rulesOf } from "./rules.js";

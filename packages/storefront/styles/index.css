@@ -271,7 +271,6 @@ input[type="checkbox"] {
 }
 .mk-check,
 .mk-form fieldset > label,
-.mk-purchase label,
 .mk-tier,
 .mk-shipping label,
 .mk-consent-details label {
@@ -300,7 +299,6 @@ input[type="checkbox"] {
 /* --- Lists of products ------------------------------------------------------ */
 .mk-card-media img,
 .mk-gallery img,
-.mk-photos img,
 .mk-line img {
   object-fit: cover;
 }
@@ -454,8 +452,7 @@ input[type="checkbox"] {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
-.mk-tiers,
-.mk-purchase {
+.mk-tiers {
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-line);
   border-radius: var(--radius);
@@ -591,47 +588,6 @@ details > summary {
 .mk-capture > div:first-child {
   font-size: var(--text-h3);
   font-weight: 600;
-}
-
-/* --- Reviews ---------------------------------------------------------------- */
-.mk-stars {
-  color: var(--color-accent);
-  letter-spacing: 0.1em;
-}
-.mk-rating {
-  display: inline-block;
-  padding-block: var(--space-1);
-}
-.mk-photos {
-  display: flex;
-  gap: var(--space-3);
-  overflow-x: auto;
-}
-.mk-photos img,
-.mk-reviews img {
-  width: 8rem;
-  height: 8rem;
-  border-radius: var(--radius-small);
-}
-.mk-reviews ul {
-  display: grid;
-  gap: var(--space-5);
-  margin-block: var(--space-4);
-}
-.mk-reviews li {
-  max-width: var(--width-text);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-line);
-}
-.mk-reviews-origin,
-.mk-reviews-author {
-  font-size: var(--text-small);
-  color: var(--color-muted);
-}
-.mk-rating-field label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
 }
 
 /* --- Cart ------------------------------------------------------------------- */
@@ -852,15 +808,13 @@ progress {
 .mk-withdrawal-item select {
   width: auto;
 }
-.mk-account,
-.mk-portal {
+.mk-account {
   display: grid;
   gap: var(--space-6);
 }
 .mk-orders li,
 .mk-addresses li,
-.mk-cards li,
-.mk-subscription {
+.mk-cards li {
   padding-block: var(--space-4);
   border-top: 1px solid var(--color-line);
 }
@@ -872,18 +826,6 @@ progress {
 }
 
 /* --- Privacy and language --------------------------------------------------- */
-.mk-referral {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2) var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border-block-end: 1px solid var(--color-line);
-}
-.mk-referral p {
-  margin: 0;
-}
 .mk-consent {
   position: fixed;
   z-index: 20;

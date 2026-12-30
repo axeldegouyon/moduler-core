@@ -178,7 +178,7 @@ describe("a page written in the admin", () => {
 
   it("shows the settings, the pictures of the library, tables and links of its language", async () => {
     const { container } = await show(
-      "{{returns.windowDays}} jours, {{economics.marginFloorPercent}}. [CGV](/terms) " +
+      "{{returns.windowDays}} jours, {{security.adminPasswordLength}}. [CGV](/terms) " +
         "[Lampe](/products/lampe) [Lamp](/en/products/lamp)\n\n" +
         "![](media:m1) ![Autre](media:m1) ![](media:none)\n\n| a | b |\n|---|---|\n| 1 | 2 |",
     );

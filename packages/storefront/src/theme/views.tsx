@@ -1,6 +1,6 @@
 import { paymentMethodsOf } from "../data/public-config.js";
-import type { RequiredText, ThemeContent } from "@moduler/config";
-import { publicPath } from "@moduler/languages/addresses";
+import { hasFeature, type RequiredText, type ThemeContent } from "@moduler/sdk";
+import { publicPath } from "@moduler/sdk/browser";
 import type { Metadata } from "next";
 import { permanentRedirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -8,6 +8,8 @@ import type { Storefront } from "../server.js";
 import type { Located } from "../data/catalog.js";
 import { ARTICLES, isArticle, type PageSummary, shownIn } from "../pages/page-library.js";
 import { PageContent } from "../pages/page-content.js";
+import { pageSlot } from "../slots/page-slots.js";
+import type { SlotPart } from "../slots/slots.js";
 import { articleData, breadcrumbsData, pageMetadata, productData } from "../seo/seo.js";
 import type {
   ArticlesProps,
@@ -39,21 +41,22 @@ export interface View<Props> {
  * Read what every part of a theme receives.
  *
  * @param store The storefront.
- * @param page The language of the page, and what the theme asks for.
+ * @param page The language of the page, what the theme asks for, and what the modules show in it.
  * @returns The context.
  */
 export async function readContext<Key extends string>(
   store: Store,
-  page: { locale: string; content: ThemeContent<Key> },
+  page: { locale: string; content: ThemeContent<Key>; parts?: readonly SlotPart[] },
 ): Promise<ThemeContext<Key>> {
-  const { locale, content } = page;
+  const { locale, content, parts = [] } = page;
   const [shop, config, categories, pages] = await Promise.all([
     store.readShop(locale, content),
     store.readConfig(),
     store.catalog.listCategories(locale),
     store.pages.list(locale),
   ]);
-  return {
+  const isOn = (folder: string) => hasFeature(config, folder);
+  const context: ThemeContext<Key> = {
     ...shop,
     locale,
     paymentMethods: paymentMethodsOf(config),
@@ -61,7 +64,11 @@ export async function readContext<Key extends string>(
     categories,
     pages,
     href: (path) => publicPath(config, locale, path),
+    // The parts of the modules read their own texts, which the type of a theme does not know.
+    Slot: pageSlot(parts, isOn, () => context as unknown as ThemeContext),
+    readModule: store.catalog.readModule,
   };
+  return context;
 }
 
 /**
@@ -106,15 +113,14 @@ export async function productView<Key extends string>(
   leaveOldAddress(context, { path, found, paths: product.paths }, (own) => `/products/${own}`);
   const components = product.variants[0]?.components ?? [];
   const bundleHandle = product.attributes.bundle;
-  const [reviews, related, bundle, parts] = await Promise.all([
-    config.flags.reviews ? catalog.listReviews(product.id) : null,
+  const [related, bundle, parts] = await Promise.all([
     catalog.listRelated(product, locale),
     typeof bundleHandle === "string" ? catalog.getProductByHandle(bundleHandle, locale) : null,
     catalog.listProducts(locale, { ids: components.map((part) => part.product_id) }),
   ]);
   const address = `/products/${product.path}`;
   return {
-    props: { context, product, reviews, related, bundle, parts: parts.products },
+    props: { context, product, related, bundle, parts: parts.products },
     metadata: pageMetadata(config, {
       locale,
       path: address,
@@ -154,12 +160,10 @@ export async function landingView<Key extends string>(
   const [first, ...others] = bundle?.variants[0]?.components ?? [];
   if (!bundle || !first) return null;
   leaveOldAddress(context, { path, found, paths: bundle.paths }, (own) => `/bundles/${own}`);
-  const [{ products }, reviews] = await Promise.all([
-    catalog.listProducts(locale, { ids: [first, ...others].map((part) => part.product_id) }),
-    config.flags.reviews ? catalog.listReviews(first.product_id) : null,
-  ]);
+  const ids = [first, ...others].map((part) => part.product_id);
+  const { products } = await catalog.listProducts(locale, { ids });
   return {
-    props: { context, bundle, parts: products, reviews },
+    props: { context, bundle, parts: products },
     // The product page is the one search engines list; this one is for people who know the store.
     metadata: pageMetadata(config, {
       locale,

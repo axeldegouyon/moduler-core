@@ -29,7 +29,7 @@ You need a server with Debian or Ubuntu, and two names for the store: its addres
 ```
 
 3. Sign in on the address of the admin. It asks for a second factor: keep the recovery codes.
-4. Go on in the admin: [payments, emails and who ships the orders](open-a-store.md#2-make-it-yours).
+4. Go on in the admin: [payments, emails and who ships the orders](open-a-store.md#2-make-it-yours), then [open the checkout](open-a-store.md#5-open-the-checkout). Nobody can order before.
 
 Each command says what comes next. If the first one adds you to the group of Docker, close the session and connect again. If the shell answers "Permission denied", type `sh moduler` instead of `./moduler`.
 
@@ -54,13 +54,13 @@ On another system than Debian and Ubuntu, install Docker with Compose, Git and N
 | `setup`, `deploy` | Put a store online, or change its setup |
 | `update` | [New versions](#update) of the store, its modules and its themes |
 | `add`, `remove` | [Modules and themes](modules.md#add-update-or-remove-a-module), and [products, pages, categories, accounts](import-export.md#remove-content) |
-| `activate`, `deactivate` | Use a module, a theme or a feature, and publish a product or a page. It takes effect at once |
+| `activate`, `deactivate` | Use a module or a theme, and publish a product or a page. It takes effect at once |
 | `list` | What the store has |
 | `import`, `export` | [Content, in files](import-export.md) |
 | `backup`, `restore` | [The whole store](#backups) |
 | `pack` | [Share a module or a theme](modules.md#share-it) |
 
-A flag can be repeated, and everything that is named comes with one build: `./moduler update -m email-smtp -m payment-stripe -t linen`.
+A flag can be repeated, and everything that is named comes with one build: `./moduler update -m reviews -m payment-stripe -t linen`.
 
 ### Without questions
 
@@ -71,7 +71,7 @@ With `--no-questions`, or without a terminal, the commands take the answers from
 | `MODULER_LANGUAGE` | The main language of a new store, such as `fr` or `fr-BE` |
 | `MODULER_STORE_NAME`, `MODULER_SUPPORT_EMAIL` | Its name, and the email customers write to |
 | `MODULER_COMPANY_NAME`, `MODULER_COMPANY_ADDRESS`, `MODULER_COMPANY_COUNTRY` | Its company, which the legal pages show. The country has two letters, such as `fr` |
-| `MODULER_MODULES` | The modules to install, such as `payment-stripe,email-smtp`; none by default |
+| `MODULER_MODULES` | The modules to install, such as `product-physical,reviews,payment-stripe`; `product-physical` by default |
 | `MODULER_OPERATOR_EMAIL`, `MODULER_OPERATOR_PASSWORD` | For `deploy`: the first operator. No file keeps them |
 | `MODULER_DELETE_DATA` | For `remove`: `keep` (default) or `delete` the data of the modules |
 | `MODULER_REPLACE_STORE` | For `restore`: the address of the store whose data is replaced (`STORE_ADDRESS`) |
@@ -86,7 +86,7 @@ The server of the database must accept connections from this one. End the addres
 
 ```sh
 ./moduler update --store        # the store, to the last commit of the main branch
-./moduler update -m email-smtp  # a module, or a theme with -t
+./moduler update -m reviews     # a module, or a theme with -t
 ./moduler update --all          # the store, its modules and its themes, with one build
 ```
 
@@ -327,7 +327,6 @@ Uploaded pictures stay on the server, and the storefront serves them. To keep th
 | Limit | What to do |
 |---|---|
 | The storefront keeps its pages in one process | Run one `storefront`: another one would not hear of the changes |
-| Visitors behind one address share a limit | Raise **Requests a minute from one address** in **Store settings**, **Security**. Two runs of `store-testkit` on the same store within a minute also reach it |
-| `store-testkit`, on a store of yours, cannot find an order any more after a few runs | Each run gives a wrong email on purpose, and an address that fails too often must wait. Wait an hour, or empty the table `sign_in_throttle` of the test database |
-| The sandbox supplier lives in the memory of one process | Use it in development only |
+| Visitors behind one address share a limit | Raise **Requests a minute from one address** in **Store settings**, **Security**. Two runs of [the tests of a store](open-a-store.md#test-the-store) on the same store within a minute also reach it |
+| The tests, on a store of yours, cannot find an order any more after a few runs | Each run gives a wrong email on purpose, and an address that fails too often must wait. Wait an hour, or empty the table `sign_in_throttle` of the test database |
 | Several stores never share a stack | Run one server or one Compose project per store |

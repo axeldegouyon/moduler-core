@@ -5,7 +5,7 @@ import type {
   EventName,
   EventSink,
   OutboundEvent,
-} from "@moduler/config";
+} from "@moduler/sdk";
 import type { Consents } from "../privacy/index.js";
 import type { SignedPost } from "../webhooks/index.js";
 

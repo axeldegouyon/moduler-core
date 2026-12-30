@@ -1,11 +1,10 @@
 import {
-  editedLocales,
   picturesOfPage,
-  type StoreConfig,
   type StoreFileInputOf,
   type StoreFileOf,
   storeFileSchema,
-} from "@moduler/config";
+} from "../platform/store-file.js";
+import { editedLocales, type StoreConfig } from "@moduler/sdk";
 import type { MediaLibrary } from "../media/index.js";
 import { anyOf, type Db } from "../platform/database.js";
 import { invalid, StoreError } from "../platform/errors.js";

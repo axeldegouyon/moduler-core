@@ -1,4 +1,4 @@
-import type { WithdrawalForm } from "@moduler/config/shop";
+import type { WithdrawalForm } from "@moduler/sdk/shop";
 import type { Alerts } from "../alerts/index.js";
 import type { Events } from "../events/index.js";
 import type { Changes } from "../platform/changes.js";
@@ -7,10 +7,10 @@ import { notAllowed, notFound } from "../platform/errors.js";
 import { newId } from "../platform/ids.js";
 import type { SignedLinks } from "../platform/links.js";
 import { stableUuid } from "../platform/subject.js";
-import { hasLeft } from "../supply/index.js";
-import type { LineQuantity, OrderChanges } from "./changes.js";
+import type { Kinds, LineQuantity } from "../kernel/index.js";
+import type { OrderChanges } from "./changes.js";
+import { type FulfilmentRecord, type Fulfilments, hasLeft } from "./fulfilments.js";
 import type { Orders, WholeOrder } from "./orders.js";
-import type { OrderStatusPage } from "./status.js";
 
 /** What a customer declares. */
 export interface WithdrawalRequest {
@@ -24,8 +24,9 @@ interface Dependencies {
   db: Db;
   changes: Changes;
   orders: Pick<Orders, "read">;
-  orderChanges: Pick<OrderChanges, "cancel" | "requestReturn">;
-  status: Pick<OrderStatusPage, "progress" | "canWithdraw">;
+  orderChanges: Pick<OrderChanges, "cancel">;
+  fulfilments: Pick<Fulfilments, "of" | "withdrawable">;
+  kinds: Pick<Kinds, "partsOf">;
   links: Pick<SignedLinks, "verify">;
   events: Pick<Events, "publish">;
   alerts: Pick<Alerts, "raise">;
@@ -39,13 +40,17 @@ export class Withdrawals {
 
   /** @param token A link. @returns What the form shows, without its token; null when the link is not valid. */
   async open(token: string): Promise<Omit<WithdrawalForm, "token"> | null> {
-    const { status } = this.deps;
+    const { fulfilments } = this.deps;
     const order = await this.#find(token);
     if (!order) return null;
+    const lines = fulfilments.withdrawable(order, await fulfilments.of(order.id));
     return {
       order_number: order.number,
-      open: status.canWithdraw(order, await status.progress(order.id)),
-      items: order.lines.map(({ id, title, quantity }) => ({ id, title, quantity })),
+      open: lines.length > 0,
+      // Once it is over, the form still says what it was about.
+      items: (lines.length > 0 ? lines : order.lines).map(({ id, title, quantity }) => ({
+        ...{ id, title, quantity },
+      })),
     };
   }
 
@@ -58,14 +63,18 @@ export class Withdrawals {
    * @throws {StoreError} If the period has ended, or if they withdraw from more than they bought.
    */
   async submit(token: string, request: WithdrawalRequest): Promise<Date | null> {
-    const { changes, status, events } = this.deps;
+    const { changes, fulfilments, events } = this.deps;
     const order = await this.#find(token);
     if (!order) return null;
-    const progress = await status.progress(order.id);
-    if (!status.canWithdraw(order, progress)) throw notAllowed("The withdrawal period has ended");
+    const parts = await fulfilments.of(order.id);
+    const open = fulfilments.withdrawable(order, parts);
+    if (open.length === 0) throw notAllowed("The withdrawal period has ended");
     const items = request.items?.length
       ? request.items
-      : order.lines.map(({ id, quantity }) => ({ id, quantity }));
+      : open.map(({ id, quantity }) => ({ id, quantity }));
+    if (items.some(({ id }) => !open.some((line) => line.id === id))) {
+      throw notFound("Unknown order item");
+    }
     const id = newId("wdraw");
     const submitted_at = new Date();
     await changes.run(async (db) => {
@@ -88,7 +97,7 @@ export class Withdrawals {
         )
         .execute();
     });
-    await this.#settle(order, items, id, hasLeft(progress.stage));
+    await this.#settle(order, items, id, parts);
     // After the return was opened: the email that acknowledges the statement tells how to send it.
     await events.publish({
       name: "order.withdrawn",
@@ -119,27 +128,49 @@ export class Withdrawals {
     }
   }
 
-  /** @param order The order. @param items What the customer withdraws from. @param statementId The statement. @param isShipped Whether the parcel has left. */
+  /**
+   * Cancel an order that is still here; for what has left, ask its module how it comes back.
+   *
+   * @param order The order.
+   * @param items What the customer withdraws from.
+   * @param statementId Their statement.
+   * @param parts Where the parts of the order are.
+   */
   async #settle(
     order: WholeOrder,
     items: readonly LineQuantity[],
     statementId: string,
-    isShipped: boolean,
+    parts: readonly FulfilmentRecord[],
   ): Promise<void> {
-    const { orderChanges, alerts, logger } = this.deps;
+    const { db, orderChanges, kinds, alerts, logger } = this.deps;
     const isWhole = order.lines.every(
       (line) => items.find(({ id }) => id === line.id)?.quantity === line.quantity,
     );
     try {
-      if (isShipped) {
-        await orderChanges.requestReturn(order.id, items, { statementId });
-        return;
-      }
-      if (isWhole) {
+      if (isWhole && !parts.some(({ stage }) => hasLeft(stage))) {
         await orderChanges.cancel(order.id);
         return;
       }
-      // A part of an order cannot be cancelled at the supplier without an operator.
+      let isSettled = true;
+      const instructions: string[] = [];
+      for (const { name, kind, order: part } of kinds.partsOf(order)) {
+        const own = items.filter(({ id }) => part.lines.some((line) => line.id === id));
+        if (own.length === 0) continue;
+        const isGone = hasLeft(parts.find((one) => one.kind === name)?.stage ?? null);
+        if (!isGone || !kind.takeBack) isSettled = false;
+        else {
+          const back = await kind.takeBack(db, { order: part, items: own, statementId });
+          if (back.instructions) instructions.push(back.instructions);
+        }
+      }
+      if (instructions.length > 0) {
+        await db
+          .updateTable("withdrawal_statement")
+          .set({ instructions: instructions.join("\n\n") })
+          .where("id", "=", statementId)
+          .execute();
+      }
+      if (isSettled) return;
     } catch (error) {
       logger.error(error, { doing: "Settling a withdrawal" });
     }

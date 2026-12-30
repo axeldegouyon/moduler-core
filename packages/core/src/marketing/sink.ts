@@ -5,20 +5,22 @@ import type {
   MarketingGateway,
   OutboundEvent,
   StoreConfig,
-} from "@moduler/config";
+} from "@moduler/sdk";
+import type { Hooks } from "../kernel/index.js";
+import type { Db } from "../platform/database.js";
 import type { SignedLinks } from "../platform/links.js";
-import type { Reviews } from "../reviews/index.js";
 
 interface Dependencies {
+  db: Db;
   /** The tool. It applies the marketing consent itself, for each contact. */
-  marketing: Pick<MarketingGateway, "track">;
+  tool: Pick<MarketingGateway, "track">;
   contacts: ContactResolver;
   links: Pick<SignedLinks, "address" | "link">;
-  reviews: Pick<Reviews, "invite">;
+  hooks: Pick<Hooks, "call">;
   config: Pick<StoreConfig, "defaultLocale" | "links">;
 }
 
-/** Sends the events to the marketing tool, only for the people whose email the store knows. */
+/** Sends the events to a marketing tool, only for the people whose email the store knows. */
 export class MarketingSink implements EventSink {
   readonly purpose = null;
 
@@ -27,13 +29,13 @@ export class MarketingSink implements EventSink {
 
   /** @inheritdoc */
   async send(event: OutboundEvent): Promise<DeliveryResult> {
-    const { marketing, contacts } = this.deps;
+    const { tool, contacts } = this.deps;
     const contact = await contacts.resolve(event);
     if (!contact) return { status: "SKIPPED_NO_EMAIL" };
     try {
       const links = await this.#linksOf(event, contact.locale);
       const properties = { ...event.properties, ...links };
-      await marketing.track(contact.email, { ...event, properties });
+      await tool.track(contact.email, { ...event, properties });
       return { status: "SENT" };
     } catch (error) {
       const { status } = error as { status?: unknown };
@@ -42,25 +44,23 @@ export class MarketingSink implements EventSink {
   }
 
   /**
-   * Build the links that an email needs. They open something without a password, so they are made
-   * when the event leaves and are never kept.
+   * Add what an email needs, such as links. They open something without a password, so they are
+   * made when the event leaves and are never kept.
    *
    * @param event The event.
    * @param locale The language of the contact, if it is known.
    * @returns What is added to the event.
    */
-  async #linksOf(event: OutboundEvent, locale?: string | null): Promise<Record<string, string>> {
-    const { links, reviews, config } = this.deps;
-    const language = locale ?? config.defaultLocale;
-    const { cart_id, order_id } = event.properties as { cart_id?: string; order_id?: string };
-    if (event.name === "cart.abandoned" && cart_id) {
+  async #linksOf(event: OutboundEvent, contactLocale?: string | null) {
+    const { db, links, hooks, config } = this.deps;
+    const locale = contactLocale ?? config.defaultLocale;
+    const { name, properties } = event;
+    const { cart_id } = properties as { cart_id?: string };
+    if (name === "cart.abandoned" && cart_id) {
       const { cartDays } = config.links;
-      return { resume_url: links.link(language, "cart", "cart-resume", cart_id, cartDays) };
+      return { resume_url: links.link(locale, "cart", "cart-resume", cart_id, cartDays) };
     }
-    if (event.name === "review.requested" && order_id) {
-      const token = await reviews.invite(order_id, config.links.reviewDays);
-      return token ? { review_url: `${links.address(language, "review")}#token=${token}` } : {};
-    }
-    return {};
+    const added = await hooks.call("marketing.event", db, { name, properties, locale });
+    return Object.assign({}, ...added.map(({ answer }) => answer)) as Record<string, unknown>;
   }
 }

@@ -23,6 +23,7 @@
     "./install": "./src/install.ts",
     "./remove": "./src/remove.ts",
     "./visitors.json": "./visitors.json",
+    "./admin": "./src/admin.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -33,11 +34,13 @@
     "test": "vitest run --coverage"
   },
   "peerDependencies": {
-    "@moduler/config": "^1.0.0"
+    "@moduler/admin": "^1.0.0",
+    "@moduler/sdk": "^1.0.0"
   },
   "devDependencies": {
-    "@moduler/config": "1.0.0",
-    "@moduler/cdn-testkit": "1.0.0"
+    "@moduler/admin": "1.0.0",
+    "@moduler/sdk": "1.0.0",
+    "@moduler/tests": "0.0.0"
   },
   "typedocOptions": {
     "entryPoints": [

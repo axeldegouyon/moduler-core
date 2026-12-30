@@ -1,4 +1,4 @@
-import { subjectIdSchema } from "@moduler/config";
+import { subjectIdSchema } from "@moduler/sdk";
 import { z } from "zod";
 import {
   addressSchema,
@@ -11,13 +11,15 @@ import {
   readQuery,
 } from "../http.js";
 import { limit } from "../limits.js";
-import { notFound, unauthorized } from "../platform/errors.js";
+import { notFound } from "../platform/errors.js";
 import { methodOf } from "./carts.js";
 
+/** What is chosen for the modules, by their name. Each one checks its own part. */
+const choicesSchema = z.record(idText, z.record(idText, z.json()));
 const itemSchema = z.object({
   variant_id: idText,
   quantity: z.number().int().min(1).max(10_000).default(1),
-  interval_days: z.number().int().positive().max(3650).nullish(),
+  choices: choicesSchema.default({}),
 });
 const quantitySchema = z.object({ quantity: z.number().int().min(0).max(10_000) });
 const codeSchema = z.object({ code: z.string().max(64) });
@@ -39,7 +41,6 @@ const estimateSchema = z.object({
     .transform((code) => code.toLowerCase()),
   variant_id: idText,
   quantity: z.coerce.number().int().min(1).max(10_000).default(1),
-  interval_days: z.coerce.number().int().positive().max(3650).optional(),
 });
 
 /** @param app Where the storefront changes the carts. Whoever knows the id of one may read it. */
@@ -57,11 +58,9 @@ export function cartShopRoutes(app: App): void {
   app.post("/carts/:id/items", async (c) => {
     const item = await readBody(c, itemSchema);
     const { carts, customers } = c.var.features;
-    // Only a customer has an account where the subscription can be stopped.
-    if (item.interval_days && !(await customers.signedIn(c.req.raw))) {
-      throw unauthorized("Sign in first");
-    }
-    return c.json({ cart: await carts.add(idOf(c), item) });
+    const needsBuyer = Object.keys(item.choices).length > 0;
+    const customer = needsBuyer ? await customers.signedIn(c.req.raw) : null;
+    return c.json({ cart: await carts.add(idOf(c), item, customer?.id) });
   });
   app.post("/carts/:id/items/:line", async (c) => {
     const { quantity } = await readBody(c, quantitySchema);
@@ -94,7 +93,7 @@ export function cartShopRoutes(app: App): void {
     return c.json({ cart: await c.var.features.carts.chooseShipping(idOf(c), option_id) });
   });
   app.get("/delivery-estimate", limit("read", 20), async (c) => {
-    const { country, variant_id, quantity, interval_days = null } = readQuery(c, estimateSchema);
+    const { country, variant_id, quantity } = readQuery(c, estimateSchema);
     const { pricing, config } = c.var.features;
     const region = config.regions.find(({ countries }) => countries.includes(country));
     if (!region) throw notFound("The store does not sell there");
@@ -103,8 +102,8 @@ export function cartShopRoutes(app: App): void {
       locale: localeOf(c),
       email: null,
       country_code: country,
-      lines: [{ id: variant_id, variant_id, quantity, unit_price: null, interval_days }],
-      promotion_code_id: null,
+      lines: [{ id: variant_id, variant_id, quantity, unit_price: null, choices: {} }],
+      code: null,
     });
     return c.json({ methods: quotes.map(methodOf) });
   });

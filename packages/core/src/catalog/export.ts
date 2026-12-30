@@ -1,11 +1,7 @@
-import {
-  type AttributeDefinition,
-  categorySchema,
-  type StoreConfig,
-  type StoreFileInputOf,
-} from "@moduler/config";
+import { categorySchema } from "../platform/store-catalog.js";
+import { type StoreFileInputOf } from "../platform/store-file.js";
+import { type AttributeDefinition, type StoreConfig } from "@moduler/sdk";
 import { anyOf, type Db } from "../platform/database.js";
-import { readSupplierProducts } from "../supply/index.js";
 import type { PictureFiles } from "../transfer/index.js";
 import type { Categories } from "./categories.js";
 import type { Products } from "./products.js";
@@ -107,23 +103,20 @@ export class CatalogExport {
     product: KnownProduct,
     handles: ReadonlyMap<string, string>,
   ): Promise<FileProduct> {
-    const { db, config } = this.deps;
+    const { config } = this.deps;
     const { safety, claims, variants } = product;
     const main = product.texts[config.defaultLocale];
-    const supplied = await readSupplierProducts(
-      db,
-      variants.map(({ id }) => id),
-    );
     this.#learnWords(product);
     return {
       handle: product.handle,
+      kind: product.kind,
       title: main?.title ?? product.handle,
       ...(main?.subtitle && { subtitle: main.subtitle }),
       description: main?.description ?? "",
       categories: product.category_ids.flatMap((id) => handles.get(id) ?? []).sort(),
       images: await this.#pictures(product),
       published: product.status === "PUBLISHED",
-      subscriptionIntervalsDays: product.subscription_intervals,
+      modules: product.modules,
       attributes: this.#attributesOf(main?.attributes ?? {}),
       translations: this.#others(product.texts, ({ title, subtitle, description, attributes }) => {
         const own = this.#attributesOf(attributes);
@@ -155,19 +148,7 @@ export class CatalogExport {
         text: claim_text,
         ...(evidence_ref && { evidence: evidence_ref }),
       })),
-      variants: variants.map((variant) => {
-        const from = supplied.find(({ variant_id }) => variant_id === variant.id);
-        return {
-          ...variantOf(variant),
-          ...(from && {
-            supplier: {
-              sku: from.supplier_sku,
-              unitCost: from.unit_cost,
-              currency: from.currency_code,
-            },
-          }),
-        };
-      }),
+      variants: variants.map(variantOf),
     };
   }
 
@@ -266,18 +247,16 @@ function variantOf(variant: KnownVariant): FileVariant {
       ),
     );
   const steps = [...new Set(variant.prices.map(({ min_quantity }) => min_quantity))];
-  const isBundle = variant.components.length > 0;
   return {
     sku: variant.sku ?? "",
     title: variant.title,
     options: variant.options,
-    ...(variant.weight_g && { weightG: variant.weight_g }),
     prices: from(1),
     tiers: steps
       .filter((step) => step > 1)
       .sort((a, b) => a - b)
       .map((step) => ({ from: step, prices: from(step) })),
-    ...(!isBundle && variant.stock !== null && { stock: variant.stock }),
+    modules: variant.modules,
     // An empty one makes the bundle refused, with its name.
     components: variant.components.map(({ sku, quantity }) => ({ sku: sku ?? "", quantity })),
   };

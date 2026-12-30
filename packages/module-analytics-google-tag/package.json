@@ -21,6 +21,7 @@
     "./browser": "./src/browser.ts",
     "./install": "./src/install.ts",
     "./remove": "./src/remove.ts",
+    "./admin": "./src/admin.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -31,11 +32,13 @@
     "test": "vitest run --coverage"
   },
   "peerDependencies": {
-    "@moduler/config": "^1.0.0"
+    "@moduler/admin": "^1.0.0",
+    "@moduler/sdk": "^1.0.0"
   },
   "devDependencies": {
-    "@moduler/config": "1.0.0",
-    "@moduler/analytics-testkit": "1.0.0",
+    "@moduler/admin": "1.0.0",
+    "@moduler/sdk": "1.0.0",
+    "@moduler/tests": "0.0.0",
     "jsdom": "31.3.0"
   },
   "typedocOptions": {

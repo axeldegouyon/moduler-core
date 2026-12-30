@@ -4,5 +4,4 @@
 
 ### Major Changes
 
-- First version: catalog, checkout with Stripe and PayPal, supplier orders, events with consent,
-  reviews, affiliates, subscriptions, privacy tools, admin extensions and the storefront package.
+- First version. Meta for a Moduler store: the Pixel and the Conversions API.

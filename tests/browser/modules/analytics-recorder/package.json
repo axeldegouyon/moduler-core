@@ -1,0 +1,13 @@
+{
+  "name": "@moduler/module-analytics-recorder",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Keeps what a visitor does in the page, for the tests of a store in a browser.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./browser": "./src/browser.ts",
+    "./install": "./src/install.ts",
+    "./remove": "./src/remove.ts"
+  }
+}

@@ -1,4 +1,4 @@
-import { PaymentRefusedError, type PaymentRequest } from "@moduler/config";
+import { PaymentRefusedError, type PaymentRequest } from "@moduler/sdk";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { PayPalPayments } from "./adapter.ts";
 import { PayPalError, toMoney } from "./client.ts";

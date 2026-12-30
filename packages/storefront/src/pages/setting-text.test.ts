@@ -12,6 +12,6 @@ describe("settingText", () => {
 
   it("shows a dash for what the store did not fill in, and nothing internal", () => {
     expect(settingText(storeConfig(), "identity.legalEntity.vatNumber", "en")).toBe("–");
-    expect(settingText(storeConfig(), "economics.marginFloorPercent", "en")).toBe("–");
+    expect(settingText(storeConfig(), "security.adminPasswordLength", "en")).toBe("–");
   });
 });

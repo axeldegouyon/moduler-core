@@ -21,6 +21,7 @@
     "./server": "./src/server.ts",
     "./install": "./src/install.ts",
     "./remove": "./src/remove.ts",
+    "./admin": "./src/admin.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -30,15 +31,15 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --coverage"
   },
-  "dependencies": {
-    "@moduler/languages": "1.0.0"
-  },
+  "dependencies": {},
   "peerDependencies": {
-    "@moduler/config": "^1.0.0"
+    "@moduler/admin": "^1.0.0",
+    "@moduler/sdk": "^1.0.0"
   },
   "devDependencies": {
-    "@moduler/config": "1.0.0",
-    "@moduler/marketing-testkit": "1.0.0"
+    "@moduler/admin": "1.0.0",
+    "@moduler/sdk": "1.0.0",
+    "@moduler/tests": "0.0.0"
   },
   "typedocOptions": {
     "entryPoints": [

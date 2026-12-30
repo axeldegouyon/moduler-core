@@ -1,10 +1,12 @@
+import type { Choices } from "@moduler/sdk/shop";
 import type { Address } from "../platform/address.js";
-import type { Default, NullableJson } from "../platform/database.js";
+import type { Default, DefaultJson, NullableJson } from "../platform/database.js";
 
 /** A cart. It becomes one order at most. */
 export interface CartTable {
   id: string;
-  kind: Default<"STORE" | "ONE_CLICK" | "RENEWAL" | "OPERATOR">;
+  /** `STORE`, `ONE_CLICK`, `OPERATOR`, or the name of the module that made it. */
+  kind: Default<string>;
   region_id: string;
   currency_code: string;
   locale: string;
@@ -13,14 +15,10 @@ export interface CartTable {
   shipping_address: NullableJson<Address>;
   billing_address: NullableJson<Address>;
   shipping_method_id: string | null;
-  promotion_code_id: string | null;
-  affiliate_id: string | null;
-  affiliate_source: "CODE" | "LINK" | null;
+  code: string | null;
+  choices: DefaultJson<Choices>;
   subject_id: string | null;
   user_agent: string | null;
-  mandate_text: string | null;
-  mandate_version: string | null;
-  mandate_at: Date | null;
   created_by: string | null;
   order_id: string | null;
   created_at: Default<Date>;
@@ -34,6 +32,6 @@ export interface CartLineTable {
   variant_id: string;
   quantity: number;
   unit_price: number | null;
-  interval_days: number | null;
+  choices: DefaultJson<Choices>;
   created_at: Default<Date>;
 }

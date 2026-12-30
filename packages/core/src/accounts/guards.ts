@@ -35,7 +35,7 @@ export const operatorsOnly: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (!session.hasSecondFactor && !isOpen(c)) {
     throw forbidden("Set up a second factor in your profile, then sign in again");
   }
-  if (!isAllowed(session.operator.role, c.req.method, c.req.path)) {
+  if (!isAllowed(session.operator.role, c.req.method, c.req.path, c.var.features.access)) {
     throw forbidden("Your role does not give access to this");
   }
   await next();

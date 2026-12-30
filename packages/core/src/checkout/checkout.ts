@@ -1,16 +1,15 @@
-import type { StoreConfig } from "@moduler/config";
-import type { CardPayment, CheckoutResult, OpenedPayment, PlacedOrder } from "@moduler/config/shop";
-import type { Commissions } from "../affiliates/index.js";
+import type { StoreConfig } from "@moduler/sdk";
+import type { CardPayment, CheckoutResult, OpenedPayment, PlacedOrder } from "@moduler/sdk/shop";
 import type { CartRecord, Carts, PricedCart } from "../cart/index.js";
 import { partsOf } from "../catalog/index.js";
 import type { Customers } from "../customers/index.js";
 import type { Events } from "../events/index.js";
+import type { Hooks, Kinds } from "../kernel/index.js";
 import {
-  netTotalOf,
+  type Fulfilments,
   type Orders,
   placedEventId,
   settleOrder,
-  stockOf,
   type WholeOrder,
 } from "../orders/index.js";
 import {
@@ -25,20 +24,10 @@ import type { Changes } from "../platform/changes.js";
 import type { Db } from "../platform/database.js";
 import { conflict, notAllowed, StoreError } from "../platform/errors.js";
 import { defineJob, type Queue } from "../platform/queue.js";
-import { stableUuid, subjectOf } from "../platform/subject.js";
-import type { Promotions } from "../promotions/index.js";
-import { readStock, type Stock } from "../stock/index.js";
-import type { SupplierOrders } from "../supply/index.js";
+import { subjectOf } from "../platform/subject.js";
 
 /** Looks at a payment that changed, and places its order once it is accepted. */
 export const followPayment = defineJob<{ id: string }>("follow-payment");
-
-/** An order that was just placed, with what it came from. */
-export interface Placement {
-  cart: CartRecord;
-  order: WholeOrder;
-  payment: PaymentRecord | null;
-}
 
 /** How a customer wants to pay. */
 export interface PaymentChoice {
@@ -57,20 +46,28 @@ interface Dependencies {
   adapters: Pick<PaymentAdapters, "isOn" | "get">;
   payments: Payments;
   orders: Orders;
-  supplierOrders: Pick<SupplierOrders, "prepare">;
-  promotions: Pick<Promotions, "use">;
-  commissions: Pick<Commissions, "rateFor" | "credit">;
-  stock: Pick<Stock, "reserve">;
+  fulfilments: Pick<Fulfilments, "open">;
+  kinds: Pick<Kinds, "available" | "delivered" | "partsOf">;
   events: Pick<Events, "publish">;
-  /** What the subscriptions keep of an order, in the same transaction. */
-  onPlaced: (db: Db, placement: Placement) => Promise<void>;
+  hooks: Pick<Hooks, "call">;
   logger: { warn(message: string): void };
-  config: Pick<StoreConfig, "flags">;
+  config: Pick<StoreConfig, "checkout">;
+}
+
+/**
+ * Refuse an order that a customer has not paid yet while the store has no checkout.
+ *
+ * @param config The settings.
+ * @throws {StoreError} If the checkout is turned off.
+ */
+export function assertOpen({ checkout }: Pick<StoreConfig, "checkout">): void {
+  if (checkout.disabled)
+    throw notAllowed("The checkout is currently disabled. Please retry later.");
 }
 
 /** Makes an order of a cart: once, at the price that the customer paid, or not at all. */
 export class Checkout {
-  /** @param deps The carts, the payments and the orders. */
+  /** @param deps The carts, the payments, the orders and the modules. */
   constructor(private readonly deps: Dependencies) {}
 
   /**
@@ -79,22 +76,23 @@ export class Checkout {
    * @param cartId The cart.
    * @param choice How the customer pays.
    * @returns What the page shows next.
-   * @throws {StoreError} If the cart cannot become an order, or if its total changed.
+   * @throws {StoreError} If the store has no checkout, if the cart cannot become an order, or if its
+   *   total changed.
    */
   async pay(cartId: string, choice: PaymentChoice): Promise<OpenedPayment> {
-    const { db, carts, adapters, payments } = this.deps;
+    const { db, carts, adapters, payments, config } = this.deps;
+    assertOpen(config);
     const { provider, savesCard = false } = choice;
     const { cart, lines } = await carts.open(db, cartId);
     const priced = await carts.price(cart, lines);
-    const { email, address } = await this.#assertReady(db, cart, priced);
+    const { email, address, needsCard } = await this.#assertReady(db, cart, priced);
     if (choice.total !== undefined && choice.total !== priced.total) {
       throw conflict("The total of the cart has changed");
     }
     if (priced.total === 0) throw notAllowed("There is nothing to pay");
     if (!adapters.isOn(provider)) throw notAllowed("This payment is not offered");
-    const renews = priced.lines.some(({ interval_days }) => interval_days !== null);
-    if (renews && !savesCard) {
-      throw notAllowed("A subscription is paid with a card saved for later charges");
+    if (needsCard && !savesCard) {
+      throw notAllowed("This order is paid with a card saved for later charges");
     }
     const { next } = await payments.open({
       ...{ cartId, provider, savesCard, amount: priced.total },
@@ -108,7 +106,8 @@ export class Checkout {
   }
 
   /**
-   * Pay a cart with a card that the customer saved, and place its order.
+   * Pay a cart with a card that the customer saved, and place its order. It also serves the charges
+   * that a customer agreed to before, which go on while the store has no checkout.
    *
    * @param cartId The cart.
    * @param card The card.
@@ -170,6 +169,8 @@ export class Checkout {
       await payments.drop([payment.id]);
       payment = null;
     }
+    // Who has paid gets their order, even if the checkout was turned off since.
+    if (!payment) assertOpen(this.deps.config);
     return { status: "PLACED", order: await this.#place(cartId, payment) };
   }
 
@@ -254,8 +255,8 @@ export class Checkout {
   }
 
   /**
-   * Write an order down, with all that it changes. The stock is locked last, because it is what
-   * the other orders wait for.
+   * Write an order down, with all that it changes. What the products take, such as their stock, is
+   * locked last, because it is what the other orders wait for.
    *
    * @param db The transaction.
    * @param cartId The cart.
@@ -263,7 +264,7 @@ export class Checkout {
    * @returns The order.
    */
   async #write(db: Db, cartId: string, payment: PaymentRecord | null): Promise<WholeOrder> {
-    const { carts, customers, orders, payments, promotions, supplierOrders, queue } = this.deps;
+    const { carts, customers, orders, payments, hooks, fulfilments, kinds, queue } = this.deps;
     const { cart, lines } = await carts.open(db, cartId);
     // At the moment when the payment was opened: a sale that ended since is still due.
     const priced = await carts.price(cart, lines, db, payment?.created_at);
@@ -281,35 +282,24 @@ export class Checkout {
         ...{ email, locale: cart.locale, subject_id },
         ...{ first_name: address.first_name, last_name: address.last_name, phone: address.phone },
       }));
-    const affiliate = await this.#affiliateOf(db, cart, priced, email);
     const order = await orders.create(db, {
       ...{ priced, customerId, email, locale: cart.locale, regionId: cart.region_id },
       ...{ subjectId: subjectOf(subject_id, customerId), userAgent: cart.user_agent },
       source: sourceOf(cart),
       createdBy: cart.created_by,
       ...{ shippingAddress: address, billingAddress: cart.billing_address },
-      affiliate: affiliate && { id: affiliate.id, source: affiliate.source },
     });
-    await promotions.use(
-      db,
-      priced.code?.id ?? null,
-      priced.discounts.map(({ promotion_id }) => promotion_id),
-    );
     if (payment) await payments.attach(db, payment, order.id);
     await carts.close(db, cartId, order.id);
-    await supplierOrders.prepare(db, {
-      ...{ orderId: order.id, currencyCode: order.currency_code, parts: stockOf(order) },
-      shipping: priced.shipping && {
-        methodId: priced.shipping.quote.methodId,
-        cost: priced.shipping.quote.cost,
-        estimate: priced.shipping.quote.estimate,
-      },
-    });
-    if (affiliate) await this.#credit(db, order, affiliate);
-    await this.deps.onPlaced(db, { cart, order, payment });
+    await fulfilments.open(db, order);
+    const parts = kinds.partsOf(order);
+    for (const { kind, order: part } of parts) {
+      await kind.place(db, { order: part, shipping: priced.shipping });
+    }
+    await hooks.call("order.placed", db, { cart, order, payment, priced });
     await this.#announce(db, order, cart);
     await queue.send(db, settleOrder, { id: order.id });
-    await this.deps.stock.reserve(db, stockOf(order));
+    for (const { kind, order: part } of parts) await kind.reserve?.(db, { order: part });
     return order;
   }
 
@@ -319,23 +309,26 @@ export class Checkout {
    * @param db A transaction, or the database.
    * @param cart The cart.
    * @param priced Its prices, without what is not sold any more: its total is the one to pay.
-   * @returns What an order cannot do without.
+   * @returns What an order cannot do without, and whether its card is charged again later.
    */
   async #assertReady(
     db: Db,
     cart: CartRecord,
     priced: PricedCart,
-  ): Promise<{ email: string; address: Address }> {
+  ): Promise<{ email: string; address: Address; needsCard: boolean }> {
     const { email, shipping_address: address } = cart;
     if (priced.lines.length === 0) throw notAllowed("The cart is empty");
     if (!email) throw notAllowed("Give an email first");
-    if (!address) throw notAllowed("Give a delivery address first");
+    if (!address) throw notAllowed("Give an address first");
     if (!priced.region.countries.includes(address.country_code)) {
       throw notAllowed("The store does not deliver to this country at these prices");
     }
-    if (!priced.shipping) throw notAllowed("Choose how to ship first");
+    const { kinds } = this.deps;
+    if (!priced.shipping && kinds.delivered(priced.lines).length > 0) {
+      throw notAllowed("Choose how to ship first");
+    }
     const parts = partsOf(priced.lines);
-    const stock = await readStock(
+    const stock = await kinds.available(
       db,
       parts.map(({ variant_id }) => variant_id),
     );
@@ -346,60 +339,8 @@ export class Checkout {
     if ([...needs].some(([id, quantity]) => quantity > (stock.get(id) ?? 0))) {
       throw conflict("There is not enough stock left");
     }
-    if (priced.lines.some(({ interval_days }) => interval_days !== null)) {
-      await this.#assertAgreed(db, cart, priced);
-    }
-    return { email, address };
-  }
-
-  /** @param db The database. @param cart A cart with a subscription. @param priced Its prices. */
-  async #assertAgreed(db: Db, cart: CartRecord, priced: PricedCart): Promise<void> {
-    if (!this.deps.config.flags.subscriptions) {
-      throw notAllowed("This store has no subscriptions any more");
-    }
-    const customer = cart.customer_id
-      ? await db
-          .selectFrom("customer")
-          .select("has_account")
-          .where("id", "=", cart.customer_id)
-          .executeTakeFirst()
-      : undefined;
-    if (!customer?.has_account) throw notAllowed("Sign in to subscribe");
-    if (!cart.mandate_at) throw notAllowed("Agree to the automatic charges to subscribe");
-    // Without a payment, there would be no card to charge at the next delivery.
-    if (priced.total === 0) throw notAllowed("A subscription cannot start with a free order");
-  }
-
-  /** @param db The transaction. @param cart The cart. @param priced Its prices. @param email Who buys. @returns Who brought them, if they earn a commission. */
-  async #affiliateOf(db: Db, cart: CartRecord, priced: PricedCart, email: string) {
-    if (!this.deps.config.flags.affiliates) return null;
-    const byCode = priced.code?.affiliate_id;
-    const id = byCode ?? cart.affiliate_id;
-    if (!id) return null;
-    const rate = await this.deps.commissions.rateFor(db, id, email);
-    const source = byCode ? ("CODE" as const) : ("LINK" as const);
-    return rate === null ? null : { id, rate, source };
-  }
-
-  /** @param db The transaction. @param order The order. @param affiliate Who brought it. */
-  async #credit(
-    db: Db,
-    order: WholeOrder,
-    { id, rate, source }: { id: string; rate: number; source: "CODE" | "LINK" },
-  ): Promise<void> {
-    const { commissions, events } = this.deps;
-    const { email, currency_code } = order;
-    const credited = { id: order.id, email, currency_code, affiliate_id: id };
-    await commissions.credit(db, { ...credited, base: netTotalOf(order) }, rate);
-    await events.publish(
-      {
-        name: "affiliate.attributed",
-        eventId: stableUuid(`affiliate.attributed:${order.id}`),
-        ...{ subjectId: order.subject_id, customerId: order.customer_id },
-        properties: { order_id: order.id, affiliate_id: id, source },
-      },
-      db,
-    );
+    const answers = await this.deps.hooks.call("order.checking", db, { cart, priced });
+    return { email, address, needsCard: answers.some(({ answer }) => answer.savesCard) };
   }
 
   /** @param db The transaction. @param order The order. @param cart Its cart. */
@@ -425,8 +366,5 @@ export class Checkout {
   }
 }
 
-/** @param cart A cart. @returns Who places its order. */
-function sourceOf({ kind }: CartRecord) {
-  if (kind === "RENEWAL") return "SUBSCRIPTION" as const;
-  return kind === "OPERATOR" ? ("OPERATOR" as const) : ("STORE" as const);
-}
+/** @param cart A cart. @returns Who places its order: the store, an operator or a module. */
+const sourceOf = ({ kind }: CartRecord): string => (kind === "ONE_CLICK" ? "STORE" : kind);

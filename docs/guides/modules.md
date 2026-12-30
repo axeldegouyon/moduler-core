@@ -1,33 +1,53 @@
 # Modules
 
-A module connects a store to an outside service: payments, emails, campaigns, analytics, a CDN or a supplier. Each one is a folder of `local/modules/`, in the store. The admin turns it on and off.
+A module adds something to a store, and the store works without it. Each one is a folder of `local/modules/`, in the store. The admin turns it on and off.
 
-A module is only the connector. When the service is a server that you host, such as Umami or Dittofeed, install that server yourself: Moduler neither starts it nor saves its data.
+**A feature** is a part of the store:
 
-| Family | Modules of Moduler | How many at a time |
-|---|---|---|
-| Payment | `payment-stripe`, `payment-paypal` | Several |
-| Emails | `email-smtp` | One |
-| Marketing campaigns | `marketing-dittofeed` | One |
-| Analytics and ads | `analytics-umami`, `analytics-meta`, `analytics-google-tag` | Several |
-| Suppliers | None yet: [write yours](supplier-adapter.md) | Several |
-| Page delivery (CDN) | `cdn-cloudflare`, `cdn-fastly`, `cdn-cloudfront` | One |
+| Module | What it brings |
+|---|---|
+| `product-physical` | Products that are delivered: stock, shipping prices, suppliers, parcels, returns |
+| `subscriptions` | Products delivered and charged again and again. Needs a payment that keeps cards, such as Stripe |
+| `promotions` | Discounts, with a code or without one, and the codes given to one person |
+| `reviews` | Reviews by the customers who bought the product |
+| `affiliates` | The people who bring customers, their commissions and their payouts |
+| `reporting` | What the products and the days earn, with the costs and the advertising |
+
+A store needs at least one that brings a kind of product. Those modules are the family `product`, and `product-physical` is the only one yet.
+
+**A service** connects the store to someone else's:
+
+| Family | Modules of Moduler |
+|---|---|
+| Payment | `payment-stripe`, `payment-paypal` |
+| Marketing campaigns | `marketing-dittofeed` |
+| Analytics and ads | `analytics-umami`, `analytics-meta`, `analytics-google-tag` |
+| Page delivery (CDN) | `cdn-cloudflare`, `cdn-fastly`, `cdn-cloudfront` |
+| Suppliers | None yet: [write yours](supplier-adapter.md) |
+
+Several modules of a family can be on at once. The [emails](emails.md#send-the-emails) need no module, and leave by one way at a time.
+
+A module of a service is only the connector. When the service is a server that you host, such as Umami or Dittofeed, install that server yourself: Moduler neither starts it nor saves its data.
 
 ## Turn a module on
 
-In the admin, **Configuration**, **Modules and themes**: choose **Set up**, then type in the settings and the keys of your account. **Apply**, at the bottom of the page, does everything that you chose. The store uses the module at once, without a deployment.
+In the admin, **Configuration**, **Modules and themes**: choose **Turn on**, or **Set up** when it has settings or the keys of an account. **Apply**, at the bottom of the page, does everything that you chose. The store uses the module at once, without a deployment.
 
 - A module that lacks something is saved, says what is missing, and is not used.
 - The page shows the addresses that the service must call. Copy them to its website.
 - Only owners open this page. The activity log keeps who changed what, without the values.
-- **None** is always in the list. The store then works without this kind of service: what would need it does nothing, and nothing fails. It is the choice of a new store. For the payments, it is **Orders without payment**.
+- Without any service of a family, what would need it does nothing, and nothing fails.
+- A feature that is turned off keeps its data. Its pages answer that they do not exist, and its menus disappear.
+- A feature with pages in the shop is refused while a page of yours has one of its addresses: change the address of that page first.
+
+**Payments.** A new store has none, and its [checkout is closed](settings.md#no-checkout). **Orders without payment** places the orders at once, and nobody pays in the store: use it when you ask for the money another way, such as an invoice.
 
 On the server, two commands do the same with the account that the module has:
 
 ```sh
-./moduler activate -m email-smtp     # uses it; for the emails, the campaigns and the CDN, it replaces the other
-./moduler deactivate -m email-smtp   # stops using it, and keeps it with its account
-./moduler activate -m email-none     # uses no module for the emails
+./moduler activate -m reviews       # uses it
+./moduler deactivate -m reviews     # stops using it, and keeps it with its data
+./moduler activate -m payment-none  # uses no module of a family
 ```
 
 **Keys.** They are encrypted in the database with `MODULER_ENCRYPTION_KEY`, and never shown again. To change one, type the new one. An empty field keeps the one before.
@@ -36,11 +56,11 @@ On the server, two commands do the same with the account that the module has:
 
 ## Add, update or remove a module
 
-A new store has no module. `./moduler setup --store` asks which ones you want, one family after the other, and downloads them from npm. Change them later with these commands. `-m` names a module and `-t` a theme, as often as you like:
+`./moduler setup --store` asks which ones you want, and downloads them from npm. Without an answer, a new store has `product-physical`. Change them later with these commands. `-m` names a module and `-t` a theme, as often as you like:
 
 ```sh
 ./moduler list -m -t                             # what the store has, with the versions
-./moduler add -m payment-paypal -m email-smtp    # installs them
+./moduler add -m payment-paypal -m reviews       # installs them
 ./moduler update -m payment-paypal               # moves it to its last version
 ./moduler remove -m payment-paypal               # removes it
 ```
@@ -51,7 +71,7 @@ On your computer, they also install what the modules need: start `npm run dev` a
 
 - **An update takes the last version that goes with your store.** When a later one needs a later Moduler, it says so: [update the store](operations.md#update) first.
 - **An update never erases your changes.** A module that you changed is refused: keep your copy under another name, or delete the folder and add the module again.
-- **A module that is turned on is not removed** from a server: turn it off first. Until you install it again, the store cannot refund the payments that were made with it.
+- **A module that is turned on is not removed** from a server: turn it off first. Until you install a payment again, the store cannot refund the payments that were made with it.
 
 ### Delete its data
 
@@ -59,7 +79,8 @@ A removal asks whether the data goes too. By default it stays, for the day you i
 
 | Of | What is deleted |
 |---|---|
-| A module | Its tables, its account with its keys, its variables in `local/.env`, and for an analytics tool the events that wait for it |
+| A feature | Its tables, such as the reviews or the stock, and its settings |
+| A service | Its account with its keys, its variables in `local/.env`, and for an analytics tool the events that wait for it |
 | A theme | The texts and the pictures of the shop that no other theme of the store shows, and its variables in `local/.env` |
 
 The orders, the payments and the customers stay. Only a backup brings the rest back. When the data cannot be deleted, the package is removed all the same, and the command says that its data is still there.
@@ -92,22 +113,9 @@ What you write is in the repository like the rest of your code. Delete the `.git
 
 `package-lock.json` changes when you add a module. Commit it or not: a computer without the module ignores its lines.
 
-## Sandboxes
-
-Each family has a sandbox, `module-<family>-sandbox`: a service that is not real, to develop a store without any account. `./moduler setup --store` offers them on your computer, and not on a server. No customer must meet it: the backend warns when a store in production uses one.
-
-| Family | What its sandbox does |
-|---|---|
-| Email | Writes each email as a page, in `emails/` |
-| Marketing | Remembers profiles and opt-outs until the backend stops, and writes the requests in `marketing.jsonl` |
-| Analytics | Writes the events in `events.jsonl`, and those of the browser in `window.modulerSandbox` |
-| Payment | Shows two buttons, one that pays and one that fails. One of its settings makes the bank refuse, or makes the customer contest the payment. It also pays affiliates, without any money |
-| CDN | Writes what the store asks to forget in `cdn.jsonl` |
-| Supplier | Answers like a supplier: see [its guide](supplier-adapter.md) |
-
-The files are in `.sandbox/`, in the folder of the backend or of the storefront. Git ignores them.
-
 ## Write a module
+
+This part is about a service. [Write a feature](write-a-feature.md) is about the others.
 
 ```
 local/modules/analytics-sample/
@@ -121,7 +129,7 @@ local/modules/analytics-sample/
   visitors.json    for a CDN: how the server finds the address of a visitor behind it
 ```
 
-Everything about the service is in this folder: neither the core nor the template knows its name.
+Everything about the service is in this folder: neither the core nor the template knows its name. It can also add screens to the admin and to the shop, [as a feature does](write-a-feature.md#its-screens).
 
 The folder has the name of the family and of the module: `analytics-google-tag` for the analytics module `googleTag`. Nothing else has to list it. A module needs `server.ts`, `browser.ts`, or both, and always the two scripts.
 
@@ -136,7 +144,7 @@ The folder has the name of the family and of the module: `analytics-google-tag` 
     "./server": "./src/server.ts",
     "./browser": "./src/browser.ts"
   },
-  "peerDependencies": { "@moduler/config": "^1.0.0" }
+  "peerDependencies": { "@moduler/sdk": "^1.0.0" }
 }
 ```
 
@@ -146,7 +154,7 @@ The backend runs the modules as they are written, because Node.js reads TypeScri
 
 ```ts
 // local/modules/analytics-sample/src/index.ts
-import { defineModule, z } from "@moduler/config";
+import { defineModule, z } from "@moduler/sdk";
 
 export default defineModule({
   family: "analytics",
@@ -175,13 +183,14 @@ export default defineModule({
 | `payoutAccount` | For a payment that pays affiliates: `"email"` when they type an address, `"page"` when they open an account at the provider |
 | `adChannel` | For a tool of a network that sells advertising: the name of this network in the reports and in the files of the spending, such as `google` |
 | `pageLabels` | For a CDN that forgets pages by label |
-| `isSandbox` | It does nothing real |
+| `dnsRecords` | The lines to add to the DNS of the store. The admin shows them |
+| `isSandbox` | It does nothing real. The backend warns when a store in production uses it |
 
 ### Its data
 
 ```ts
 // local/modules/analytics-sample/src/install.ts
-import { defineScript } from "@moduler/config";
+import { defineScript } from "@moduler/sdk";
 
 export default defineScript(async ({ data, query }) => {
   await data.add();
@@ -191,7 +200,7 @@ export default defineScript(async ({ data, query }) => {
 
 ```ts
 // local/modules/analytics-sample/src/remove.ts
-import { defineScript } from "@moduler/config";
+import { defineScript } from "@moduler/sdk";
 
 export default defineScript(({ data }) => data.remove());
 ```
@@ -202,13 +211,13 @@ export default defineScript(({ data }) => data.remove());
 - `remove` runs when the module goes, whatever happens to its data. When the operator keeps it, `data.remove()` deletes nothing. A script that deletes something by itself looks at `keepsData` first: `defineScript(async ({ data, query, keepsData }) => …)`.
 - Each script is one transaction. If it fails, it changed nothing, and the deployment stops.
 
-Of the tables of the store, a module may rely on the ids of the products, the variants, the customers and the orders. The rest can change with any version.
+A module may read the tables of the store, and link its own to them. It writes in its own only: what it changes in the store goes through [the services of the core](write-a-feature.md#its-server).
 
 **Variables.** Most modules need none: the admin asks for the account, and encrypts the keys. For the others, `.env.example` lists them, and their names start with the ones of the family and the module: `ANALYTICS_SAMPLE_`. An installation adds to `local/.env` those that it misses, an update too, and never changes one that is there. The value `<random>` becomes a random secret. The module reads them in `process.env`.
 
 ### Email or marketing
 
-A class that implements an interface of `@moduler/config`:
+A class that implements an interface of `@moduler/sdk`:
 
 | Interface | Its work |
 |---|---|
@@ -217,7 +226,7 @@ A class that implements an interface of `@moduler/config`:
 
 ```ts
 // local/modules/email-sample/src/server.ts
-import { defineServer } from "@moduler/config";
+import { defineServer } from "@moduler/sdk";
 import sample from "./index.ts";
 import { SampleMailer } from "./mailer.ts";
 
@@ -226,9 +235,9 @@ export default defineServer(sample, ({ settings, secrets }) =>
 );
 ```
 
-The function is called again when the store or the account changes. A marketing module can have a `setup()`, which the button **Create the campaigns** calls. The values each campaign receives are in `packages/languages/src/languages/en/emails.ts`.
+The function is called again when the store or the account changes. A marketing module can have a `setup()`, which the button **Create the campaigns** calls. The texts of the campaigns come with the module: `module-marketing-dittofeed` has them in `src/i18n/`.
 
-Most email providers need no module of their own: they accept [SMTP](emails.md#smtp).
+Most email providers need no module: they accept [SMTP](emails.md#smtp).
 
 ### Analytics
 
@@ -236,7 +245,7 @@ Most email providers need no module of their own: they accept [SMTP](emails.md#s
 
 ```ts
 // local/modules/analytics-sample/src/browser.ts
-import { loadScript, type TrackerFactory } from "@moduler/config/browser";
+import { loadScript, type TrackerFactory } from "@moduler/sdk/browser";
 
 const sampleTrackers: TrackerFactory<{ site: string }> = ({ site }) => [
   {
@@ -278,7 +287,7 @@ Describe the tool in the cookie policy.
 - Any call may come twice with the same key, after a cut: send the key to the provider, so that nobody pays twice.
 - Throw a `PaymentRefusedError` when the provider refuses for good. Any other error is tried again.
 - A message only wakes the store up: it reads the payment again. So a message that is late or out of order changes nothing.
-- Amounts are in the unit of the currency, such as `10.5` euros or `1500` yen: `decimalsOf(currency)` of `@moduler/config` says how many decimals to send.
+- Amounts are in the unit of the currency, such as `10.5` euros or `1500` yen: `decimalsOf(currency)` of `@moduler/sdk` says how many decimals to send.
 
 The messages of the provider come to `/hooks/payment/<name>`, those about disputes and refunds included. The rest is for a service that has it. The store then offers the feature, whatever the provider:
 
@@ -289,7 +298,7 @@ The messages of the provider come to `/hooks/payment/<name>`, those about disput
 | `payouts` | Affiliates can be paid by it, once it is chosen in **Store settings**, **Affiliates**. Its messages come to `/hooks/payouts/<name>` | `payoutAccount` |
 | `cards` | Subscriptions and one-click buy | `keepsCards` |
 
-`local/modules/payment-stripe` has all of them, and `local/modules/payment-sandbox` is the shortest example.
+`local/modules/payment-stripe` has all of them.
 
 `browser.tsx` exports by default the component that the checkout shows. It loads only at the payment step, and receives `PaymentRendererProps`:
 
@@ -327,49 +336,33 @@ Behind a CDN, every visitor comes from the same addresses. `visitors.json` says 
 
 `networks` are those of the CDN: the header is believed from there only, or anyone could choose their address. Without a `header`, the address is the last one of `X-Forwarded-For` that is not of the CDN. Add the file to the `exports` of `package.json`. `source` is for people: check this page now and then, and share a new version when the networks change.
 
-A CDN that forgets pages by label, not by address, needs `pageLabels: { header, separator }` in its definition. The storefront then writes the labels of each page in this header, and `labelsToForget(pages)` of `@moduler/config` gives those to purge. `local/modules/cdn-fastly` is an example.
+A CDN that forgets pages by label, not by address, needs `pageLabels: { header, separator }` in its definition. The storefront then writes the labels of each page in this header, and `labelsToForget(pages)` of `@moduler/sdk` gives those to purge. `local/modules/cdn-fastly` is an example.
 
 The CDN must respect the `Cache-Control` of the pages: those of one visitor are marked private.
 
 ## Prove it
 
-Each family has a testkit, `@moduler/<family>-testkit`: the tests that every module of the family must pass. They run on your adapter and on something that stands for the service, without any account.
+The folder [`tests/contracts/`](../../tests/contracts/index.ts) of Moduler has what every module of a family must do, as a list of tests. They run on your adapter and on something that stands for the service, without any account. This folder is not on npm: clone Moduler Core, put your module in `packages/`, and add its test next to it.
 
 ```ts
-import { emailContract } from "@moduler/email-testkit";
+import { marketingContract } from "@moduler/tests/contracts";
 
-describe("SampleMailer", () => {
-  for (const { name, run } of emailContract(createHarness)) it(name, run);
+describe("SampleMarketing", () => {
+  for (const { name, run } of marketingContract(createHarness)) it(name, run);
 });
 ```
 
-| Testkit | Contract |
+| Contract | For |
 |---|---|
-| `email-testkit` | `emailContract` |
-| `marketing-testkit` | `marketingContract` |
-| `analytics-testkit` | `sinkContract` for the server side, `trackerContract` for the browser side |
-| `payment-testkit` | `paymentContract`, and `cardContract`, `disputeContract` and `payoutContract` for a service that has them |
-| `cdn-testkit` | `cdnContract` |
-| `supplier-testkit` | `supplierContract` |
+| `marketingContract` | Campaigns |
+| `sinkContract`, `trackerContract` | Analytics: the server side, the browser side |
+| `paymentContract` | Payments, with `cardContract`, `disputeContract` and `payoutContract` for a service that has them |
+| `cdnContract` | CDN |
+| `supplierContract` | Suppliers |
 
-`createHarness` returns a new adapter and functions that say what the service received, or make it fail. The type of each harness, such as `EmailHarness`, describes them. The tests of the sandboxes are the shortest examples.
+`createHarness` returns a new adapter and functions that say what the service received, or make it fail. The type of each harness, such as `MarketingHarness`, describes them. The tests of the modules of Moduler are the examples.
 
-To try a module in a whole store, `@moduler/core-testkit` opens one with sample products, on a database of its own that the PostgreSQL server of `TEST_DATABASE_URL` holds:
-
-```ts
-import { TestStore } from "@moduler/core-testkit";
-
-const store = await TestStore.open({
-  modules: [{ definition: sample, create: createSample }],
-  answers: {
-    modules: [
-      { family: "analytics", name: "sample", settings: { site: "shop" }, secrets: { apiKey: "key" } },
-    ],
-  },
-});
-```
-
-`store.shopper` buys like a customer. The tests of Moduler in this package are examples.
+To try a module in a whole store, `TestStore` of `@moduler/tests/support` opens one with sample products, on a database of its own that the PostgreSQL server of `TEST_DATABASE_URL` holds. The tests of the limits and of the cache need the Redis of `TEST_REDIS_URL` (`redis://localhost:6379` by default): without it, the store limits nobody, and they fail. `store.shopper` buys like a customer, and `tests/store/` has the examples.
 
 ## Share it
 
@@ -381,9 +374,9 @@ It checks the folder, names everything that a store would refuse, and writes `mo
 
 | Field | Value |
 |---|---|
-| `name` | `module-<family>-<name>` or `theme-<name>`, with your own npm scope if you have one, such as `@you/module-analytics-sample` |
+| `name` | `module-<family>-<name>` for a service, `module-<name>` for a feature, or `theme-<name>`, with your own npm scope if you have one, such as `@you/module-analytics-sample` |
 | `version` | A higher one each time you share it |
-| `peerDependencies` | `@moduler/config`, with the versions of Moduler that it works with |
+| `peerDependencies` | `@moduler/sdk`, with the versions of Moduler that it works with |
 | `dependencies` | Versions of npm only, such as `^1.0.0`: no address and no Git repository |
 
 `.env`, `node_modules/` and the hidden files stay out of the archive. The store ignores `scripts` and `devDependencies`. An archive has 10 MB and 2,000 files at most.

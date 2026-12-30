@@ -1,1 +1,1 @@
-export { Alerts, isAlertDue } from "./alerts.js";
+export { Alerts, type AlertTexts, isAlertDue } from "./alerts.js";

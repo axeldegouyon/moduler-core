@@ -1,4 +1,4 @@
-import type { SavedCard } from "@moduler/config/shop";
+import type { SavedCard } from "@moduler/sdk/shop";
 import type { Db } from "../platform/database.js";
 import { notFound } from "../platform/errors.js";
 import type { PaymentAdapters } from "./adapters.js";

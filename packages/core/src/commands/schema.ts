@@ -1,10 +1,8 @@
-import { STORE_FILE_TYPES } from "@moduler/config";
+import { STORE_FILE_TYPES } from "../platform/store-file.js";
 import { z } from "zod";
 
-/** What a store can do without. */
-export const FEATURES = ["reviews", "affiliates", "subscriptions", "oneClickBuy"] as const;
-/** What an operator can list, besides the themes and the modules of the folders. */
-export const LIST_TYPES = [...STORE_FILE_TYPES, "feature"] as const;
+/** What an operator can list. */
+export const LIST_TYPES = [...STORE_FILE_TYPES, "module"] as const;
 
 /** Ids, or what people type instead: a handle, an address, an email. */
 const names = z.array(z.string().trim().min(1).max(320)).default([]);
@@ -15,13 +13,12 @@ export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("turn"),
     isOn: z.boolean(),
-    /** The folders of modules, such as `local/modules/email-smtp`. */
+    /** The folders of modules, such as `local/modules/reviews`. */
     modules: names,
     /** The name of the theme to show. */
     theme: z.string().optional(),
     products: names,
     pages: names,
-    features: z.array(z.enum(FEATURES)).default([]),
   }),
   z.strictObject({
     action: z.literal("remove"),

@@ -1,9 +1,9 @@
 import {
-  AddToCart,
+  BuyButtons,
   DeliveryEstimate,
+  type Product,
   SelectedPrice,
   StickyBuyBar,
-  SubscriptionOption,
   TrustBar,
   VariantPicker,
   VolumeTiers,
@@ -12,17 +12,18 @@ import type { ThemeContext } from "@moduler/storefront/theme";
 import type { LinenText } from "../content/index.ts";
 
 /** Everything needed to buy, in the order that answers a shopper's questions. */
-export function BuyArea({ context }: { context: ThemeContext<LinenText> }) {
+export function BuyArea(props: { context: ThemeContext<LinenText>; product: Product }) {
+  const { context, product } = props;
   return (
     <div className="buy-area">
       <SelectedPrice />
       <VariantPicker />
       <VolumeTiers />
-      <SubscriptionOption />
+      <context.Slot name="product.options" product={product} />
       <TrustBar paymentMethods={context.paymentMethods} />
       <DeliveryEstimate />
       <StickyBuyBar>
-        <AddToCart />
+        <BuyButtons />
       </StickyBuyBar>
     </div>
   );

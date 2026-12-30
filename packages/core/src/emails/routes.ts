@@ -1,4 +1,3 @@
-import { EMAIL_TEMPLATES } from "@moduler/config";
 import { z } from "zod";
 import { type App, parseInput, readBody, type Request } from "../http.js";
 
@@ -18,7 +17,7 @@ const wordsSchema = z.strictObject({
 });
 
 /** @param c A request. @returns The email that its address names. */
-const templateOf = (c: Request) => parseInput(z.enum(EMAIL_TEMPLATES), c.req.param("template"));
+const templateOf = (c: Request) => parseInput(z.string().max(100), c.req.param("template"));
 
 /** @param app Where the operators write the emails of the store. */
 export function emailAdminRoutes(app: App): void {

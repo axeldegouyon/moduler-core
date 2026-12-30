@@ -6,5 +6,4 @@ export {
   type Person,
 } from "./customers.js";
 export { CustomerRemoval } from "./removal.js";
-export { SignIn } from "./sign-in.js";
 export { CustomersImport, exportCustomers } from "./transfer.js";

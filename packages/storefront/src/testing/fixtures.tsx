@@ -6,14 +6,16 @@ import {
   type StoreConfig,
   type StoreSetupInput,
   z,
-} from "@moduler/config";
-import { sampleConfig, type SampleStore } from "@moduler/config/testing";
-import { messagesFor } from "@moduler/languages/interface";
+} from "@moduler/sdk";
+import { sampleConfig, type SampleStore } from "@moduler/tests/contracts";
+import { messagesFor } from "../i18n/index.js";
 import type { ReactNode } from "react";
 import { type ModuleLoader, StoreProvider } from "../client/store.js";
 import type { LiveConfig } from "../data/live-config.js";
+import { type SlotPart, SlotProvider } from "../slots/slots.js";
 import { toPublicConfig } from "../data/public-config.js";
-import type { Account, Cart, Product, ReviewPage } from "@moduler/config/shop";
+
+export { account, cart, fakeStoreApi, IMAGE, product } from "@moduler/tests/contracts";
 
 /** A module with a part on the server, unless it only runs in the browser. */
 const install = (definition: ModuleDefinition, hasServer = true): InstalledModule => ({
@@ -91,8 +93,24 @@ export const labels = install(
   }) as unknown as ModuleDefinition,
 );
 
+/** A feature of the sample store, which only has screens. */
+export const gifts = install(
+  defineModule({
+    ...{ family: "feature", name: "gifts", title: "Gifts" },
+    settings: z.strictObject({ paper: z.string().default("red") }),
+    forBrowser: (settings) => settings,
+    purposes: () => ["MARKETING"],
+    addresses: { gift: { fr: "cadeau" } },
+  }) as unknown as ModuleDefinition,
+  false,
+);
+const FEATURES: NonNullable<SampleStore["modules"]> = [{ module: gifts }];
+
 /** What differs from the sample store. The modules are added to its payments. */
-export type Overrides = SampleStore;
+export type Overrides = SampleStore & {
+  /** The features that are on; one by default. */
+  features?: NonNullable<SampleStore["modules"]>;
+};
 
 /** The payments of the sample store. */
 const PAYMENTS: NonNullable<SampleStore["modules"]> = [{ module: system }, { module: bank }];
@@ -127,21 +145,25 @@ const SETTINGS: SettingValues = {
   "identity.supportEmail": "help@example.test",
   "identity.legalEntity.name": "Example SAS",
   "identity.legalEntity.address": "1 Rue Haute, Lyon",
-  "shipping.freeOver": { eur: 50 },
-  "subscriptions.discountPercent": 10,
-  "flags.affiliates": true,
 };
-const CARD_SETTINGS = { "flags.subscriptions": true, "flags.oneClickBuy": true };
+const CARD_SETTINGS = { "checkout.oneClickBuy": true };
+const OPEN = { "checkout.disabled": false };
 
 /** @param overrides What differs. @returns The config of a store with every feature on. */
-export function storeConfig(overrides: Overrides = {}): StoreConfig {
+export function storeConfig({ features = FEATURES, ...overrides }: Overrides = {}): StoreConfig {
   const modules = overrides.modules ?? PAYMENTS;
   const hasCards = modules.some(({ module }) => module === bank);
+  const canPay = modules.some(({ module }) => module.definition.family === "payment");
   return sampleConfig({
     ...overrides,
-    modules,
+    modules: [...modules, ...features],
     setup: { ...SETUP, ...overrides.setup },
-    settings: { ...SETTINGS, ...(hasCards && CARD_SETTINGS), ...overrides.settings },
+    settings: {
+      ...SETTINGS,
+      ...(canPay && OPEN),
+      ...(hasCards && CARD_SETTINGS),
+      ...overrides.settings,
+    },
   });
 }
 
@@ -156,8 +178,10 @@ export function Store(props: {
   locale?: string;
   overrides?: Overrides;
   loadModule?: ModuleLoader;
+  /** What the modules show in the screens. */
+  parts?: readonly SlotPart[];
 }) {
-  const { children, locale = "en", overrides, loadModule } = props;
+  const { children, locale = "en", overrides, loadModule, parts = [] } = props;
   return (
     <StoreProvider
       config={toPublicConfig(storeConfig(overrides))}
@@ -166,197 +190,7 @@ export function Store(props: {
       policyVersion="1"
       loadModule={loadModule}
     >
-      {children}
+      <SlotProvider parts={parts}>{children}</SlotProvider>
     </StoreProvider>
   );
 }
-
-/** A picture that needs no network. */
-export const IMAGE =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath fill='%23ccc' d='M0 0h8v8H0z'/%3E%3C/svg%3E";
-
-const price = { amount: 20, currency: "eur", compareAt: 25, lowestPrior: 19 };
-
-export const product: Product = {
-  id: "prod_1",
-  handle: "wooden-lamp",
-  path: "wooden-lamp",
-  paths: { en: "wooden-lamp", fr: "lampe-en-bois", "fr-BE": "lampe-en-bois" },
-  title: "Wooden lamp",
-  subtitle: "Warm light for small rooms",
-  description: "A lamp made of oak.",
-  image: IMAGE,
-  images: [IMAGE, `${IMAGE}#2`],
-  price,
-  hasSeveralPrices: true,
-  inStock: true,
-  categories: [{ id: "cat_1", handle: "lamps", name: "Lamps", path: "lamps" }],
-  options: [{ title: "Size", values: ["Small", "Large"] }],
-  variants: [
-    {
-      id: "variant_small",
-      sku: "LAMP-S",
-      title: "Small",
-      options: { Size: "Small" },
-      price,
-      inStock: true,
-      tiers: [{ from: 3, amount: 17 }],
-      components: [],
-    },
-    {
-      id: "variant_large",
-      sku: "LAMP-L",
-      title: "Large",
-      options: { Size: "Large" },
-      price: { ...price, amount: 30, compareAt: null, lowestPrior: null },
-      inStock: false,
-      tiers: [],
-      components: [],
-    },
-  ],
-  attributes: {},
-  subscriptionIntervals: [30, 60],
-  safety: {
-    manufacturer_name: "Oak Works",
-    manufacturer_address: "1 Forest Road, Lyon",
-    responsible_person_name: null,
-    responsible_person_address: null,
-    identifier: "LAMP",
-    warnings: "Keep dry",
-  },
-  claims: ["Made of European oak"],
-  rating: { count: 12, average: 4.6 },
-  seo: null,
-};
-
-export const reviews: ReviewPage = {
-  count: 2,
-  average: 4.5,
-  reviews: [
-    {
-      id: "rev_1",
-      rating: 5,
-      title: "Lovely",
-      body: "The light is soft.",
-      display_name: "Ana",
-      locale: "en",
-      created_at: "2026-01-05T10:00:00.000Z",
-      photos: [IMAGE],
-    },
-  ],
-};
-
-export const cart: Cart = {
-  id: "cart_1",
-  locale: "en",
-  currency: "eur",
-  countries: ["fr", "de"],
-  email: null,
-  address: null,
-  items: [
-    {
-      id: "item_1",
-      variant_id: "variant_small",
-      product_id: "prod_1",
-      product_path: "wooden-lamp",
-      title: "Wooden lamp",
-      variant_title: "Small",
-      image: IMAGE,
-      quantity: 2,
-      unit_price: 20,
-      total: 40,
-      interval_days: null,
-    },
-  ],
-  code: null,
-  code_refusal: null,
-  item_total: 40,
-  discount_total: 0,
-  shipping_total: 0,
-  tax_total: 6.67,
-  total: 40,
-  shipping_option_id: null,
-  free_shipping_missing: 10,
-};
-
-export const account: Account = {
-  email: "ana@example.test",
-  first_name: "Ana",
-  last_name: "Martin",
-  orders: [
-    {
-      id: "order_1",
-      number: 12,
-      created_at: "2026-01-05T10:00:00.000Z",
-      is_cancelled: false,
-      total: 44.9,
-      currency: "eur",
-      items: [{ title: "Wooden lamp", quantity: 2, variant_id: "variant_small" }],
-    },
-  ],
-  addresses: [
-    {
-      id: "addr_1",
-      first_name: "Ana",
-      last_name: "Martin",
-      address_1: "2 Rue Haute",
-      postal_code: "69001",
-      city: "Lyon",
-      country_code: "fr",
-      is_default_shipping: true,
-    },
-  ],
-  cards: [{ id: "pm_1", brand: "visa", last4: "4242", exp_month: 4, exp_year: 2030 }],
-  subscriptions: [
-    {
-      id: "subs_1",
-      status: "ACTIVE",
-      title: "Wooden lamp",
-      variant_id: "variant_small",
-      quantity: 1,
-      interval_days: 30,
-      intervals_days: [30, 60],
-      next_renewal_on: "2026-02-05",
-      is_last_delivery: false,
-      amount: 22.9,
-      currency_code: "eur",
-      shipping_address_id: "addr_1",
-      card_id: "pm_1",
-    },
-  ],
-};
-
-interface RecordedCall {
-  route: string;
-  query: URLSearchParams;
-  body: Record<string, unknown>;
-}
-
-/**
- * Build a `fetch` that answers the store's routes.
- *
- * @param answers The answer of each `METHOD route`, or a function of the request. A number is
- * a refusal with this status.
- * @returns The function and the requests it received.
- */
-export function fakeStoreApi(answers: Record<string, unknown | ((call: RecordedCall) => unknown)>) {
-  const calls: RecordedCall[] = [];
-  const fetch = async (input: string | URL | Request, init: RequestInit = {}) => {
-    const url = new URL(String(input), "http://localhost:3000");
-    const route = `${init.method ?? "GET"} ${url.pathname.replace("/api/store/", "")}`;
-    const call = {
-      route,
-      query: url.searchParams,
-      body: init.body ? JSON.parse(init.body as string) : {},
-    };
-    calls.push(call);
-    const known = route in answers ? answers[route] : route === "GET cart" ? NO_CART : undefined;
-    const result = typeof known === "function" ? await known(call) : known;
-    if (typeof result === "number")
-      return Response.json({ message: "Refused" }, { status: result });
-    return result === undefined ? new Response(null, { status: 204 }) : Response.json(result);
-  };
-  return { calls, fetch: fetch as typeof globalThis.fetch };
-}
-
-const NO_CART = { cart: null, signed_in: false };

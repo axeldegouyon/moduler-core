@@ -29,7 +29,7 @@ The top of the same page adds up the VAT between two days, by country of deliver
 
 ## Disputes
 
-A customer can contest a payment at their bank or at the provider, such as PayPal. Add the dispute events to the [webhooks](open-a-store.md#3-take-real-payments) of each provider. To see it in development, choose the answer `contest` of the payment sandbox. Then:
+A customer can contest a payment at their bank or at the provider, such as PayPal. Add the dispute events to the [webhooks](open-a-store.md#3-take-real-payments) of each provider. To see it in development, use the test account of the provider. Then:
 
 1. The operators are alerted, with the amount and the last day to answer, and once a day during the last 3 days.
 2. The commission of the affiliate on this order is held.

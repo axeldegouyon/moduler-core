@@ -4,10 +4,4 @@
 
 ### Major Changes
 
-- First version: catalog, checkout with Stripe and PayPal, supplier orders, events with consent,
-  reviews, affiliates, subscriptions, privacy tools, admin extensions and the storefront package.
-
-### Patch Changes
-
-- Updated dependencies
-  - @moduler/config@1.0.0
+- First version. The pages of a store: data, screens and theme.

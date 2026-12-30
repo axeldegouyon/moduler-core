@@ -28,19 +28,17 @@
     "access": "public"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "node ../theme-testkit/dist/main.js"
+    "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@moduler/config": "^1.0.0",
+    "@moduler/sdk": "^1.0.0",
     "@moduler/storefront": "^1.0.0",
     "next": "^16.5.3",
     "react": "^19.3.1"
   },
   "devDependencies": {
-    "@moduler/config": "1.0.0",
+    "@moduler/sdk": "1.0.0",
     "@moduler/storefront": "1.0.0",
-    "@moduler/theme-testkit": "1.0.0",
     "@types/react": "19.3.4",
     "next": "16.5.3",
     "react": "19.3.1",

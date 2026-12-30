@@ -1,3 +1,4 @@
+import type { AdminAccess } from "@moduler/sdk";
 import type { OperatorRole } from "./operators.js";
 
 type Access = "read" | "write";
@@ -11,6 +12,12 @@ const management: Rule = { OWNER: "write", MANAGER: "write" };
 /** What other screens need to know of the settings of the store. */
 const reference: Rule = { OWNER: "read", MANAGER: "read", SUPPORT: "read" };
 
+/** The rules that a feature chooses from. Owners may do everything, everywhere. */
+const RULES: Readonly<Record<AdminAccess, Rule>> = {
+  ...{ care: customerCare, shared, management },
+  owners: { OWNER: "write" },
+};
+
 /** @param rule A rule. @param names The areas it is for. @returns One entry per area. */
 const areas = (rule: Rule, ...names: string[]) => names.map((name) => [name, rule] as const);
 
@@ -19,28 +26,9 @@ const areas = (rule: Rule, ...names: string[]) => names.map((name) => [name, rul
  * only, so that a new one opens nothing by itself.
  */
 const AREAS: ReadonlyMap<string, Rule> = new Map([
-  ...areas(customerCare, "customers", "notices", "orders", "search", "subscriptions"),
-  ...areas(customerCare, "supplier-orders"),
-  ...areas(shared, "categories", "disputes", "invoices", "products", "promotions", "sales"),
-  ...areas(shared, "stock"),
-  ...areas(
-    management,
-    "ad-spend",
-    "affiliates",
-    "claims",
-    "commissions",
-    "economics",
-    "emails",
-    "media",
-    "pages",
-    "payouts",
-    "pnl",
-    "reviews",
-    "shop",
-    // What it sells and what it holds. The accounts, `suppliers`, are for owners.
-    "supplier",
-    "vat",
-  ),
+  ...areas(customerCare, "customers", "notices", "orders", "search"),
+  ...areas(shared, "categories", "disputes", "invoices", "products", "sales"),
+  ...areas(management, "claims", "emails", "media", "pages", "shop", "vat"),
   ...areas(reference, "store"),
 ]);
 
@@ -53,12 +41,20 @@ const OWN_PROFILE = "/admin/accounts/me";
  * @param role The role; null for someone who has none yet.
  * @param method The HTTP method.
  * @param path The path, without its query.
+ * @param features Who may use the parts of the features, by the beginning of their address.
  * @returns Whether it does.
  */
-export function isAllowed(role: OperatorRole | null, method: string, path: string): boolean {
+export function isAllowed(
+  role: OperatorRole | null,
+  method: string,
+  path: string,
+  features: ReadonlyMap<string, AdminAccess> = new Map(),
+): boolean {
   if (path === OWN_PROFILE) return true;
   if (!role) return false;
-  const rule = AREAS.get(path.split("/")[2] ?? "");
+  const [area = "", part] = path.split("/").slice(2);
+  const own = features.get(`${area}/${part}`) ?? features.get(area);
+  const rule = AREAS.get(area) ?? (own && RULES[own]);
   const access = rule ? rule[role] : role === "OWNER" ? "write" : undefined;
   const isRead = method === "GET" || method === "HEAD";
   return access === "write" || (access === "read" && isRead);

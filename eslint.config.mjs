@@ -36,7 +36,7 @@ export default defineConfig(
   {
     // A feature of the core is used through its index.ts. The routes of another one are for app.ts.
     files: ["packages/core/src/*/**"],
-    ignores: ["packages/core/src/platform/**"],
+    ignores: ["packages/core/src/platform/**", "packages/core/src/i18n/**"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -68,7 +68,8 @@ export default defineConfig(
   },
   {
     // They talk to people in the terminal.
-    files: ["packages/{store,theme}-testkit/**"],
+    files: ["tests/browser/**", "packages/*/bin/**"],
+    languageOptions: { globals: { console: "readonly", process: "readonly" } },
     rules: { "no-console": "off" },
   },
   {

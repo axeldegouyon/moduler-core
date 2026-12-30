@@ -10,15 +10,14 @@ export interface SoldVariant {
   sku: string | null;
   title: string;
   translations: Record<string, string>;
-  weight_g: number | null;
+  /** The module that sells it. */
+  kind: string;
   vat_class: VatClass;
   /** The words of its product, by language. */
   texts: Record<string, { title: string | null; path: string | null }>;
   image_url: string | null;
   /** What it is made of, when it is a bundle. */
-  components: (LineComponent & { weight_g: number | null })[];
-  /** Empty when nobody asked for them. */
-  categories: string[];
+  components: LineComponent[];
 }
 
 /**
@@ -26,26 +25,18 @@ export interface SoldVariant {
  *
  * @param db The database.
  * @param ids The variants.
- * @param needsCategories Whether a promotion looks at the categories.
  * @returns Those that are on sale.
  */
-export async function readSoldVariants(
-  db: Db,
-  ids: readonly string[],
-  needsCategories: boolean,
-): Promise<SoldVariant[]> {
-  const categories = needsCategories
-    ? sql`array(select category_id from product_category where product_id = product.id)`
-    : sql`array[]::text[]`;
+export async function readSoldVariants(db: Db, ids: readonly string[]): Promise<SoldVariant[]> {
   const { rows } = await sql<SoldVariant>`
     select variant.id, variant.product_id, variant.sku, variant.title, variant.translations,
-      variant.weight_g, product.vat_class, ${categories} as categories,
+      product.kind, product.vat_class,
       (select coalesce(jsonb_object_agg(locale, jsonb_build_object('title', title, 'path', path)), '{}')
         from product_text where product_id = product.id) as texts,
       (select file.url from product_media shown join media_file file on file.id = shown.media_id
         where shown.product_id = product.id order by shown.position limit 1) as image_url,
       (select coalesce(jsonb_agg(jsonb_build_object('variant_id', part.id, 'sku', part.sku,
-          'quantity', held.quantity, 'weight_g', part.weight_g) order by part.id), '[]')
+          'quantity', held.quantity) order by part.id), '[]')
         from variant_component held join variant part on part.id = held.component_id
         where held.variant_id = variant.id) as components
     from variant join product on product.id = variant.product_id

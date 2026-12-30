@@ -1,8 +1,8 @@
-import type { EmailTemplate } from "@moduler/config";
 import type { Selectable } from "kysely";
 import type { Changes } from "../platform/changes.js";
 import { type Db, lockKey } from "../platform/database.js";
 import { conflict } from "../platform/errors.js";
+import type { EmailTemplate } from "./catalog.js";
 import type { EmailTextTable } from "./tables.js";
 
 type EmailTextRow = Selectable<EmailTextTable>;

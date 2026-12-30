@@ -1,4 +1,4 @@
-import type { EmailLayout } from "@moduler/config/email";
+import type { EmailLayout } from "@moduler/sdk/email";
 import { standardEmail } from "./standard.ts";
 
 // For example, with a logo: { logo: { src: "/images/logo.png", width: 160, height: 40 } }

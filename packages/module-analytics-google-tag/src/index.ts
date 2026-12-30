@@ -1,4 +1,5 @@
-import { defineModule, z } from "@moduler/config";
+import { defineModule, z } from "@moduler/sdk";
+import { PAGES } from "./i18n/index.ts";
 
 /** What Google's script receives. */
 export interface GoogleTagBrowserSettings {
@@ -15,6 +16,7 @@ export const googleTag = defineModule({
   name: "googleTag",
   title: "Google Ads",
   adChannel: "google",
+  pages: PAGES,
   settings: z.strictObject({
     tagId: z.string().regex(/^AW-\d+$/, 'must be a Google Ads tag, such as "AW-123456789"'),
     /** The label of the purchase conversion. Without it, only remarketing works. */

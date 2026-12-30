@@ -1,0 +1,57 @@
+{
+  "name": "@moduler/module-product-physical",
+  "version": "1.0.0",
+  "description": "Products that are kept in stock and shipped: stock, suppliers, shipping prices, parcels and returns.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
+    "directory": "packages/module-product-physical"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "files": [
+    "src",
+    "!src/**/*.test.*"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts",
+    "./install": "./src/install.ts",
+    "./remove": "./src/remove.ts",
+    "./admin": "./src/admin.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@moduler/admin": "^1.0.0",
+    "@moduler/core": "^1.0.0",
+    "@moduler/sdk": "^1.0.0",
+    "react": "^19.3.1",
+    "react-router": "^8.5.5"
+  },
+  "devDependencies": {
+    "@moduler/admin": "1.0.0",
+    "@moduler/core": "1.0.0",
+    "@moduler/sdk": "1.0.0",
+    "@types/react": "19.3.4",
+    "lucide-react": "1.96.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "8.5.5"
+  },
+  "typedocOptions": {
+    "entryPoints": [
+      "src/index.ts",
+      "src/server.ts"
+    ]
+  }
+}

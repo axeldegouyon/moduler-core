@@ -7,17 +7,17 @@ import { useLinkToken } from "../client/link-token.js";
 import { useStore } from "../client/store.js";
 
 /**
- * Signs a customer or an affiliate in with a link sent by email, without a password. The
- * link needs one more click, because mail programs open links on their own to check them.
+ * Signs someone in with a link sent by email, without a password. The link needs one more click,
+ * because mail programs open links on their own to check them.
  *
- * @param props Who signs in, and the page that follows.
+ * @param props The page that follows, and the routes that sign in: those of the customers, or
+ *   those of a module, such as `affiliates/sign-in`.
  */
-export function SignInPage(props: { actor?: "customer" | "affiliate"; nextPath: string }) {
-  const { actor = "customer", nextPath } = props;
+export function SignInPage(props: { nextPath: string; path?: string }) {
+  const { path = "sign-in", nextPath } = props;
   const { t, config, locale, href } = useStore();
   const token = useLinkToken();
   const [isSent, setSent] = useState(false);
-  const path = actor === "customer" ? "sign-in" : "affiliate/sign-in";
   const confirmation = useTask(
     async () => {
       await storeApi(`${path}/confirm`, { method: "POST", body: { token } });

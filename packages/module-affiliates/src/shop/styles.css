@@ -1,0 +1,17 @@
+/* What the affiliates see, and who they send. A theme can change any rule. */
+.mk-portal {
+  display: grid;
+  gap: var(--space-6);
+}
+.mk-referral {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-block-end: 1px solid var(--color-line);
+}
+.mk-referral p {
+  margin: 0;
+}

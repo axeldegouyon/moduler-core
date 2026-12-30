@@ -1,4 +1,4 @@
-import type { ConsentPurpose, StoreConfig } from "@moduler/config";
+import type { ConsentPurpose, StoreConfig } from "@moduler/sdk";
 import { anyOf, type Db } from "../platform/database.js";
 import { newId } from "../platform/ids.js";
 

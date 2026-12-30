@@ -1,24 +1,42 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useRouter } from "next/navigation";
 import { describe, expect, it, vi } from "vitest";
-import { cart, fakeStoreApi, product, reviews, Store } from "../testing/fixtures.js";
+import { cart, fakeStoreApi, product, Store } from "../testing/fixtures.js";
 import {
-  AddToCart,
+  BuyButtons,
   DeliveryEstimate,
   ProductProvider,
   SelectedPrice,
-  SubscriptionOption,
   TrustBar,
   unitPrice,
+  useSelection,
   VariantPicker,
   VolumeTiers,
 } from "./buy-area.js";
 import { Faq, FaqItem } from "./content.js";
 import { BundleContent, SafetyInfo } from "./product-details.js";
-import { Reviews } from "../reviews/reviews.js";
+
+/** The option of a module: a gift costs one more euro, and needs a name. */
+function GiftOption() {
+  const { setChoice } = useSelection();
+  const choose = (name: string) =>
+    setChoice("gifts", {
+      value: { name },
+      isBlocked: !name,
+      priceOf: (price) => ({ ...price, amount: price.amount + 1 }),
+    });
+  return (
+    <>
+      <button onClick={() => choose("")}>A gift</button>
+      <button onClick={() => choose("Ana")}>For Ana</button>
+      <button onClick={() => setChoice("gifts", null)}>No gift</button>
+    </>
+  );
+}
 
 /** Show a buy area with a fake store API. */
-async function open(answers = {}, overrides = {}, shown = product) {
+async function open(answers = {}, buttons: "add_to_cart" | "buy_now" | "both" = "add_to_cart") {
   const api = fakeStoreApi({
     "GET delivery-estimate": {
       methods: [
@@ -38,15 +56,15 @@ async function open(answers = {}, overrides = {}, shown = product) {
   vi.stubGlobal("fetch", api.fetch);
   await act(async () =>
     render(
-      <Store overrides={overrides}>
-        <ProductProvider product={shown}>
+      <Store overrides={{ settings: { "cart.buttons": buttons } }}>
+        <ProductProvider product={product}>
           <SelectedPrice />
           <VariantPicker />
           <VolumeTiers />
-          <SubscriptionOption />
+          <GiftOption />
           <TrustBar paymentMethods={["Visa", "PayPal"]} />
           <DeliveryEstimate />
-          <AddToCart />
+          <BuyButtons />
         </ProductProvider>
       </Store>,
     ),
@@ -56,12 +74,9 @@ async function open(answers = {}, overrides = {}, shown = product) {
 
 describe("unitPrice", () => {
   const [small] = product.variants;
-  it("uses the best of the sale and the tier, then the subscriber's discount", () => {
+  it("uses the best of the sale and the tier", () => {
     expect(unitPrice(small!, 2)!.amount).toBe(20);
     expect(unitPrice(small!, 3)!.amount).toBe(17);
-    expect(unitPrice(small!, 4, { discountPercent: 10 })!.amount).toBe(15.3);
-    const cheap = { ...small!, tiers: [], price: { ...small!.price!, amount: 1.15 } };
-    expect(unitPrice(cheap, 1, { discountPercent: 10 })!.amount).toBe(1.04);
     expect(unitPrice({ ...small!, tiers: [{ from: 2, amount: 21 }] }, 2)!.amount).toBe(20);
     expect(unitPrice({ ...small!, price: null }, 1)).toBeNull();
   });
@@ -94,6 +109,26 @@ describe("the buy area", () => {
     });
   });
 
+  it("goes to the checkout with this product only", async () => {
+    const { calls } = await open({}, "buy_now");
+    expect(screen.queryByRole("button", { name: "Add to cart" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Buy now" }));
+    expect(calls.at(-1)!.body).toMatchObject({ variant_id: "variant_small", buy_now: true });
+    expect(useRouter().push).toHaveBeenCalledWith("/checkout");
+  });
+
+  it("offers both, and only one while there is nothing to buy", async () => {
+    await open({}, "both");
+    const names = () =>
+      screen
+        .getAllByRole("button")
+        .map(({ textContent }) => textContent)
+        .filter((name) => !name!.includes("ift") && name !== "For Ana");
+    expect(names()).toEqual(["Add to cart", "Buy now"]);
+    await userEvent.click(screen.getByRole("radio", { name: "Large" }));
+    expect(names()).toEqual(["Out of stock"]);
+  });
+
   it("does not sell what is out of stock", async () => {
     await open();
     await userEvent.click(screen.getByRole("radio", { name: "Large" }));
@@ -118,41 +153,19 @@ describe("the buy area", () => {
     );
   });
 
-  it("never chooses the subscription in advance, and asks to sign in for one", async () => {
-    await open();
-    const option = screen.getByRole<HTMLInputElement>("radio", { name: /Subscribe and save/ });
-    expect(option.checked).toBe(false);
-    await userEvent.click(option);
-    expect(screen.getByText(/€18.00, charged every 30 days/)).toBeDefined();
-    expect(screen.getByRole("link", { name: "Sign in to subscribe" })).toBeDefined();
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add to cart" }).disabled).toBe(
-      true,
-    );
-  });
-
-  it("sends the interval of a signed-in customer", async () => {
-    const { calls } = await open({ "GET cart": { cart: null, signed_in: true } });
-    await userEvent.click(screen.getByRole("radio", { name: /Subscribe and save/ }));
-    await userEvent.selectOptions(screen.getByRole("combobox"), "60");
-    await userEvent.click(screen.getByRole("button", { name: "Add to cart" }));
-    expect(calls.at(-1)!.body).toMatchObject({ interval_days: 60 });
-  });
-
-  it("offers the intervals of the product, and no subscription without any", async () => {
-    await open({}, {}, { ...product, subscriptionIntervals: [14, 45] });
-    await userEvent.click(screen.getByRole("radio", { name: /Subscribe and save/ }));
-    expect(screen.getAllByRole<HTMLOptionElement>("option").map(({ value }) => value)).toEqual([
-      "14",
-      "45",
-    ]);
-    cleanup();
-    await open({}, {}, { ...product, subscriptionIntervals: [] });
-    expect(screen.queryByText(/Subscribe/)).toBeNull();
-  });
-
-  it("offers no subscription when the store has none", async () => {
-    await open({}, { settings: { "flags.subscriptions": false } });
-    expect(screen.queryByText(/Subscribe/)).toBeNull();
+  it("follows what is chosen for a module: its price, and what it waits for", async () => {
+    const { calls } = await open();
+    const button = () => screen.getByRole<HTMLButtonElement>("button", { name: "Add to cart" });
+    await userEvent.click(screen.getByRole("button", { name: "A gift" }));
+    expect(screen.getByText("€21.00")).toBeDefined();
+    expect(button().disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "For Ana" }));
+    await userEvent.click(button());
+    expect(calls.at(-1)!.body).toMatchObject({ choices: { gifts: { name: "Ana" } } });
+    await userEvent.click(screen.getByRole("button", { name: "No gift" }));
+    expect(screen.getByText("€20.00")).toBeDefined();
+    await userEvent.click(button());
+    expect(calls.at(-1)!.body).toMatchObject({ choices: {} });
   });
 
   it("says when something went wrong", async () => {
@@ -207,24 +220,5 @@ describe("product details", () => {
     expect(question.querySelector('[itemtype$="/Answer"] [itemprop="text"]')!.textContent).toBe(
       "Yes.",
     );
-  });
-
-  it("loads more reviews", async () => {
-    const next = { ...reviews.reviews[0]!, id: "rev_2", title: "Solid", photos: [] };
-    const { fetch, calls } = fakeStoreApi({
-      "GET products/prod_1/reviews": { ...reviews, reviews: [next] },
-    });
-    vi.stubGlobal("fetch", fetch);
-    await act(async () =>
-      render(
-        <Store>
-          <Reviews productId="prod_1" first={reviews} />
-        </Store>,
-      ),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Show more reviews" }));
-    expect(calls.at(-1)!.query.get("offset")).toBe("1");
-    expect(screen.getByText("Solid")).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Show more reviews" })).toBeNull();
   });
 });

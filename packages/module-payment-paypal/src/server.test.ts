@@ -1,4 +1,4 @@
-import { sampleContext } from "@moduler/config/testing";
+import { sampleContext } from "@moduler/tests/contracts";
 import { expect, it } from "vitest";
 import paypal from "./index.ts";
 import createPayPal from "./server.ts";

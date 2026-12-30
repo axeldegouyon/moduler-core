@@ -1,4 +1,4 @@
-import { editedLocales, localeSchema } from "@moduler/config";
+import { editedLocales, localeSchema } from "@moduler/sdk";
 import { z } from "zod";
 import { type App, idOf, pageQuery, readBody, readQuery, shortText } from "../http.js";
 import { invalid } from "../platform/errors.js";

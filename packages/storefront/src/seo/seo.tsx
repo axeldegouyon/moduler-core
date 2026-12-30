@@ -1,21 +1,18 @@
-import { decimalsOf, type StorefrontConfig, storeUrl } from "@moduler/config";
-import { publicPath } from "@moduler/languages/addresses";
+import { decimalsOf, type StorefrontConfig, storeUrl } from "@moduler/sdk";
+import { publicPath } from "@moduler/sdk/browser";
 import type { Metadata, MetadataRoute } from "next";
 import type { Catalog } from "../data/catalog.js";
-import type { Product, Seo } from "@moduler/config/shop";
+import type { Product, Seo } from "@moduler/sdk/shop";
 import { ARTICLES, isArticle, type Page, type PageLibrary } from "../pages/page-library.js";
 
 /** Pages about one visitor, which search engines must not list. */
 const PRIVATE_PATHS = [
   "account",
-  "affiliates",
   "cart",
   "checkout",
   "order-confirmed",
   "order-status",
   "privacy-request",
-  "review",
-  "subscription",
   "withdrawal",
 ];
 
@@ -168,7 +165,7 @@ export function buildRobots(config: StorefrontConfig): MetadataRoute.Robots {
  */
 export function productData(config: StorefrontConfig, product: Product, locale: string): object {
   const url = `${storeUrl(config)}${publicPath(config, locale, `/products/${product.path}`)}`;
-  const { count, average } = product.rating;
+  const { count, average } = product.rating ?? { count: 0, average: null };
   return {
     "@context": "https://schema.org",
     "@type": "Product",

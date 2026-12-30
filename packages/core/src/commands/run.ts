@@ -1,11 +1,10 @@
-import { settingValues } from "@moduler/config";
 import type { Core } from "../core.js";
 import type { PageRecord } from "../pages/index.js";
 import { notAllowed, notFound } from "../platform/errors.js";
 import { exportStoreFile, importStoreFiles } from "../transfer/index.js";
 import { CatalogCommands, COMMAND } from "./catalog.js";
 import { PeopleCommands } from "./people.js";
-import { type CommandOf, commandSchema, FEATURES } from "./schema.js";
+import { type CommandOf, commandSchema } from "./schema.js";
 
 /** Receives what happens, one line at a time. */
 type Say = (line: string) => void;
@@ -50,10 +49,10 @@ export async function runCommand(core: Opened, input: unknown, say: Say): Promis
   }
 }
 
-/** Turn modules, products, pages and features on or off, and choose the theme. */
+/** Turn modules, products and pages on or off, and choose the theme. */
 async function turn(
   core: Opened,
-  { isOn, modules, theme, products, pages, features }: CommandOf<"turn">,
+  { isOn, modules, theme, products, pages }: CommandOf<"turn">,
   say: Say,
 ): Promise<void> {
   const state = isOn ? "on" : "off";
@@ -64,18 +63,13 @@ async function turn(
     say(`${folder} is ${state}`);
     const count = isOn
       ? 0
-      : (await desk.list()).find((one) => one.folder === folder)?.subscriptions;
-    if (count) say(`It charges ${count} subscriptions: their renewals fail until it is on again`);
+      : (await desk.list()).find((one) => one.folder === folder)?.planned_charges;
+    if (count) say(`Charges planned with it: ${count}. They fail until it is on again`);
   }
   if (theme) {
     if (!isOn) throw notAllowed("A store always shows one theme: activate another one instead");
     await core.features.setup.useTheme(theme, COMMAND);
     say(`The store shows the theme ${theme}`);
-  }
-  if (features.length > 0) {
-    const changes = Object.fromEntries(features.map((name) => [`flags.${name}`, isOn]));
-    await core.features.settings.change(changes, COMMAND);
-    features.forEach((name) => say(`${name} is ${state}`));
   }
   const catalog = new CatalogCommands(core.db, core.features);
   for (const name of products) (await catalog.turnProduct(name, isOn)).forEach(say);
@@ -130,10 +124,10 @@ async function list(core: Opened, { types }: CommandOf<"list">, say: Say): Promi
       (await new PeopleCommands(db, features).list()).map(({ id, email, kind, name }) => [
         ...[id, email, kind, name],
       ]),
-    feature: async () => {
-      const values = settingValues(features.config);
-      return FEATURES.map((name) => [name, values[`flags.${name}`] ? "on" : "off"]);
-    },
+    module: async () =>
+      (await features.modules.list()).flatMap(({ folder, is_active, title }) =>
+        folder ? [[folder, is_active ? "on" : "off", title]] : [],
+      ),
   };
   for (const type of types) {
     const rows = await read[type]();

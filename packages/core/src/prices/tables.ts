@@ -1,4 +1,5 @@
-import type { Default } from "../platform/database.js";
+import type { Default, Json } from "../platform/database.js";
+import type { PriceRules } from "./rules.js";
 
 /** The price of a variant from a quantity. */
 export interface VariantPriceTable {
@@ -34,4 +35,10 @@ export interface PriceChangeTable {
   changed_at: Date;
   amount: number;
   on_sale: boolean;
+}
+
+/** How the store made its prices from a moment on, for the lowest price of 30 days. */
+export interface PriceRuleTable {
+  changed_at: Date;
+  rules: Json<PriceRules>;
 }

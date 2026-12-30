@@ -1,4 +1,5 @@
-import { defineModule, z } from "@moduler/config";
+import { defineModule, z } from "@moduler/sdk";
+import { PAGES } from "./i18n/index.ts";
 
 /** What Umami's script receives. */
 export interface UmamiBrowserSettings {
@@ -13,6 +14,7 @@ export const umami = defineModule({
   family: "analytics",
   name: "umami",
   title: "Umami",
+  pages: PAGES,
   settings: z.strictObject({
     scriptUrl: z.url(),
     websiteId: z.string().min(1),

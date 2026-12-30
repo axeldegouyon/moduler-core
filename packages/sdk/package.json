@@ -1,0 +1,63 @@
+{
+  "name": "@moduler/sdk",
+  "version": "1.0.0",
+  "description": "What a module is made with: its definition, the contracts of the store, events and settings.",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/axeldegouyon/moduler-core.git",
+    "directory": "packages/sdk"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
+    },
+    "./email": {
+      "types": "./dist/email.d.ts",
+      "default": "./dist/email.js"
+    },
+    "./shop": {
+      "types": "./dist/shop.d.ts",
+      "default": "./dist/shop.js"
+    },
+    "./theme": {
+      "types": "./dist/theme.d.ts",
+      "default": "./dist/theme.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "typedocOptions": {
+    "entryPoints": [
+      "src/index.ts",
+      "src/browser.ts",
+      "src/email.ts",
+      "src/shop.ts",
+      "src/theme.ts"
+    ]
+  },
+  "devDependencies": {
+    "@moduler/tests": "0.0.0"
+  }
+}

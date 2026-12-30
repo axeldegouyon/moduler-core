@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, type ReactNode, Suspense, useEffect, useState } from "react";
+import { Fragment, type ReactNode, Suspense, useEffect, useMemo, useState } from "react";
 import { storeApi, StoreApiError } from "../client/api.js";
 import {
   CheckField,
@@ -22,8 +22,15 @@ import type {
   OpenedPayment,
   PlacedOrder,
   ShippingOption,
-} from "@moduler/config/shop";
+} from "@moduler/sdk/shop";
 import { countryName } from "../client/format.js";
+import { countryIn, countryOf } from "@moduler/sdk/browser";
+import {
+  type BeforePayment,
+  type PaymentSteps,
+  PaymentStepsProvider,
+  Slot,
+} from "../slots/slots.js";
 import { track, trackPurchase } from "../tracking/track.js";
 import { renderersOf } from "./payment.js";
 
@@ -43,6 +50,15 @@ export function Checkout(props: { termsPath: string | null }) {
   if (!isReady) return <Status>{t("common.loading")}</Status>;
   if (isPlaced) return <Status>{t("checkout.finishing")}</Status>;
   if (!cart || cart.items.length === 0) return <p>{t("cart.empty")}</p>;
+  if (config.isCheckoutDisabled) {
+    return (
+      <div className="mk-cart-page">
+        <Status>{t("checkout.disabled")}</Status>
+        <CartLines cart={cart} />
+        <CartTotals cart={cart} />
+      </div>
+    );
+  }
   // An order placed in another tab leaves a new cart, whose address nobody gave yet.
   const step = cart.address ? reached : "details";
   return (
@@ -106,7 +122,6 @@ export function AddressFields(props: {
   const { address, countries } = props;
   const { t, locale } = useStore();
   const value = (name: string) => address?.[name] ?? "";
-  const country = locale.split("-")[1]?.toLowerCase();
   return (
     <>
       <div className="mk-row">
@@ -154,7 +169,7 @@ export function AddressFields(props: {
       <SelectField
         name="country_code"
         label={t("field.country")}
-        value={value("country_code") || (country ?? countries[0])}
+        value={countryIn(countries, address?.country_code, countryOf(locale))}
         options={countries.map((code) => ({ value: code, label: countryName(code, locale) }))}
       />
       <Field
@@ -296,29 +311,22 @@ function PaymentStep(props: { cart: Cart; termsPath: string | null; onPlaced: ()
   const { region, loadModule, config, locale, t, money, href } = useStore();
   const { isSignedIn, refresh } = useCart();
   const place = usePlaceOrder();
-  const [hasAgreed, setAgreed] = useState(false);
   const [saveCard, setSaveCard] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const isSubscription = cart.items.some((item) => item.interval_days);
-  const agreement = useAgreementText(cart);
-  const renderers = renderersOf(region.paymentProviders, config, loadModule, isSubscription);
+  const { steps, needsCard, prepare } = usePaymentSteps();
+  const renderers = renderersOf(region.paymentProviders, config, loadModule, needsCard);
   const shown = cart.total > 0 ? renderers : [];
 
   /** Whether to keep the card, with a payment that can. */
   const savesCard = (provider: string) =>
-    provider in config.cardKeepers && (isSubscription || (isSignedIn && saveCard));
+    provider in config.cardKeepers && (needsCard || (isSignedIn && saveCard));
 
   const start = (provider: string) => async () => {
     setError(null);
-    if (isSubscription && !hasAgreed) {
-      setError(t("checkout.agreementNeeded"));
+    const problem = await prepare();
+    if (problem) {
+      setError(problem);
       return null;
-    }
-    if (isSubscription) {
-      await storeApi("checkout/agreement", {
-        method: "POST",
-        body: { mandate_text: agreement.join("\n") },
-      });
     }
     let opened: OpenedPayment;
     try {
@@ -346,16 +354,9 @@ function PaymentStep(props: { cart: Cart; termsPath: string | null; onPlaced: ()
   };
   return (
     <div className="mk-payments">
-      {isSubscription && (
-        <CheckField
-          name="agreement"
-          label={agreement.map((line) => (
-            <span key={line}>{line} </span>
-          ))}
-          checked={hasAgreed}
-          onChange={setAgreed}
-        />
-      )}
+      <PaymentStepsProvider value={steps}>
+        <Slot name="checkout.payment" cart={cart} />
+      </PaymentStepsProvider>
       <p className="mk-legal">
         {termsPath && (
           <>
@@ -373,7 +374,7 @@ function PaymentStep(props: { cart: Cart; termsPath: string | null; onPlaced: ()
             {provider in config.cardKeepers && (
               <CardKeeping
                 title={config.cardKeepers[provider]!}
-                isNeeded={isSubscription}
+                isNeeded={needsCard}
                 isChecked={saveCard}
                 onChange={setSaveCard}
               />
@@ -439,19 +440,31 @@ function CardKeeping(props: {
   );
 }
 
-/** @param cart A cart. @returns One sentence per subscription, which the customer agrees to. */
-function useAgreementText(cart: Cart): string[] {
-  const { t, money, date, config } = useStore();
-  return cart.items.flatMap((item) => {
-    if (!item.interval_days) return [];
-    const next = new Date(Date.now() + item.interval_days * 86_400_000).toISOString();
-    return t("checkout.agreement", {
-      store: config.storeName,
-      amount: money(item.unit_price * item.quantity + cart.shipping_total, cart.currency),
-      days: item.interval_days,
-      date: date(next.slice(0, 10), true),
-    });
-  });
+/** @returns What the modules do before a payment, whether one keeps the card, and what does it all. */
+function usePaymentSteps() {
+  const [known, setKnown] = useState<ReadonlyMap<string, BeforePayment>>(new Map());
+  const steps = useMemo(
+    (): PaymentSteps => ({
+      set: (id, step) =>
+        setKnown((former) => {
+          const next = new Map(former);
+          if (step) next.set(id, step);
+          else next.delete(id);
+          return next;
+        }),
+    }),
+    [],
+  );
+  const all = [...known.values()];
+  /** @returns The first reason not to pay yet, or null. */
+  const prepare = async () => {
+    for (const { run } of all) {
+      const problem = await run();
+      if (problem) return problem;
+    }
+    return null;
+  };
+  return { steps, prepare, needsCard: all.some((step) => step.needsCard) };
 }
 
 /** @returns A function that places the order and opens the next page; false when nothing is paid. */

@@ -1,4 +1,4 @@
-import { roundMoney } from "@moduler/config";
+import { roundMoney } from "@moduler/sdk";
 
 /** What is paid at one VAT rate, in the currency of the document. */
 export interface VatAmounts {

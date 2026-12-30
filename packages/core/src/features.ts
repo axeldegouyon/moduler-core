@@ -1,33 +1,58 @@
-import type { ContactResolver, EventSink, StoreConfig } from "@moduler/config";
+import { type EventSink, hasFeature, isFeature, type StoreConfig } from "@moduler/sdk";
 import type { Kysely } from "kysely";
-import { ActivityLog, Operators, SignInGuard } from "./accounts/index.js";
+import { ActivityLog, LinkSignIn, Operators, SignInGuard } from "./accounts/index.js";
 import { Addresses } from "./addresses/index.js";
-import { Affiliates, Commissions, Payouts, sendPayout } from "./affiliates/index.js";
 import { Alerts } from "./alerts/index.js";
 import { AccountCarts, CartPricing, Carts } from "./cart/index.js";
 import { CatalogTexts, Categories, Claims, Products, ShopCatalog } from "./catalog/index.js";
 import { Checkout, followPayment, OneClick, PaymentMessages } from "./checkout/index.js";
-import { Contacts, CustomerRemoval, Customers, SignIn } from "./customers/index.js";
+import { Contacts, CustomerRemoval, Customers } from "./customers/index.js";
 import { Disputes } from "./disputes/index.js";
-import { EmailComposer, EmailDesk, Emails, EmailTexts, sendEmail } from "./emails/index.js";
+import {
+  EmailCatalog,
+  EmailComposer,
+  EmailDesk,
+  Emails,
+  EmailTexts,
+  sendEmail,
+} from "./emails/index.js";
+import { NO_MAILER } from "./emails/no-mailer.js";
 import type { Environment } from "./environment.js";
 import { Browsing, deliverEvent, Deliveries, Events, Sinks } from "./events/index.js";
 import { Invoices } from "./invoices/index.js";
-import { Lifecycle, MarketingProfiles, MarketingSink, syncProfile } from "./marketing/index.js";
+import {
+  buildFeature,
+  type CoreServices,
+  featureAccess,
+  Hooks,
+  type InstalledFeature,
+  Kinds,
+} from "./kernel/index.js";
+import {
+  Lifecycle,
+  MarketingProfiles,
+  MarketingSink,
+  MarketingTools,
+  syncProfile,
+} from "./marketing/index.js";
 import { MediaLibrary } from "./media/index.js";
-import { type ModuleRegistry, ModulesDesk, PackagesDesk, PackageScripts } from "./modules/index.js";
+import {
+  Connectors,
+  Edges,
+  type ModuleRegistry,
+  ModulesDesk,
+  PackagesDesk,
+  PackageScripts,
+} from "./modules/index.js";
 import {
   documentsFor,
-  handOff,
+  Fulfilments,
   issueInvoices,
-  openReturn,
   OrderChanges,
   OrderDesk,
   OrderEmails,
-  OrderProgress,
   Orders,
   OrderStatusPage,
-  readProgress,
   settleOrder,
   Settlement,
   Withdrawals,
@@ -43,37 +68,19 @@ import {
 } from "./payments/index.js";
 import type { Cache } from "./platform/cache.js";
 import { type Changes, expireTags } from "./platform/changes.js";
-import type { FileStore } from "./platform/files.js";
+import { hashToken } from "./platform/crypto.js";
+import { deleteFiles, type FileStore } from "./platform/files.js";
 import { SignedLinks } from "./platform/links.js";
 import type { JsonLogger } from "./platform/logger.js";
-import type { JobHandler, JobKind, Queue, Task } from "./platform/queue.js";
+import { type JobHandler, jobOf, type Queue, type Task } from "./platform/queue.js";
+import { runEach } from "./platform/run-each.js";
 import type { RateLimiter } from "./platform/rate-limit.js";
 import { Sessions } from "./platform/sessions.js";
 import { Storefront } from "./platform/storefront.js";
 import { Prices, turnSale } from "./prices/index.js";
 import { Consents, Privacy, Retention } from "./privacy/index.js";
-import { Promotions } from "./promotions/index.js";
-import { Reports } from "./reporting/index.js";
-import { Reviews } from "./reviews/index.js";
 import { SettingsDesk, type SettingsStore, SetupDesk, type StoreState } from "./settings/index.js";
 import { ShopTexts } from "./shop/index.js";
-import { Stock } from "./stock/index.js";
-import {
-  announceRenewal,
-  chargeRenewal,
-  SubscriptionNotices,
-  SubscriptionRenewals,
-  Subscriptions,
-} from "./subscriptions/index.js";
-import {
-  hasOwnRates,
-  ShippingQuotes,
-  SupplierDesk,
-  type SupplierGatewayRegistry,
-  SupplierOrders,
-  Suppliers,
-  SupplierSync,
-} from "./supply/index.js";
 import type { Tables } from "./tables.js";
 import { CATEGORIES, LISTS, PAGES, productsIn } from "./tags/index.js";
 import { chooseTheme, type StoreTheme } from "./themes/index.js";
@@ -90,7 +97,8 @@ export interface Platform {
   files: FileStore;
   limiter: RateLimiter;
   registry: ModuleRegistry;
-  gateways: SupplierGatewayRegistry;
+  /** The features that are in `local/modules/`. */
+  installed: readonly InstalledFeature[];
   themes: Readonly<Record<string, StoreTheme>>;
   settings: SettingsStore;
   /** The services of the moment, for what runs after a change of the settings. */
@@ -107,14 +115,13 @@ export type Features = ReturnType<typeof buildFeatures>;
  * @returns The services, by name.
  */
 export function buildFeatures(platform: Platform, state: StoreState) {
-  const { environment, db, logger, changes, queue, registry, themes, gateways } = platform;
+  const { environment, db, logger, changes, queue, registry, themes } = platform;
   const {
     base,
     config,
   }: { base: ReturnType<ModuleRegistry["config"]>["base"]; config: StoreConfig } =
     registry.config(state);
   const store = { state, config };
-  gateways.use(store);
   const { adminUrl } = environment;
   const theme = chooseTheme(themes, config.theme);
   const storefront = new Storefront({
@@ -123,6 +130,10 @@ export function buildFeatures(platform: Platform, state: StoreState) {
     logger,
   });
   const refreshShop = () => storefront.refresh("settings");
+  /** The core tells it what happens, and never knows which features listen. */
+  const hooks = new Hooks();
+  /** What it sells. The same: it asks each kind of product, and names none. */
+  const kinds = new Kinds();
 
   const links = new SignedLinks(config, environment.keys.signing);
   const sessions = new Sessions(environment.keys.signing);
@@ -130,69 +141,61 @@ export function buildFeatures(platform: Platform, state: StoreState) {
   const guard = new SignInGuard({ db, secret: environment.keys.signing });
 
   const invoices = new Invoices({ db, changes, config });
-  const composer = new EmailComposer(config, theme.emailLayout);
+  const catalog = new EmailCatalog(platform.installed.flatMap(({ server }) => server.emails ?? []));
+  const composer = new EmailComposer(config, theme.emailLayout, catalog);
   const emailTexts = new EmailTexts(db, changes);
   const emails = new Emails({
     db,
     queue,
     texts: emailTexts,
     composer,
-    mailer: registry.buildActive("email", store),
+    mailer: Object.values(registry.buildAll("email", store))[0] ?? NO_MAILER,
     config,
     attach: (_template, data) => documentsFor(invoices, data),
   });
   const alerts = new Alerts({ db, emails, logger, config });
   const operators = new Operators({ db, changes, emails, environment, config });
-  const customers = new Customers({ db, changes, sessions });
-  const signIn = new SignIn({
-    db,
-    changes,
-    customers,
-    emails,
-    links,
-    sessions,
-    guard,
-    logs,
-    config,
+  const customers = new Customers({ db, changes, sessions, hooks, config });
+  const signIn = new LinkSignIn({
+    ...{ db, changes, emails, links, sessions, guard, logs, config },
   });
 
   const { files } = platform;
   const media = new MediaLibrary({ db, files });
-  const stock = new Stock({ db, changes });
-  const prices = new Prices({ db, changes, queue });
+  const prices = new Prices({ db, changes, queue, config });
   const addresses = new Addresses({ db, changes, config });
   const catalogTexts = new CatalogTexts({ addresses, config });
-  const shopCatalog = new ShopCatalog({ db, cache: platform.cache, addresses, prices, config });
-  const quotes = new ShippingQuotes({ db, config });
-  const pricing = new CartPricing({ db, quotes, config });
-  const carts = new Carts({ db, changes, pricing, config });
-  const accountCarts = new AccountCarts({ changes, pricing, config });
-  const promotions = new Promotions({ db, changes });
-  const pages = new Pages({ db, changes, addresses, media, config });
-  const reviews = new Reviews({ db, changes, files });
-
-  const reports = new Reports({ db, quotes, alerts, registry, config });
-  const suppliers = new Suppliers({ db, changes, gateways });
-  const supplierOrders = new SupplierOrders({ db, suppliers });
-  const supplierSync = new SupplierSync({
-    ...{ db, changes, suppliers, stock, alerts, config },
-    checkMargins: (variantIds) => reports.checkMargins(variantIds),
+  const shopCatalog = new ShopCatalog({
+    ...{ db, cache: platform.cache, addresses, prices, hooks, kinds, config },
   });
+  const pricing = new CartPricing({ db, kinds, hooks, config });
+  const carts = new Carts({ db, changes, pricing, hooks, kinds, config });
+  const accountCarts = new AccountCarts({ changes, pricing, kinds, config });
+  const products = new Products({
+    ...{ db, changes, addresses, texts: catalogTexts, prices, kinds, hooks, config },
+  });
+  const pages = new Pages({ db, changes, addresses, media, config });
 
   const orders = new Orders({ db, links });
   const consents = new Consents({ db, config });
   const contacts = new Contacts(db);
   const post = signedPost(environment.keys.encryption);
-  const marketing = registry.buildActive("marketing", store);
-  const sinks = new Sinks({
-    sinks: {
-      email: new OrderEmails({ db, emails, orders, links, config }),
-      marketing: new MarketingSink({ marketing, contacts, links, reviews, config }),
-      ...analyticsOf(registry, { ...store, contacts }),
-    },
-    ...{ consents, contacts, post },
-  });
-  const events = new Events({ db, changes, queue, sinks });
+  const tools = registry.buildAll("marketing", { ...store, contacts });
+  const marketing = new MarketingTools(Object.values(tools));
+  const known = registry.events();
+  /** Who hears of the events. The features join them once they are built. */
+  const listeners: Record<string, EventSink> = {
+    email: new OrderEmails({ db, emails, orders, kinds, links, config }),
+    ...registry.buildAll("analytics", { ...store, contacts }),
+    ...Object.fromEntries(
+      Object.entries(tools).map(([name, tool]) => [
+        `marketing:${name}`,
+        new MarketingSink({ db, tool, contacts, links, hooks, config }),
+      ]),
+    ),
+  };
+  const sinks = new Sinks({ sinks: listeners, consents, contacts, post });
+  const events = new Events({ db, changes, queue, sinks, schemas: known.schemas });
   const browsing = new Browsing(db);
   const profiles = new MarketingProfiles({ db, changes, queue, customers, marketing, events });
 
@@ -203,87 +206,104 @@ export function buildFeatures(platform: Platform, state: StoreState) {
     onDone: (transaction, refund) => orderChanges.onRefunded(transaction, refund),
   });
   const cards = new SavedCards({ db, adapters });
-  const commissions = new Commissions({ db, changes });
-  const payouts = new Payouts({
-    ...{ db, changes, queue, adapters, emails, alerts, links, logger, config },
-  });
 
-  const progress = new OrderProgress({
-    ...{ db, changes, queue, orders, suppliers, supplierOrders, stock, commissions, events },
-    ...{ alerts, logger, config },
-  });
+  const fulfilments = new Fulfilments({ db, kinds, events, hooks, config });
   const orderChanges: OrderChanges = new OrderChanges({
-    ...{ db, changes, queue, orders, supplierOrders, progress, refunds, promotions, stock },
-    ...{ commissions, events, alerts },
+    ...{ db, changes, queue, orders, fulfilments, kinds, refunds, hooks, events },
   });
   const settlement = new Settlement({
-    ...{ db, changes, queue, orders, payments, refunds, supplierOrders, invoices, alerts },
+    ...{ db, changes, queue, orders, payments, refunds, kinds, invoices, alerts },
   });
-  const orderStatus = new OrderStatusPage({ db, orders, links, invoices, config });
+  const orderStatus = new OrderStatusPage({ db, orders, links, invoices, fulfilments, kinds });
   const disputes = new Disputes({
-    ...{ db, changes, payments, adapters, commissions, orderChanges, alerts, config },
+    ...{ db, changes, payments, adapters, hooks, orderChanges, alerts, config },
   });
 
-  const notices = new SubscriptionNotices({ emails, links, config });
-  const subscriptions = new Subscriptions({
-    ...{ db, changes, customers, accountCarts, cards, events, notices, config },
-  });
-  const renewals = new SubscriptionRenewals({
-    ...{ db, changes, queue, subscriptions, notices, accountCarts, payments, cards, events },
-    ...{ alerts, config },
-    checkout: () => checkout,
-  });
-  const customerRemoval = new CustomerRemoval({ db, changes, customers, subscriptions, cards });
+  const customerRemoval = new CustomerRemoval({ db, changes, customers, hooks, cards });
   const privacy = new Privacy({
-    ...{ db, changes, marketing, emails, links, alerts, consents, customers, carts, events },
-    ...{ promotions, reviews, logs, orders, config },
+    ...{ db, changes, marketing, emails, links, consents, customers, carts, events },
+    ...{ hooks, logs, orders, config },
     removal: customerRemoval,
     signingSecret: environment.keys.signing,
   });
-  const checkout: Checkout = new Checkout({
-    ...{ db, changes, queue, carts, customers, adapters, payments, orders, supplierOrders },
-    ...{ promotions, commissions, stock, events, logger, config },
-    onPlaced: async (transaction, placement) => {
-      await subscriptions.start(transaction, placement);
-      await renewals.onPlaced(transaction, placement);
-    },
+  const checkout = new Checkout({
+    ...{ db, changes, queue, carts, customers, adapters, payments, orders, fulfilments },
+    ...{ hooks, kinds, events, logger, config },
   });
+
+  const core: CoreServices = {
+    ...{ db, changes, queue, logger, files, config, links, events, emails, alerts, sessions },
+    ...{ consents, products, customers, carts, accountCarts, cards, payments, adapters },
+    ...{ checkout, orders, fulfilments, orderChanges, hooks },
+    connectors: new Connectors(registry, store),
+  };
+  const installed = new Map(
+    platform.installed.map((feature) => {
+      const isActive = hasFeature(config, feature.folder);
+      const settings = registry.settingsOf(state, feature.module);
+      return [feature.folder, buildFeature(feature, core, { isActive, settings })] as const;
+    }),
+  );
+  kinds.use(
+    platform.installed.flatMap(({ folder, module: { definition } }) => {
+      const { name, isActive, scope, parts } = installed.get(folder)!;
+      const { productKind: about, title } = definition;
+      if (!about || !parts.products) return [];
+      return [{ ...{ name, title, isActive, scope, about }, kind: parts.products }];
+    }),
+  );
+  const active = config.modules.filter(isFeature);
+  hooks.use(
+    [...installed.values()],
+    hashToken(JSON.stringify([active, state.modules])).slice(0, 12),
+  );
+  for (const { name, isActive, parts } of installed.values()) {
+    if (isActive && parts.sink) listeners[`feature:${name}`] = parts.sink;
+  }
 
   return {
     ...{ db, environment, state, base, config, logger, storefront, limiter: platform.limiter },
+    /** The feature modules, by folder, and who may use the admin of each one. */
+    ...{
+      installed,
+      access: featureAccess(platform.installed),
+      hooks,
+      kinds,
+      files,
+      eventNames: known,
+    },
     ...{ links, sessions, logs, guard, operators, customers, customerRemoval, signIn, consents },
-    ...{ media, stock, prices, addresses, catalogTexts, shopCatalog, promotions, pages, reviews },
+    ...{ media, prices, addresses, catalogTexts, shopCatalog, products, pages },
     ...{ browsing, profiles, privacy },
-    ...{ quotes, pricing, carts, reports, suppliers, supplierSync },
-    ...{ alerts, emails, invoices, events, adapters, payments, refunds, cards, commissions },
-    ...{ orders, progress, orderChanges, settlement, orderStatus, disputes },
-    ...{ payouts, subscriptions, renewals, checkout },
-    products: new Products({ db, changes, addresses, texts: catalogTexts, prices, stock, config }),
+    ...{ pricing, carts },
+    ...{ alerts, emails, invoices, events, adapters, payments, refunds, cards },
+    ...{ orders, fulfilments, orderChanges, settlement, orderStatus, disputes },
+    checkout,
     claims: new Claims({ db, changes }),
     categories: new Categories({ db, changes, texts: catalogTexts, addresses, config }),
-    affiliates: new Affiliates({ db, changes, payouts, links, config }),
-    supplierDesk: new SupplierDesk({ db, gateways, suppliers, sync: supplierSync, config }),
-    orderDesk: new OrderDesk({ db, orders }),
+    orderDesk: new OrderDesk({ db, orders, fulfilments }),
     withdrawals: new Withdrawals({
-      ...{ db, changes, orders, orderChanges, status: orderStatus, links, events, alerts, logger },
+      ...{ db, changes, orders, orderChanges, fulfilments, kinds, links, events, alerts, logger },
     }),
     oneClick: new OneClick({ db, accountCarts, customers, cards, checkout, config }),
     paymentMessages: new PaymentMessages({
-      ...{ changes, queue, adapters, payments, refunds, disputes },
+      ...{ changes, queue, adapters, payments, refunds, disputes, hooks },
     }),
     deliveries: new Deliveries({ db, changes, queue, sinks, alerts, config }),
     webhookEndpoints: new WebhookEndpoints({
-      ...{ db, encryptionKey: environment.keys.encryption, post },
+      ...{ db, encryptionKey: environment.keys.encryption, post, operations: known.operations },
     }),
-    emailDesk: new EmailDesk({ db, store: emailTexts, composer, emails, config }),
-    settings: new SettingsDesk({ state, store: platform.settings, base, refreshShop, logger }),
+    emailDesk: new EmailDesk({ db, store: emailTexts, catalog, composer, emails, config }),
+    settings: new SettingsDesk({
+      ...{ state, store: platform.settings, base, config, prices, refreshShop, logger },
+    }),
     setup: new SetupDesk({
-      ...{ db, state, store: platform.settings, registry, themes, refreshShop, logger },
+      ...{ db, state, store: platform.settings, registry, themes, prices, refreshShop, logger },
       // With the services that know the new setup.
       applySetup: (): Promise<void> => platform.features().prepare(),
     }),
     modules: new ModulesDesk({
-      ...{ registry, store: platform.settings, db, state, refreshShop, adminUrl, logger },
+      ...{ registry, store: platform.settings, db, state, hooks, refreshShop, adminUrl, logger },
     }),
     packageScripts: new PackageScripts({ registry, themes, settings: platform.settings, state }),
     packages: new PackagesDesk({
@@ -292,18 +312,22 @@ export function buildFeatures(platform: Platform, state: StoreState) {
       alerts,
     }),
     shopTexts: new ShopTexts({ db, changes, media, config, content: theme.content }),
-    cdn: registry.buildActive("cdn", store),
-    lifecycle: new Lifecycle({ db, carts, events, consents, promotions, alerts, config }),
+    cdn: new Edges(Object.values(registry.buildAll("cdn", store))),
+    lifecycle: new Lifecycle({
+      ...{ db, carts, events, orders, consents, hooks, config },
+    }),
     retention: new Retention({
-      ...{ db, changes, events, browsing, emails, consents, privacy, reviews, promotions, carts },
+      ...{ db, changes, events, browsing, emails, consents, privacy, hooks, carts },
       ...{ payments, customers, alerts, logs, guard, operators, logger, config },
     }),
     /** Gives the store what it cannot sell without. It can be done any number of times. */
     prepare: async (): Promise<void> => {
-      const supplier = await suppliers.ensureActive();
-      // The prices of the store are kept by country, and the countries may have changed.
-      if (hasOwnRates(supplier) || !(await quotes.areKnown())) await supplierSync.rates();
-      await addSamplePages(pages, config);
+      await addSamplePages(pages, config, registry.active(config));
+      await runEach(
+        [...installed.values()].flatMap(({ isActive, parts }) =>
+          isActive && parts.prepare ? [() => parts.prepare!()] : [],
+        ),
+      );
     },
     expire: async (tags: string[]) => {
       const kept = platform.cache.expire(tags);
@@ -320,81 +344,51 @@ export function buildFeatures(platform: Platform, state: StoreState) {
 }
 
 /**
- * Build the analytics that the store has turned on.
- *
- * @param registry The modules.
- * @param context The state of the store, and who the events are about.
- * @returns What receives the events, by name.
- */
-function analyticsOf(
-  registry: ModuleRegistry,
-  context: { state: StoreState; config: StoreConfig; contacts: ContactResolver },
-): Record<string, EventSink> {
-  return Object.fromEntries(
-    context.config.modules.flatMap(({ family, name }) => {
-      const sink = family === "analytics" && registry.build("analytics", name, context);
-      return sink ? [[name, sink]] : [];
-    }),
-  );
-}
-
-/**
  * Say what the jobs do.
  *
  * @param features The services.
  * @returns One entry per kind of job.
  */
 export function jobHandlers(features: Features): JobHandler[] {
-  const { emails, expire, prices, deliveries, payments, refunds, payouts, checkout } = features;
-  const { progress, settlement, orderChanges, renewals } = features;
+  const { emails, expire, prices, deliveries, payments, refunds, checkout } = features;
+  const { settlement } = features;
   return [
     {
       kind: expireTags,
       run: (all) => expire([...new Set((all as { tags: string[] }[]).flatMap(({ tags }) => tags))]),
     },
-    one(turnSale, ({ id }) => prices.turn(id)),
-    one(
+    jobOf(turnSale, ({ id }) => prices.turn(id)),
+    jobOf(
       sendEmail,
       ({ id }) => emails.deliver(id),
       ({ id }, error) => emails.giveUp(id, error),
     ),
-    one(
+    jobOf(
       deliverEvent,
       ({ id }) => deliveries.deliver(id),
       ({ id }) => deliveries.giveUp(id),
     ),
-    one(releasePayment, ({ id }) => payments.release(id)),
-    one(followPayment, ({ id }) => checkout.follow(id)),
-    one(
+    jobOf(releasePayment, ({ id }) => payments.release(id)),
+    jobOf(followPayment, ({ id }) => checkout.follow(id)),
+    jobOf(
       settleOrder,
       ({ id }) => settlement.settle(id),
       ({ id }) => settlement.giveUp(id),
     ),
-    one(
+    jobOf(
       issueInvoices,
       ({ id }) => settlement.invoice(id),
       ({ id }) => settlement.invoiceNotIssued(id),
     ),
-    one(
+    jobOf(
       sendRefund,
       ({ id }) => refunds.send(id),
       ({ id }, error) => refunds.giveUp(id, error),
     ),
-    one(handOff, ({ id }) => progress.send(id)),
-    one(
-      readProgress,
-      ({ id, source }) => progress.refresh(id, source),
-      ({ id }, error) => progress.notRead(id, error),
-    ),
-    one(
-      openReturn,
-      ({ id }) => orderChanges.openAtSupplier(id),
-      ({ id }) => orderChanges.returnNotOpened(id),
-    ),
-    one(syncProfile, ({ customer_id: id, is_choice }) => features.profiles.sync(id, is_choice)),
-    one(sendPayout, ({ id }) => payouts.send(id)),
-    one(announceRenewal, ({ id }) => renewals.announceOne(id)),
-    one(chargeRenewal, ({ id }) => renewals.charge(id)),
+    jobOf(syncProfile, ({ customer_id: id, is_choice }) => features.profiles.sync(id, is_choice)),
+    jobOf(deleteFiles, ({ keys }) => features.files.remove(keys)),
+    // Also those of a feature that was turned off: what it had started ends well.
+    ...[...features.installed.values()].flatMap(({ parts }) => parts.jobs ?? []),
   ];
 }
 
@@ -405,46 +399,25 @@ export function jobHandlers(features: Features): JobHandler[] {
  * @returns The tasks.
  */
 export function tasksOf(features: Features): Task[] {
-  const { packages, progress, commissions, payouts, disputes, checkout, settlement } = features;
-  const { subscriptions, renewals, supplierSync, reports, lifecycle, profiles } = features;
+  const { packages, disputes, checkout, settlement, lifecycle, profiles } = features;
   const { suppressAfterDays } = features.config.lifecycle;
   return [
     { name: "follow-payments", cron: "*/10 * * * *", run: () => checkout.followAll() },
     { name: "remind-carts", cron: "*/10 * * * *", run: () => lifecycle.abandonedCarts() },
     { name: "follow-settlements", cron: "5-59/10 * * * *", run: () => settlement.followAll() },
-    { name: "renew-subscriptions", cron: "*/30 * * * *", run: () => renewals.run() },
-    { name: "alert-waiting-orders", cron: "0 * * * *", run: () => progress.alertWaiting() },
-    { name: "follow-orders", cron: "0 */2 * * *", run: () => progress.followAll() },
     { name: "sync-opt-outs", cron: "15 * * * *", run: () => profiles.syncOptOuts() },
-    { name: "sync-supplier-catalog", cron: "20 * * * *", run: () => supplierSync.catalog() },
-    { name: "follow-payouts", cron: "25 * * * *", run: () => payouts.follow() },
     { name: "follow-customers", cron: "35 * * * *", run: () => lifecycle.run() },
     { name: "alert-failed-updates", cron: "40 * * * *", run: () => packages.alertFailure() },
     { name: "delete-old-data", cron: "30 2 * * *", run: () => features.retention.run() },
     { name: "count-best-sellers", cron: "50 2 * * *", run: () => features.products.countSold() },
-    { name: "sync-shipping-rates", cron: "0 3 * * *", run: () => supplierSync.rates() },
-    { name: "check-margins", cron: "30 3 * * *", run: () => reports.checkMargins() },
-    { name: "approve-commissions", cron: "0 4 * * *", run: () => commissions.approveDue() },
-    { name: "end-subscriptions", cron: "20 4 * * *", run: () => subscriptions.endWithdrawn() },
     {
       name: "suppress-unengaged",
       cron: "0 5 * * 1",
       run: () => profiles.suppressUnengaged(suppressAfterDays),
     },
-    { name: "run-payouts", cron: "0 6 * * *", run: () => payouts.runOnSchedule() },
     { name: "remind-disputes", cron: "0 7 * * *", run: () => disputes.remind() },
+    ...[...features.installed.values()].flatMap(({ isActive, parts }) =>
+      isActive ? (parts.tasks ?? []) : [],
+    ),
   ];
-}
-
-/** @param kind A kind of job. @param run What one does. @param onFailure After the last try. @returns The handler. */
-function one<Data extends object>(
-  kind: JobKind<Data>,
-  run: (data: Data) => Promise<unknown>,
-  onFailure?: (data: Data, error: Error) => Promise<void>,
-): JobHandler {
-  return {
-    kind,
-    run: async ([data]) => void (await run(data as Data)),
-    ...(onFailure && { onFailure: (data, error) => onFailure(data as Data, error) }),
-  };
 }

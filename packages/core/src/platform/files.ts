@@ -1,6 +1,10 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, normalize, sep } from "node:path";
 import { AwsClient } from "aws4fetch";
+import { defineJob } from "./queue.js";
+
+/** Deletes files once what named them is gone. The storage can be another server, so it is a job. */
+export const deleteFiles = defineJob<{ keys: string[] }>("delete-files", { tries: 30 });
 
 /** Where the pictures of the store are. */
 export interface FileStore {

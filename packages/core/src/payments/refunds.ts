@@ -1,4 +1,4 @@
-import { PaymentRefusedError, roundMoney, type StoreConfig } from "@moduler/config";
+import { PaymentRefusedError, roundMoney, type StoreConfig } from "@moduler/sdk";
 import type { Selectable } from "kysely";
 import { sql } from "kysely";
 import type { Alerts } from "../alerts/index.js";
@@ -24,7 +24,6 @@ export interface RefundWish {
   /** The same key makes a repeat count once. */
   key: string;
   note?: string | null;
-  returnId?: string | null;
   createdBy?: string | null;
 }
 
@@ -82,7 +81,6 @@ export class Refunds {
         .insertInto("refund")
         .values({
           ...{ id, order_id: orderId, payment_id: payment.id, amount, currency_code: currency },
-          return_id: wish.returnId ?? null,
           note: wish.note ?? null,
           idempotency_key: `${key}:${payment.id}`,
           created_by: wish.createdBy ?? null,

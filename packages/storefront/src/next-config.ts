@@ -19,3 +19,5 @@ export function securityHeaders(): {
     },
   ];
 }
+
+export { writeShop } from "./build/write-shop.js";

@@ -1,11 +1,7 @@
-import { CAMPAIGN_MODELS, type CampaignName } from "@moduler/config";
-import { escapeHtml } from "@moduler/config/email";
-import {
-  copiesFor,
-  type EmailCopies,
-  type EmailCopy,
-  PLACEHOLDER,
-} from "@moduler/languages/emails";
+import { type EmailCopy, PLACEHOLDER, textsFor } from "@moduler/sdk";
+import { escapeHtml } from "@moduler/sdk/email";
+import { CAMPAIGN_MODELS, type CampaignName, stepsOf } from "./campaigns.ts";
+import { CAMPAIGNS, LABELS } from "./i18n/index.ts";
 
 /** The user property of Dittofeed that holds the event an email is about. */
 export const EVENT_PROPERTY = "event";
@@ -52,15 +48,13 @@ function fill(text: string, isHtml: boolean): string {
 function branches(
   name: CampaignName,
   sender: Sender,
-  write: (copy: EmailCopy, labels: EmailCopies["labels"]) => string,
+  write: (copy: EmailCopy, labels: (typeof LABELS)["en"]) => string,
 ): string {
   const localized = (locale: string) => {
-    const copies = copiesFor(locale);
-    const copy = copies[name];
-    if (!Array.isArray(copy)) return write(copy as EmailCopy, copies.labels);
-    const steps = (copy as EmailCopy[]).map(
-      (step, index) => `{% when ${index + 1} %}${write(step, copies.labels)}`,
-    );
+    const copy = stepsOf(textsFor(CAMPAIGNS, locale), name);
+    const labels = textsFor(LABELS, locale);
+    if ("subject" in copy) return write(copy, labels);
+    const steps = copy.map((step, index) => `{% when ${index + 1} %}${write(step, labels)}`);
     return `{% case e.step %}${steps.join("")}{% endcase %}`;
   };
   const others = sender.locales.filter((locale) => locale !== sender.defaultLocale);

@@ -1,7 +1,7 @@
 "use client";
 
 import { PayPalButtons, PayPalScriptProvider } from "@paypal/react-paypal-js/sdk-v5";
-import type { PaymentRendererProps } from "@moduler/config/browser";
+import type { PaymentRendererProps } from "@moduler/sdk/browser";
 import type { PayPalBrowserSettings } from "./index.ts";
 import { paypalLocale } from "./locale.ts";
 

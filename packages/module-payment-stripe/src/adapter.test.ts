@@ -1,4 +1,4 @@
-import { PaymentRefusedError, type PaymentRequest } from "@moduler/config";
+import { PaymentRefusedError, type PaymentRequest } from "@moduler/sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StripePayments } from "./adapter.ts";
 import { StripeClient } from "./client.ts";

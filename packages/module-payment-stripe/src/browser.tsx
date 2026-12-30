@@ -1,6 +1,6 @@
 "use client";
 
-import type { ConfirmPayment, PaymentRendererProps } from "@moduler/config/browser";
+import type { ConfirmPayment, PaymentRendererProps } from "@moduler/sdk/browser";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import type { Stripe } from "@stripe/stripe-js";
 import { loadStripe } from "@stripe/stripe-js/pure";

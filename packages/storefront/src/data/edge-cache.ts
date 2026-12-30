@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { findModule, type OutdatedPages } from "@moduler/config";
-import { publicPath, type StoreLanguages } from "@moduler/languages/addresses";
+import { findModule, type OutdatedPages } from "@moduler/sdk";
+import { publicPath, type StoreAddresses } from "@moduler/sdk/browser";
 import { type Backend, BackendError } from "./backend.js";
 import type { CatalogChange } from "./cache-tags.js";
 import type { LiveConfig } from "./live-config.js";
@@ -93,7 +93,7 @@ export class EdgeCache {
  * @param store The languages of the store.
  * @returns The pages, in every language, at their old addresses too.
  */
-function pagesOf(changes: readonly CatalogChange[], store: StoreLanguages): OutdatedPages {
+function pagesOf(changes: readonly CatalogChange[], store: StoreAddresses): OutdatedPages {
   const sections = (["products", "categories"] as const).flatMap((kind) =>
     changes
       .flatMap((change) => change[kind])

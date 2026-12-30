@@ -1,4 +1,4 @@
-import type { StoreFileInputOf, StoreFileOf } from "@moduler/config";
+import type { StoreFileInputOf, StoreFileOf } from "../platform/store-file.js";
 import type { Changes } from "../platform/changes.js";
 import { anyOf, type Db } from "../platform/database.js";
 import type { Operators } from "./operators.js";

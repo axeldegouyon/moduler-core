@@ -1,4 +1,4 @@
-import { defineModule, z } from "@moduler/config";
+import { defineModule, z } from "@moduler/sdk";
 
 /** What PayPal's button receives. */
 export interface PayPalBrowserSettings {

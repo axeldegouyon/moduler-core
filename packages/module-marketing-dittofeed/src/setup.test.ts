@@ -1,6 +1,6 @@
-import { CAMPAIGN_NAMES } from "@moduler/config";
-import { sampleConfig, sampleContext } from "@moduler/config/testing";
+import { sampleConfig, sampleContext } from "@moduler/tests/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CAMPAIGN_NAMES } from "./campaigns.ts";
 import dittofeed from "./index.ts";
 import { renderEmail } from "./render.ts";
 import { DittofeedMarketing } from "./server.ts";

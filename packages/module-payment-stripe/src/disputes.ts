@@ -1,4 +1,4 @@
-import type { DisputeReport, DisputeStatus } from "@moduler/config";
+import type { DisputeReport, DisputeStatus } from "@moduler/sdk";
 import { stripeUnits } from "./units.ts";
 
 /** What each of Stripe's statuses means for the store. */

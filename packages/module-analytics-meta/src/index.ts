@@ -1,4 +1,5 @@
-import { defineModule, z } from "@moduler/config";
+import { defineModule, z } from "@moduler/sdk";
+import { PAGES } from "./i18n/index.ts";
 
 /** What Meta's script receives. */
 export interface MetaBrowserSettings {
@@ -19,6 +20,7 @@ export const meta = defineModule({
   name: "meta",
   title: "Meta",
   adChannel: "meta",
+  pages: PAGES,
   settings: z.strictObject({
     pixelId: z.string().regex(/^\d+$/, "must be the number of the pixel"),
     /** Version of Meta's API, such as `v27.0`; Meta retires each one after about two years. */

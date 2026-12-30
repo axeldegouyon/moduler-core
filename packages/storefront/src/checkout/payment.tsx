@@ -1,6 +1,6 @@
 "use client";
 
-import type { PaymentRendererProps } from "@moduler/config/browser";
+import type { PaymentRendererProps } from "@moduler/sdk/browser";
 import { type ComponentType, lazy } from "react";
 import type { ModuleLoader } from "../client/store.js";
 import type { PublicConfig } from "../data/public-config.js";
@@ -9,7 +9,7 @@ type Renderer = ComponentType<PaymentRendererProps>;
 
 /** The components that this package holds. */
 const OWN: Readonly<Record<string, Renderer>> = {
-  system: lazy(() => import("./test-payment.js")),
+  system: lazy(() => import("./without-payment.js")),
 };
 /** The components of the modules, by folder: React needs the same one at each render. */
 const loaded = new Map<string, Renderer>();
@@ -20,7 +20,7 @@ const loaded = new Map<string, Renderer>();
  * @param providers The region's providers, in the order customers see.
  * @param config The payment modules that have a component, and those that keep cards.
  * @param load Loads a module.
- * @param onlyCards Whether only a saved card can pay, as for a subscription.
+ * @param onlyCards Whether only a payment that keeps the card can pay.
  * @returns The providers that can be shown, with their component.
  */
 export function renderersOf(

@@ -88,7 +88,8 @@ export interface AuditLogTable {
 /** A sign-in, or one that failed. A row is never changed. */
 export interface AuthLogTable {
   id: string;
-  actor_type: "user" | "customer" | "affiliate";
+  /** `user`, `customer`, or who a module signs in. */
+  actor_type: string;
   email: string | null;
   method: "PASSWORD" | "SECOND_FACTOR" | "EMAIL_LINK" | "PASSWORD_RESET" | "PASSWORD_CHANGE";
   outcome: "SUCCEEDED" | "FAILED" | "DELAYED";

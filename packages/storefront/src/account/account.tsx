@@ -7,11 +7,11 @@ import { AddressFields } from "../checkout/checkout.js";
 import { storeApi } from "../client/api.js";
 import { ErrorMessage, Form, Status, useErrorText, useTask } from "../client/form.js";
 import { useCart, useStore } from "../client/store.js";
-import type { Account, AccountOrder, Cart, SavedAddress, SavedCard } from "@moduler/config/shop";
+import type { Account, AccountOrder, Cart, SavedAddress, SavedCard } from "@moduler/sdk/shop";
 import { countryName } from "../client/format.js";
 import { OneClickBuy } from "./one-click.js";
 import { SignOutButton } from "./sign-in.js";
-import { SubscriptionCard } from "../subscriptions/subscriptions.js";
+import { Slot } from "../slots/slots.js";
 
 /** @param card A saved card. @returns Its expiry, for example `04/30`. */
 const expiryOf = (card: SavedCard) =>
@@ -24,7 +24,7 @@ export function useCardName(): (card: SavedCard) => string {
     t("account.card", { brand: card.brand, last4: card.last4, expiry: expiryOf(card) });
 }
 
-/** Orders, addresses, cards and subscriptions of the signed-in customer. */
+/** Orders, addresses and cards of the signed-in customer, and what the modules add. */
 export function AccountPage() {
   const { t, href, config, locale } = useStore();
   const router = useRouter();
@@ -46,7 +46,7 @@ export function AccountPage() {
 
   if (error) return <ErrorMessage>{error}</ErrorMessage>;
   if (!account) return <Status>{t("common.loading")}</Status>;
-  const { orders, addresses, cards, subscriptions } = account;
+  const { orders, addresses, cards } = account;
   return (
     <div className="mk-account">
       <p>
@@ -62,20 +62,7 @@ export function AccountPage() {
         </ul>
         <Link href={href("/withdrawal")}>{t("withdrawal.link")}</Link>
       </section>
-      {config.subscriptions && (
-        <section>
-          <h2>{t("account.subscriptions")}</h2>
-          {subscriptions.length === 0 && <p>{t("account.noSubscriptions")}</p>}
-          {subscriptions.map((subscription) => (
-            <SubscriptionCard
-              key={subscription.id}
-              subscription={subscription}
-              account={account}
-              onChange={load}
-            />
-          ))}
-        </section>
-      )}
+      <Slot name="account" account={account} />
       <section>
         <h2>{t("account.addresses")}</h2>
         <Addresses addresses={addresses} onChange={load} />
@@ -92,8 +79,9 @@ export function AccountPage() {
 
 /** A past order, which can be ordered again. */
 function OrderRow({ order, hasCard }: { order: AccountOrder; hasCard: boolean }) {
-  const { t, money, date, locale, config } = useStore();
+  const { t, money, date, locale, config, href } = useStore();
   const { setCart, setOpen } = useCart();
+  const router = useRouter();
   const reorder = useTask(async () => {
     const answer = await storeApi<{ cart: Cart }>("account/reorder", {
       method: "POST",
@@ -101,7 +89,9 @@ function OrderRow({ order, hasCard }: { order: AccountOrder; hasCard: boolean })
       body: { order_id: order.id },
     });
     setCart(answer.cart);
-    setOpen(true);
+    // Without a cart to fill, the customer orders at once.
+    if (config.cart.buttons === "buy_now") router.push(href("/checkout"));
+    else setOpen(true);
   });
   const items = order.items.flatMap(({ variant_id, quantity }) =>
     variant_id ? [{ variant_id, quantity }] : [],
@@ -120,7 +110,7 @@ function OrderRow({ order, hasCard }: { order: AccountOrder; hasCard: boolean })
       >
         {t("account.reorder")}
       </button>
-      {config.flags.oneClickBuy && hasCard && items.length > 0 && <OneClickBuy items={items} />}
+      {config.oneClickBuy && hasCard && items.length > 0 && <OneClickBuy items={items} />}
       <ErrorMessage>{reorder.error}</ErrorMessage>
     </li>
   );

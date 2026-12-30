@@ -1,6 +1,7 @@
-import type { RegionSetup, StoreConfig } from "@moduler/config";
-import type { OneClickSummary } from "@moduler/config/shop";
+import type { RegionSetup, StoreConfig } from "@moduler/sdk";
+import type { Choices, OneClickSummary } from "@moduler/sdk/shop";
 import type { CustomerAddressRecord, CustomerRecord } from "../customers/index.js";
+import type { Kinds } from "../kernel/index.js";
 import type { Address } from "../platform/address.js";
 import type { Changes } from "../platform/changes.js";
 import { json } from "../platform/database.js";
@@ -13,16 +14,24 @@ export interface AccountPurchase {
   customer: CustomerRecord;
   /** Where to deliver, from the address book. */
   address: CustomerAddressRecord;
-  /** The unit price is set when the customer agreed to it before. */
-  items: readonly { variant_id: string; quantity: number; unit_price?: number }[];
+  items: readonly {
+    variant_id: string;
+    quantity: number;
+    /** Set when the customer agreed to it before. */
+    unit_price?: number;
+    /** What the price depends on in the modules, by their name. */
+    choices?: Choices;
+  }[];
   /** The way to ship. The cheapest one replaces it when it is not offered any more. */
   methodId?: string | null;
-  kind: "ONE_CLICK" | "RENEWAL";
+  /** `ONE_CLICK`, or the name of the module that charges the customer. */
+  kind: string;
 }
 
 interface Dependencies {
   changes: Changes;
   pricing: Pick<CartPricing, "price">;
+  kinds: Pick<Kinds, "delivered">;
   config: Pick<StoreConfig, "regions" | "defaultLocale">;
 }
 
@@ -43,27 +52,30 @@ export class AccountCarts {
    * Compute what a purchase costs.
    *
    * @param purchase The purchase.
-   * @param intervalDays Priced as a subscription, when it is given.
    * @returns The amounts, shipping included.
    * @throws {StoreError} If something is not sold any more, or cannot be shipped there.
    */
-  async price(
-    { customer, address, items, methodId }: Omit<AccountPurchase, "kind">,
-    intervalDays: number | null = null,
-  ): Promise<PricedCart> {
+  async price({
+    customer,
+    address,
+    items,
+    methodId,
+  }: Omit<AccountPurchase, "kind">): Promise<PricedCart> {
     const content: CartContent = {
       region_id: this.regionFor(address).id,
       ...{ locale: this.#localeOf(customer), email: customer.email },
       country_code: address.country_code,
       lines: items.map((item, index) => ({
         ...{ id: String(index), variant_id: item.variant_id, quantity: item.quantity },
-        ...{ unit_price: item.unit_price ?? null, interval_days: intervalDays },
+        ...{ unit_price: item.unit_price ?? null, choices: item.choices ?? {} },
       })),
-      ...{ shipping_method: methodId ?? null, needsShipping: true, promotion_code_id: null },
+      ...{ shipping_method: methodId ?? null, needsShipping: true, code: null },
     };
     const priced = await this.deps.pricing.price(content);
     if (priced.lines.length < items.length) throw notAllowed("This product is not sold any more");
-    if (!priced.shipping) throw notAllowed("No shipping method for this address");
+    if (!priced.shipping && this.deps.kinds.delivered(priced.lines).length > 0) {
+      throw notAllowed("No shipping method for this address");
+    }
     return priced;
   }
 
@@ -85,7 +97,7 @@ export class AccountCarts {
           ...{ id, kind, region_id: region.id, currency_code: region.currency },
           ...{ locale: this.#localeOf(customer), customer_id: customer.id, email: customer.email },
           shipping_address: json(addressOf(address)),
-          shipping_method_id: shipping!.quote.methodId,
+          shipping_method_id: shipping?.quote.methodId ?? null,
           subject_id: customer.subject_id,
         })
         .execute();
@@ -95,6 +107,7 @@ export class AccountCarts {
           items.map((item) => ({
             ...{ id: newId("item"), cart_id: id, variant_id: item.variant_id },
             ...{ quantity: item.quantity, unit_price: item.unit_price ?? null },
+            choices: json(item.choices ?? {}),
           })),
         )
         .execute();

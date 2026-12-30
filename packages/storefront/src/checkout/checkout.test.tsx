@@ -1,11 +1,14 @@
-import type { PaymentRendererProps } from "@moduler/config/browser";
+import type { PaymentRendererProps } from "@moduler/sdk/browser";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cart, fakeStoreApi, Store, storeConfig } from "../testing/fixtures.js";
-import { CartDrawer, CartPage, CodeForm } from "../components/cart.js";
+import { CartButton, CartDrawer, CartPage, CodeForm } from "../components/cart.js";
+import { storeApi } from "../client/api.js";
 import { useCart } from "../client/store.js";
+import { useBeforePayment } from "../slots/slots.js";
 import { Checkout, CheckoutReturn, OrderConfirmation } from "./checkout.js";
 import { renderersOf } from "./payment.js";
 import { startTrackers } from "../tracking/track.js";
@@ -55,10 +58,10 @@ const ANSWERS = {
   "POST checkout/complete": { status: "PLACED", order: ORDER, first: true },
 };
 
-async function open(answers = {}, page = <Checkout termsPath="/terms" />) {
+async function open(answers = {}, page = <Checkout termsPath="/terms" />, settings = {}) {
   const api = fakeStoreApi({ ...ANSWERS, ...answers });
   vi.stubGlobal("fetch", api.fetch);
-  await act(async () => render(<Store>{page}</Store>));
+  await act(async () => render(<Store overrides={{ settings }}>{page}</Store>));
   return api;
 }
 
@@ -84,6 +87,14 @@ beforeEach(() => {
 });
 
 describe("Checkout", () => {
+  it("shows the cart and no form while the store has no checkout", async () => {
+    await open({}, undefined, { "checkout.disabled": true });
+    const message = "The checkout is currently disabled. Please retry later.";
+    expect(screen.getByText(message)).toBeDefined();
+    expect(screen.queryByLabelText("Email")).toBeNull();
+    expect(screen.getByText("Wooden lamp")).toBeDefined();
+  });
+
   it("lets a guest order, from the address to the thank-you page", async () => {
     const { calls } = await open();
     expect(screen.getByText("We accept Visa")).toBeDefined();
@@ -94,7 +105,7 @@ describe("Checkout", () => {
     expect(calls.find((call) => call.route === "POST checkout/shipping")!.body).toEqual({
       option_id: "so_std",
     });
-    await userEvent.click(await screen.findByRole("button", { name: "Place a test order" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Place the order" }));
     await waitFor(() => expect(useRouter().replace).toHaveBeenCalledWith("/order-confirmed"));
     expect(tracked.mock.calls.flat()).toMatchObject([
       { name: "checkout.started", properties: { value: 40, currency: "eur" } },
@@ -179,7 +190,7 @@ describe("Checkout", () => {
     known = SHIPPED;
     const total = () => calls.filter(({ route }) => route === "GET cart").length;
     const before = total();
-    await userEvent.click(await screen.findByRole("button", { name: "Place a test order" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Place the order" }));
     expect((await screen.findByRole("alert")).textContent).toMatch("has changed");
     expect(total()).toBe(before + 1);
     expect(calls.map(({ route }) => route)).not.toContain("POST checkout/complete");
@@ -188,7 +199,7 @@ describe("Checkout", () => {
   it("asks for the address again when another tab ordered and left a new cart", async () => {
     await open({ "POST checkout/payment": 409 });
     await fillDetails();
-    await userEvent.click(await screen.findByRole("button", { name: "Place a test order" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Place the order" }));
     expect(await screen.findByLabelText("Address")).toBeDefined();
   });
 
@@ -198,7 +209,7 @@ describe("Checkout", () => {
     const next = { kind: "page", url: "https://bank.test/pay" };
     const { calls } = await open({ "POST checkout/payment": { next } });
     await fillDetails();
-    await userEvent.click(await screen.findByRole("button", { name: "Place a test order" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Place the order" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(next.url));
     expect(calls.map(({ route }) => route)).not.toContain("POST checkout/complete");
     vi.unstubAllGlobals();
@@ -211,7 +222,7 @@ describe("Checkout", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Place the order" }));
     await waitFor(() => expect(useRouter().replace).toHaveBeenCalledWith("/order-confirmed"));
     expect(calls.map(({ route }) => route)).not.toContain("POST checkout/payment");
-    expect(screen.queryByRole("button", { name: "Place a test order" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Place the order" })).toBeNull();
   });
 
   it("says that nothing can be delivered there", async () => {
@@ -261,41 +272,49 @@ describe("a card", () => {
   });
 });
 
-describe("a subscription", () => {
-  const items = [{ ...cart.items[0]!, quantity: 1, unit_price: 18, interval_days: 30 }];
-  const answers = {
-    "GET cart": { cart: { ...cart, items }, signed_in: true },
-    "POST checkout/details": { cart: { ...DETAILED, items } },
-    "POST checkout/shipping": { cart: { ...SHIPPED, items } },
-  };
+describe("a module that needs something before the payment", () => {
+  /** It asks for a signature, and keeps the card. */
+  function Signature() {
+    const [isSigned, setSigned] = useState(false);
+    useBeforePayment({
+      needsCard: true,
+      run: async () => {
+        if (!isSigned) return "Sign first";
+        await storeApi("gifts/signature", { method: "POST" });
+        return null;
+      },
+    });
+    return <button onClick={() => setSigned(true)}>Sign</button>;
+  }
 
-  it("needs an explicit agreement, whose text is sent as shown", async () => {
+  it("goes first, and only leaves the payments that keep the card", async () => {
     const regions = storeConfig().regions.map((region) => ({
       ...region,
       paymentProviders: ["bank", "system"],
     }));
-    const api = fakeStoreApi({ ...ANSWERS, ...answers });
+    const api = fakeStoreApi({ ...ANSWERS, "GET cart": { cart, signed_in: true } });
     vi.stubGlobal("fetch", api.fetch);
+    const parts = [{ name: "checkout.payment", folder: "gifts", Component: Signature }];
     await act(async () =>
       render(
-        <Store overrides={{ setup: { regions } }} loadModule={loadBank}>
+        <Store overrides={{ setup: { regions } }} loadModule={loadBank} parts={parts}>
           <Checkout termsPath="/terms" />
         </Store>,
       ),
     );
     await fillDetails();
     const pay = await screen.findByRole("button", { name: /and keep the card/ });
-    expect(screen.queryByRole("button", { name: "Place a test order" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Place the order" })).toBeNull();
     await userEvent.click(pay);
-    expect(screen.getByRole("alert").textContent).toMatch("Agree to the automatic payments");
+    expect(screen.getByRole("alert").textContent).toBe("Sign first");
     expect(api.calls.map((call) => call.route)).not.toContain("POST checkout/payment");
 
-    const agreement = screen.getByRole("checkbox", { name: /€22.90 every 30 days/ });
-    await userEvent.click(agreement);
+    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
     await userEvent.click(pay);
-    const sent = api.calls.find((call) => call.route === "POST checkout/agreement")!;
-    expect(sent.body.mandate_text).toMatch(/^I authorise Example to charge this card €22.90/);
-    expect(api.calls.at(-1)!.route).toBe("POST checkout/payment");
+    expect(api.calls.slice(-2).map((call) => call.route)).toEqual([
+      "POST gifts/signature",
+      "POST checkout/payment",
+    ]);
   });
 
   it("can only be paid by card", () => {
@@ -344,6 +363,39 @@ describe("the cart", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add one Wooden lamp" }));
     expect(calls.at(-1)).toMatchObject({ route: "POST cart/items/item_1", body: { quantity: 3 } });
     expect(screen.getByText("Your cart is empty.")).toBeDefined();
+  });
+
+  it("leads to its page only when the store has one", async () => {
+    const shown = async (settings: object) => {
+      const { unmount } = render(
+        <Store overrides={{ settings: settings as Record<string, unknown> }}>
+          <OpenCart />
+          <CartButton />
+          <CartDrawer />
+        </Store>,
+      );
+      await act(async () => undefined);
+      await userEvent.click(screen.getByRole("button", { name: "Open" }));
+      const names = screen.queryAllByRole("link").map(({ textContent }) => textContent);
+      const isShown = screen.queryByRole("button", { name: /Your cart/ }) !== null;
+      unmount();
+      return { hasPage: names.includes("View cart"), isShown };
+    };
+    vi.stubGlobal("fetch", fakeStoreApi(ANSWERS).fetch);
+    expect(await shown({})).toEqual({ hasPage: true, isShown: true });
+    expect(await shown({ "cart.page": false })).toEqual({ hasPage: false, isShown: true });
+    expect((await shown({ "cart.buttons": "buy_now" })).isShown).toBe(false);
+  });
+
+  it("goes on to the checkout when it has no page", async () => {
+    await open({}, <CartPage />, { "cart.page": false });
+    expect(useRouter().replace).toHaveBeenCalledWith("/checkout");
+  });
+
+  it("asks for the cart that waited once the customer is back in the shop", async () => {
+    const answers = { "GET cart": { cart, has_kept: true }, "POST cart/kept": { cart } };
+    const { calls } = await open(answers, <CartButton />);
+    expect(calls.map(({ route }) => route)).toEqual(["GET cart", "POST cart/kept"]);
   });
 
   it("says why a code is refused", async () => {

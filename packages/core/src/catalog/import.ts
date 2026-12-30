@@ -1,19 +1,14 @@
+import { type FileCategory, type FileProduct } from "../platform/store-catalog.js";
+import { type StoreFileOf } from "../platform/store-file.js";
 import { basename } from "node:path";
-import {
-  editedLocales,
-  type FileCategory,
-  type FileProduct,
-  type StoreConfig,
-  type StoreFileOf,
-  translationFor,
-} from "@moduler/config";
+import { editedLocales, type StoreConfig, translationFor } from "@moduler/sdk";
 import { ownLocales } from "../addresses/index.js";
+import type { Hooks, Kinds } from "../kernel/index.js";
 import type { MediaLibrary } from "../media/index.js";
 import type { Changes } from "../platform/changes.js";
 import { anyOf, type Db } from "../platform/database.js";
 import { invalid, StoreError } from "../platform/errors.js";
 import type { PriceInput } from "../prices/index.js";
-import { activeSupplierId, linkSupplierProducts } from "../supply/index.js";
 import type { Categories } from "./categories.js";
 import type { Claims } from "./claims.js";
 import type { OptionInput, ProductInput, Products, VariantInput } from "./products.js";
@@ -38,6 +33,8 @@ interface Dependencies {
   categories: Categories;
   claims: Claims;
   media: MediaLibrary;
+  hooks: Pick<Hooks, "isOn">;
+  kinds: Pick<Kinds, "isOn" | "names">;
   config: Pick<StoreConfig, "locales" | "preparing" | "defaultLocale">;
 }
 
@@ -157,30 +154,28 @@ export class CatalogImport {
     const { safety } = product;
     const input: ProductInput = {
       handle: product.handle,
+      ...(!existing && product.kind && { kind: product.kind }),
       status: product.published ? "PUBLISHED" : "DRAFT",
-      subscription_intervals: product.subscriptionIntervalsDays,
+      modules: this.#ownFields(product.modules),
       texts: this.#productTexts(product),
       media_ids: await this.#pictures(product.images),
       category_ids: product.categories.flatMap((handle) => categories.get(handle) ?? []),
       options: optionsOf(product, words),
       variants: product.variants.map((variant): VariantInput => {
         const own = known.get(variant.sku);
-        const isBundle = variant.components.length > 0;
         const translations = wordsOf(variant.title, words);
         return {
-          ...(own && { id: own.id }),
+          ...(own && { id: own }),
           sku: variant.sku,
           title: variant.title,
           ...(translations && { translations }),
-          weight_g: variant.weightG ?? null,
           options: variant.options,
           prices: pricesOf(variant),
           components: variant.components.map(({ sku, quantity }) => ({
             variant_id: parts.get(sku)!,
             quantity,
           })),
-          // What is counted since then is right, and the file is not.
-          ...(!isBundle && !own?.isCounted && { stock: variant.stock ?? null }),
+          modules: this.#ownFields(variant.modules),
         };
       }),
       ...(safety && {
@@ -196,7 +191,8 @@ export class CatalogImport {
       }),
     };
     await changes.run(async (transaction) => {
-      const id = await products.save(existing?.id ?? null, input, IMPORTER, transaction);
+      const options = { db: transaction, isImport: true };
+      const id = await products.save(existing?.id ?? null, input, IMPORTER, options);
       await claims.add(
         product.claims.map((claim) => ({
           product_id: id,
@@ -206,9 +202,19 @@ export class CatalogImport {
         })),
         transaction,
       );
-      await this.#linkSupplier(transaction, product);
     });
     return existing ? "updated" : "created";
+  }
+
+  /** @param fields What a file says for the modules. @returns It, for those that the store has. */
+  #ownFields(fields: FileProduct["modules"]): FileProduct["modules"] {
+    const known = Object.entries(fields).filter(([module]) => {
+      if (this.deps.hooks.isOn(module)) return true;
+      const line = `The module "${module}" is not turned on: its fields do not come`;
+      if (!this.leftOut.includes(line)) this.leftOut.push(line);
+      return false;
+    });
+    return Object.fromEntries(known);
   }
 
   /** @param images Paths next to the file, or addresses. @returns The ids of the pictures. */
@@ -226,64 +232,27 @@ export class CatalogImport {
     return ids;
   }
 
-  /** @param id A product. @returns Its variants by SKU, and whether their stock is counted. */
-  async #knownVariants(id: string): Promise<Map<string, { id: string; isCounted: boolean }>> {
+  /** @param id A product. @returns The ids of its variants, by SKU. */
+  async #knownVariants(id: string): Promise<Map<string, string>> {
     const rows = await this.deps.db
       .selectFrom("variant")
       .select(["id", "sku"])
-      .select((row) =>
-        row
-          .exists(
-            row
-              .selectFrom("stock_level")
-              .select("variant_id")
-              .whereRef("variant_id", "=", "variant.id"),
-          )
-          .as("is_counted"),
-      )
       .where("product_id", "=", id)
       .where("deleted_at", "is", null)
       .execute();
-    return new Map(
-      rows.flatMap((row) =>
-        row.sku ? [[row.sku, { id: row.id, isCounted: Boolean(row.is_counted) }] as const] : [],
-      ),
-    );
+    return new Map(rows.flatMap(({ id: own, sku }) => (sku ? [[sku, own] as const] : [])));
   }
 
   /** @param skus The SKUs of variants. @returns Their ids. */
-  async #variantIds(skus: readonly string[], db: Db = this.deps.db): Promise<Map<string, string>> {
+  async #variantIds(skus: readonly string[]): Promise<Map<string, string>> {
     if (skus.length === 0) return new Map();
-    const rows = await db
+    const rows = await this.deps.db
       .selectFrom("variant")
       .select(["id", "sku"])
       .where("sku", "=", anyOf(skus))
       .where("deleted_at", "is", null)
       .execute();
     return new Map(rows.map(({ id, sku }) => [sku!, id]));
-  }
-
-  /** @param db The transaction. @param product What the supplier calls its variants. */
-  async #linkSupplier(db: Db, { variants }: FileProduct): Promise<void> {
-    const supplied = variants.filter(({ supplier }) => supplier);
-    if (supplied.length === 0) return;
-    const supplierId = await activeSupplierId(db);
-    if (!supplierId) return;
-    const ids = await this.#variantIds(
-      supplied.map(({ sku }) => sku),
-      db,
-    );
-    await linkSupplierProducts(
-      db,
-      supplied.map(({ sku, supplier }) => ({
-        supplier_id: supplierId,
-        variant_id: ids.get(sku)!,
-        supplier_sku: supplier!.sku,
-        unit_cost: supplier!.unitCost,
-        currency_code: supplier!.currency,
-      })),
-      true,
-    );
   }
 
   /** @param product A product. @returns Its words, for the languages that the store has. */

@@ -1,0 +1,57 @@
+/** What the operators are alerted about, in English. */
+export const alerts = {
+  "lowMargin.title": "Products below the margin you set",
+  "lowMargin.text": "{products}",
+};
+
+/** What the admin shows, in English. */
+export const admin = {
+  "menu.economics": "Margins and profit",
+  "menu.results": "Results",
+
+  "economics.title": "Unit economics",
+  "economics.none":
+    "Give the cost of your products, on the page “Shipping and suppliers”, to see their margins.",
+  "economics.price": "Price, excl. VAT",
+  "economics.cost": "Product and shipping cost",
+  "economics.fees": "Payment fees",
+  "economics.returns": "Returns",
+  "economics.margin": "Margin",
+  "economics.low": "below the floor",
+  "economics.breakEvenRoas": "Break-even ROAS",
+  "economics.breakEvenCpa": "Break-even CPA",
+  "economics.targetRoas": "Target ROAS",
+
+  "pnl.title": "Daily profit and loss",
+  "pnl.from": "From",
+  "pnl.to": "To",
+  "pnl.enter": "Enter ad spend",
+  "pnl.enterTitle": "Enter the ad spend of a day",
+  "pnl.enterText": "A day entered again is replaced.",
+  "pnl.saved": "Ad spend saved",
+  "pnl.import": "Import ad spend",
+  "pnl.importText": "Columns: {columns}. Days are written YYYY-MM-DD.",
+  "pnl.imported": "Ad spend imported",
+  "pnl.none": "No days in this period.",
+  "pnl.day": "Day",
+  "pnl.channel": "Channel",
+  "pnl.orders": "Orders",
+  "pnl.revenue": "Revenue, excl. VAT",
+  "pnl.products": "Products",
+  "pnl.shipping": "Shipping",
+  "pnl.refunds": "Refunds",
+  "pnl.fees": "Fees",
+  "pnl.ads": "Ads",
+  "pnl.mer": "MER",
+  "pnl.profit": "Profit",
+  "pnl.cause": "Cause",
+  "pnl.explain": "Explain",
+  "pnl.explainTitle": "What explains {day}?",
+  "pnl.noteSaved": "Note saved",
+  "setting.paymentFeePercent": "Payment fee (%)",
+  "setting.paymentFeeFixed": "Payment fee per order",
+  "setting.returnAllowancePercent": "Share of the price kept aside for returns (%)",
+  "setting.targetProfitPerOrder": "Target profit per order",
+  "setting.breakEvenRoasAlert": "Highest acceptable break-even ROAS",
+  "setting.marginFloorPercent": "Lowest acceptable margin (%)",
+};

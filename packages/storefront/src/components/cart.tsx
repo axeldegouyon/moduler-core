@@ -1,19 +1,26 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { storeApi } from "../client/api.js";
 import { ErrorMessage, Form, Field, Status, useTask } from "../client/form.js";
 import { useLinkToken } from "../client/link-token.js";
 import { useCart, useStore } from "../client/store.js";
-import type { Cart, CartItem } from "@moduler/config/shop";
-import type { MessageKey } from "@moduler/languages/interface";
+import type { Cart, CartItem } from "@moduler/sdk/shop";
+import type { MessageKey } from "../i18n/index.js";
+import { Slot } from "../slots/slots.js";
 import { Picture } from "./picture.js";
 
-/** Opens the cart; shows how many items it holds. */
+/** Opens the cart; shows how many items it holds. Without a cart to fill, it shows nothing. */
 export function CartButton() {
-  const { t } = useStore();
-  const { itemCount, setOpen } = useCart();
+  const { t, config } = useStore();
+  const { itemCount, setOpen, isReady, takeKept } = useCart();
+  // It is on the pages of the shop, not on those of the checkout: the customer is back.
+  useEffect(() => {
+    if (isReady) void takeKept().catch(() => undefined);
+  }, [isReady, takeKept]);
+  if (config.cart.buttons === "buy_now") return null;
   return (
     <button type="button" className="mk-cart-button" onClick={() => setOpen(true)}>
       {t("cart.title")}
@@ -27,7 +34,7 @@ export function CartButton() {
 
 /** The cart beside the page. The browser's dialog keeps the focus inside and closes on Escape. */
 export function CartDrawer() {
-  const { t, href } = useStore();
+  const { t, href, config } = useStore();
   const { cart, isOpen, setOpen } = useCart();
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -63,6 +70,15 @@ export function CartDrawer() {
               >
                 {t("cart.checkout")}
               </Link>
+              {config.cart.page && (
+                <Link
+                  href={href("/cart")}
+                  className="mk-button-secondary"
+                  onClick={() => setOpen(false)}
+                >
+                  {t("cart.view")}
+                </Link>
+              )}
             </>
           ) : (
             <p>{t("cart.empty")}</p>
@@ -75,10 +91,9 @@ export function CartDrawer() {
 
 /** What is missing for free delivery. */
 export function FreeShippingBar({ cart }: { cart: Cart }) {
-  const { t, money, config } = useStore();
-  const missing = cart.free_shipping_missing;
-  if (missing === null) return null;
-  const threshold = config.freeOver[cart.currency] ?? 0;
+  const { t, money } = useStore();
+  const { free_shipping_missing: missing, free_shipping_from: threshold } = cart;
+  if (missing === null || threshold === null) return null;
   return (
     <div className="mk-free-shipping">
       <p>
@@ -124,7 +139,7 @@ function CartLine({ item, currency }: { item: CartItem; currency: string }) {
       <div>
         <Link href={href(`/products/${item.product_path}`)}>{title}</Link>
         {item.variant_title && item.variant_title !== title && <p>{item.variant_title}</p>}
-        {item.interval_days && <p>{t("cart.subscription", { days: item.interval_days })}</p>}
+        <Slot name="cart.line" item={item} />
         <div className="mk-quantity">
           {step("cart.decrease", quantity - 1, "−")}
           <output>{quantity}</output>
@@ -216,9 +231,13 @@ export function CodeForm({ cart }: { cart: Cart }) {
   );
 }
 
-/** The cart as a page; the link of a reminder email opens the cart it was sent for. */
+/**
+ * The cart as a page; the link of a reminder email opens the cart it was sent for. In a store
+ * whose cart has no page, it leads to the checkout.
+ */
 export function CartPage() {
-  const { t, href, locale } = useStore();
+  const { t, href, locale, config } = useStore();
+  const router = useRouter();
   const { cart, isReady, setCart } = useCart();
   const token = useLinkToken();
   const [message, setMessage] = useState<MessageKey | null>(null);
@@ -235,7 +254,12 @@ export function CartPage() {
       })
       .catch(() => setMessage("cart.gone"));
   }, [token, locale, setCart]);
-  if (!isReady || token === undefined || (token && !message)) {
+  const isLoading = !isReady || token === undefined || Boolean(token && !message);
+  const isSkipped = !isLoading && !config.cart.page && message !== "cart.gone";
+  useEffect(() => {
+    if (isSkipped) router.replace(href("/checkout"));
+  }, [isSkipped, router, href]);
+  if (isLoading || isSkipped) {
     return <Status>{t("common.loading")}</Status>;
   }
   return (

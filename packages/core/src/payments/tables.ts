@@ -36,7 +36,6 @@ export interface RefundTable {
   id: string;
   order_id: string;
   payment_id: string;
-  return_id: string | null;
   amount: number;
   currency_code: string;
   status: Default<"PENDING" | "DONE" | "FAILED">;

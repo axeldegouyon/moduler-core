@@ -1,4 +1,4 @@
-import type { OutdatedPages } from "@moduler/config";
+import type { OutdatedPages } from "@moduler/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { labels, liveConfig, storeConfig } from "../testing/fixtures.js";
 import { BackendError } from "./backend.js";

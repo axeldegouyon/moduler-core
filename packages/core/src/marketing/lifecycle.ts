@@ -1,13 +1,13 @@
-import type { StoreConfig } from "@moduler/config";
+import type { StoreConfig } from "@moduler/sdk";
 import { sql } from "kysely";
-import type { Alerts } from "../alerts/index.js";
 import type { Carts } from "../cart/index.js";
 import type { Events } from "../events/index.js";
+import type { Hooks } from "../kernel/index.js";
+import type { Orders, PastOrder } from "../orders/index.js";
 import { anyOf, type Db } from "../platform/database.js";
 import { runEach } from "../platform/run-each.js";
 import { stableUuid, subjectOf } from "../platform/subject.js";
 import type { Consents } from "../privacy/index.js";
-import type { Promotions } from "../promotions/index.js";
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -19,25 +19,16 @@ interface Dependencies {
   db: Db;
   carts: Pick<Carts, "open" | "price">;
   events: Pick<Events, "publish">;
+  orders: Pick<Orders, "delivered">;
   consents: Pick<Consents, "allows">;
-  promotions: Pick<Promotions, "issue">;
-  alerts: Pick<Alerts, "raise">;
-  config: Pick<StoreConfig, "lifecycle" | "flags">;
+  hooks: Pick<Hooks, "call">;
+  config: Pick<StoreConfig, "lifecycle">;
 }
 
 /** Whom an event is about. */
 interface Subject {
   subjectId: string;
   customerId: string | null;
-}
-
-/** An order that has something to say after a while. */
-interface PastOrder {
-  id: string;
-  number: number;
-  email: string;
-  customer_id: string | null;
-  subject_id: string;
 }
 
 /**
@@ -149,29 +140,19 @@ export class Lifecycle {
     );
   }
 
-  /** @param now The current time. Asks for a review, then speaks of a next purchase. */
+  /** @param now The current time. Speaks of a next purchase to those who received one. */
   async afterDelivery(now: Date = new Date()): Promise<void> {
-    const { db, events, config } = this.deps;
-    const { reviewRequestDays, repurchaseDays } = config.lifecycle;
-    const reviewed = config.flags.reviews ? await this.#delivered(now, reviewRequestDays) : [];
-    const again = await this.#delivered(now, repurchaseDays);
+    const { db, events, orders, config } = this.deps;
+    const end = new Date(now.getTime() - config.lifecycle.repurchaseDays * DAY_MS);
+    const received = await orders.delivered(new Date(end.getTime() - GRACE_MS), end);
     const lines = await db
       .selectFrom("order_line")
       .select(["order_id", "product_id"])
-      .where("order_id", "=", anyOf(again.map(({ id }) => id)))
+      .where("order_id", "=", anyOf(received.map(({ id }) => id)))
       .orderBy("position")
       .execute();
-    await runEach([
-      ...reviewed.map(
-        ({ id, number, ...order }) =>
-          () =>
-            events.publish({
-              ...{ name: "review.requested", ...buyerOf(order) },
-              eventId: stableUuid(`review.requested:${id}`),
-              properties: { order_id: id, order_number: number },
-            }),
-      ),
-      ...again.map(({ id, number, ...order }) => () => {
+    await runEach(
+      received.map(({ id, number, ...order }) => () => {
         const bought = lines.flatMap((line) =>
           line.order_id === id && line.product_id ? [line.product_id] : [],
         );
@@ -181,13 +162,13 @@ export class Lifecycle {
           properties: { order_id: id, order_number: number, product_ids: [...new Set(bought)] },
         });
       }),
-    ]);
+    );
   }
 
   /** @param now The current time. Writes to those who stopped buying, then a second time with a code. */
   async inactiveCustomers(now: Date = new Date()): Promise<void> {
     const { events, config } = this.deps;
-    const { inactivityDays, inactivityOfferDays, couponTemplates } = config.lifecycle;
+    const { inactivityDays, inactivityOfferDays } = config.lifecycle;
     for (const step of [1, 2] as const) {
       const days = inactivityDays + (step === 2 ? inactivityOfferDays : 0);
       const last = await this.#lastOrders(new Date(now.getTime() - days * DAY_MS));
@@ -199,13 +180,13 @@ export class Lifecycle {
           .map((order) => async () => {
             const buyer = buyerOf(order);
             const reason = `customer.inactive:${order.id}`;
-            const code =
+            const offer =
               step === 2
-                ? await this.#code(couponTemplates.customerInactive, order.email, buyer, reason)
+                ? await this.#offer("customer.inactive", order.email, buyer, reason)
                 : undefined;
             await events.publish({
               ...{ name: "customer.inactive", ...buyer, eventId: idOf(order) },
-              properties: { step, coupon_code: code },
+              properties: { step, ...offer },
             });
           }),
       );
@@ -221,7 +202,7 @@ export class Lifecycle {
     step: 1 | 2 | 3 | "LOST";
     eventId: string;
   }): Promise<void> {
-    const { db, carts, events, config } = this.deps;
+    const { db, carts, events } = this.deps;
     const { step, eventId } = due;
     const { cart, lines } = await carts.open(db, due.id);
     const priced = await carts.price(cart, lines);
@@ -231,19 +212,13 @@ export class Lifecycle {
       await events.publish({ ...subject, name: "cart.lost", eventId, properties: about });
       return;
     }
-    const code =
-      step === 3
-        ? await this.#code(
-            config.lifecycle.couponTemplates.cartAbandoned,
-            due.email,
-            subject,
-            `cart.abandoned:${due.id}`,
-          )
-        : undefined;
+    const reason = `cart.abandoned:${due.id}`;
+    const offer =
+      step === 3 ? await this.#offer("cart.abandoned", due.email, subject, reason) : undefined;
     const items = priced.lines.map(({ product_id, variant_id, quantity, unit_price }) => ({
       ...{ product_id, variant_id, quantity, unit_price },
     }));
-    const properties = { ...about, step, coupon_code: code, items };
+    const properties = { ...about, step, ...offer, items };
     await events.publish({ ...subject, name: "cart.abandoned", eventId, properties });
   }
 
@@ -265,33 +240,6 @@ export class Lifecycle {
     return new Set(rows.map(({ id }) => id));
   }
 
-  /**
-   * List the orders delivered some days ago. It is read from the supplier orders, because the
-   * events are deleted long before some of these delays.
-   *
-   * @param now The current time.
-   * @param days How long ago.
-   * @returns The orders. An operator may have moved one back since: it is not among them.
-   */
-  #delivered(now: Date, days: number): Promise<PastOrder[]> {
-    const end = now.getTime() - days * DAY_MS;
-    return this.deps.db
-      .selectFrom("order")
-      .innerJoin("supplier_order as sent", "sent.order_id", "order.id")
-      .select(["order.id", "order.number", "order.email", "order.customer_id", "order.subject_id"])
-      .where("order.status", "=", "OPEN")
-      .where("sent.stage", "=", "DELIVERED")
-      .where("sent.id", "in", (query) =>
-        query
-          .selectFrom("order_stage_event")
-          .select("supplier_order_id")
-          .where("stage", "=", "DELIVERED")
-          .where("occurred_at", ">=", new Date(end - GRACE_MS))
-          .where("occurred_at", "<=", new Date(end)),
-      )
-      .execute();
-  }
-
   /** @param end A moment. @returns The orders placed just before it, by people who ordered nothing since. */
   async #lastOrders(end: Date): Promise<PastOrder[]> {
     const { rows } = await sql<PastOrder>`
@@ -308,30 +256,24 @@ export class Lifecycle {
   }
 
   /**
-   * Give someone the code of an offer, only if they agreed to receive offers.
+   * Let the modules add an offer to a reminder, only for someone who agreed to receive offers.
    *
-   * @param template The promotion that it gives, if the store has one.
-   * @param email Whose code it is.
+   * @param event The reminder.
+   * @param email Whom it is for.
    * @param subject Whose consent counts.
-   * @param reason Why they get it.
-   * @returns The code. One that cannot be made never stops the reminder.
+   * @param reason Why they get it, once for all.
+   * @returns What the event says besides, such as a code.
    */
-  async #code(
-    template: string | undefined,
+  async #offer(
+    event: "cart.abandoned" | "customer.inactive",
     email: string,
     subject: Subject,
     reason: string,
-  ): Promise<string | undefined> {
-    const { consents, promotions, alerts, config } = this.deps;
-    if (!template || !(await consents.allows(subject, "MARKETING"))) return undefined;
-    try {
-      const { couponValidDays } = config.lifecycle;
-      return await promotions.issue(template, { email, reason }, couponValidDays);
-    } catch (error) {
-      const { message } = error as Error;
-      await alerts.raise("reminderWithoutCode", { code: template, error: message });
-      return undefined;
-    }
+  ): Promise<{ coupon_code?: string }> {
+    const { db, consents, hooks } = this.deps;
+    if (!(await consents.allows(subject, "MARKETING"))) return {};
+    const answers = await hooks.call("marketing.offer", db, { event, email, reason });
+    return Object.assign({}, ...answers.map(({ answer }) => answer)) as { coupon_code?: string };
   }
 }
 

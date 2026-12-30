@@ -1,12 +1,13 @@
-import type { ThemeContent } from "@moduler/config";
+import type { ThemeContent } from "@moduler/sdk";
+import { render } from "@testing-library/react";
 import { permanentRedirect } from "next/navigation";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Page, PageSummary } from "../pages/page-library.js";
 import type { Storefront } from "../server.js";
-import { product, reviews, storeConfig } from "../testing/fixtures.js";
-import { THEME_TOKENS } from "./contract.js";
+import { product, storeConfig } from "../testing/fixtures.js";
+import { type ThemeContext, THEME_TOKENS } from "./contract.js";
 import {
   articlesView,
   categoryView,
@@ -83,7 +84,7 @@ const store = {
     listCategories: async () => [lamps],
     listProducts,
     listRelated: async () => [bundle],
-    listReviews: async () => reviews,
+    readModule: async () => ({}),
     locate: async (_kind: string, path: string) => ADDRESSES[path] ?? null,
     getProduct: async (id: string) => [lamp, bundle].find((item) => item.id === id) ?? null,
     getProductByHandle: async (handle: string) => (handle === "evening-set" ? bundle : null),
@@ -104,6 +105,20 @@ const open = () => readContext(store, { locale: "en", content: CONTENT });
 describe("the pages prepared for a theme", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it("leave a place to the modules that are on, each with what it needs", async () => {
+    const show = vi.fn(({ context, productId }: { context: ThemeContext; productId: string }) =>
+      context.href(`/${productId}`),
+    );
+    const part = (folder: string, name = "product.after") => ({ name, folder, Component: show });
+    const { Slot } = await readContext(store, {
+      ...{ locale: "en", content: CONTENT },
+      parts: [part("gifts"), part("raffle"), part("gifts", "layout.top")],
+    });
+    render(<Slot name="product.after" productId="prod_1" />);
+    expect(document.body.textContent).toBe("/prod_1");
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
   it("share the store, its categories and its pages", async () => {
     const context = await open();
     expect(context.categories).toEqual([lamps]);
@@ -118,9 +133,9 @@ describe("the pages prepared for a theme", () => {
     expect(props.articles).toHaveLength(3);
   });
 
-  it("give a product its bundle, its reviews and what search engines read", async () => {
+  it("give a product its bundle and what search engines read", async () => {
     const view = (await productView(store, await open(), "wooden-lamp"))!;
-    expect(view.props).toMatchObject({ bundle: { id: "prod_2" }, reviews, related: [bundle] });
+    expect(view.props).toMatchObject({ bundle: { id: "prod_2" }, related: [bundle] });
     expect(view.data).toMatchObject([{ "@type": "Product" }, { "@type": "BreadcrumbList" }]);
     expect(await productView(store, await open(), "none")).toBeNull();
   });

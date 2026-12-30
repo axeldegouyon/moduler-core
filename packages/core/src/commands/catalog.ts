@@ -1,4 +1,4 @@
-import { partsOfPage } from "@moduler/config";
+import { partsOfPage } from "@moduler/sdk";
 import type { Features } from "../features.js";
 import type { Db } from "../platform/database.js";
 import { notFound } from "../platform/errors.js";
@@ -41,7 +41,7 @@ export class CatalogCommands {
     const { id, handle } = await this.#product(name);
     await this.features.products.save(id, { status: isOn ? "PUBLISHED" : "DRAFT" }, COMMAND);
     const line = `The product "${handle}" is ${isOn ? "published" : "a draft"}`;
-    return isOn ? [line] : [line, ...(await this.#aboutSubscribers(id))];
+    return isOn ? [line] : [line, ...(await this.#consequences(id))];
   }
 
   /**
@@ -52,9 +52,9 @@ export class CatalogCommands {
    */
   async removeProduct(name: string): Promise<string[]> {
     const { id, handle } = await this.#product(name);
-    const subscribers = await this.#aboutSubscribers(id);
+    const consequences = await this.#consequences(id);
     await this.features.products.remove(id);
-    return [`The product "${handle}" is removed`, ...subscribers];
+    return [`The product "${handle}" is removed`, ...consequences];
   }
 
   /**
@@ -90,11 +90,10 @@ export class CatalogCommands {
     });
   }
 
-  /** @param id A product. @returns What happens to its subscriptions, if it has some. */
-  async #aboutSubscribers(id: string): Promise<string[]> {
-    const count = await this.features.subscriptions.subscribersOf(id);
-    if (count === 0) return [];
-    return [`Subscriptions to it: ${count}. They end tonight without a charge, with an email`];
+  /** @param id A product that is not sold any more. @returns What follows for the modules. */
+  async #consequences(id: string): Promise<string[]> {
+    const answers = await this.features.hooks.call("product.withdrawing", this.db, { id });
+    return answers.map(({ answer }) => answer);
   }
 
   /** @param name An id or a handle. @returns The product. */

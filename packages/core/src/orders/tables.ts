@@ -1,3 +1,5 @@
+import type { FulfilmentStage } from "@moduler/sdk";
+import type { Choices } from "@moduler/sdk/shop";
 import type { LineComponent } from "../catalog/index.js";
 import type { Default, DefaultJson } from "../platform/database.js";
 
@@ -6,7 +8,8 @@ export interface OrderTable {
   id: string;
   number: Default<number>;
   status: Default<"OPEN" | "CANCELLED">;
-  source: Default<"STORE" | "OPERATOR" | "SUBSCRIPTION">;
+  /** `STORE`, `OPERATOR`, or the name of the module that placed it. */
+  source: Default<string>;
   customer_id: string | null;
   email: string;
   locale: string;
@@ -19,8 +22,6 @@ export interface OrderTable {
   shipping_total: number;
   tax_total: number;
   total: number;
-  affiliate_id: string | null;
-  affiliate_source: "CODE" | "LINK" | null;
   created_by: string | null;
   created_at: Default<Date>;
   updated_at: Default<Date>;
@@ -51,15 +52,16 @@ export interface OrderLineTable {
   position: number;
   product_id: string | null;
   variant_id: string | null;
+  /** The module that sells it. */
+  kind: string;
   title: string;
   variant_title: string | null;
   sku: string | null;
   image_url: string | null;
-  weight_g: number | null;
   components: DefaultJson<LineComponent[]>;
   quantity: number;
   current_quantity: number;
-  interval_days: number | null;
+  choices: DefaultJson<Choices>;
   unit_price: number;
   discount_total: Default<number>;
   vat_rate: number;
@@ -84,12 +86,14 @@ export interface OrderShippingTable {
   estimated_to: string | null;
 }
 
-/** What a promotion took off. */
+/** What an offer of a module took off. */
 export interface OrderDiscountTable {
   id: string;
   order_id: string;
-  promotion_id: string | null;
-  promotion_code_id: string | null;
+  /** The module. */
+  source: string;
+  /** The id of the offer in the module. */
+  source_id: string;
   name: string;
   code: string | null;
   amount: number;
@@ -115,24 +119,27 @@ export interface OrderChangeLineTable {
   quantity: number;
 }
 
-/** What a customer sends back. */
-export interface ReturnTable {
+/** The part of an order that one module takes care of: its products of one kind. */
+export interface FulfilmentTable {
   id: string;
   order_id: string;
-  order_change_id: string;
-  withdrawal_statement_id: string | null;
-  status: Default<"REQUESTED" | "RECEIVED" | "CANCELLED">;
-  instructions: string | null;
+  /** The module. */
+  kind: string;
+  stage: FulfilmentStage | null;
   created_at: Default<Date>;
-  received_at: Date | null;
+  updated_at: Default<Date>;
 }
 
-/** A line of a return. */
-export interface ReturnLineTable {
-  return_id: string;
-  order_line_id: string;
-  quantity: number;
-  received_quantity: Default<number>;
+/** A step that a part of an order reached. */
+export interface FulfilmentEventTable {
+  id: string;
+  fulfilment_id: string;
+  stage: FulfilmentStage;
+  /** `store`, `operator`, or a word of the module. */
+  source: string;
+  note: string | null;
+  recorded_by: string | null;
+  occurred_at: Date;
 }
 
 /** What a customer declared when they withdrew: it is a proof. */
@@ -143,6 +150,8 @@ export interface WithdrawalStatementTable {
   confirmation_email: string;
   submitted_at: Date;
   acknowledged_at: Date | null;
+  /** How they send it back, once a module said it. */
+  instructions: string | null;
 }
 
 /** A line of a withdrawal. */

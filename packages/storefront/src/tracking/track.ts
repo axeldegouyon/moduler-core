@@ -1,7 +1,7 @@
-import type { BrowserEventName, EventProperties } from "@moduler/config";
-import type { ConsentChoice, Tracker, TrackingEvent } from "@moduler/config/browser";
+import type { BrowserEventName, EventProperties } from "@moduler/sdk";
+import type { Tracker, TrackingEvent } from "@moduler/sdk/browser";
 import { consent } from "../consent/manager.js";
-import type { PlacedOrder } from "@moduler/config/shop";
+import type { PlacedOrder } from "@moduler/sdk/shop";
 
 /** Gives each event to the trackers that the visitor's choice allows. */
 class TrackerHub {
@@ -29,26 +29,24 @@ class TrackerHub {
       this.#waiting.push(event);
       return;
     }
-    const choice = consent.get();
     for (const tracker of this.#started) {
-      if (isAllowed(tracker, choice)) attempt(() => tracker.track?.(event));
+      if (isAllowed(tracker)) attempt(() => tracker.track?.(event));
     }
   }
 
   /** Start the trackers that the choice now allows. */
   #startAllowed(): void {
-    const choice = consent.get();
     for (const tracker of this.#trackers ?? []) {
-      if (this.#started.has(tracker) || !isAllowed(tracker, choice)) continue;
+      if (this.#started.has(tracker) || !isAllowed(tracker)) continue;
       this.#started.add(tracker);
-      attempt(() => tracker.start?.(choice));
+      attempt(() => tracker.start?.(consent.get()));
     }
   }
 }
 
-/** @param tracker A tracker. @param choice The visitor's choice. @returns Whether it may run. */
-function isAllowed({ purposes }: Tracker, choice: ConsentChoice | null): boolean {
-  return purposes.length === 0 || purposes.some((purpose) => choice?.[purpose] === true);
+/** @param tracker A tracker. @returns Whether it may run. */
+function isAllowed({ purposes }: Tracker): boolean {
+  return purposes.length === 0 || purposes.some(consent.allows);
 }
 
 /** @param action Something a tracker does, which must never break the page. */

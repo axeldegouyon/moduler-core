@@ -1,18 +1,19 @@
 import {
   checkSetup,
   editedLocales,
+  languageOf,
   PAGE_ROLES,
   type PageRole,
   SetupError,
   type StoreSetup,
   type ThemeContent,
   translationFor,
-} from "@moduler/config";
-import { languageOf } from "@moduler/languages";
-import { LANGUAGES } from "@moduler/languages/interface";
+} from "@moduler/sdk";
+import { LANGUAGES } from "../i18n/index.js";
 import type { ModuleRegistry } from "../modules/index.js";
 import type { Db } from "../platform/database.js";
 import { invalid } from "../platform/errors.js";
+import type { Prices } from "../prices/index.js";
 import type { StoreTheme } from "../themes/index.js";
 import type { SettingsStore, StoreState } from "./store.js";
 
@@ -53,6 +54,7 @@ interface Dependencies {
   store: Pick<SettingsStore, "saveSetup">;
   registry: Pick<ModuleRegistry, "find" | "config">;
   themes: Readonly<Record<string, StoreTheme>>;
+  prices: Pick<Prices, "keepRules">;
   /** Draws again every page: each one shows a language, a price or the theme. */
   refreshShop: () => Promise<void>;
   logger: { info(message: string): void };
@@ -101,12 +103,14 @@ export class SetupDesk {
    * @throws {StoreError} If something is wrong or not ready; the message names each problem.
    */
   async save(input: Partial<Omit<StoreSetup, "id">>, operatorId: string): Promise<string[]> {
-    const { store, state, refreshShop, logger, applySetup } = this.deps;
+    const { store, state, prices, refreshShop, logger, applySetup } = this.deps;
     const before = state.setup;
     const after = this.check({ ...before, ...input, id: before.id });
     this.assertKnown(before, after);
     await this.assertReady(before, after);
     await store.saveSetup(after, operatorId);
+    // The prices that are converted come from the currency of the default region.
+    await prices.keepRules({ ...state.settings, ...before }, { ...state.settings, ...after });
     const changes = describe(before, after);
     logger.info(`Store changed by ${operatorId}: ${changes.join("; ")}`);
     await applySetup();

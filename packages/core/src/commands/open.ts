@@ -13,6 +13,7 @@ export async function openStore(core: Core, answers: StoreAnswers = {}): Promise
   const modules = answers.modules?.map((module) => core.features.modules.firstRow(module));
   await settings.open({ setup: answers.setup, ...(modules && { modules }) });
   await core.features.packageScripts.install();
+  await core.features.modules.ensureKind();
   const { refused } = await settings.fill(core.features.base, answers.settings);
   if (refused.length > 0) {
     const names = refused.join(", ");

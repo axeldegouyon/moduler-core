@@ -1,18 +1,16 @@
-import type { MarketingGateway, StoreConfig } from "@moduler/config";
+import type { MarketingGateway, StoreConfig } from "@moduler/sdk";
 import type { ActivityLog } from "../accounts/index.js";
-import type { Alerts } from "../alerts/index.js";
 import type { Carts } from "../cart/index.js";
 import type { CustomerRemoval, Customers } from "../customers/index.js";
 import type { Emails } from "../emails/index.js";
 import type { Events } from "../events/index.js";
+import type { Hooks, Person } from "../kernel/index.js";
 import type { Orders } from "../orders/index.js";
 import type { Changes } from "../platform/changes.js";
 import { hashEmail } from "../platform/crypto.js";
 import { anyOf, type Db } from "../platform/database.js";
 import { newId } from "../platform/ids.js";
 import type { SignedLinks } from "../platform/links.js";
-import type { Promotions } from "../promotions/index.js";
-import type { Reviews } from "../reviews/index.js";
 import type { Consents } from "./consents.js";
 
 type PrivacyRequestKind = "EXPORT" | "ERASE";
@@ -23,27 +21,16 @@ interface Dependencies {
   marketing: Pick<MarketingGateway, "erase">;
   emails: Pick<Emails, "send" | "forget">;
   links: Pick<SignedLinks, "link" | "verify">;
-  alerts: Pick<Alerts, "raise">;
   consents: Pick<Consents, "forget">;
   customers: Pick<Customers, "anonymize">;
   removal: Pick<CustomerRemoval, "stopCharges">;
   carts: Pick<Carts, "forget">;
   orders: Pick<Orders, "forgetVisits">;
   events: Pick<Events, "forget">;
-  promotions: Pick<Promotions, "forget">;
-  reviews: Pick<Reviews, "remove">;
+  hooks: Pick<Hooks, "call">;
   logs: Pick<ActivityLog, "signInsOf" | "forget">;
   config: Pick<StoreConfig, "identity" | "links">;
   signingSecret: string;
-}
-
-/** Everything that belongs to an email. */
-interface Found {
-  email: string;
-  customerIds: string[];
-  orderIds: string[];
-  subjectIds: string[];
-  reviewIds: string[];
 }
 
 /** Gives people what the store knows about them, and erases it when they ask. */
@@ -128,19 +115,19 @@ export class Privacy {
    * @returns The data, ready to be downloaded as JSON.
    */
   async export(address: string): Promise<Record<string, unknown>> {
-    const { db, logs } = this.deps;
-    const { email, ...found } = await this.#find(address);
+    const { db, logs, hooks } = this.deps;
+    const person = await this.#find(address);
+    const { email, ...found } = person;
     const customers = anyOf(found.customerIds);
     const orders = anyOf(found.orderIds);
     const subjects = anyOf(found.subjectIds);
-    const ofOrders = <Table extends "order_address" | "order_line" | "return" | "refund">(
-      table: Table,
-    ) =>
+    const ofOrders = <Table extends "order_address" | "order_line" | "refund">(table: Table) =>
       db
         .selectFrom(table as "order_line")
         .selectAll()
         .where("order_id", "=", orders)
         .execute();
+    const modules = await hooks.call("person.export", db, person);
     return {
       email,
       customers: await db.selectFrom("customer").selectAll().where("id", "=", customers).execute(),
@@ -152,7 +139,6 @@ export class Privacy {
       orders: await db.selectFrom("order").selectAll().where("id", "=", orders).execute(),
       order_addresses: await ofOrders("order_address"),
       order_lines: await ofOrders("order_line"),
-      returns: await ofOrders("return"),
       refunds: await ofOrders("refund"),
       withdrawals: await db
         .selectFrom("withdrawal_statement")
@@ -169,16 +155,6 @@ export class Privacy {
         .selectAll()
         .where("order_id", "is", null)
         .where((row) => row.or([row("email", "=", email), row("customer_id", "=", customers)]))
-        .execute(),
-      subscriptions: await db
-        .selectFrom("subscription")
-        .selectAll()
-        .where("customer_id", "=", customers)
-        .execute(),
-      reviews: await db
-        .selectFrom("review")
-        .selectAll()
-        .where("id", "=", anyOf(found.reviewIds))
         .execute(),
       consents: await db
         .selectFrom("consent_record")
@@ -199,18 +175,13 @@ export class Privacy {
         .selectAll()
         .where("subject_id", "=", subjects)
         .execute(),
-      codes: await db
-        .selectFrom("promotion_code")
-        .select(["code", "reason", "expires_at", "created_at"])
-        .where("recipient_email", "=", email)
-        .execute(),
       emails: await db
         .selectFrom("email_log")
         .select(["template", "status", "created_at", "sent_at"])
         .where("recipient", "=", email)
         .execute(),
-      affiliate: await this.#affiliate(email),
       sign_ins: await logs.signInsOf(email),
+      ...Object.assign({}, ...modules.map(({ answer }) => answer)),
     };
   }
 
@@ -221,29 +192,23 @@ export class Privacy {
    * @param address Their email.
    */
   async erase(address: string): Promise<void> {
-    const { changes, marketing, removal, reviews } = this.deps;
-    const { email, ...found } = await this.#find(address);
+    const { changes, marketing, removal, hooks } = this.deps;
+    const person = await this.#find(address);
+    const { email, ...found } = person;
     // The other services first. If one does not answer, nothing is lost: it is all done again.
     await marketing.erase(email);
     for (const id of found.customerIds) await removal.stopCharges(id);
-    await reviews.remove(found.reviewIds);
     await changes.run(async (db) => {
-      const { events, consents, promotions, emails, logs, carts, orders, customers } = this.deps;
+      // First, while the orders and the customer still say whose data it is.
+      await hooks.call("person.erase", db, person);
+      const { events, consents, emails, logs, carts, orders, customers } = this.deps;
       await events.forget(db, found);
       await consents.forget(db, found.customerIds);
-      await promotions.forget(db, email);
       await emails.forget(email, db);
       await logs.forget(db, email);
       await carts.forget(db, { email, customerIds: found.customerIds });
       await orders.forgetVisits(db, found.orderIds);
       await customers.anonymize(db, found.customerIds);
-      const affiliate = await db
-        .selectFrom("affiliate")
-        .select("id")
-        .where("contact_email", "=", email)
-        .executeTakeFirst();
-      // The store may owe them money: an operator ends it.
-      if (affiliate) await this.deps.alerts.raise("affiliateErasure", {}, db);
     });
   }
 
@@ -286,7 +251,7 @@ export class Privacy {
   }
 
   /** @param address An email. @returns What belongs to it. */
-  async #find(address: string): Promise<Found> {
+  async #find(address: string): Promise<Person> {
     const { db } = this.deps;
     const email = address.trim().toLowerCase();
     // Also those who left the store: their row still has their name.
@@ -306,43 +271,13 @@ export class Privacy {
         .execute();
     const [orders, carts] = await Promise.all([theirs("order"), theirs("cart")]);
     const orderIds = orders.map(({ id }) => id);
-    const reviews = await db
-      .selectFrom("review")
-      .innerJoin("order_line", "order_line.id", "review.order_line_id")
-      .select("review.id")
-      .where("order_line.order_id", "=", anyOf(orderIds))
-      .execute();
     return {
-      ...{ email, customerIds, orderIds, reviewIds: reviews.map(({ id }) => id) },
+      ...{ email, customerIds, orderIds },
       subjectIds: [
         ...new Set(
           [...customers, ...orders, ...carts].flatMap(({ subject_id }) => subject_id ?? []),
         ),
       ],
     };
-  }
-
-  /** @param email An address. @returns The affiliate that has it, with what they earned. */
-  async #affiliate(email: string) {
-    const { db } = this.deps;
-    const affiliate = await db
-      .selectFrom("affiliate")
-      .selectAll()
-      .where("contact_email", "=", email)
-      .executeTakeFirst();
-    if (!affiliate) return null;
-    const [commissions, payouts] = await Promise.all([
-      db
-        .selectFrom("commission_entry")
-        .selectAll()
-        .where("affiliate_id", "=", affiliate.id)
-        .execute(),
-      db
-        .selectFrom("affiliate_payout")
-        .selectAll()
-        .where("affiliate_id", "=", affiliate.id)
-        .execute(),
-    ]);
-    return { ...affiliate, commissions, payouts };
   }
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { EVENT_SCHEMA_VERSION, type EventName } from "@moduler/config";
+import { EVENT_SCHEMA_VERSION, type EventName } from "@moduler/sdk";
 import { encrypt, randomToken } from "../platform/crypto.js";
 import type { Db } from "../platform/database.js";
 import { invalid, notFound } from "../platform/errors.js";
@@ -14,13 +14,12 @@ export interface EndpointInput {
   purpose: "OPERATIONS" | "MARKETING";
 }
 
-/** What runs the orders and the subscriptions. The rest tells how people behave. */
-export const OPERATIONS = /^(order\.(?!cross_sell_due)|subscription\.)/;
-
 interface Dependencies {
   db: Db;
   encryptionKey: string;
   post: SignedPost;
+  /** The events that run the orders and the contracts. The rest tells how people behave. */
+  operations: ReadonlySet<string>;
 }
 
 /** The addresses that hear of what happens in the store. */
@@ -40,7 +39,7 @@ export class WebhookEndpoints {
 
   /** @param input The webhook. @param operatorId Who adds it. @returns Its id and its secret, which is shown once. */
   async create(input: EndpointInput, operatorId: string): Promise<{ id: string; secret: string }> {
-    validate(input);
+    this.#validate(input);
     const [id, secret] = [newId("whend"), newSecret()];
     await this.deps.db
       .insertInto("webhook_endpoint")
@@ -59,7 +58,7 @@ export class WebhookEndpoints {
     operatorId: string,
   ): Promise<void> {
     const current = await this.#read(id);
-    validate({ ...(current as EndpointInput), ...changes });
+    this.#validate({ ...(current as EndpointInput), ...changes });
     await this.#write(id, {
       ...changes,
       updated_by: operatorId,
@@ -118,22 +117,22 @@ export class WebhookEndpoints {
       .executeTakeFirst();
     if (numUpdatedRows === 0n) throw notFound("Unknown webhook");
   }
+
+  /** @param input A webhook. @throws {StoreError} If it is not public, or if it would receive the behaviour of people without their consent. */
+  #validate({ url, purpose, event_types }: EndpointInput): void {
+    try {
+      assertPublicHttpsUrl(url);
+    } catch (error) {
+      if (!(error instanceof ForbiddenDestinationError)) throw error;
+      throw invalid(error.message);
+    }
+    if (purpose !== "OPERATIONS") return;
+    const behaviour = event_types.filter((name) => !this.deps.operations.has(name));
+    if (behaviour.length > 0) {
+      throw invalid(`Only a MARKETING endpoint can receive: ${behaviour.join(", ")}`);
+    }
+  }
 }
 
 /** @returns A secret for a webhook. */
 const newSecret = () => `whsec_${randomToken()}`;
-
-/** @param input A webhook. @throws {StoreError} If it is not public, or if it would receive the behaviour of people without their consent. */
-function validate({ url, purpose, event_types }: EndpointInput): void {
-  try {
-    assertPublicHttpsUrl(url);
-  } catch (error) {
-    if (!(error instanceof ForbiddenDestinationError)) throw error;
-    throw invalid(error.message);
-  }
-  if (purpose !== "OPERATIONS") return;
-  const behaviour = event_types.filter((name) => !OPERATIONS.test(name));
-  if (behaviour.length > 0) {
-    throw invalid(`Only a MARKETING endpoint can receive: ${behaviour.join(", ")}`);
-  }
-}

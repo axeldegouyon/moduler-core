@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { CdnError, MODULE_FAMILIES } from "@moduler/config";
+import { CdnError, MODULE_FAMILIES } from "@moduler/sdk";
 import { z } from "zod";
 import { type App, parseInput, readBody, type Request, shortText } from "../http.js";
 import { storefrontOnly } from "../limits.js";

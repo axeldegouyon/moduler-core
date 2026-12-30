@@ -1,10 +1,10 @@
-import type { StoreConfig } from "@moduler/config";
+import type { StoreConfig } from "@moduler/sdk";
 import type { Addresses } from "../addresses/index.js";
 import { type Changes, touch } from "../platform/changes.js";
 import { type Db, isDuplicate } from "../platform/database.js";
 import { conflict, invalid, notAllowed, notFound } from "../platform/errors.js";
 import { newId } from "../platform/ids.js";
-import { pathFromTitle } from "@moduler/config";
+import { pathFromTitle } from "@moduler/sdk";
 import { CATEGORIES } from "../tags/index.js";
 import {
   type CatalogTexts,

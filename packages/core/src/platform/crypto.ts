@@ -104,14 +104,7 @@ export function decrypt(encrypted: string, key: string): string {
 }
 
 /** What a signed link gives access to; a token of one kind is refused for another. */
-export type TokenPurpose =
-  | "order-status"
-  | "withdrawal"
-  | "cart-resume"
-  | "privacy-request"
-  | "affiliate-sign-in"
-  | "customer-sign-in"
-  | "subscription";
+export type TokenPurpose = string;
 
 /**
  * Create a signed, expiring token for a link.

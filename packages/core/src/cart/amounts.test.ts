@@ -1,4 +1,4 @@
-import { decimalsOf, roundMoney } from "@moduler/config";
+import { decimalsOf, roundMoney } from "@moduler/sdk";
 import { expect, it } from "vitest";
 import { splitVat } from "../platform/vat.js";
 import { discountOf, share, vatInside } from "./amounts.js";

@@ -89,14 +89,16 @@ jobs:
       - run: npm run publish:local
       - run: npm install --registry http://localhost:4873 --prefer-online --no-audit
         working-directory: store
-      # What the tests of the store use. The template has no theme and no module.
-      - run: ./moduler add -t linen -m payment-sandbox -m analytics-sandbox -m supplier-sandbox
+      # The template has no theme and no module: the tests need every feature.
+      - run: >
+          ./moduler add -t linen -m product-physical -m affiliates -m promotions -m reporting -m reviews
+          -m subscriptions
         working-directory: store
         env: { npm_config_registry: "http://localhost:4873" }
-      - run: node ../packages/theme-testkit/dist/main.js
+      # The template builds, checks and shows what these modules add.
+      - run: npm run lint
         working-directory: store
-      - run: node ../packages/store-testkit/dist/main.js
-        working-directory: store
+      - run: npm run browser -w tests -- store
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/store
           REDIS_URL: redis://localhost:6379

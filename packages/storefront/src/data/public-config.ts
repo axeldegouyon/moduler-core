@@ -2,11 +2,12 @@ import {
   cardModules,
   consentPurposes,
   findModule,
+  isFeature,
   moduleFolder,
   type StorefrontConfig,
   storeUrl,
-} from "@moduler/config";
-import type { TrackingPurpose } from "@moduler/config/browser";
+} from "@moduler/sdk";
+import type { TrackingPurpose } from "@moduler/sdk/browser";
 
 /** What the browser part of a module needs. */
 export interface BrowserModule {
@@ -37,16 +38,19 @@ export interface PublicConfig {
   paymentMethods: string[];
   payLaterMinimum: number | null;
   returnDays: number;
-  freeOver: Record<string, number>;
-  subscriptions: { discountPercent: number } | null;
+  /** The feature modules that are on, by folder, with what each one lets browsers know. */
+  features: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   /** The tools that measure visits in the browser. */
   trackers: BrowserModule[];
   /** What the visitor is asked, in this order. Empty when nothing needs their consent. */
   consentPurposes: TrackingPurpose[];
   /** The purposes of the tools that receive the browsing events from the backend. */
   serverPurposes: TrackingPurpose[];
-  flags: { reviews: boolean; affiliates: boolean; oneClickBuy: boolean };
-  attributionDays: number;
+  /** Whether nobody can order for now. */
+  isCheckoutDisabled: boolean;
+  oneClickBuy: boolean;
+  /** What the page of a product offers, and whether the cart has a page. */
+  cart: Pick<StorefrontConfig["cart"], "buttons" | "page">;
   /** How long a sign-in link works. */
   signInMinutes: number;
   /** Days before the choice of trackers is asked again. */
@@ -62,7 +66,7 @@ export interface PublicConfig {
  * @returns The public part, listed key by key so that nothing else ever leaks.
  */
 export function toPublicConfig(config: StorefrontConfig): PublicConfig {
-  const { identity, payments, flags, subscriptions } = config;
+  const { identity, payments, checkout, cart } = config;
   return {
     storeName: identity.name,
     storeUrl: storeUrl(config),
@@ -81,17 +85,17 @@ export function toPublicConfig(config: StorefrontConfig): PublicConfig {
     paymentMethods: paymentMethodsOf(config),
     payLaterMinimum: payments.payLaterMinimum ?? null,
     returnDays: config.returns.windowDays,
-    freeOver: config.shipping.freeOver as Record<string, number>,
-    subscriptions: flags.subscriptions ? { discountPercent: subscriptions.discountPercent } : null,
+    features: Object.fromEntries(
+      config.modules.flatMap((module) =>
+        isFeature(module) ? [[moduleFolder(module), module.browserSettings ?? {}]] : [],
+      ),
+    ),
     trackers: browserPartsOf(config, "analytics").map(([, module]) => module),
     consentPurposes: consentPurposes(config).map(nameOf),
     serverPurposes: serverPurposesOf(config),
-    flags: {
-      reviews: flags.reviews,
-      affiliates: flags.affiliates,
-      oneClickBuy: flags.oneClickBuy,
-    },
-    attributionDays: config.affiliates.attributionWindowDays,
+    isCheckoutDisabled: checkout.disabled,
+    oneClickBuy: checkout.oneClickBuy && !checkout.disabled,
+    cart: { buttons: cart.buttons, page: cart.page },
     signInMinutes: config.links.signInMinutes,
     consentDays: config.consent.validDays,
     emailFormRepeatDays: config.lifecycle.emailFormRepeatDays,
@@ -138,24 +142,4 @@ export function serverPurposesOf(config: StorefrontConfig): TrackingPurpose[] {
   return consentPurposes(config)
     .filter((purpose) => purpose === "MARKETING" || isMeasured)
     .map(nameOf);
-}
-
-/**
- * Find the market of a locale. `fr-BE` is the region that delivers to Belgium; a locale
- * without a country is the region that uses it by default.
- *
- * @param config The regions and the default one, public or not.
- * @param locale The locale of the page.
- * @returns The region, the first one when nothing matches.
- */
-export function regionOf<T extends { id: string; countries: string[]; defaultLocale: string }>(
-  config: { regions: T[]; defaultRegion?: string },
-  locale: string,
-): T {
-  const country = locale.split("-")[1]?.toLowerCase();
-  const { regions, defaultRegion } = config;
-  const main = regions.find((region) => region.id === defaultRegion) ?? regions[0]!;
-  if (country) return regions.find((region) => region.countries.includes(country)) ?? main;
-  if (main.defaultLocale === locale) return main;
-  return regions.find((region) => region.defaultLocale === locale) ?? main;
 }

@@ -1,11 +1,11 @@
-import type { StoreConfig } from "@moduler/config";
-import type { CardPayment, OneClickSummary } from "@moduler/config/shop";
+import type { StoreConfig } from "@moduler/sdk";
+import type { CardPayment, OneClickSummary } from "@moduler/sdk/shop";
 import { type AccountCarts, summarize } from "../cart/index.js";
 import type { CustomerRecord, Customers } from "../customers/index.js";
 import { describeCard, type SavedCards } from "../payments/index.js";
 import type { Db } from "../platform/database.js";
 import { notAllowed, notFound } from "../platform/errors.js";
-import type { Checkout } from "./checkout.js";
+import { assertOpen, type Checkout } from "./checkout.js";
 
 interface Dependencies {
   db: Db;
@@ -13,7 +13,7 @@ interface Dependencies {
   customers: Pick<Customers, "address">;
   cards: Pick<SavedCards, "usable" | "get">;
   checkout: Pick<Checkout, "payWithCard">;
-  config: Pick<StoreConfig, "flags">;
+  config: Pick<StoreConfig, "checkout">;
 }
 
 /** Sells to a signed-in customer with their address and a card that they saved. */
@@ -33,7 +33,8 @@ export class OneClick {
     items: readonly { variant_id: string; quantity: number }[],
   ): Promise<OneClickSummary> {
     const { accountCarts, customers, cards, config } = this.deps;
-    if (!config.flags.oneClickBuy) throw notAllowed("This store has no one-click purchase");
+    assertOpen(config);
+    if (!config.checkout.oneClickBuy) throw notAllowed("This store has no one-click purchase");
     const [address, saved] = await Promise.all([
       customers.address(customer.id),
       cards.usable(customer.id),
@@ -51,7 +52,8 @@ export class OneClick {
 
   /** @param customer The customer. @param cartId The cart that they confirmed. @param cardId Their card. @returns The order, or what they confirm first. */
   async pay(customer: CustomerRecord, cartId: string, cardId: string): Promise<CardPayment> {
-    const { db, cards, checkout } = this.deps;
+    const { db, cards, checkout, config } = this.deps;
+    assertOpen(config);
     const cart = await db
       .selectFrom("cart")
       .select("id")

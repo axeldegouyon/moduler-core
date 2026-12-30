@@ -3,7 +3,7 @@ import {
   paymentContract,
   type PayoutHarness,
   payoutContract,
-} from "@moduler/payment-testkit";
+} from "@moduler/tests/contracts";
 import { describe, it } from "vitest";
 import { PayPalError } from "./client.ts";
 import { FakePayPal, paymentsOf, signed } from "./paypal.test.fake.ts";
