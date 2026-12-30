@@ -1,4 +1,4 @@
-import { defineModule, type InstalledModule, z } from "@moduler/sdk";
+import { defineModule, type InstalledModule, z } from "@moduler/contracts";
 import { SandboxSupplierAdapter } from "../support/supplier/server.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { expectOk, type Operator, reviewToken, TestStore } from "../support/index.js";

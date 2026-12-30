@@ -1,5 +1,5 @@
-import { lockKey, newId, notFound, type OwnChanges } from "@moduler/core/module";
-import { SupplierError, type SupplierGateway } from "@moduler/sdk";
+import { lockKey, newId, notFound, type OwnChanges } from "@moduler/sdk/feature";
+import { SupplierError, type SupplierGateway } from "@moduler/sdk/service";
 import type { PhysicalDb as Db, PhysicalTables } from "../tables.ts";
 import { MANUAL, OWN, type SupplierGateways } from "./gateways.ts";
 import type { SupplierRecord } from "./records.ts";

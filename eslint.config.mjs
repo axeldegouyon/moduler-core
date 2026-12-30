@@ -62,6 +62,37 @@ export default defineConfig(
     },
   },
   {
+    // The SDK is the only promise made to the modules and to the themes.
+    files: ["packages/module-*/**", "packages/theme-*/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^@moduler/(?!sdk$|sdk/|tests/)",
+              message: "Import it from @moduler/sdk, or from one of its entries.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // These work where the core, the admin and the storefront are not installed.
+    files: ["index", "service", "browser", "email"].map((name) => `packages/sdk/src/${name}.ts`),
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            { regex: "^@moduler/(?!contracts)", message: "This entry only has the contracts." },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // The storefront has no logger: its errors go to the console of the server or the browser.
     files: ["packages/storefront/**"],
     rules: { "no-console": ["error", { allow: ["error"] }] },

@@ -1,4 +1,4 @@
-import { roundMoney } from "@moduler/sdk";
+import { roundMoney } from "@moduler/contracts";
 import { documentTextsFor } from "../i18n/index.js";
 import { moneyText } from "../platform/money.js";
 import type { InvoiceItem, InvoiceParty, InvoiceRecord } from "./content.js";

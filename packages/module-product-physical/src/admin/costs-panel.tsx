@@ -9,7 +9,7 @@ import {
   useAction,
   useApi,
   useStore,
-} from "@moduler/admin";
+} from "@moduler/sdk/admin";
 import type { SupplierPage } from "./answers.ts";
 import { useText } from "./text.ts";
 

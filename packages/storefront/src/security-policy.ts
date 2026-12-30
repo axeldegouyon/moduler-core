@@ -1,4 +1,4 @@
-import type { BaseConfig, Origins } from "@moduler/sdk";
+import type { BaseConfig, Origins } from "@moduler/contracts";
 
 export interface SecurityPolicyOptions {
   /** Whether this is the development server, which needs `eval`. */

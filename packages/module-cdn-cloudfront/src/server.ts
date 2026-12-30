@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { CdnError, type ContentDeliveryNetwork, type ContextOf, defineServer } from "@moduler/sdk";
+import {
+  CdnError,
+  type ContentDeliveryNetwork,
+  type ContextOf,
+  defineServer,
+} from "@moduler/sdk/service";
 import { AwsClient } from "aws4fetch";
 import cloudfront from "./index.ts";
 

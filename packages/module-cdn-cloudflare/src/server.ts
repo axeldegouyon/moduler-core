@@ -4,7 +4,7 @@ import {
   type ContextOf,
   defineServer,
   type OutdatedPages,
-} from "@moduler/sdk";
+} from "@moduler/sdk/service";
 import cloudflare from "./index.ts";
 
 const API = "https://api.cloudflare.com/client/v4/zones";

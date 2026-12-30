@@ -1,4 +1,4 @@
-import { publicSettings, withSettings } from "@moduler/sdk";
+import { publicSettings, withSettings } from "@moduler/contracts";
 import { z } from "zod";
 import { type App, idText, localeOf, readBody } from "../http.js";
 

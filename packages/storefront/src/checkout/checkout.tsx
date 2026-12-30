@@ -22,9 +22,9 @@ import type {
   OpenedPayment,
   PlacedOrder,
   ShippingOption,
-} from "@moduler/sdk/shop";
+} from "@moduler/contracts/shop";
 import { countryName } from "../client/format.js";
-import { countryIn, countryOf } from "@moduler/sdk/browser";
+import { countryIn, countryOf } from "@moduler/contracts/browser";
 import {
   type BeforePayment,
   type PaymentSteps,

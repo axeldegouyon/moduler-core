@@ -1,5 +1,5 @@
-import { EmailCapture, Picture, ProductGrid } from "@moduler/storefront";
-import type { HomeProps } from "@moduler/storefront/theme";
+import { EmailCapture, Picture, ProductGrid } from "@moduler/sdk/storefront";
+import type { HomeProps } from "@moduler/sdk/theme";
 import Link from "next/link";
 import { ArticleList } from "../parts/article-list.tsx";
 import type { LinenText } from "../content/index.ts";

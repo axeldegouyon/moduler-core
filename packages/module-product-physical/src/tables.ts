@@ -1,4 +1,4 @@
-import type { Default, DefaultJson, OwnDb } from "@moduler/core/module";
+import type { Default, DefaultJson, OwnDb } from "@moduler/sdk/feature";
 import type { FulfilmentStage } from "@moduler/sdk";
 
 /** What a variant weighs. */

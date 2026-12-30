@@ -17,7 +17,7 @@ import type { SupplierGateway } from "./supplier.js";
 
 /** What the server part of a module is, by family. */
 export interface ModuleAdapters {
-  /** A feature that a store can do without. `defineFeature` of `@moduler/core/module` builds it. */
+  /** A feature that a store can do without. `defineFeature` of `@moduler/sdk/feature` builds it. */
   feature: object;
   /** A feature that brings a kind of product, which has the name of the module. */
   product: object;
@@ -240,7 +240,7 @@ export type ModuleServer<Family extends ModuleFamily = ModuleFamily> = (
 /** Where a store has its modules. */
 export const MODULES_FOLDER = "local/modules";
 /** Where the admin of a store is built, with its modules, and where the core reads it. */
-export const ADMIN_FOLDER = "apps/core/.admin";
+export const ADMIN_FOLDER = "apps/admin/dist";
 
 /** A module that a store has in its `local/modules/` folder. */
 export interface InstalledModule<Family extends ModuleFamily = ModuleFamily> {

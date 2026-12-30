@@ -1,14 +1,14 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
-import { MODULES_FOLDER } from "@moduler/sdk";
+import { MODULES_FOLDER } from "@moduler/contracts";
 import { SCREEN_SLOTS } from "../shop.js";
 
-const APP = "apps/storefront/src";
+const APP = "apps/storefront";
 const THEMES_FOLDER = "local/themes";
-/** Where the pages of the modules are written, inside the layout of the theme. */
-const PAGES = `${APP}/app/[locale]/(shop)/(modules)`;
+/** Where the pages of the modules are written, inside the layout of the theme: Next looks there only. */
+const PAGES = `${APP}/src/app/[locale]/(shop)/(modules)`;
 /** Where the lists of what is installed are written. */
-const LISTS = `${APP}/generated`;
+const LISTS = `${APP}/dist`;
 
 /** The components of the core screens, by the name of the file that replaces each one. */
 const SCREENS = {

@@ -1,4 +1,4 @@
-import type { EmailCopy } from "@moduler/sdk";
+import type { EmailCopy } from "@moduler/sdk/email";
 import { CAMPAIGNS } from "./i18n/index.ts";
 
 /** What starts a campaign, and the address of its button. */

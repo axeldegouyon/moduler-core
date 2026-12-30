@@ -4,7 +4,7 @@ import {
   type EmailSet,
   type EmailValue,
   textsFor,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { EMAILS } from "../i18n/index.js";
 import { notFound } from "../platform/errors.js";
 

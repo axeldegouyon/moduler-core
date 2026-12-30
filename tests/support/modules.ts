@@ -1,4 +1,4 @@
-import type { FeatureFamily, InstalledModule, ModuleDefinition } from "@moduler/sdk";
+import type { FeatureFamily, InstalledModule, ModuleDefinition } from "@moduler/contracts";
 import affiliates from "@moduler/module-affiliates";
 import installAffiliates from "@moduler/module-affiliates/install";
 import removeAffiliates from "@moduler/module-affiliates/remove";

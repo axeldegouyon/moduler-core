@@ -1,4 +1,4 @@
-import { invalid, json, newId, notAllowed, sql } from "@moduler/core/module";
+import { invalid, json, newId, notAllowed, sql } from "@moduler/sdk/feature";
 import type { StoreConfig } from "@moduler/sdk";
 import { type OwnRates, ownRatesProblems, ownRatesSchema } from "../shipping/own-rates.ts";
 import type { PhysicalDb as Db } from "../tables.ts";

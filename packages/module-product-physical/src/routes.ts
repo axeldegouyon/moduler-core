@@ -13,14 +13,9 @@ import {
   sendPdf,
   shortText,
   unauthorized,
-} from "@moduler/core/module";
-import {
-  countryCodeSchema,
-  currencyCodeSchema,
-  FULFILMENT_STAGES,
-  type Tracking,
-  z,
-} from "@moduler/sdk";
+} from "@moduler/sdk/feature";
+import { countryCodeSchema, currencyCodeSchema, FULFILMENT_STAGES, z } from "@moduler/sdk";
+import type { Tracking } from "@moduler/sdk/service";
 import type { PhysicalDesk } from "./orders/desk.ts";
 import { drawPackingSlip } from "./orders/packing-slip.ts";
 import { type OrderProgress, ownPartOf } from "./orders/progress.ts";

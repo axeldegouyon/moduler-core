@@ -1,4 +1,4 @@
-import type { ProductKindAbout } from "@moduler/sdk";
+import type { ProductKindAbout } from "@moduler/contracts";
 import type { PricedCart } from "../cart/index.js";
 import type { WholeOrder } from "../orders/index.js";
 import type { Db } from "../platform/database.js";

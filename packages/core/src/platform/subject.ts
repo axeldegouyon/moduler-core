@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { subjectIdSchema } from "@moduler/sdk";
+import { subjectIdSchema } from "@moduler/contracts";
 
 /** The end of the emails that replace those of people whose data was erased. */
 export const ERASED = "@erased.invalid";

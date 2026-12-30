@@ -1,5 +1,5 @@
-import { hasFeature, type StorefrontConfig, type ThemeContent } from "@moduler/sdk";
-import type { Text } from "@moduler/sdk/browser";
+import { hasFeature, type StorefrontConfig, type ThemeContent } from "@moduler/contracts";
+import type { Text } from "@moduler/contracts/browser";
 import { StoreApi } from "./data/api.js";
 import { Backend } from "./data/backend.js";
 import { Catalog } from "./data/catalog.js";
@@ -20,7 +20,7 @@ export { PageContent } from "./pages/page-content.js";
 export { isArticle, type Page, PageLibrary, type PageSummary } from "./pages/page-library.js";
 export type { Picture } from "./pages/picture.js";
 export type { ShopContent } from "./data/shop-content.js";
-export { storeUrl } from "@moduler/sdk";
+export { storeUrl } from "@moduler/contracts";
 export * from "./seo/seo.js";
 export { CheckoutLayout } from "./theme/checkout-layout.js";
 export * from "./theme/module-page.js";

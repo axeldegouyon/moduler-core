@@ -10,7 +10,7 @@ import {
   type SupplierGateway,
   type SupplierOrderRequest,
   type SupplierOrderSnapshot,
-} from "@moduler/sdk";
+} from "@moduler/sdk/service";
 
 export const SANDBOX_SIGNATURE_HEADER = "x-sandbox-signature";
 

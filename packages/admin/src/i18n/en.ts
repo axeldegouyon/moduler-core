@@ -1,4 +1,4 @@
-import type { Text } from "@moduler/sdk/browser";
+import type { Text } from "@moduler/contracts/browser";
 
 /** The texts of the admin in English, the reference of every other language. */
 export const admin = {

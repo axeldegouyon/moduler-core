@@ -1,4 +1,4 @@
-import type { Account, Cart, Product } from "@moduler/sdk/shop";
+import type { Account, Cart, Product } from "@moduler/contracts/shop";
 
 /** A picture that needs no network. */
 export const IMAGE =

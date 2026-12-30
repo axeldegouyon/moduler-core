@@ -1,4 +1,4 @@
-import { PaymentRefusedError, roundMoney, type StoreConfig } from "@moduler/sdk";
+import { PaymentRefusedError, roundMoney, type StoreConfig } from "@moduler/contracts";
 import type { Selectable } from "kysely";
 import { sql } from "kysely";
 import type { Alerts } from "../alerts/index.js";

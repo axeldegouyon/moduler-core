@@ -1,4 +1,4 @@
-import { type EventSink, hasFeature, isFeature, type StoreConfig } from "@moduler/sdk";
+import { type EventSink, hasFeature, isFeature, type StoreConfig } from "@moduler/contracts";
 import type { Kysely } from "kysely";
 import { ActivityLog, LinkSignIn, Operators, SignInGuard } from "./accounts/index.js";
 import { Addresses } from "./addresses/index.js";

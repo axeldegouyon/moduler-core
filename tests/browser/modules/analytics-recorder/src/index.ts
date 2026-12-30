@@ -1,4 +1,4 @@
-import { defineModule, z } from "@moduler/sdk";
+import { defineModule, z } from "@moduler/contracts";
 
 /** An analytics tool that asks for the consent of the visitors, and sends nothing outside. */
 export default defineModule({

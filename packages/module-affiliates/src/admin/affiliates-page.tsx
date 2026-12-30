@@ -15,7 +15,7 @@ import {
   Status,
   useAction,
   useApi,
-} from "@moduler/admin";
+} from "@moduler/sdk/admin";
 import type { Affiliate, Commission, Payout } from "./answers.ts";
 import { useText, type Write } from "./text.ts";
 

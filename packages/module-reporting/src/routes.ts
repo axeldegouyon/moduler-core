@@ -10,7 +10,7 @@ import {
   readQuery,
   sendCsv,
   shortText,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import { currencyCodeSchema, z } from "@moduler/sdk";
 import type { Reports } from "./reports.ts";
 import type { ReportingSettings } from "./settings.ts";

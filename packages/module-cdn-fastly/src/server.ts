@@ -6,7 +6,7 @@ import {
   EVERY_PAGE,
   labelsToForget,
   type OutdatedPages,
-} from "@moduler/sdk";
+} from "@moduler/sdk/service";
 import fastly from "./index.ts";
 
 const API = "https://api.fastly.com/service";

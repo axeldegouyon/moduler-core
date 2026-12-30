@@ -1,4 +1,4 @@
-import type { ModulePageAbout, ModulePageProps } from "@moduler/storefront/shop";
+import type { ModulePageAbout, ModulePageProps } from "@moduler/sdk/storefront";
 import { ReviewForm } from "../review-form.tsx";
 import type { OwnText } from "../store.ts";
 

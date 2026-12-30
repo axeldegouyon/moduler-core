@@ -1,5 +1,4 @@
-import type { Choices } from "@moduler/sdk/shop";
-import { useFeature } from "@moduler/storefront";
+import { type Choices, useFeature } from "@moduler/sdk/storefront";
 
 /** What the definition lets browsers know. */
 interface Settings {

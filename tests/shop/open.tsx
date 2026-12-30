@@ -1,9 +1,9 @@
-import type { InstalledModule, ModuleDefinition } from "@moduler/sdk";
+import type { InstalledModule, ModuleDefinition } from "@moduler/contracts";
 import { messagesFor, type SlotPart, SlotProvider, StoreProvider } from "@moduler/storefront";
 import { createStorefront, type Storefront } from "@moduler/storefront/server";
-import type { PaymentRendererProps } from "@moduler/sdk/browser";
+import type { PaymentRendererProps } from "@moduler/contracts/browser";
 import type { ShopEntry } from "@moduler/storefront/shop";
-import { defineModule, newSetup, z } from "@moduler/sdk";
+import { defineModule, newSetup, z } from "@moduler/contracts";
 import { act, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { vi } from "vitest";

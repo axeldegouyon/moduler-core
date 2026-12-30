@@ -1,4 +1,4 @@
-import type { LogoProps } from "@moduler/storefront/theme";
+import type { LogoProps } from "@moduler/sdk/theme";
 import type { LinenText } from "../content/index.ts";
 
 /** The name of the store. Replace it with a picture for a store that has a logo. */

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ScreenSlots } from "@moduler/storefront/shop";
+import type { ScreenSlots } from "@moduler/sdk/storefront";
 import { Agreement } from "../agreement.tsx";
 import { intervalOf } from "../choice.ts";
 

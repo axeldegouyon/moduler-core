@@ -1,4 +1,4 @@
-import type { StoreSetupInput } from "@moduler/sdk";
+import type { StoreSetupInput } from "@moduler/contracts";
 
 /** A store in two countries, each with its region. */
 export const SETUP: Partial<StoreSetupInput> = {

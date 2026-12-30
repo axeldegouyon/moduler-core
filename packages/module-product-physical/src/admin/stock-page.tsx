@@ -15,7 +15,7 @@ import {
   useLeaveWarning,
   useList,
   useSession,
-} from "@moduler/admin";
+} from "@moduler/sdk/admin";
 import type { StockList } from "./answers.ts";
 import { useText } from "./text.ts";
 

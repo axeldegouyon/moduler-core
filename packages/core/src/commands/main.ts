@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { ADMIN_FOLDER } from "@moduler/sdk";
+import { ADMIN_FOLDER } from "@moduler/contracts";
 import { ZodError } from "zod";
 import { Core, type CoreOptions } from "../core.js";
 import { loadModules } from "../modules/index.js";

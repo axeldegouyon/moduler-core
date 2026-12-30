@@ -1,4 +1,4 @@
-import type { PageSlotProps } from "@moduler/storefront/shop";
+import type { PageSlotProps } from "@moduler/sdk/storefront";
 import { SubscriptionOption } from "../option.tsx";
 
 /** How often the product is delivered. */

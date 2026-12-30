@@ -6,7 +6,7 @@ import type {
   ModuleContext,
   ModuleDefinition,
   ModuleServer,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import type { z } from "zod";
 import type { Alerts, AlertTexts } from "../alerts/index.js";
 import type { App, Request } from "../http.js";

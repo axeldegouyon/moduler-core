@@ -9,7 +9,7 @@ import {
   type StoreConfig,
   translationFor,
   unknownPageSettings,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { type Selectable, sql } from "kysely";
 import { type Addresses, languageOf } from "../addresses/index.js";
 import type { MediaLibrary, Picture } from "../media/index.js";

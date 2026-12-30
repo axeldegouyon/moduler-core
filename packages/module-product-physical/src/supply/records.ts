@@ -1,4 +1,4 @@
-import type { Selectable } from "@moduler/core/module";
+import type { Selectable } from "@moduler/sdk/feature";
 import type {
   ShipmentTable,
   ShippingMethodTable,

@@ -1,5 +1,5 @@
-import type { ModuleFamily, PayoutWebhook } from "@moduler/sdk";
-import type { Choices, CodeRefusal } from "@moduler/sdk/shop";
+import type { ModuleFamily, PayoutWebhook } from "@moduler/contracts";
+import type { Choices, CodeRefusal } from "@moduler/contracts/shop";
 import type { CartRecord, PricedCart } from "../cart/index.js";
 import type { WholeOrder } from "../orders/index.js";
 import type { PaymentRecord } from "../payments/index.js";

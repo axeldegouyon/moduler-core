@@ -4,7 +4,7 @@ import {
   type PayoutRequest,
   type PayoutState,
   type PayoutWebhook,
-} from "@moduler/sdk";
+} from "@moduler/sdk/service";
 import { type StripeClient, StripeError } from "./client.ts";
 import { toMinorUnits } from "./units.ts";
 import { isSignedByStripe } from "./webhooks.ts";

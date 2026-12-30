@@ -1,4 +1,4 @@
-import type { AdminAccess } from "@moduler/sdk";
+import type { AdminAccess } from "@moduler/contracts";
 import type { Features } from "@moduler/core";
 
 /** A value as JSON carries it. */

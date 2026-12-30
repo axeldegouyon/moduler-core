@@ -1,4 +1,4 @@
-import { marketOf, type StoreConfig, translationFor } from "@moduler/sdk";
+import { marketOf, type StoreConfig, translationFor } from "@moduler/contracts";
 import type {
   Category,
   CategoryDetails,
@@ -6,7 +6,7 @@ import type {
   Product,
   ProductSummary,
   Variant,
-} from "@moduler/sdk/shop";
+} from "@moduler/contracts/shop";
 import { sql } from "kysely";
 import type { Addresses, LocalPath } from "../addresses/index.js";
 import type { Cache } from "../platform/cache.js";

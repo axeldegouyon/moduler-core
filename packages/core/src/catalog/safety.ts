@@ -1,4 +1,4 @@
-import { type StoreConfig, translationFor } from "@moduler/sdk";
+import { type StoreConfig, translationFor } from "@moduler/contracts";
 import type { Kinds } from "../kernel/index.js";
 import { type Db, json } from "../platform/database.js";
 import { invalid } from "../platform/errors.js";

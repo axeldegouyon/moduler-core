@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { SettingValues } from "@moduler/sdk";
+import type { SettingValues } from "@moduler/contracts";
 import type * as Backend from "../../packages/core/src/index.js";
 import type * as Opening from "../../packages/core/src/commands/open.js";
 import type { StoreAnswers } from "../../packages/core/src/settings/index.js";

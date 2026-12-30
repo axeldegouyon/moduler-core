@@ -1,4 +1,5 @@
-import { type ModuleContext, storeUrl } from "@moduler/sdk";
+import type { ModuleContext } from "@moduler/sdk/service";
+import { storeUrl } from "@moduler/sdk";
 import { CAMPAIGN_MODELS, CAMPAIGN_NAMES } from "./campaigns.ts";
 import type { DittofeedClient } from "./client.ts";
 import { EVENT_PROPERTY, renderEmail } from "./render.ts";

@@ -7,7 +7,7 @@ import {
   type PaymentReport,
   type PaymentRequest,
   PayoutRefusedError,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { type ContractCase, contractOf } from "./contract-case.js";
 
 /** A message of a provider, as the store receives it. */

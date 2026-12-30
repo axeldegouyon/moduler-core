@@ -1,4 +1,4 @@
-import { useStore as useAnyStore } from "@moduler/storefront";
+import { useStore as useAnyStore } from "@moduler/sdk/storefront";
 import type { SHOP } from "../i18n/index.ts";
 
 /** The names of the texts of the module in the shop. */

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ADMIN_FOLDER, MODULES_FOLDER } from "@moduler/sdk";
+import { ADMIN_FOLDER, MODULES_FOLDER } from "@moduler/contracts";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { build, createServer, type InlineConfig, type Plugin } from "vite";
@@ -53,7 +53,7 @@ function storeModules(root: string): Plugin {
 }
 
 /** @param root The root of a store. @returns How Vite builds its admin. */
-function configOf(root: string): InlineConfig {
+export function adminConfig(root: string): InlineConfig {
   return {
     configFile: false,
     root: PACKAGE,
@@ -61,6 +61,9 @@ function configOf(root: string): InlineConfig {
     plugins: [storeModules(root), react(), tailwindcss()],
     // The pages of the core and those of the modules share the same session and the same texts.
     resolve: { dedupe: ["react", "react-dom", "react-router", "@moduler/admin"] },
+    // Prepared apart for development, the admin of the modules would be another copy, without the
+    // session of the pages of the core.
+    optimizeDeps: { exclude: ["@moduler/admin", "@moduler/sdk"] },
     build: { outDir: join(root, ADMIN_FOLDER), emptyOutDir: true },
   };
 }
@@ -72,13 +75,13 @@ function configOf(root: string): InlineConfig {
  * @throws {Error} If a page cannot be built.
  */
 export async function buildAdmin(root: string): Promise<void> {
-  await build({ ...configOf(root), logLevel: "warn" });
+  await build({ ...adminConfig(root), logLevel: "warn" });
 }
 
 /** @param root The root of a store. Serves its admin, which follows the changes of the files. */
 async function serveAdmin(root: string): Promise<void> {
   const server = await createServer({
-    ...configOf(root),
+    ...adminConfig(root),
     server: {
       port: 5174,
       fs: { allow: [root, PACKAGE] },

@@ -1,4 +1,4 @@
-import { hasFeature } from "@moduler/sdk";
+import { hasFeature } from "@moduler/contracts";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ComponentType, JSXElementConstructor, ReactNode } from "react";

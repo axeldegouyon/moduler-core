@@ -8,7 +8,7 @@ import {
   type SettingValues,
   settingValues,
   type StoreConfig,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { invalid } from "../platform/errors.js";
 import type { Prices } from "../prices/index.js";
 import type { SettingsStore, StoreState } from "./store.js";

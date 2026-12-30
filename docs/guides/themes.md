@@ -36,8 +36,7 @@ A new folder needs a deployment first, or a restart of `npm run dev`. To get a t
   "private": true,
   "type": "module",
   "peerDependencies": {
-    "@moduler/sdk": "^1.0.0",
-    "@moduler/storefront": "^1.0.0"
+    "@moduler/sdk": "^1.0.0"
   }
 }
 ```
@@ -65,6 +64,8 @@ One file is one design. `index.ts` lists them, and says which one is used.
 
 The name of an imported file ends with `.ts` or `.tsx`, because the backend runs the emails as they are written.
 
+A theme imports `@moduler/sdk/theme` for what it gives and receives, `@moduler/sdk/storefront` for the components, and `@moduler/sdk/email` for the emails.
+
 A theme is only the look. The screens that do something, such as the cart, the checkout and the account, are in `@moduler/storefront`, and those of a feature in its [module](modules.md). They take the logo, the colours and the fonts of the theme. So a theme works with any module, and without any.
 
 ## Have several designs
@@ -83,7 +84,7 @@ productLayout: ({ categories }) =>
 
 ## What a theme provides
 
-`defineTheme`, from `@moduler/storefront/theme`, checks it: the compiler names what is missing.
+`defineTheme`, from `@moduler/sdk/theme`, checks it: the compiler names what is missing.
 
 | Part | What it is |
 |---|---|
@@ -116,7 +117,7 @@ Every part receives `context`:
 | `href(path)` | The address of a page in the language of the visitor |
 | `Slot` | A place left to the modules, such as `<context.Slot name="product.summary" product={product} />` |
 
-Then what its page needs: `product`, `related`, `bundle` and `parts` for a product; `category`, `products`, `page` and `pageCount` for a category; `articles` for the home page and the list of the articles; `page`, `suggestions`, `products` and `children`, the text, for a content page. The types in `@moduler/storefront/theme` describe each field.
+Then what its page needs: `product`, `related`, `bundle` and `parts` for a product; `category`, `products`, `page` and `pageCount` for a category; `articles` for the home page and the list of the articles; `page`, `suggestions`, `products` and `children`, the text, for a content page. The types in `@moduler/sdk/theme` describe each field.
 
 ### The places of the modules
 

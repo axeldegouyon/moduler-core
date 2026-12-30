@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { storeUrl } from "@moduler/sdk";
+import { storeUrl } from "@moduler/contracts";
 import type { BucketOptions } from "./platform/files.js";
 
 type Env = Readonly<Record<string, string | undefined>>;

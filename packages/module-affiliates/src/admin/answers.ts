@@ -1,4 +1,4 @@
-import type { Item, Of } from "@moduler/admin";
+import type { Item, Of } from "@moduler/sdk/admin";
 import type { Affiliates } from "../affiliates.ts";
 import type { Commissions } from "../commissions.ts";
 import type { Payouts } from "../payouts.ts";

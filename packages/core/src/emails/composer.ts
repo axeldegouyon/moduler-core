@@ -6,8 +6,8 @@ import {
   PLACEHOLDER,
   storeUrl,
   textsFor,
-} from "@moduler/sdk";
-import type { EmailContent, EmailLayout } from "@moduler/sdk/email";
+} from "@moduler/contracts";
+import type { EmailContent, EmailLayout } from "@moduler/contracts/email";
 import { EMAIL_LABELS } from "../i18n/index.js";
 import type { EmailCatalog, EmailTemplate } from "./catalog.js";
 import type { EmailWords } from "./words.js";

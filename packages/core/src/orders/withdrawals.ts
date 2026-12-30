@@ -1,4 +1,4 @@
-import type { WithdrawalForm } from "@moduler/sdk/shop";
+import type { WithdrawalForm } from "@moduler/contracts/shop";
 import type { Alerts } from "../alerts/index.js";
 import type { Events } from "../events/index.js";
 import type { Changes } from "../platform/changes.js";

@@ -1,4 +1,4 @@
-import { type Text, textsFor } from "@moduler/sdk/browser";
+import { type Text, textsFor } from "@moduler/contracts/browser";
 import { de } from "./de.js";
 import { en } from "./en.js";
 import { es } from "./es.js";

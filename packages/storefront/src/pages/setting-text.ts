@@ -1,4 +1,4 @@
-import { pageValue, type StorefrontConfig } from "@moduler/sdk";
+import { pageValue, type StorefrontConfig } from "@moduler/contracts";
 
 /**
  * Get a setting as a page shows it.

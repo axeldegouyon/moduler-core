@@ -1,4 +1,4 @@
-import type { TrackerFactory } from "@moduler/sdk/browser";
+import type { TrackerFactory } from "@moduler/contracts/browser";
 
 /** Loads nothing: the tests only read what the store itself records. */
 const recorder: TrackerFactory = () => [

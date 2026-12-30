@@ -1,4 +1,4 @@
-import type { Default } from "@moduler/core/module";
+import type { Default } from "@moduler/sdk/feature";
 
 /** Someone who brings customers. */
 export interface AffiliateTable {

@@ -17,7 +17,7 @@ local/modules/wishlist/
   src/i18n/         its texts, by language
 ```
 
-`package.json` has an entry for each part, as `packages/module-reviews/package.json` shows: `.`, `./server`, `./install`, `./remove`, `./admin` and `./shop`. It asks for `@moduler/sdk` and `@moduler/core`, then `@moduler/admin` or `@moduler/storefront` if it has screens there.
+`package.json` has an entry for each part, as `packages/module-reviews/package.json` shows: `.`, `./server`, `./install`, `./remove`, `./admin` and `./shop`. It asks for `@moduler/sdk` only, which has [an entry for each part](modules.md#write-a-module).
 
 ## Four rules
 
@@ -59,7 +59,7 @@ export default defineModule({
 
 ```ts
 // local/modules/wishlist/src/server.ts
-import { defineFeature, ownTables } from "@moduler/core/module";
+import { defineFeature, ownTables } from "@moduler/sdk/feature";
 import wishlist from "./index.ts";
 import { routes } from "./routes.ts";
 import type { WishlistTables } from "./tables.ts";
@@ -138,7 +138,7 @@ src/shop/slots/product.summary.tsx   what it shows below the title of a product
 
 ```ts
 // local/modules/wishlist/src/shop/index.ts
-import { defineShop } from "@moduler/storefront/shop";
+import { defineShop } from "@moduler/sdk/storefront";
 import { SHOP } from "../i18n/index.ts";
 
 export default defineShop({
@@ -164,7 +164,7 @@ Use the variables of `THEME_TOKENS` and the classes of the storefront, so that t
 
 ```ts
 // local/modules/wishlist/src/admin.ts
-import { defineAdmin } from "@moduler/admin";
+import { defineAdmin } from "@moduler/sdk/admin";
 import { ADMIN } from "./i18n/index.ts";
 
 export default defineAdmin({
@@ -177,7 +177,7 @@ export default defineAdmin({
 
 - `section` is one of the menu, or a new one with its label and its icon.
 - `slots` adds a part to the page of a customer, of an order, of a product or of a variant.
-- `@moduler/admin` has the tables, the forms and the buttons of the admin. The form of the settings comes from `settings`: only name each one in the texts, as `setting.<name>`.
+- `@moduler/sdk/admin` has the tables, the forms and the buttons of the admin. The form of the settings comes from `settings`: only name each one in the texts, as `setting.<name>`.
 - `off.title` and `off.text` ask for a confirmation before it is turned off.
 
 ## Its texts

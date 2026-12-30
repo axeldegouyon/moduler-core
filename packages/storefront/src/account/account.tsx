@@ -7,7 +7,7 @@ import { AddressFields } from "../checkout/checkout.js";
 import { storeApi } from "../client/api.js";
 import { ErrorMessage, Form, Status, useErrorText, useTask } from "../client/form.js";
 import { useCart, useStore } from "../client/store.js";
-import type { Account, AccountOrder, Cart, SavedAddress, SavedCard } from "@moduler/sdk/shop";
+import type { Account, AccountOrder, Cart, SavedAddress, SavedCard } from "@moduler/contracts/shop";
 import { countryName } from "../client/format.js";
 import { OneClickBuy } from "./one-click.js";
 import { SignOutButton } from "./sign-in.js";

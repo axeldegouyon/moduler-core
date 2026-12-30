@@ -1,4 +1,4 @@
-import { type ByLanguage, languageOf, textsFor } from "@moduler/sdk";
+import { type ByLanguage, languageOf, textsFor } from "@moduler/contracts";
 import { alerts as deAlerts } from "./de/alerts.js";
 import { documents as deDocuments } from "./de/documents.js";
 import { emails as deEmails, labels as deLabels } from "./de/emails.js";

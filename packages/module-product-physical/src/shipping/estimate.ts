@@ -1,5 +1,5 @@
-import { addDays } from "@moduler/core/module";
-import type { DayRange } from "@moduler/sdk";
+import { addDays } from "@moduler/sdk/feature";
+import type { DayRange } from "@moduler/sdk/service";
 
 export interface DateRange {
   /** ISO dates, without a time. */

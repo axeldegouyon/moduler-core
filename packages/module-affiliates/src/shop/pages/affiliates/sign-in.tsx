@@ -1,5 +1,4 @@
-import { SignInPage } from "@moduler/storefront";
-import type { ModulePageAbout, ModulePageProps } from "@moduler/storefront/shop";
+import { type ModulePageAbout, type ModulePageProps, SignInPage } from "@moduler/sdk/storefront";
 import type { OwnText } from "../../store.ts";
 
 export const page: ModulePageAbout<OwnText> = { title: "affiliate.signIn", isPrivate: true };

@@ -1,4 +1,4 @@
-import { type AdminSlots, Facts, FormDrawer, Panel, Ready, useApi } from "@moduler/admin";
+import { type AdminSlots, Facts, FormDrawer, Panel, Ready, useApi } from "@moduler/sdk/admin";
 import { useText } from "./text.ts";
 
 /** @param text Intervals that someone typed. @returns The numbers; the server checks them. */

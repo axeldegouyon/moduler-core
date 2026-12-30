@@ -8,7 +8,7 @@ import {
   productTag,
   sql,
   touch,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import physicalModule from "../index.ts";
 import type { PhysicalDb as Db, PhysicalTables } from "../tables.ts";
 

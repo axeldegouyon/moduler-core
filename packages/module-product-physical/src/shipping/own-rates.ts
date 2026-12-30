@@ -1,10 +1,5 @@
-import {
-  countryCodeSchema,
-  type ShippingMethodSpec,
-  type ShippingRateSpec,
-  type StoreConfig,
-  z,
-} from "@moduler/sdk";
+import { countryCodeSchema, type StoreConfig, z } from "@moduler/sdk";
+import type { ShippingMethodSpec, ShippingRateSpec } from "@moduler/sdk/service";
 
 /** Heavier than any parcel a carrier takes from a shop. */
 const MAX_WEIGHT_G = 1_000_000;

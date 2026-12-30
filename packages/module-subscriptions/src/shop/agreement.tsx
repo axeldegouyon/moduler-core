@@ -1,7 +1,6 @@
 "use client";
 
-import type { Cart } from "@moduler/sdk/shop";
-import { CheckField, storeApi, useBeforePayment } from "@moduler/storefront";
+import { type Cart, CheckField, storeApi, useBeforePayment } from "@moduler/sdk/storefront";
 import { useState } from "react";
 import { intervalOf } from "./choice.ts";
 import { useStore } from "./store.ts";

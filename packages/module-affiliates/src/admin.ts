@@ -1,4 +1,4 @@
-import { defineAdmin } from "@moduler/admin";
+import { defineAdmin } from "@moduler/sdk/admin";
 import { Megaphone } from "lucide-react";
 import { ADMIN } from "./i18n/index.ts";
 

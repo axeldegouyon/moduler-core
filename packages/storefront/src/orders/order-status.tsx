@@ -6,7 +6,7 @@ import { storeApi, StoreApiError } from "../client/api.js";
 import { Field, Form, Status, useErrorText } from "../client/form.js";
 import { useLinkToken } from "../client/link-token.js";
 import { useStore } from "../client/store.js";
-import type { OrderDocument, OrderStatus } from "@moduler/sdk/shop";
+import type { OrderDocument, OrderStatus } from "@moduler/contracts/shop";
 
 /** The fields that identify an order without an account. */
 export function OrderLookup(props: {

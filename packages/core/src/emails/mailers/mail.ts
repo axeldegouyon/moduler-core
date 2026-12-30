@@ -1,4 +1,4 @@
-import type { TransactionalMessage } from "@moduler/sdk";
+import type { TransactionalMessage } from "@moduler/contracts";
 
 /** An email, as an SMTP client takes it. */
 export interface Mail {

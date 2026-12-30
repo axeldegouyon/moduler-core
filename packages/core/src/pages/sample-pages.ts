@@ -4,7 +4,7 @@ import {
   type PageRole,
   type StoreConfig,
   textsFor,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { ownLocales } from "../addresses/index.js";
 import { type SamplePageName, samplePage } from "../i18n/index.js";
 import { StoreError } from "../platform/errors.js";

@@ -10,7 +10,7 @@ import {
   type OwnChanges,
   type OwnDb,
   sql,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import { roundMoney, type z } from "@moduler/sdk";
 import type { PromotionCodeRecord, PromotionRecord } from "./evaluate.ts";
 import promotionsModule from "./index.ts";

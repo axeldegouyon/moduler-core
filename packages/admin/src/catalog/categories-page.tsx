@@ -1,4 +1,4 @@
-import { publicPath } from "@moduler/sdk/browser";
+import { publicPath } from "@moduler/contracts/browser";
 import { useSession, useStore } from "../account/session";
 import type { Category } from "../server";
 import { readTexts, searchFields } from "./search-texts";

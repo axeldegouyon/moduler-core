@@ -12,7 +12,7 @@ import {
   useErrorText,
   useOnce,
   useTask,
-} from "@moduler/storefront";
+} from "@moduler/sdk/storefront";
 import type { AffiliateAccount } from "../account.ts";
 import { type OwnText, useStore } from "./store.ts";
 

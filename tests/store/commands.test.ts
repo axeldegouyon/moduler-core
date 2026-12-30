@@ -1,6 +1,6 @@
 import { setTimeout } from "node:timers/promises";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { hasFeature } from "@moduler/sdk";
+import { hasFeature } from "@moduler/contracts";
 import { expectOk, TestStore } from "../support/index.js";
 
 const ADA = "ada@example.com";

@@ -1,4 +1,4 @@
-import type { MarketingGateway } from "@moduler/sdk";
+import type { MarketingGateway } from "@moduler/contracts";
 import type { Customers } from "../customers/index.js";
 import type { Events } from "../events/index.js";
 import type { Changes } from "../platform/changes.js";

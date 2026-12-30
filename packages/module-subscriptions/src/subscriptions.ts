@@ -15,7 +15,7 @@ import {
   type Placement,
   type PricedCart,
   subjectOf,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import { roundMoney, type z } from "@moduler/sdk";
 import subscriptionsModule from "./index.ts";
 import { readTitles, type SubscriptionNotices, type SubscriptionRecord } from "./notices.ts";

@@ -1,4 +1,4 @@
-import { labelsOf } from "@moduler/sdk";
+import { labelsOf } from "@moduler/sdk/service";
 import { sampleConfig, sampleContext } from "@moduler/tests/contracts";
 import { cdnContract, checkVisitors } from "@moduler/tests/contracts";
 import { describe, expect, it } from "vitest";

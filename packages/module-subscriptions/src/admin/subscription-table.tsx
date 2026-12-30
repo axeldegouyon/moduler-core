@@ -7,7 +7,7 @@ import {
   Text,
   useAction,
   useSession,
-} from "@moduler/admin";
+} from "@moduler/sdk/admin";
 import type { Subscription } from "./answers.ts";
 import { useText } from "./text.ts";
 

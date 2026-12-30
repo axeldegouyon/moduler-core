@@ -5,7 +5,7 @@ import type {
   ModuleDefinition,
   ModuleFamily,
   StoreConfig,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import type { StoreState } from "../settings/index.js";
 import type { ModuleRegistry } from "./registry.js";
 

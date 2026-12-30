@@ -7,8 +7,8 @@ import {
   ProductProvider,
   RelatedProducts,
   SafetyInfo,
-} from "@moduler/storefront";
-import type { ProductProps } from "@moduler/storefront/theme";
+} from "@moduler/sdk/storefront";
+import type { ProductProps } from "@moduler/sdk/theme";
 import { BuyArea } from "../parts/buy-area.tsx";
 import { ProductStory } from "../parts/product-story.tsx";
 import type { LinenText } from "../content/index.ts";

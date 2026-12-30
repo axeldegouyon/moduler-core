@@ -1,4 +1,4 @@
-import type { ConsentChoice } from "@moduler/sdk/browser";
+import type { ConsentChoice } from "@moduler/contracts/browser";
 
 export const CONSENT_COOKIE = "moduler_consent";
 

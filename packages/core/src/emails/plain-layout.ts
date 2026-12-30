@@ -1,4 +1,4 @@
-import { type EmailLayout, html, renderText } from "@moduler/sdk/email";
+import { type EmailLayout, html, renderText } from "@moduler/contracts/email";
 
 /** The design of the emails of a store whose theme has none: black on white. */
 export const plainLayout: EmailLayout = (email) => {

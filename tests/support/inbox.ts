@@ -4,7 +4,7 @@ import {
   type TransactionalMailer,
   type TransactionalMessage,
   z,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 
 /** A mailbox that receives every email of a store, whoever it is for. */
 export class Inbox implements TransactionalMailer {

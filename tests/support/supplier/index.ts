@@ -1,4 +1,4 @@
-import { defineModule, z } from "@moduler/sdk";
+import { defineModule, z } from "@moduler/contracts";
 
 /**
  * A simulated supplier, for development only. It accepts every SKU, and its orders move on by

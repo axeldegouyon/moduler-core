@@ -1,4 +1,4 @@
-import type { EmailModel } from "@moduler/sdk";
+import type { EmailModel } from "@moduler/sdk/email";
 import type { EMAILS } from "./i18n/index.ts";
 
 const group = "affiliates";

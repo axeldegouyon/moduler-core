@@ -1,4 +1,4 @@
-import { countryCodeSchema, editedLocales, localeSchema } from "@moduler/sdk";
+import { countryCodeSchema, editedLocales, localeSchema } from "@moduler/contracts";
 import { z } from "zod";
 import {
   type App,

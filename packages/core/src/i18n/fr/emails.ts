@@ -1,4 +1,4 @@
-import type { TextsLike } from "@moduler/sdk";
+import type { TextsLike } from "@moduler/contracts";
 import type { emails as en } from "../en/emails.js";
 
 /** The default emails in French. */

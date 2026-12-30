@@ -6,7 +6,7 @@ import { storeApi, StoreApiError } from "../client/api.js";
 import { ErrorMessage, Field, Form, Status, useErrorText, useTask } from "../client/form.js";
 import { useLinkToken } from "../client/link-token.js";
 import { useStore } from "../client/store.js";
-import type { WithdrawalForm as FormData } from "@moduler/sdk/shop";
+import type { WithdrawalForm as FormData } from "@moduler/contracts/shop";
 import { formatDateTime } from "../client/format.js";
 import { OrderLookup } from "./order-status.js";
 

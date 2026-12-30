@@ -1,4 +1,4 @@
-import type { TextsLike } from "@moduler/sdk";
+import type { TextsLike } from "@moduler/contracts";
 import type { alerts as en } from "../en/alerts.js";
 
 /** What the operators are alerted about, in French. */

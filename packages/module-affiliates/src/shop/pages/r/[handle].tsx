@@ -1,4 +1,4 @@
-import type { ModulePageAbout, ModulePageProps } from "@moduler/storefront/shop";
+import type { ModulePageAbout, ModulePageProps } from "@moduler/sdk/storefront";
 import type { OwnText } from "../../store.ts";
 import { AffiliateLanding } from "../../welcome.tsx";
 

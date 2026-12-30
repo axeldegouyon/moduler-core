@@ -1,4 +1,4 @@
-import type { Default } from "@moduler/core/module";
+import type { Default } from "@moduler/sdk/feature";
 
 /** The rule of a discount. */
 export interface PromotionTable {

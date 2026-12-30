@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { isPagePath } from "@moduler/sdk";
+import { isPagePath } from "@moduler/contracts";
 import { expect, type Page, test } from "@playwright/test";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";

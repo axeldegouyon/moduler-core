@@ -7,8 +7,8 @@ import {
   TrustBar,
   VariantPicker,
   VolumeTiers,
-} from "@moduler/storefront";
-import type { ThemeContext } from "@moduler/storefront/theme";
+} from "@moduler/sdk/storefront";
+import type { ThemeContext } from "@moduler/sdk/theme";
 import type { LinenText } from "../content/index.ts";
 
 /** Everything needed to buy, in the order that answers a shopper's questions. */

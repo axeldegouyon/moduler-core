@@ -8,7 +8,7 @@ import {
   type StoreSetup,
   type ThemeContent,
   translationFor,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { LANGUAGES } from "../i18n/index.js";
 import type { ModuleRegistry } from "../modules/index.js";
 import type { Db } from "../platform/database.js";

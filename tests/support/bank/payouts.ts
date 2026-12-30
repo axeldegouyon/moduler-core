@@ -4,7 +4,7 @@ import {
   type PayoutRequest,
   type PayoutState,
   type PayoutWebhook,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { readMessage, type SignedMessage, signMessage } from "./signature.js";
 
 /** Pays affiliates with money that does not exist. */

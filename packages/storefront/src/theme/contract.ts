@@ -1,13 +1,13 @@
-import type { RequiredText, StorefrontConfig, ThemeContent } from "@moduler/sdk";
+import type { RequiredText, StorefrontConfig, ThemeContent } from "@moduler/contracts";
 import type { MessageKey } from "../i18n/index.js";
 import type { ComponentType, ReactNode } from "react";
-import type { Category, CategoryDetails, Product, ProductSummary } from "@moduler/sdk/shop";
+import type { Category, CategoryDetails, Product, ProductSummary } from "@moduler/contracts/shop";
 import type { ModuleReader } from "../data/catalog.js";
 import type { PageSlot } from "../slots/page-slots.js";
 import type { Page, PageSummary } from "../pages/page-library.js";
 import type { Picture } from "../pages/picture.js";
 
-export type { ThemeContent } from "@moduler/sdk";
+export type { ThemeContent } from "@moduler/contracts";
 
 /**
  * What a theme and the store agree on. A new version of Moduler can give a theme more, but it

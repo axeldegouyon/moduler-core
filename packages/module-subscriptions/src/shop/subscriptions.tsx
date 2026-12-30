@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import type { Account, CardPayment } from "@moduler/sdk/shop";
-import { useEffect, useState } from "react";
 import {
+  type Account,
+  type CardPayment,
   ErrorMessage,
   Field,
   Form,
@@ -14,7 +14,8 @@ import {
   useCardName,
   useLinkToken,
   useTask,
-} from "@moduler/storefront";
+} from "@moduler/sdk/storefront";
+import { useEffect, useState } from "react";
 import type { ShownSubscription as Subscription } from "../shown.ts";
 import { useStore } from "./store.ts";
 

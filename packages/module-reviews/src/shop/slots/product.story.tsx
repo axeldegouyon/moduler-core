@@ -1,4 +1,4 @@
-import type { PageSlotProps } from "@moduler/storefront/shop";
+import type { PageSlotProps } from "@moduler/sdk/storefront";
 import { readPublished } from "../published.ts";
 import { PhotoStrip } from "../reviews.tsx";
 

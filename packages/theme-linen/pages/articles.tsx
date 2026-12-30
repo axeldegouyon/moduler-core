@@ -1,5 +1,5 @@
-import { Breadcrumbs } from "@moduler/storefront";
-import type { ArticlesProps } from "@moduler/storefront/theme";
+import { Breadcrumbs } from "@moduler/sdk/storefront";
+import type { ArticlesProps } from "@moduler/sdk/theme";
 import { ArticleList } from "../parts/article-list.tsx";
 import type { LinenText } from "../content/index.ts";
 

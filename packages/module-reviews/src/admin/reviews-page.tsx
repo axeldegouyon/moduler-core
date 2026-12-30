@@ -15,7 +15,7 @@ import {
   useApi,
   useList,
   useSession,
-} from "@moduler/admin";
+} from "@moduler/sdk/admin";
 import type { ReviewList } from "./answers.ts";
 import { useText } from "./text.ts";
 

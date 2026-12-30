@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { MarketingGateway, OutboundEvent } from "@moduler/sdk";
+import type { MarketingGateway, OutboundEvent } from "@moduler/contracts";
 import { type ContractCase, contractOf } from "./contract-case.js";
 
 /** What the tests of a marketing tool provide so that the contract can exercise it. */

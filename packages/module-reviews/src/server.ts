@@ -1,4 +1,4 @@
-import { defineFeature, ownTables } from "@moduler/core/module";
+import { defineFeature, ownTables } from "@moduler/sdk/feature";
 import reviewsModule from "./index.ts";
 import { Reviews } from "./reviews.ts";
 import { routes } from "./routes.ts";

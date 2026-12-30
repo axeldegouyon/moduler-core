@@ -1,5 +1,5 @@
-import { labelsOf, type StorefrontConfig } from "@moduler/sdk";
-import { publicPath, readAddress } from "@moduler/sdk/browser";
+import { labelsOf, type StorefrontConfig } from "@moduler/contracts";
+import { publicPath, readAddress } from "@moduler/contracts/browser";
 import { type NextRequest, NextResponse } from "next/server";
 import { LOCALE_COOKIE } from "./data/cookies.js";
 import { type BackendSource, Polled } from "./polled.js";

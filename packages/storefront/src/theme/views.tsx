@@ -1,6 +1,6 @@
 import { paymentMethodsOf } from "../data/public-config.js";
-import { hasFeature, type RequiredText, type ThemeContent } from "@moduler/sdk";
-import { publicPath } from "@moduler/sdk/browser";
+import { hasFeature, type RequiredText, type ThemeContent } from "@moduler/contracts";
+import { publicPath } from "@moduler/contracts/browser";
 import type { Metadata } from "next";
 import { permanentRedirect } from "next/navigation";
 import type { ReactNode } from "react";

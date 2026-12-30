@@ -1,4 +1,4 @@
-import type { Of, Titled } from "@moduler/admin";
+import type { Of, Titled } from "@moduler/sdk/admin";
 import type { Promotions } from "../promotions.ts";
 
 /** What the routes of the admin answer. */

@@ -1,4 +1,4 @@
-import type { SchemaField } from "@moduler/sdk";
+import type { SchemaField } from "@moduler/contracts";
 import { CheckField, FormField } from "./components";
 import { readField, SchemaFormField } from "./schema-fields";
 import { useText } from "./text";

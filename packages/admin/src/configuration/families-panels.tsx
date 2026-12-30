@@ -1,4 +1,4 @@
-import type { ModuleFamily } from "@moduler/sdk";
+import type { ModuleFamily } from "@moduler/contracts";
 import type { AdminTextKey } from "../i18n";
 import type { StoreModule } from "../server";
 import {

@@ -1,4 +1,4 @@
-import { roundMoney } from "@moduler/sdk";
+import { roundMoney } from "@moduler/contracts";
 import { z } from "zod";
 import {
   type App,

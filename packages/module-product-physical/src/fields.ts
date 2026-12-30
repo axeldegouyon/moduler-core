@@ -5,7 +5,7 @@ import {
   type ProductFields,
   type SavedProduct,
   sql,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import { currencyCodeSchema, z } from "@moduler/sdk";
 import physicalModule from "./index.ts";
 import type { Stock } from "./stock/stock.ts";

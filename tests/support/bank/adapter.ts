@@ -8,7 +8,7 @@ import type {
   PaymentReport,
   PaymentRequest,
   PaymentStatus,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { SandboxPayouts } from "./payouts.js";
 import { readMessage, type SignedMessage, signMessage } from "./signature.js";
 

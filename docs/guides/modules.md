@@ -148,6 +148,21 @@ The folder has the name of the family and of the module: `analytics-google-tag` 
 }
 ```
 
+A module imports one package of Moduler, `@moduler/sdk`, which has an entry for each part:
+
+| Import | For |
+|---|---|
+| `@moduler/sdk` | `defineModule`, `defineScript`, the settings (`z`), the texts, the amounts. It works anywhere |
+| `@moduler/sdk/service` | `server.ts` of a service: `defineServer`, and what a payment, a CDN, a tool or a supplier has to answer |
+| `@moduler/sdk/feature` | `server.ts` of a [feature](write-a-feature.md): `defineFeature`, its tables, its routes, and what the core offers |
+| `@moduler/sdk/browser` | `browser.ts` of a service: the trackers and the forms of the payments. It is small, without React |
+| `@moduler/sdk/admin` | The pages of the admin and their components |
+| `@moduler/sdk/storefront` | The pages of the shop and their components |
+| `@moduler/sdk/email` | The words and the design of the emails |
+| `@moduler/sdk/theme` | [Themes](themes.md) only |
+
+The other packages, such as `@moduler/core` and `@moduler/contracts`, can change with any version. Do not import them.
+
 The backend runs the modules as they are written, because Node.js reads TypeScript by leaving the types out. So `"type": "module"` is needed, the name of an imported file ends with `.ts` or `.tsx`, and what is more than a type, such as an `enum`, is refused.
 
 ### What it is
@@ -217,7 +232,7 @@ A module may read the tables of the store, and link its own to them. It writes i
 
 ### Email or marketing
 
-A class that implements an interface of `@moduler/sdk`:
+A class that implements an interface of `@moduler/sdk/service`:
 
 | Interface | Its work |
 |---|---|
@@ -226,7 +241,7 @@ A class that implements an interface of `@moduler/sdk`:
 
 ```ts
 // local/modules/email-sample/src/server.ts
-import { defineServer } from "@moduler/sdk";
+import { defineServer } from "@moduler/sdk/service";
 import sample from "./index.ts";
 import { SampleMailer } from "./mailer.ts";
 
@@ -336,7 +351,7 @@ Behind a CDN, every visitor comes from the same addresses. `visitors.json` says 
 
 `networks` are those of the CDN: the header is believed from there only, or anyone could choose their address. Without a `header`, the address is the last one of `X-Forwarded-For` that is not of the CDN. Add the file to the `exports` of `package.json`. `source` is for people: check this page now and then, and share a new version when the networks change.
 
-A CDN that forgets pages by label, not by address, needs `pageLabels: { header, separator }` in its definition. The storefront then writes the labels of each page in this header, and `labelsToForget(pages)` of `@moduler/sdk` gives those to purge. `local/modules/cdn-fastly` is an example.
+A CDN that forgets pages by label, not by address, needs `pageLabels: { header, separator }` in its definition. The storefront then writes the labels of each page in this header, and `labelsToForget(pages)` of `@moduler/sdk/service` gives those to purge. `local/modules/cdn-fastly` is an example.
 
 The CDN must respect the `Cache-Control` of the pages: those of one visitor are marked private.
 

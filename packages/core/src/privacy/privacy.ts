@@ -1,4 +1,4 @@
-import type { MarketingGateway, StoreConfig } from "@moduler/sdk";
+import type { MarketingGateway, StoreConfig } from "@moduler/contracts";
 import type { ActivityLog } from "../accounts/index.js";
 import type { Carts } from "../cart/index.js";
 import type { CustomerRemoval, Customers } from "../customers/index.js";

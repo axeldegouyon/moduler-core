@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { EVENT_SCHEMA_VERSION, type EventName } from "@moduler/sdk";
+import { EVENT_SCHEMA_VERSION, type EventName } from "@moduler/contracts";
 import { encrypt, randomToken } from "../platform/crypto.js";
 import type { Db } from "../platform/database.js";
 import { invalid, notFound } from "../platform/errors.js";

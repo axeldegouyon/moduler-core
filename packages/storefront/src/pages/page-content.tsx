@@ -1,5 +1,5 @@
-import { fillPageSettings, partsOfPage, type StorefrontConfig } from "@moduler/sdk";
-import { publicPath, readAddress } from "@moduler/sdk/browser";
+import { fillPageSettings, partsOfPage, type StorefrontConfig } from "@moduler/contracts";
+import { publicPath, readAddress } from "@moduler/contracts/browser";
 import Link from "next/link";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import { type ComponentProps, Fragment } from "react";

@@ -7,7 +7,7 @@ import {
   isPath,
   localeSchema,
   nonEmptyText as text,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { z } from "zod";
 
 const handle = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "must be a lower-case slug");

@@ -1,4 +1,4 @@
-import type { StoreConfig } from "@moduler/sdk";
+import type { StoreConfig } from "@moduler/contracts";
 import type { Kysely } from "kysely";
 import type { Alerts } from "../alerts/index.js";
 import type { AccountCarts, Carts } from "../cart/index.js";

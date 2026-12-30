@@ -1,4 +1,4 @@
-import { mainCurrency, roundMoney, type StoreConfig } from "@moduler/sdk";
+import { mainCurrency, roundMoney, type StoreConfig } from "@moduler/contracts";
 import type { PriceChange } from "./history.js";
 
 /** Digits that a division keeps exact: 0.3 / 0.1 is 2.9999999999999996. */

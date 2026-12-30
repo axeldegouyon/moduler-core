@@ -1,5 +1,5 @@
-import { BundleContent, Gallery, ProductProvider, SafetyInfo } from "@moduler/storefront";
-import type { LandingProps } from "@moduler/storefront/theme";
+import { BundleContent, Gallery, ProductProvider, SafetyInfo } from "@moduler/sdk/storefront";
+import type { LandingProps } from "@moduler/sdk/theme";
 import { BuyArea } from "../parts/buy-area.tsx";
 import { ProductStory } from "../parts/product-story.tsx";
 import type { LinenText } from "../content/index.ts";

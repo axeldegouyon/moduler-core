@@ -15,8 +15,14 @@ import { useRouter } from "next/navigation";
 import { storeApi } from "../client/api.js";
 import { ErrorMessage, useTask } from "../client/form.js";
 import { useCart, useOnce, useStore } from "../client/store.js";
-import type { Choices, DeliveryMethod, ProductPrice, Product, Variant } from "@moduler/sdk/shop";
-import { countryIn, countryOf } from "@moduler/sdk/browser";
+import type {
+  Choices,
+  DeliveryMethod,
+  ProductPrice,
+  Product,
+  Variant,
+} from "@moduler/contracts/shop";
+import { countryIn, countryOf } from "@moduler/contracts/browser";
 import { track } from "../tracking/track.js";
 import { Price } from "./price.js";
 

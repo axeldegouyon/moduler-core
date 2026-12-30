@@ -12,7 +12,7 @@ import {
   type StoreSettings,
   type StoreSetup,
   type StoreSetupInput,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { sql, type Transaction } from "kysely";
 import { type Db, json, lockKey } from "../platform/database.js";
 import type { Tables } from "../tables.js";

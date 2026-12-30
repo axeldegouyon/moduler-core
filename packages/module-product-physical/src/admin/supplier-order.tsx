@@ -8,7 +8,7 @@ import {
   Status,
   Text,
   useAction,
-} from "@moduler/admin";
+} from "@moduler/sdk/admin";
 import type { PhysicalOrder } from "./answers.ts";
 import { useText, type Write } from "./text.ts";
 

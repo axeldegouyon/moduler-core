@@ -1,4 +1,4 @@
-import type { PaymentRendererProps } from "@moduler/sdk/browser";
+import type { PaymentRendererProps } from "@moduler/contracts/browser";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/navigation";

@@ -5,7 +5,7 @@ import {
   type ThemeContent,
   themeTexts,
   translator,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { messagesFor } from "../i18n/index.js";
 import { inLanguage, type Picture, type RawPicture } from "../pages/picture.js";
 import type { ShopModule } from "../shop.js";

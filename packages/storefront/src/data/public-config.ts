@@ -6,8 +6,8 @@ import {
   moduleFolder,
   type StorefrontConfig,
   storeUrl,
-} from "@moduler/sdk";
-import type { TrackingPurpose } from "@moduler/sdk/browser";
+} from "@moduler/contracts";
+import type { TrackingPurpose } from "@moduler/contracts/browser";
 
 /** What the browser part of a module needs. */
 export interface BrowserModule {

@@ -9,7 +9,7 @@ import {
   useAction,
   useApi,
   useQuestion,
-} from "@moduler/admin";
+} from "@moduler/sdk/admin";
 import type { SupplierRates, Suppliers } from "./answers.ts";
 import { CatalogPanel } from "./catalog-panel.tsx";
 import { CostsPanel } from "./costs-panel.tsx";

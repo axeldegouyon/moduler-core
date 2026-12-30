@@ -6,7 +6,7 @@ import {
   type StoreConfig,
   type StoreSetupInput,
   z,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { sampleConfig, type SampleStore } from "@moduler/tests/contracts";
 import { messagesFor } from "../i18n/index.js";
 import type { ReactNode } from "react";

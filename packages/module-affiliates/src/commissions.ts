@@ -7,7 +7,7 @@ import {
   type OwnDb,
   type Selectable,
   sql,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import { roundMoney } from "@moduler/sdk";
 import type { AffiliateTables, CommissionEntryTable } from "./tables.ts";
 

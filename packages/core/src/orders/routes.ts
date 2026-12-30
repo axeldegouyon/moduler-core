@@ -1,4 +1,4 @@
-import { FULFILMENT_STAGES } from "@moduler/sdk";
+import { FULFILMENT_STAGES } from "@moduler/contracts";
 import { z } from "zod";
 import { slowDown } from "../accounts/guards.js";
 import {

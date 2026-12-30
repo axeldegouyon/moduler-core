@@ -11,7 +11,7 @@ import {
   Ready,
   useAction,
   useApi,
-} from "@moduler/admin";
+} from "@moduler/sdk/admin";
 import type { DayResult, VariantMargin } from "./answers.ts";
 import { useText } from "./text.ts";
 

@@ -33,11 +33,9 @@
   },
   "dependencies": {},
   "peerDependencies": {
-    "@moduler/admin": "^1.0.0",
     "@moduler/sdk": "^1.0.0"
   },
   "devDependencies": {
-    "@moduler/admin": "1.0.0",
     "@moduler/sdk": "1.0.0",
     "@moduler/tests": "0.0.0"
   },

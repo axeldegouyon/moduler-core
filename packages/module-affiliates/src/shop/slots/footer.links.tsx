@@ -1,4 +1,4 @@
-import type { PageSlotProps } from "@moduler/storefront/shop";
+import type { PageSlotProps } from "@moduler/sdk/storefront";
 import Link from "next/link";
 import type { OwnText } from "../store.ts";
 

@@ -1,4 +1,4 @@
-import type { AdminAccess } from "@moduler/sdk";
+import type { AdminAccess } from "@moduler/contracts";
 import type { OperatorRole } from "./operators.js";
 
 type Access = "read" | "write";

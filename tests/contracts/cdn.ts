@@ -5,7 +5,7 @@ import {
   type CdnVisitors,
   type ContentDeliveryNetwork,
   type OutdatedPages,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { type ContractCase, contractOf } from "./contract-case.js";
 
 /** What the tests of a CDN provide so that the contract can exercise it. */

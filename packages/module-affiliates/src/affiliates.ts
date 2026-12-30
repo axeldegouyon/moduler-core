@@ -12,7 +12,7 @@ import {
   type Selectable,
   sql,
   stableUuid,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import type { z } from "@moduler/sdk";
 import type { AffiliateAccount } from "./account.ts";
 import type { Commissions } from "./commissions.ts";

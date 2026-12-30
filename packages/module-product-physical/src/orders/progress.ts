@@ -9,13 +9,9 @@ import {
   type OwnChanges,
   stockOf,
   type WholeOrder,
-} from "@moduler/core/module";
-import {
-  type FulfilmentStage,
-  SupplierError,
-  type SupplierOrderRequest,
-  type Tracking,
-} from "@moduler/sdk";
+} from "@moduler/sdk/feature";
+import type { FulfilmentStage } from "@moduler/sdk";
+import { SupplierError, type SupplierOrderRequest, type Tracking } from "@moduler/sdk/service";
 import physicalModule from "../index.ts";
 import type { PhysicalSettings } from "../settings.ts";
 import type { Stock } from "../stock/stock.ts";

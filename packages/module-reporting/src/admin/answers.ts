@@ -1,4 +1,4 @@
-import type { Item, Of } from "@moduler/admin";
+import type { Item, Of } from "@moduler/sdk/admin";
 import type { Reports } from "../reports.ts";
 
 /** What the routes of the admin answer. */

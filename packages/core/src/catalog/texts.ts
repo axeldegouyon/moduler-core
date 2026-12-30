@@ -1,4 +1,4 @@
-import type { StoreConfig } from "@moduler/sdk";
+import type { StoreConfig } from "@moduler/contracts";
 import { type CatalogKind, languageOf, ownLocales } from "../addresses/index.js";
 import type { Addresses } from "../addresses/index.js";
 import { anyOf, type Db, json } from "../platform/database.js";

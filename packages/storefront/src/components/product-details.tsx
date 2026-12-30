@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ErrorMessage, useTask } from "../client/form.js";
 import { useCart, useStore } from "../client/store.js";
-import type { Product, ProductSummary, ProductSafety } from "@moduler/sdk/shop";
+import type { Product, ProductSummary, ProductSafety } from "@moduler/contracts/shop";
 import { Price } from "./price.js";
 import { Picture } from "./picture.js";
 

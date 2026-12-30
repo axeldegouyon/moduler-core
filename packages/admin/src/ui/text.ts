@@ -1,4 +1,4 @@
-import { type Text, textsFor, type Translate, translator } from "@moduler/sdk/browser";
+import { type Text, textsFor, type Translate, translator } from "@moduler/contracts/browser";
 import { useMemo } from "react";
 import { ADMIN, type AdminTextKey } from "../i18n";
 import { installedModules } from "../modules";

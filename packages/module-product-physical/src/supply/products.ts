@@ -1,4 +1,4 @@
-import { anyOf, newId, sql } from "@moduler/core/module";
+import { anyOf, newId, sql } from "@moduler/sdk/feature";
 import type { PhysicalDb as Db } from "../tables.ts";
 import type { SupplierProductRecord } from "./records.ts";
 

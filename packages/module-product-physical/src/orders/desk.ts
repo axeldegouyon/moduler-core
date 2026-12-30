@@ -1,4 +1,4 @@
-import { anyOf, sql } from "@moduler/core/module";
+import { anyOf, sql } from "@moduler/sdk/feature";
 import physicalModule from "../index.ts";
 import type { PhysicalDb as Db } from "../tables.ts";
 

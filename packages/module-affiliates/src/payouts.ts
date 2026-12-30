@@ -11,14 +11,14 @@ import {
   type OwnChanges,
   type OwnDb,
   type Selectable,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import {
   type AffiliatePayoutGateway,
   PayoutRefusedError,
   type PayoutState,
   type PayoutWebhook,
-  type z,
-} from "@moduler/sdk";
+} from "@moduler/sdk/service";
+import type { z } from "@moduler/sdk";
 import { type CommissionRecord, PAYOUTS_LOCK, totalOf } from "./commissions.ts";
 import type { settings } from "./settings.ts";
 import type { AffiliatePayoutTable, AffiliateTables } from "./tables.ts";

@@ -22,7 +22,7 @@ import {
   useList,
   useSession,
   useStore,
-} from "@moduler/admin";
+} from "@moduler/sdk/admin";
 import type { CodeList, Promotion } from "./answers.ts";
 import { useText } from "./text.ts";
 import { promotionInput, PromotionFields, readPromotion } from "./promotion-fields.tsx";

@@ -1,4 +1,4 @@
-import type { LayoutProps } from "@moduler/storefront/theme";
+import type { LayoutProps } from "@moduler/sdk/theme";
 import type { LinenText } from "../content/index.ts";
 import { Footer } from "./footer.tsx";
 import { Header } from "./header.tsx";

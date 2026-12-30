@@ -1,4 +1,4 @@
-import type { Default } from "@moduler/core/module";
+import type { Default } from "@moduler/sdk/feature";
 
 /** A product that can be delivered again and again. */
 export interface SubscriptionOfferTable {

@@ -1,6 +1,6 @@
 "use client";
 
-import { storeApi, useCart, useConsent } from "@moduler/storefront";
+import { storeApi, useCart, useConsent } from "@moduler/sdk/storefront";
 import { useEffect } from "react";
 import { forgetReferral, readReferral } from "./referral.ts";
 

@@ -13,7 +13,7 @@ import {
   Status,
   Text,
   useAction,
-} from "@moduler/admin";
+} from "@moduler/sdk/admin";
 import type { Suppliers } from "./answers.ts";
 import { useText } from "./text.ts";
 

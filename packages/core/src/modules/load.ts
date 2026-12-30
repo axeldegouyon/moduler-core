@@ -7,7 +7,7 @@ import {
   MODULES_FOLDER,
   type ModuleServer,
   type PackageScript,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { defaultOf } from "../platform/default-of.js";
 
 /**

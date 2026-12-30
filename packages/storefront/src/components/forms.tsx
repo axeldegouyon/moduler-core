@@ -1,6 +1,6 @@
 "use client";
 
-import { publicPath, readAddress } from "@moduler/sdk/browser";
+import { publicPath, readAddress } from "@moduler/contracts/browser";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { storeApi } from "../client/api.js";

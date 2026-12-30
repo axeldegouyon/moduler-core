@@ -7,7 +7,7 @@ import {
   type PaymentReport,
   type PaymentRequest,
   type PaymentStatus,
-} from "@moduler/sdk";
+} from "@moduler/sdk/service";
 import { type Money, type PayPalClient, PayPalError, toMoney } from "./client.ts";
 import { type PayPalDispute, readDispute } from "./disputes.ts";
 

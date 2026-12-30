@@ -1,5 +1,5 @@
-import type { EmailAttachment } from "@moduler/sdk";
-import type { OrderStatus } from "@moduler/sdk/shop";
+import type { EmailAttachment } from "@moduler/contracts";
+import type { OrderStatus } from "@moduler/contracts/shop";
 import type { Invoices } from "../invoices/index.js";
 import type { Db } from "../platform/database.js";
 import type { SignedLinks } from "../platform/links.js";

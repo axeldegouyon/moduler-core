@@ -8,8 +8,8 @@ import {
   type OwnAlerts,
   type OwnChanges,
   sql,
-} from "@moduler/core/module";
-import type { ShippingRateSpec } from "@moduler/sdk";
+} from "@moduler/sdk/feature";
+import type { ShippingRateSpec } from "@moduler/sdk/service";
 import type { PhysicalSettings } from "../settings.ts";
 import type { Stock } from "../stock/stock.ts";
 import type { PhysicalDb as Db, PhysicalTables } from "../tables.ts";

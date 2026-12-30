@@ -1,4 +1,4 @@
-import { Choice, Page, Pager, Panel, Ready, useApi, useList } from "@moduler/admin";
+import { Choice, Page, Pager, Panel, Ready, useApi, useList } from "@moduler/sdk/admin";
 import type { SubscriptionList } from "./answers.ts";
 import { useText } from "./text.ts";
 import { SubscriptionTable } from "./subscription-table.tsx";

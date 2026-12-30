@@ -1,4 +1,4 @@
-import { defineFeature, jobOf, ownTables } from "@moduler/core/module";
+import { defineFeature, jobOf, ownTables } from "@moduler/sdk/feature";
 import { Affiliates } from "./affiliates.ts";
 import { Commissions } from "./commissions.ts";
 import { MODELS } from "./emails.ts";

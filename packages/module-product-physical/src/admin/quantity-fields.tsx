@@ -1,4 +1,4 @@
-import { FormField } from "@moduler/admin";
+import { FormField } from "@moduler/sdk/admin";
 
 /** Asks how many units of each line, with a field for each. */
 export function QuantityFields(props: {

@@ -6,7 +6,7 @@ import {
   type TransactionalMailer,
   type TransactionalMessage,
   z,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 
 /** Keeps the emails in files, for a developer to read. Nothing leaves. */
 export const sandbox = defineModule({

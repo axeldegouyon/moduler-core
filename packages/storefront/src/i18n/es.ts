@@ -1,4 +1,4 @@
-import type { TextsLike } from "@moduler/sdk/browser";
+import type { TextsLike } from "@moduler/contracts/browser";
 import type { en } from "./en.js";
 
 /** The texts of the storefront in Spanish. */

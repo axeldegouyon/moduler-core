@@ -1,4 +1,4 @@
-import { type AdminSlots, Panel, Ready, useApi } from "@moduler/admin";
+import { type AdminSlots, Panel, Ready, useApi } from "@moduler/sdk/admin";
 import type { SubscriptionList } from "./answers.ts";
 import { SubscriptionTable } from "./subscription-table.tsx";
 import { useText } from "./text.ts";

@@ -1,4 +1,4 @@
-import type { RegionSetup } from "@moduler/sdk";
+import type { RegionSetup } from "@moduler/contracts";
 /**
  * Write an amount for a customer.
  *

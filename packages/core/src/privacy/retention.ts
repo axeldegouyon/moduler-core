@@ -1,4 +1,4 @@
-import type { StoreConfig } from "@moduler/sdk";
+import type { StoreConfig } from "@moduler/contracts";
 import type { ActivityLog, Operators, SignInGuard } from "../accounts/index.js";
 import type { Alerts } from "../alerts/index.js";
 import type { Carts } from "../cart/index.js";

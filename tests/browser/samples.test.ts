@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { translationFor } from "@moduler/sdk";
+import { translationFor } from "@moduler/contracts";
 import {
   type StoreFileOf,
   type StoreFileType,

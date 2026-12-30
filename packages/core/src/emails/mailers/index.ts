@@ -1,4 +1,4 @@
-import type { InstalledModule, ModuleContext, TransactionalMailer } from "@moduler/sdk";
+import type { InstalledModule, ModuleContext, TransactionalMailer } from "@moduler/contracts";
 import { direct, DirectMailer } from "./direct.js";
 import { sandbox, SandboxMailer } from "./sandbox.js";
 import { smtp, SmtpMailer } from "./smtp.js";

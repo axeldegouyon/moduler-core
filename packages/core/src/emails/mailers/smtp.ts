@@ -4,7 +4,7 @@ import {
   type TransactionalMailer,
   type TransactionalMessage,
   z,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { createTransport } from "nodemailer";
 import { CLOSED, type MailTransport, toMail } from "./mail.js";
 

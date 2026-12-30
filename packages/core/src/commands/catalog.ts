@@ -1,4 +1,4 @@
-import { partsOfPage } from "@moduler/sdk";
+import { partsOfPage } from "@moduler/contracts";
 import type { Features } from "../features.js";
 import type { Db } from "../platform/database.js";
 import { notFound } from "../platform/errors.js";

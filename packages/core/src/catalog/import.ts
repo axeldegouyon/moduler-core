@@ -1,7 +1,7 @@
 import { type FileCategory, type FileProduct } from "../platform/store-catalog.js";
 import { type StoreFileOf } from "../platform/store-file.js";
 import { basename } from "node:path";
-import { editedLocales, type StoreConfig, translationFor } from "@moduler/sdk";
+import { editedLocales, type StoreConfig, translationFor } from "@moduler/contracts";
 import { ownLocales } from "../addresses/index.js";
 import type { Hooks, Kinds } from "../kernel/index.js";
 import type { MediaLibrary } from "../media/index.js";

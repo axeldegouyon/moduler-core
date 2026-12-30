@@ -150,7 +150,7 @@ One folder of `packages/core/src/` for each part. It has its tables, its rules a
 
 #### Services
 
-A module of a service has a family: payment, marketing, analytics, supplier or CDN. It only translates between a port of `@moduler/sdk` and the service. What all the modules of a family need, such as the consent, the retries, the inbox of the webhooks or the list of the pages to forget, is in the core, once.
+A module of a service has a family: payment, marketing, analytics, supplier or CDN. It only translates between a port of `@moduler/sdk/service` and the service. What all the modules of a family need, such as the consent, the retries, the inbox of the webhooks or the list of the pages to forget, is in the core, once.
 
 #### How an order is made
 
@@ -259,7 +259,7 @@ A feature has one plural name, used everywhere:
 | Transactional outbox + Observer | `Events`, `Deliveries`, `EventSink` | An event is written with what it tells, so none is lost; it goes to every tool, with an id that lets the tool drop a repeat |
 | Inbox | `isFirstTime` in `webhooks/inbound.ts` | Suppliers and payout providers may send a webhook twice; each one is recorded and processed once |
 | Single gate | `Sinks` | Every event passes there, and is kept from each tool whose purpose the person did not accept |
-| Single decision | `Consents.allows` in the core, `consent.allows` in the browser, `countryIn` in the SDK | Whether someone may be followed, and in which country they probably are, are each decided in one place. Rules per country and a way to locate visitors will change only these |
+| Single decision | `Consents.allows` in the core, `consent.allows` in the browser, `countryIn` in the contracts | Whether someone may be followed, and in which country they probably are, are each decided in one place. Rules per country and a way to locate visitors will change only these |
 | Idempotent job | Capture, invoice, hand-off, refund, returns, payouts, renewals | Each step is safe to repeat and a job repeats what is not finished, written with the order, so a crash or an outage at a supplier or a bank needs no rollback across systems |
 | Backend for frontend | `StoreApi` | The browser never holds a key or a session token, and the backend is not on the public internet except for webhooks and the admin |
 | Slots | `context.Slot`, `Slot` in the storefront package | A theme leaves places, and the modules fill them: neither knows the name of the other |
@@ -279,7 +279,8 @@ moduler-core/
   .github/workflows/       CI: lint, types, tests, audit, docs, release
   .changeset/              pending version bumps and changelogs
   packages/
-    sdk/                   @moduler/sdk: what a module and a theme are written with. The settings (Zod) in settings/, the schemas of the setup and of the events, the definition of a module, the ports for suppliers, emails, marketing, events, trackers and payments
+    contracts/             @moduler/contracts: what the packages of Moduler share. The settings (Zod) in settings/, the schemas of the setup and of the events, the definition of a module, the ports for suppliers, emails, marketing, events, trackers and payments
+    sdk/                   @moduler/sdk: the only package that a module or a theme imports. It gives a part of the others, with one entry for each use: feature, service, admin, storefront, browser, email, theme
     core/                  @moduler/core, the backend
       src/
         <part>/            one folder per part above: tables.ts, its services, routes.ts, and index.ts for the others
@@ -292,7 +293,7 @@ moduler-core/
         features.ts        builds the services, names the jobs and the schedule
         app.ts             puts the routes together: /store, /hooks, /auth, /admin, /app, /static, /health
         core.ts            opens a store, and follows its settings
-        module.ts          what a feature may import: @moduler/core/module
+        module.ts          what a feature may import, through @moduler/sdk/feature
         testing.ts         what the tests of other packages need
     admin/                 @moduler/admin (React + Vite), built on the server of the store with its modules, and served by the core at /app
       src/shell/           menu, search, alerts
@@ -350,6 +351,11 @@ moduler-core/
 moduler/                   the template, in its own repository, copied to open a store
   moduler                  starts the commands of the store: `./moduler <command>`
   cli/                     these commands. `commands.ts` lists them, with their flags and their help. `develop.ts` is behind `npm run dev`, `npm start` and `npm stop`
+    src/store/             setup, deployment, variables and backups of a store
+    src/packages/          themes and modules: npm, archives, signatures, versions
+    src/server/            the containers, the programs of a computer, and what the admin asks for
+    src/prompts/           the questions
+    tests/                 their tests, in the same folders
   local/                   what belongs to this store; Git ignores everything but its themes and its modules
     .env                   variables of the store, with its secrets
     backups/, state/       copies of its data; what the commands keep for themselves
@@ -357,7 +363,8 @@ moduler/                   the template, in its own repository, copied to open a
     modules/<name>/        the features and the outside services, downloaded from npm; the admin turns them on
   apps/
     core/                  starts the core with the modules and the themes of `local/`: `node src/main.ts <program>`
-    storefront/            Next.js app: pages that load the data and give it to the theme; the pages of the modules and the list of the themes, written at each build
+    admin/                 builds the admin with the screens of the modules, in its `dist/`. The core serves it
+    storefront/            Next.js app: pages that load the data and give it to the theme. Each build writes what the themes and the modules add in its `dist/`, and the pages of the modules in `src/app/`, where Next looks for them
   infra/                   Caddy, Postgres, backup, uptime checks, and `server/`: its preparation, and the script that does what the admin asks for
   compose.yaml             one stack per store
   .env.example             names of the variables, without the secret values
@@ -368,15 +375,18 @@ moduler/                   the template, in its own repository, copied to open a
 An arrow reads "depends on".
 
 ```
-store apps              -> storefront, core, admin, sdk
-store themes            -> storefront; sdk, for the emails. Found by name, from the database
-store modules, feature  -> core, admin, storefront, sdk. Found by folder
-store modules, service  -> sdk; admin and storefront, if it has screens. Found by folder
-storefront              -> sdk
-admin                   -> core, for the types of its answers and the roles; sdk
-core                    -> sdk
+store apps              -> storefront, core, admin; sdk, for the modules and the themes
+store themes            -> sdk. Found by name, from the database
+store modules           -> sdk. Found by folder
+sdk                     -> contracts; core, admin and storefront, each one for its own entries
+storefront              -> contracts
+admin                   -> core, for the types of its answers and the roles; contracts
+core                    -> contracts
+contracts               -> nothing of Moduler
 tests                   -> all of them. A package only uses it in its own tests
 cli of a store          -> nothing of Moduler: a server runs it without a build and without the rest of the store
 ```
 
-The ports are in `@moduler/sdk`, and those of the browser in its entry `browser`, so that a module of a service depends on neither the core nor the storefront package.
+`@moduler/sdk` is the promise made to the authors of modules and themes: it follows semantic versioning, and the linter refuses that a module imports another package. The others can change behind it. It holds no code of its own.
+
+The core, the admin and the storefront package are optional for the SDK, because no program has the three of them: the backend runs without the admin and the shop. So the entries that the backend loads (`sdk`, `service`, `email`) and the one of the browser parts (`browser`) only need the contracts. Two packages are needed, because the core uses the contracts, and the SDK gives a part of the core.

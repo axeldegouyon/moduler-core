@@ -4,8 +4,8 @@ import {
   newSetup,
   themeContentProblems,
   z,
-} from "@moduler/sdk";
-import type { Category, Product, Variant } from "@moduler/sdk/shop";
+} from "@moduler/contracts";
+import type { Category, Product, Variant } from "@moduler/contracts/shop";
 import { sampleConfig } from "../contracts/index.js";
 import { messagesFor, type SlotPart, StoreProvider } from "@moduler/storefront";
 import { type Theme, type ThemeContent, THEME_TOKENS } from "@moduler/storefront/theme";
@@ -180,7 +180,7 @@ describe.each(inject("themes"))("the theme $name", ({ name, folder }) => {
     expect([name, `@moduler/theme-${name}`]).toContain(about.name);
     expect(about.title).toBeTruthy();
     expect(about.version).toMatch(/^\d+\.\d+\.\d+/);
-    expect(about.peerDependencies?.["@moduler/storefront"]).toBeTruthy();
+    expect(about.peerDependencies?.["@moduler/sdk"]).toBeTruthy();
   });
 
   it.each(["install.ts", "remove.ts"])("has the script %s for the database", async (file) => {

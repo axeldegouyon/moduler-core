@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { ConfirmPayment } from "@moduler/sdk/browser";
+import type { ConfirmPayment } from "@moduler/contracts/browser";
 import { storeApi } from "../client/api.js";
 import { ErrorMessage, useTask } from "../client/form.js";
 import { type StoreContextValue, useCart, useStore } from "../client/store.js";
-import type { CardPayment, OneClickSummary, PlacedOrder } from "@moduler/sdk/shop";
+import type { CardPayment, OneClickSummary, PlacedOrder } from "@moduler/contracts/shop";
 import { countryName } from "../client/format.js";
 import { trackPurchase } from "../tracking/track.js";
 import { useCardName } from "./account.js";

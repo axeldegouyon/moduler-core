@@ -11,7 +11,7 @@ import {
   readQuery,
   type Request,
   tokenText,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import { z } from "@moduler/sdk";
 import subscriptionsModule from "./index.ts";
 import { MANAGE } from "./notices.ts";

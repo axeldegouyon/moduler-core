@@ -20,7 +20,7 @@ import {
   type StoreConfig,
   withSettings,
   z,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { MAILERS } from "../emails/index.js";
 import { FreeOrders } from "../payments/index.js";
 import { decrypt, encrypt } from "../platform/crypto.js";

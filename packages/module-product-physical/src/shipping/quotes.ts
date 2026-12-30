@@ -1,4 +1,4 @@
-import { anyOf, dayIn, type DeliveryOption, type DeliveryRequest, sql } from "@moduler/core/module";
+import { anyOf, dayIn, type DeliveryOption, type DeliveryRequest, sql } from "@moduler/sdk/feature";
 import type { StoreConfig } from "@moduler/sdk";
 import type { PhysicalSettings } from "../settings.ts";
 import { OWN } from "../supply/gateways.ts";

@@ -8,7 +8,7 @@ import {
   readBody,
   readQuery,
   shortText,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import { z } from "@moduler/sdk";
 import type { Promotions } from "./promotions.ts";
 

@@ -5,11 +5,11 @@
   "description": "Moduler packages: the backend, the storefront and the modules of an online store.",
   "type": "module",
   "workspaces": [
-    "packages/sdk",
+    "packages/contracts",
     "packages/core",
     "packages/admin",
-    "packages/module-*",
     "packages/storefront",
+    "packages/sdk",
     "packages/*",
     "tests"
   ],

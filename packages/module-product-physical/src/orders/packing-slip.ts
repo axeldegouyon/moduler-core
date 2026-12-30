@@ -3,7 +3,7 @@ import {
   PDF_MARGIN as MARGIN,
   PdfPages,
   type WholeOrder,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import { textsFor } from "@moduler/sdk";
 import { DOCUMENTS } from "../i18n/index.ts";
 

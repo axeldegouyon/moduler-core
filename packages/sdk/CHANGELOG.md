@@ -4,4 +4,4 @@
 
 ### Major Changes
 
-- First version. What a module or a theme is written with: definitions, settings, contracts of the services, and tools for the browser.
+- First version. The one package that modules and themes import, with one entry for each part: `feature`, `service`, `admin`, `storefront`, `browser`, `email` and `theme`.

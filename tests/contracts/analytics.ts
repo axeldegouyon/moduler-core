@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { type Contact, type EventSink, type OutboundEvent } from "@moduler/sdk";
-import type { ConsentChoice, Tracker, TrackingEvent } from "@moduler/sdk/browser";
+import { type Contact, type EventSink, type OutboundEvent } from "@moduler/contracts";
+import type { ConsentChoice, Tracker, TrackingEvent } from "@moduler/contracts/browser";
 import { type ContractCase, contractOf } from "./contract-case.js";
 
 /** Who the event of the contract is about: give it to a sink that asks. */

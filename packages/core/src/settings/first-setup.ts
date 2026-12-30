@@ -1,4 +1,4 @@
-import type { ModuleAccount, ModuleFamily, SettingValues } from "@moduler/sdk";
+import type { ModuleAccount, ModuleFamily, SettingValues } from "@moduler/contracts";
 import type { FirstState } from "./store.js";
 
 /** A module that a store starts with, turned on. */

@@ -1,4 +1,4 @@
-import { languageOf, publicPath } from "@moduler/sdk/browser";
+import { languageOf, publicPath } from "@moduler/contracts/browser";
 import { useStore } from "../account/session";
 import { Facts, type Field, FormDrawer, Panel, Text, type Texts, useText } from "../ui";
 

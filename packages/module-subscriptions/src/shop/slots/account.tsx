@@ -1,7 +1,12 @@
 "use client";
 
-import { ErrorMessage, Status, storeApi, useErrorText } from "@moduler/storefront";
-import type { ScreenSlots } from "@moduler/storefront/shop";
+import {
+  ErrorMessage,
+  type ScreenSlots,
+  Status,
+  storeApi,
+  useErrorText,
+} from "@moduler/sdk/storefront";
 import { useCallback, useEffect, useState } from "react";
 import type { ShownSubscription } from "../../shown.ts";
 import { useStore } from "../store.ts";

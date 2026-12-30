@@ -1,5 +1,5 @@
-import type { RegionSetup, StoreConfig } from "@moduler/sdk";
-import type { Choices, OneClickSummary } from "@moduler/sdk/shop";
+import type { RegionSetup, StoreConfig } from "@moduler/contracts";
+import type { Choices, OneClickSummary } from "@moduler/contracts/shop";
 import type { CustomerAddressRecord, CustomerRecord } from "../customers/index.js";
 import type { Kinds } from "../kernel/index.js";
 import type { Address } from "../platform/address.js";

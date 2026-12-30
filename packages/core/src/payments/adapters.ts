@@ -1,5 +1,5 @@
-import type { ModuleDefinition, PaymentAdapter, StoreConfig } from "@moduler/sdk";
-import { findModule } from "@moduler/sdk";
+import type { ModuleDefinition, PaymentAdapter, StoreConfig } from "@moduler/contracts";
+import { findModule } from "@moduler/contracts";
 import type { ModuleRegistry } from "../modules/index.js";
 import { notAllowed } from "../platform/errors.js";
 import type { StoreState } from "../settings/index.js";

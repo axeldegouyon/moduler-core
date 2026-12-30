@@ -1,4 +1,4 @@
-import type { StoreSetupInput } from "@moduler/sdk";
+import type { StoreSetupInput } from "@moduler/contracts";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { expectOk, type Operator, SETUP, TestStore } from "../support/index.js";
 

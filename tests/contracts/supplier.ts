@@ -5,7 +5,7 @@ import {
   FULFILMENT_STAGES,
   type SupplierGateway,
   type SupplierOrderRequest,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { type ContractCase, contractOf } from "./contract-case.js";
 
 export interface SignedCallback {

@@ -1,4 +1,4 @@
-import { publicPath, type StoreConfig, storeUrl } from "@moduler/sdk";
+import { publicPath, type StoreConfig, storeUrl } from "@moduler/contracts";
 import { signToken, type TokenPurpose, verifyToken } from "./crypto.js";
 
 const DAY_MS = 86_400_000;

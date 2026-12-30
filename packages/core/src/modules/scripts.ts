@@ -5,8 +5,8 @@ import {
   MODULES_FOLDER,
   type PackageScript,
   type ScriptContext,
-} from "@moduler/sdk";
-import { THEMES_FOLDER } from "@moduler/sdk/theme";
+} from "@moduler/contracts";
+import { THEMES_FOLDER } from "@moduler/contracts/theme";
 import { CompiledQuery, sql, type Transaction } from "kysely";
 import { featureOf, schemaOf } from "../kernel/index.js";
 import { notAllowed } from "../platform/errors.js";

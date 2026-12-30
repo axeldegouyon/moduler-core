@@ -1,6 +1,6 @@
 import { categorySchema } from "../platform/store-catalog.js";
 import { type StoreFileInputOf } from "../platform/store-file.js";
-import { type AttributeDefinition, type StoreConfig } from "@moduler/sdk";
+import { type AttributeDefinition, type StoreConfig } from "@moduler/contracts";
 import { anyOf, type Db } from "../platform/database.js";
 import type { PictureFiles } from "../transfer/index.js";
 import type { Categories } from "./categories.js";

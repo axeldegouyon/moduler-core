@@ -8,7 +8,7 @@ import {
   PAGE_ROLES,
   SETTINGS,
   unknownPageSettings,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { describe, expect, it } from "vitest";
 import { EmailCatalog, MODELS } from "../../packages/core/src/emails/catalog.js";
 import { EMAILS, SAMPLE_PAGES } from "../../packages/core/src/i18n/index.js";

@@ -6,7 +6,7 @@ import {
   type SettingValues,
   type StoreConfig,
   type StoreSetup,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { z } from "zod";
 import { type App, readBody } from "../http.js";
 

@@ -6,8 +6,8 @@ import {
   type ProductKind,
   sql,
   stockOf,
-} from "@moduler/core/module";
-import { SupplierError } from "@moduler/sdk";
+} from "@moduler/sdk/feature";
+import { SupplierError } from "@moduler/sdk/service";
 import type { PhysicalFields } from "./fields.ts";
 import type { OrderProgress } from "./orders/progress.ts";
 import type { Returns } from "./orders/returns.ts";

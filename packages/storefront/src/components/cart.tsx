@@ -7,7 +7,7 @@ import { storeApi } from "../client/api.js";
 import { ErrorMessage, Form, Field, Status, useTask } from "../client/form.js";
 import { useLinkToken } from "../client/link-token.js";
 import { useCart, useStore } from "../client/store.js";
-import type { Cart, CartItem } from "@moduler/sdk/shop";
+import type { Cart, CartItem } from "@moduler/contracts/shop";
 import type { MessageKey } from "../i18n/index.js";
 import { Slot } from "../slots/slots.js";
 import { Picture } from "./picture.js";

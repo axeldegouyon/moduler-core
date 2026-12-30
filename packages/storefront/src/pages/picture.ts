@@ -1,4 +1,4 @@
-import { translationFor } from "@moduler/sdk";
+import { translationFor } from "@moduler/contracts";
 
 /** A picture of the media library, in the language of the visitor. */
 export interface Picture {

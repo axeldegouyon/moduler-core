@@ -1,4 +1,4 @@
-import type { PageSlotProps } from "@moduler/storefront/shop";
+import type { PageSlotProps } from "@moduler/sdk/storefront";
 import { RatingSummary } from "../reviews.tsx";
 
 /** What customers think of the product, below its title. */

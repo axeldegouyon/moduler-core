@@ -10,10 +10,16 @@ import {
   useRef,
   useState,
 } from "react";
-import { publicPath, regionOf, type Text, type Translate, translator } from "@moduler/sdk/browser";
+import {
+  publicPath,
+  regionOf,
+  type Text,
+  type Translate,
+  translator,
+} from "@moduler/contracts/browser";
 import type { MessageKey } from "../i18n/index.js";
 import type { PublicConfig } from "../data/public-config.js";
-import type { Cart, Choices } from "@moduler/sdk/shop";
+import type { Cart, Choices } from "@moduler/contracts/shop";
 import { formatDate, formatPrice } from "./format.js";
 import { track } from "../tracking/track.js";
 import { storeApi } from "./api.js";

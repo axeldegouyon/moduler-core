@@ -1,4 +1,4 @@
-import type { TextsLike } from "@moduler/sdk";
+import type { TextsLike } from "@moduler/contracts";
 import type { documents as en } from "../en/documents.js";
 
 /** The words of the invoices and credit notes. */

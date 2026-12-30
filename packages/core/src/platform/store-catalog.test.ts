@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { translationFor } from "@moduler/sdk";
+import { translationFor } from "@moduler/contracts";
 import { storeFileSchema } from "./store-file.js";
 
 const variant = (sku: string, over = {}) => ({

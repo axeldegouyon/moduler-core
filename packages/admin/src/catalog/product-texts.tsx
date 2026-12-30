@@ -1,4 +1,4 @@
-import { languageOf } from "@moduler/sdk/browser";
+import { languageOf } from "@moduler/contracts/browser";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { useStore } from "../account/session";

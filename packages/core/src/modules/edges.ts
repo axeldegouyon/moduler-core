@@ -1,4 +1,4 @@
-import { CdnError, type ContentDeliveryNetwork, type OutdatedPages } from "@moduler/sdk";
+import { CdnError, type ContentDeliveryNetwork, type OutdatedPages } from "@moduler/contracts";
 
 /** The CDNs in front of the store: each one forgets the pages that changed. */
 export class Edges implements ContentDeliveryNetwork {

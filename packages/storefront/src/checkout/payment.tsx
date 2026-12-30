@@ -1,6 +1,6 @@
 "use client";
 
-import type { PaymentRendererProps } from "@moduler/sdk/browser";
+import type { PaymentRendererProps } from "@moduler/contracts/browser";
 import { type ComponentType, lazy } from "react";
 import type { ModuleLoader } from "../client/store.js";
 import type { PublicConfig } from "../data/public-config.js";

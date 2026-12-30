@@ -1,6 +1,12 @@
 import { isDeepStrictEqual } from "node:util";
-import { regionOf, roundMoney, type StoreConfig } from "@moduler/sdk";
-import type { Cart, Choices, CodeRefusal, DeliveryMethod, ShippingOption } from "@moduler/sdk/shop";
+import { regionOf, roundMoney, type StoreConfig } from "@moduler/contracts";
+import type {
+  Cart,
+  Choices,
+  CodeRefusal,
+  DeliveryMethod,
+  ShippingOption,
+} from "@moduler/contracts/shop";
 import { type Selectable, sql } from "kysely";
 import type { DeliveryOption, Hooks, Kinds } from "../kernel/index.js";
 import type { Address } from "../platform/address.js";

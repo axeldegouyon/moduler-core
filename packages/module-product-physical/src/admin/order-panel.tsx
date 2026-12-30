@@ -11,7 +11,7 @@ import {
   Status,
   useAction,
   useApi,
-} from "@moduler/admin";
+} from "@moduler/sdk/admin";
 import physicalModule from "../index.ts";
 import type { PhysicalOrder, ReturnedParcel } from "./answers.ts";
 import { QuantityFields, readQuantities } from "./quantity-fields.tsx";

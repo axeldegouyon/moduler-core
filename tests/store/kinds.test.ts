@@ -1,5 +1,5 @@
 import { defineFeature } from "@moduler/core/module";
-import { defineModule, type InstalledModule, z } from "@moduler/sdk";
+import { defineModule, type InstalledModule, z } from "@moduler/contracts";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { CATALOG, expectOk, type Operator, TestStore } from "../support/index.js";
 

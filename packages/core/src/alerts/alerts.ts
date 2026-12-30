@@ -4,7 +4,7 @@ import {
   textsFor,
   type TextValues,
   translator,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import type { Emails } from "../emails/index.js";
 import { type AlertName, ALERTS } from "../i18n/index.js";
 import type { Db } from "../platform/database.js";

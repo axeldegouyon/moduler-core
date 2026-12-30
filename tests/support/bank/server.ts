@@ -1,4 +1,4 @@
-import { defineServer, type KnownPayment } from "@moduler/sdk";
+import { defineServer, type KnownPayment } from "@moduler/contracts";
 import { SandboxPayments } from "./adapter.js";
 import paymentSandbox from "./index.js";
 

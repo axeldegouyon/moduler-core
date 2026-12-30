@@ -1,4 +1,4 @@
-import type { FulfilmentStage } from "@moduler/sdk";
+import type { FulfilmentStage } from "@moduler/contracts";
 import { sql } from "kysely";
 import { anywhere, type Db } from "../platform/database.js";
 import type { Fulfilments } from "./fulfilments.js";

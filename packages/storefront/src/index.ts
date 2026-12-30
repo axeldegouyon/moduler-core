@@ -35,9 +35,15 @@ export * from "./components/products.js";
 export { consent, writeCookie } from "./consent/manager.js";
 export { ConsentBanner, ConsentSettingsButton, useConsent } from "./consent/banner.js";
 export { type BrowserModule, type PublicConfig } from "./data/public-config.js";
-export type * from "@moduler/sdk/shop";
+export type * from "@moduler/contracts/shop";
 export * from "./client/format.js";
-export { directionOf, regionOf, type Text, type Translate, translator } from "@moduler/sdk/browser";
+export {
+  directionOf,
+  regionOf,
+  type Text,
+  type Translate,
+  translator,
+} from "@moduler/contracts/browser";
 export { type MessageKey, type Messages, messagesFor } from "./i18n/index.js";
 export {
   type BeforePayment,

@@ -2,7 +2,7 @@ import { createPublicKey } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EmailRefusedError, type TransactionalMessage } from "@moduler/sdk";
+import { EmailRefusedError, type TransactionalMessage } from "@moduler/contracts";
 import { sampleContext } from "@moduler/tests/contracts";
 import { createTransport } from "nodemailer";
 import { afterAll, describe, expect, it } from "vitest";

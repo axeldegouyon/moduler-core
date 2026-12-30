@@ -21,7 +21,7 @@ function add(...files: string[]): void {
 const APP = "apps/storefront/src";
 const PAGES = `${APP}/app/[locale]/(shop)/(modules)`;
 const read = (file: string) => readFileSync(join(root, file), "utf8");
-const theme = (name: string) => read(`${APP}/generated/themes/${name}.ts`);
+const theme = (name: string) => read(`apps/storefront/dist/themes/${name}.ts`);
 
 const GIFTS = "local/modules/gifts/src/shop";
 const SHOP = [
@@ -39,8 +39,10 @@ describe("a store with a theme only", () => {
     writeShop(root);
     expect(theme("linen")).toContain('import { CartPage as part3 } from "@moduler/storefront";');
     expect(theme("linen")).toContain("parts: []");
-    expect(read(`${APP}/generated/themes/linen-screens.tsx`)).not.toContain("next/dynamic");
-    expect(read(`${APP}/generated/themes.ts`)).toContain('"linen": () => import("./themes/linen")');
+    expect(read(`apps/storefront/dist/themes/linen-screens.tsx`)).not.toContain("next/dynamic");
+    expect(read(`apps/storefront/dist/themes.ts`)).toContain(
+      '"linen": () => import("./themes/linen")',
+    );
   });
 });
 
@@ -59,10 +61,10 @@ describe("a store with a module", () => {
     writeShop(root);
     expect(theme("linen")).toContain('{ name: "product.after", folder: "gifts"');
     expect(theme("linen")).not.toContain('"account", folder');
-    expect(read(`${APP}/generated/modules.css`)).toContain(
-      '@import "../../../../local/modules/gifts/src/shop/styles.css";',
+    expect(read(`apps/storefront/dist/modules.css`)).toContain(
+      '@import "../../../local/modules/gifts/src/shop/styles.css";',
     );
-    const screens = read(`${APP}/generated/themes/linen-screens.tsx`);
+    const screens = read(`apps/storefront/dist/themes/linen-screens.tsx`);
     expect(screens).toMatch(/name: "account", folder: "gifts", Component: dynamic\(/);
   });
 
@@ -99,7 +101,7 @@ describe("a store with a module", () => {
 
   it("forgets a module that is gone, and leaves what did not change", () => {
     writeShop(root);
-    const themes = join(root, `${APP}/generated/themes.ts`);
+    const themes = join(root, `apps/storefront/dist/themes.ts`);
     const before = statSync(themes).mtimeMs;
     rmSync(join(root, "local/modules/gifts"), { recursive: true });
     writeShop(root);

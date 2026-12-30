@@ -57,7 +57,7 @@ export default defineModule({
 
 ```ts
 // local/modules/supplier-sample/src/server.ts
-import { defineServer } from "@moduler/sdk";
+import { defineServer } from "@moduler/sdk/service";
 import { SampleSupplier } from "./adapter.ts";
 import sample from "./index.ts";
 
@@ -69,7 +69,7 @@ export default defineServer(sample, ({ settings, secrets }) =>
 The adapter translates the statuses of the supplier:
 
 ```ts
-import { StatusMap } from "@moduler/sdk";
+import { StatusMap } from "@moduler/sdk/service";
 
 const statuses = new StatusMap({
   NEW: { stage: "RECEIVED" },

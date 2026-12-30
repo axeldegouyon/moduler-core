@@ -1,5 +1,5 @@
-import type { FulfilmentStage } from "@moduler/sdk";
-import type { Choices } from "@moduler/sdk/shop";
+import type { FulfilmentStage } from "@moduler/contracts";
+import type { Choices } from "@moduler/contracts/shop";
 import type { LineComponent } from "../catalog/index.js";
 import type { Default, DefaultJson } from "../platform/database.js";
 

@@ -11,7 +11,7 @@ import {
   readQuery,
   shortText,
   tokenText,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import { z } from "@moduler/sdk";
 import { MAX_REVIEW_PHOTOS, type Reviews } from "./reviews.ts";
 

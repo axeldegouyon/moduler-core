@@ -11,7 +11,7 @@ import {
   useFeature,
   useOnce,
   useTask,
-} from "@moduler/storefront";
+} from "@moduler/sdk/storefront";
 import { parseHandle, rememberReferral } from "./referral.ts";
 import { useStore } from "./store.ts";
 

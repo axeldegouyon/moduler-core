@@ -3,6 +3,8 @@ import { defineConfig } from "vitest/config";
 
 /** The features work with the same copy of the core as the store of the tests: its source. */
 const core = join(import.meta.dirname, "../packages/core/src");
+/** What the features import goes through it, so it is a source too: the built one has its own core. */
+const sdk = join(import.meta.dirname, "../packages/sdk/src");
 /** The theme to check: Linen, or the one of the folder that `THEME` names. */
 const theme = process.env.THEME
   ? resolve(process.env.INIT_CWD ?? process.cwd(), process.env.THEME)
@@ -26,6 +28,7 @@ export default defineConfig({
       {
         resolve: {
           alias: [
+            { find: "@moduler/sdk/feature", replacement: join(sdk, "feature.ts") },
             { find: "@moduler/core/module", replacement: join(core, "module.ts") },
             { find: "@moduler/core", replacement: join(core, "index.ts") },
           ],

@@ -5,8 +5,8 @@ import {
   roundMoney,
   type StoreConfig,
   translationFor,
-} from "@moduler/sdk";
-import type { Choices, CodeRefusal } from "@moduler/sdk/shop";
+} from "@moduler/contracts";
+import type { Choices, CodeRefusal } from "@moduler/contracts/shop";
 import { type LineComponent, readSoldVariants, textOf } from "../catalog/index.js";
 import type { CartOffer, DeliveryOption, DiscountRequest, Hooks, Kinds } from "../kernel/index.js";
 import type { Db } from "../platform/database.js";

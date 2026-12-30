@@ -14,7 +14,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { listThemes } from "@moduler/sdk/theme";
+import { listThemes } from "@moduler/contracts/theme";
 import { Redis } from "ioredis";
 import { Client } from "pg";
 import { commandOf, run } from "./run.ts";
@@ -148,7 +148,7 @@ export class TestStore {
     await Promise.all([
       run([next, "build"], { cwd: storefront, env: this.#env }),
       run([commandOf(this.#root, "@moduler/admin", "moduler-admin"), "build"], {
-        ...{ cwd: backend, env: this.#env },
+        ...{ cwd: join(this.#root, "apps/admin"), env: this.#env },
       }),
       openWithSamples(this.#root, this.#env),
     ]);

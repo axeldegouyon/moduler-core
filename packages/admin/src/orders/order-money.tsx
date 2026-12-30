@@ -1,4 +1,4 @@
-import { decimalsOf } from "@moduler/sdk/browser";
+import { decimalsOf } from "@moduler/contracts/browser";
 import { useRef } from "react";
 import type { DisputeList, InvoiceRow, Order } from "../server";
 import { DisputeTable } from "./dispute-table";

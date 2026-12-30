@@ -1,4 +1,4 @@
-import type { SchemaField } from "@moduler/sdk";
+import type { SchemaField } from "@moduler/contracts";
 import { useId, useState } from "react";
 import { Label, Select, Text } from "./basics";
 import { CheckField, FormField } from "./components";

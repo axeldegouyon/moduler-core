@@ -1,4 +1,4 @@
-import { defineFeature, ownTables } from "@moduler/core/module";
+import { defineFeature, ownTables } from "@moduler/sdk/feature";
 import { discountsOf } from "./evaluate.ts";
 import { ALERTS } from "./i18n/index.ts";
 import promotionsModule from "./index.ts";

@@ -17,7 +17,7 @@ import {
   signInRoutes,
   startOfDay,
   unauthorized,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import { subjectIdSchema, z } from "@moduler/sdk";
 import type { Affiliates } from "./affiliates.ts";
 import type { Commissions } from "./commissions.ts";

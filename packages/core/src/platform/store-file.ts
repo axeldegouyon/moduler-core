@@ -5,7 +5,7 @@ import {
   mediaInPage,
   nonEmptyText as text,
   PAGE_ROLES,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { z } from "zod";
 import {
   categorySchema,

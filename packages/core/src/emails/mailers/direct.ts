@@ -8,7 +8,7 @@ import {
   type TransactionalMailer,
   type TransactionalMessage,
   z,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { createTransport } from "nodemailer";
 import { isPublicAddress } from "../../platform/public-https.js";
 import { CLOSED, domainOf, type MailTransport, toMail } from "./mail.js";

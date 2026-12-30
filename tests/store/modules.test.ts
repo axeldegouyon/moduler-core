@@ -1,4 +1,4 @@
-import { defineModule, type InstalledModule, type ScriptContext, z } from "@moduler/sdk";
+import { defineModule, type InstalledModule, type ScriptContext, z } from "@moduler/contracts";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { expectOk, type Operator, SETUP, TestStore, THEMES } from "../support/index.js";
 

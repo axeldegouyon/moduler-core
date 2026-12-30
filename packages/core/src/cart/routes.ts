@@ -1,4 +1,4 @@
-import { subjectIdSchema } from "@moduler/sdk";
+import { subjectIdSchema } from "@moduler/contracts";
 import { z } from "zod";
 import {
   addressSchema,

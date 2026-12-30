@@ -5,7 +5,7 @@ import type {
   CheckoutResult,
   OpenedPayment,
   PlacedOrder,
-} from "@moduler/sdk/shop";
+} from "@moduler/contracts/shop";
 import { revalidateTag } from "next/cache";
 import { after } from "next/server";
 import { timingSafeEqual } from "node:crypto";

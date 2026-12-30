@@ -1,4 +1,9 @@
-import { type AdminAccess, type InstalledModule, isFeature, moduleFolder } from "@moduler/sdk";
+import {
+  type AdminAccess,
+  type InstalledModule,
+  isFeature,
+  moduleFolder,
+} from "@moduler/contracts";
 import type { Db } from "../platform/database.js";
 import { type AnyFeature, featureOf, type FeatureParts } from "./feature.js";
 import type { HookOwner } from "./hooks.js";

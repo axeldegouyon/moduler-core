@@ -1,5 +1,5 @@
-import type { ByLanguage, Text } from "@moduler/sdk/browser";
-import type { Account, Cart, CartItem, Product } from "@moduler/sdk/shop";
+import type { ByLanguage, Text } from "@moduler/contracts/browser";
+import type { Account, Cart, CartItem, Product } from "@moduler/contracts/shop";
 import type { ThemeContext } from "./theme/contract.js";
 
 /** What a module adds to the shop. It has no code of its own: a build can read it anywhere. */

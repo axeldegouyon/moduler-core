@@ -1,4 +1,4 @@
-import { roundMoney, type StoreConfig } from "@moduler/sdk";
+import { roundMoney, type StoreConfig } from "@moduler/contracts";
 import type { Address } from "../platform/address.js";
 import { sql } from "kysely";
 import type { Changes } from "../platform/changes.js";

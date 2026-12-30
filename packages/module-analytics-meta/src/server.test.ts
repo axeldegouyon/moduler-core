@@ -1,5 +1,5 @@
 // @vitest-environment node
-import type { OutboundEvent } from "@moduler/sdk";
+import type { OutboundEvent } from "@moduler/sdk/service";
 import { sampleConfig, sampleContext } from "@moduler/tests/contracts";
 import { sampleContact, sinkContract } from "@moduler/tests/contracts";
 import { describe, expect, it, vi } from "vitest";

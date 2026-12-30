@@ -1,5 +1,5 @@
-import type { StoreConfig } from "@moduler/sdk";
-import type { Account, AccountOrder, SavedAddress } from "@moduler/sdk/shop";
+import type { StoreConfig } from "@moduler/contracts";
+import type { Account, AccountOrder, SavedAddress } from "@moduler/contracts/shop";
 import type { Selectable } from "kysely";
 import { sql } from "kysely";
 import type { Audience } from "../accounts/index.js";

@@ -1,5 +1,6 @@
-import { hasLeft } from "@moduler/core/module";
-import type { FulfilmentStage, SupplierOrderSnapshot } from "@moduler/sdk";
+import { hasLeft } from "@moduler/sdk/feature";
+import type { FulfilmentStage } from "@moduler/sdk";
+import type { SupplierOrderSnapshot } from "@moduler/sdk/service";
 
 const PROGRESS: readonly FulfilmentStage[] = ["RECEIVED", "PREPARING", "SHIPPED", "DELIVERED"];
 

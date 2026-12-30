@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 import { serve, type ServerType } from "@hono/node-server";
-import type { InstalledModule } from "@moduler/sdk";
+import type { InstalledModule } from "@moduler/contracts";
 import type { Redis } from "ioredis";
 import type { Kysely } from "kysely";
 import type pg from "pg";

@@ -1,4 +1,4 @@
-import type { Default } from "@moduler/core/module";
+import type { Default } from "@moduler/sdk/feature";
 
 /** What a customer thinks of a product. */
 export interface ReviewTable {

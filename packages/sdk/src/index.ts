@@ -1,28 +1,56 @@
-export * from "./text.js";
-export * from "./addresses.js";
-export * from "./money.js";
-export * from "./price.js";
-export * from "./events.js";
-export * from "./store-setup.js";
-export * from "./market.js";
-export * from "./settings/index.js";
+/**
+ * What every module and every theme is written with. It runs anywhere: the server, a browser, a
+ * build. What these files do not export can change without the modules.
+ */
 export {
+  type AdminAccess,
+  defineModule,
+  type DnsRecord,
+  hasFeature,
+  type ModuleDefinition,
+  type ModuleEvent,
+  type ModuleFamily,
+  type ModuleNeed,
+  type Origins,
+  type PageLabels,
+  type ProductKindAbout,
+  type StoreAround,
+} from "@moduler/contracts";
+export { defineScript, type PackageScript, type ScriptContext } from "@moduler/contracts";
+export {
+  countryCodeSchema,
+  currencyCodeSchema,
   describeFields,
   type FieldType,
   imagePath,
+  localeSchema,
+  nonEmptyText,
   type SchemaField,
-  text as nonEmptyText,
-} from "./schema.js";
-export { isPath, pathFromTitle } from "./path.js";
-export * from "./emails.js";
-export * from "./modules.js";
-export * from "./scripts.js";
-export * from "./payments.js";
-export * from "./ports.js";
-export * from "./page-labels.js";
-export * from "./supplier.js";
-export * from "./catalog.js";
-export * from "./pages.js";
-export * from "./theme-content.js";
+} from "@moduler/contracts";
+export {
+  type ConsentPurpose,
+  eventFields,
+  type EventName,
+  type EventProperties,
+  FULFILMENT_STAGES,
+  type FulfilmentStage,
+  subjectIdSchema,
+} from "@moduler/contracts";
+export { type RegionSetup, type StoreConfig, storeUrl } from "@moduler/contracts";
+export { countryIn, countryOf, marketOf, publicPath, regionOf } from "@moduler/contracts";
+export { decimalsOf, type Money, roundMoney, roundTo } from "@moduler/contracts";
+export {
+  type ByLanguage,
+  directionOf,
+  languageOf,
+  PLACEHOLDER,
+  type PluralText,
+  type Text,
+  type TextsLike,
+  textsFor,
+  type TextValues,
+  type Translate,
+  translator,
+} from "@moduler/contracts";
 /** The library of the schemas of the modules, so that a store does not need its own copy. */
-export { z } from "zod";
+export { z } from "@moduler/contracts";

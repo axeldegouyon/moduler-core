@@ -43,7 +43,7 @@
   },
   "dependencies": {
     "@moduler/core": "1.0.0",
-    "@moduler/sdk": "1.0.0",
+    "@moduler/contracts": "1.0.0",
     "@tailwindcss/vite": "4.3.5",
     "@vitejs/plugin-react": "6.4.0",
     "lucide-react": "1.96.0",

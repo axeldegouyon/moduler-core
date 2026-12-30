@@ -5,7 +5,7 @@ import {
   type ThemeContent,
   themeTexts,
   translationFor,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import type { MediaLibrary, Picture } from "../media/index.js";
 import { type Changes, touch } from "../platform/changes.js";
 import { anyOf, type Db, lockKey } from "../platform/database.js";

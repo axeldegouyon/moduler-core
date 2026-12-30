@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { CardPort, KeptCard } from "@moduler/sdk";
+import type { CardPort, KeptCard } from "@moduler/sdk/service";
 import { type StripeClient, StripeError } from "./client.ts";
 
 interface PaymentMethod {

@@ -14,7 +14,7 @@ import {
   unitPrice,
   type VatClass,
   vatRateOf,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import { type RegionSetup, roundMoney } from "@moduler/sdk";
 import {
   type DailyPnl,

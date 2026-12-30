@@ -1,4 +1,4 @@
-import { defineTheme } from "@moduler/storefront/theme";
+import { defineTheme } from "@moduler/sdk/theme";
 import { StandardCategory } from "./category/standard.tsx";
 import { Logo } from "./layout/logo.tsx";
 import { StandardLayout } from "./layout/standard.tsx";

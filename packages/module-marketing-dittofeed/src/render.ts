@@ -1,5 +1,5 @@
-import { type EmailCopy, PLACEHOLDER, textsFor } from "@moduler/sdk";
-import { escapeHtml } from "@moduler/sdk/email";
+import { type EmailCopy, escapeHtml } from "@moduler/sdk/email";
+import { PLACEHOLDER, textsFor } from "@moduler/sdk";
 import { CAMPAIGN_MODELS, type CampaignName, stepsOf } from "./campaigns.ts";
 import { CAMPAIGNS, LABELS } from "./i18n/index.ts";
 

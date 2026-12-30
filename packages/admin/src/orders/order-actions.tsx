@@ -1,4 +1,4 @@
-import { decimalsOf, roundMoney } from "@moduler/sdk/browser";
+import { decimalsOf, roundMoney } from "@moduler/contracts/browser";
 import { useRef, useState } from "react";
 import type { Order } from "../server";
 import { Button, ConfirmButton, FormDrawer, post, useAction, useText } from "../ui";

@@ -1,4 +1,4 @@
-import type { EmailModel, EmailValue } from "@moduler/sdk";
+import type { EmailModel, EmailValue } from "@moduler/sdk/email";
 import type { EMAILS } from "./i18n/index.ts";
 
 /** An email about a subscription. */

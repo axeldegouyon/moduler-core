@@ -1,4 +1,4 @@
-import type { Choices } from "@moduler/sdk/shop";
+import type { Choices } from "@moduler/contracts/shop";
 import type { Address } from "../platform/address.js";
 import type { Default, DefaultJson, NullableJson } from "../platform/database.js";
 

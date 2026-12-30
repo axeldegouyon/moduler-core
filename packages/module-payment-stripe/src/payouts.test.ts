@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { PayoutRefusedError } from "@moduler/sdk";
+import { PayoutRefusedError } from "@moduler/sdk/service";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StripeClient } from "./client.ts";
 import { StripeConnectGateway } from "./payouts.ts";

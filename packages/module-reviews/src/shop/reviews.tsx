@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Picture, storeApi, useTask } from "@moduler/storefront";
+import { Picture, storeApi, useTask } from "@moduler/sdk/storefront";
 import type { Review, ReviewPage } from "../shown.ts";
 import { useStore } from "./store.ts";
 

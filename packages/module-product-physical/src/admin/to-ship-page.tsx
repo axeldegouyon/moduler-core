@@ -9,7 +9,7 @@ import {
   Switch,
   useApi,
   useList,
-} from "@moduler/admin";
+} from "@moduler/sdk/admin";
 import type { ToShipList } from "./answers.ts";
 import { OrderActions, OrderContent, Progress } from "./supplier-order.tsx";
 import { useText } from "./text.ts";

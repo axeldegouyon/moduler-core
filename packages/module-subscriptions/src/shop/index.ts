@@ -1,4 +1,4 @@
-import { defineShop } from "@moduler/storefront/shop";
+import { defineShop } from "@moduler/sdk/storefront";
 import { SHOP } from "../i18n/index.ts";
 
 const customer = { session: "customer" } as const;

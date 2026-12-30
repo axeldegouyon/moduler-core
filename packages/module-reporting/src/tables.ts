@@ -1,4 +1,4 @@
-import type { Default } from "@moduler/core/module";
+import type { Default } from "@moduler/sdk/feature";
 
 /** What a channel of advertising cost in a day. */
 export interface AdSpendDayTable {

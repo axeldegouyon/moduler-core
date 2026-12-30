@@ -1,10 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  type ContextOf,
-  type MarketingGateway,
-  type OutboundEvent,
-  type SetupReport,
-} from "@moduler/sdk";
+import type { ContextOf, MarketingGateway, OutboundEvent, SetupReport } from "@moduler/sdk/service";
 import { createDittofeedClient, type DittofeedClient } from "./client.ts";
 import type dittofeedMarketing from "./index.ts";
 import { createMissingCampaigns } from "./setup.ts";

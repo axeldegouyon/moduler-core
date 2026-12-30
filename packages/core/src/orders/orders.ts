@@ -1,4 +1,4 @@
-import type { PlacedOrder } from "@moduler/sdk/shop";
+import type { PlacedOrder } from "@moduler/contracts/shop";
 import { type Selectable, sql } from "kysely";
 import type { PricedCart } from "../cart/index.js";
 import { partsOf, type ShippedLine } from "../catalog/index.js";

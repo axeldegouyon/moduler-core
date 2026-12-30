@@ -1,14 +1,14 @@
 import {
   anyOf,
+  type Choices,
   invalid,
   notAllowed,
   type OwnDb,
   type SavedProduct,
   type StoreHooks,
   unauthorized,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import { z } from "@moduler/sdk";
-import type { Choices } from "@moduler/sdk/shop";
 import subscriptionsModule from "./index.ts";
 import { subscriptionPrice } from "./price.ts";
 import type { SubscriptionTables } from "./tables.ts";

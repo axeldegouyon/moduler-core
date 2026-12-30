@@ -1,4 +1,4 @@
-import { defineServer } from "@moduler/sdk";
+import { defineServer } from "@moduler/sdk/service";
 import { StripePayments } from "./adapter.ts";
 import { StripeClient } from "./client.ts";
 import stripe from "./index.ts";

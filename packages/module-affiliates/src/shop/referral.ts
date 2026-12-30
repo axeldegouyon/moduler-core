@@ -1,4 +1,4 @@
-import { consent, writeCookie } from "@moduler/storefront";
+import { consent, writeCookie } from "@moduler/sdk/storefront";
 
 /** Remembers an affiliate link, only with the consent to marketing. */
 const REFERRAL_COOKIE = "moduler_ref";

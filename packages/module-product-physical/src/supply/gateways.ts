@@ -1,13 +1,11 @@
-import { type FeatureContext, invalid } from "@moduler/core/module";
+import { type FeatureContext, invalid } from "@moduler/sdk/feature";
 import {
   checkAccount,
-  describeFields,
   type InstalledModule,
-  type SchemaField,
-  type StoreConfig,
   SupplierError,
   type SupplierGateway,
-} from "@moduler/sdk";
+} from "@moduler/sdk/service";
+import { describeFields, type SchemaField, type StoreConfig } from "@moduler/sdk";
 import { ownRatesSchema, toRateTable } from "../shipping/own-rates.ts";
 import { ManualSupplierAdapter } from "./manual-supplier.ts";
 import type { SupplierRecord } from "./records.ts";

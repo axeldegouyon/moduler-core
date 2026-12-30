@@ -1,4 +1,4 @@
-import type { PageSlotProps } from "@moduler/storefront/shop";
+import type { PageSlotProps } from "@moduler/sdk/storefront";
 import type { ReviewPage } from "../shown.ts";
 
 /** @param props What a place on the page of a product gives. @returns The first reviews of it. */

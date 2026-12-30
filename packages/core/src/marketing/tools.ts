@@ -1,4 +1,4 @@
-import type { MarketingGateway } from "@moduler/sdk";
+import type { MarketingGateway } from "@moduler/contracts";
 import { runEach } from "../platform/run-each.js";
 
 type Tool = Pick<

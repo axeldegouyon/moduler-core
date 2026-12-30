@@ -1,11 +1,11 @@
 import {
   anyOf,
   type CartOffer,
+  type CodeRefusal,
   type DiscountRequest,
   type OwnDb,
   type Selectable,
-} from "@moduler/core/module";
-import type { CodeRefusal } from "@moduler/sdk/shop";
+} from "@moduler/sdk/feature";
 import type { PromotionCodeTable, PromotionTable, PromotionTables } from "./tables.ts";
 
 type Db = OwnDb<PromotionTables>;

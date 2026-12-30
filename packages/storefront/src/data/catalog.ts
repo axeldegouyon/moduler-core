@@ -1,5 +1,5 @@
-import { isPath } from "@moduler/sdk";
-import type { CategoryDetails, Product, ProductSummary } from "@moduler/sdk/shop";
+import { isPath } from "@moduler/contracts";
+import type { CategoryDetails, Product, ProductSummary } from "@moduler/contracts/shop";
 import { type Backend, BackendError } from "./backend.js";
 import { CATALOG_TAG, categoryTag, LISTS_TAG, productTag } from "./cache-tags.js";
 

@@ -1,6 +1,7 @@
 import {
   addDays,
   anyOf,
+  type CardPayment,
   CardRefusedError,
   conflict,
   type CoreServices,
@@ -14,9 +15,8 @@ import {
   type Placement,
   type Selectable,
   StoreError,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import type { z } from "@moduler/sdk";
-import type { CardPayment } from "@moduler/sdk/shop";
 import subscriptionsModule from "./index.ts";
 import type { SubscriptionNotices, SubscriptionRecord } from "./notices.ts";
 import type { SubscriptionOffers } from "./offers.ts";

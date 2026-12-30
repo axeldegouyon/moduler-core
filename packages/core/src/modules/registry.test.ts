@@ -7,7 +7,7 @@ import {
   defaultSettings,
   type PaymentAdapter,
   z,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import type { ModuleRow, StoreState } from "../settings/index.js";
 import { ModuleRegistry } from "./registry.js";
 

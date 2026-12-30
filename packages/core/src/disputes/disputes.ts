@@ -1,4 +1,4 @@
-import type { DisputeReport, StoreConfig } from "@moduler/sdk";
+import type { DisputeReport, StoreConfig } from "@moduler/contracts";
 import type { Selectable } from "kysely";
 import type { Alerts } from "../alerts/index.js";
 import type { Hooks } from "../kernel/index.js";

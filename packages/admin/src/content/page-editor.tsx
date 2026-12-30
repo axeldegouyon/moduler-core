@@ -1,4 +1,4 @@
-import { publicPath } from "@moduler/sdk/browser";
+import { publicPath } from "@moduler/contracts/browser";
 import { type FormEvent, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import type { Media, Pictures, SavedPage } from "../server";

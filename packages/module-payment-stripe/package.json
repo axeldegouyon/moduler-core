@@ -37,12 +37,10 @@
     "@stripe/stripe-js": "10.5.1"
   },
   "peerDependencies": {
-    "@moduler/admin": "^1.0.0",
     "@moduler/sdk": "^1.0.0",
     "react": "^19.3.1"
   },
   "devDependencies": {
-    "@moduler/admin": "1.0.0",
     "@moduler/sdk": "1.0.0",
     "@moduler/tests": "0.0.0",
     "@types/react": "19.3.4",

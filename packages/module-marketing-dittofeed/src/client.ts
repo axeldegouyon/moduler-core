@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import type { ContextOf } from "@moduler/sdk";
+import type { ContextOf } from "@moduler/sdk/service";
 import type dittofeedMarketing from "./index.ts";
 
 const TIMEOUT_MS = 10_000;

@@ -1,4 +1,4 @@
-import type { ThemeContent } from "@moduler/sdk";
+import type { ThemeContent } from "@moduler/contracts";
 import { render } from "@testing-library/react";
 import { permanentRedirect } from "next/navigation";
 import { readFileSync } from "node:fs";

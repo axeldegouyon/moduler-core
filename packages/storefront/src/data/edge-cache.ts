@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { findModule, type OutdatedPages } from "@moduler/sdk";
-import { publicPath, type StoreAddresses } from "@moduler/sdk/browser";
+import { findModule, type OutdatedPages } from "@moduler/contracts";
+import { publicPath, type StoreAddresses } from "@moduler/contracts/browser";
 import { type Backend, BackendError } from "./backend.js";
 import type { CatalogChange } from "./cache-tags.js";
 import type { LiveConfig } from "./live-config.js";

@@ -7,13 +7,9 @@ import {
   notAllowed,
   notFound,
   partsOf,
-} from "@moduler/core/module";
-import type {
-  FulfilmentStage,
-  SupplierGateway,
-  SupplierOrderSnapshot,
-  Tracking,
-} from "@moduler/sdk";
+} from "@moduler/sdk/feature";
+import type { FulfilmentStage } from "@moduler/sdk";
+import type { SupplierGateway, SupplierOrderSnapshot, Tracking } from "@moduler/sdk/service";
 import physicalModule from "../index.ts";
 import type { PhysicalDb as Db } from "../tables.ts";
 import { OWN } from "./gateways.ts";

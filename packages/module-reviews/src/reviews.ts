@@ -17,7 +17,7 @@ import {
   sql,
   stableUuid,
   touchProducts,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import type { z } from "@moduler/sdk";
 import type { ReviewPage, Review as ShownReview } from "./shown.ts";
 import type { settings } from "./settings.ts";

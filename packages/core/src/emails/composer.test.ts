@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { StoreConfig } from "@moduler/sdk";
-import { type EmailLayout, html } from "@moduler/sdk/email";
+import type { StoreConfig } from "@moduler/contracts";
+import { type EmailLayout, html } from "@moduler/contracts/email";
 import { EmailCatalog, type EmailTemplate } from "./catalog.js";
 import { EmailComposer } from "./composer.js";
 import { plainLayout } from "./plain-layout.js";

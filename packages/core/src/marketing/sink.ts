@@ -5,7 +5,7 @@ import type {
   MarketingGateway,
   OutboundEvent,
   StoreConfig,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import type { Hooks } from "../kernel/index.js";
 import type { Db } from "../platform/database.js";
 import type { SignedLinks } from "../platform/links.js";

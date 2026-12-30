@@ -11,7 +11,7 @@ import {
   type OwnAlerts,
   type OwnChanges,
   stockOf,
-} from "@moduler/core/module";
+} from "@moduler/sdk/feature";
 import type { Stock } from "../stock/stock.ts";
 import type { SupplierOrders } from "../supply/supplier-orders.ts";
 import type { PhysicalDb as Db, PhysicalTables } from "../tables.ts";

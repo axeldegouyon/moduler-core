@@ -1,4 +1,4 @@
-import { defineServer } from "@moduler/sdk";
+import { defineServer } from "@moduler/contracts";
 import { SandboxSupplierAdapter } from "./adapter.js";
 import supplierSandbox from "./index.js";
 

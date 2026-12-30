@@ -1,4 +1,4 @@
-import type { ConsentChoice, TrackingPurpose } from "@moduler/sdk/browser";
+import type { ConsentChoice, TrackingPurpose } from "@moduler/contracts/browser";
 import { CONSENT_COOKIE, parseChoice } from "./choice.js";
 import { storeApi } from "../client/api.js";
 import { parseCookies } from "../data/cookies.js";

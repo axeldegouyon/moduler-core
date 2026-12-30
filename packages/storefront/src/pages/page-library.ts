@@ -1,9 +1,9 @@
-import { isPath, type PageRole, PAGE_ROLES, translationFor } from "@moduler/sdk";
+import { isPath, type PageRole, PAGE_ROLES, translationFor } from "@moduler/contracts";
 import type { Backend } from "../data/backend.js";
 import { PAGES_TAG } from "../data/cache-tags.js";
 import type { Located } from "../data/catalog.js";
 import type { LiveConfig } from "../data/live-config.js";
-import type { Seo } from "@moduler/sdk/shop";
+import type { Seo } from "@moduler/contracts/shop";
 import { inLanguage, type Picture, type RawPicture } from "./picture.js";
 
 /** A page as lists show it. */

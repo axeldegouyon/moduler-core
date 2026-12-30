@@ -1,5 +1,5 @@
-import { RelatedProducts } from "@moduler/storefront";
-import type { AfterPurchaseProps } from "@moduler/storefront/theme";
+import { RelatedProducts } from "@moduler/sdk/storefront";
+import type { AfterPurchaseProps } from "@moduler/sdk/theme";
 import { UsageSteps } from "../parts/usage-steps.tsx";
 import type { LinenText } from "../content/index.ts";
 

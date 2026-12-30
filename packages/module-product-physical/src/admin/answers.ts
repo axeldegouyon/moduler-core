@@ -1,4 +1,4 @@
-import type { Item, Of, Titled } from "@moduler/admin";
+import type { Item, Of, Titled } from "@moduler/sdk/admin";
 import type { PhysicalDesk } from "../orders/desk.ts";
 import type { Returns } from "../orders/returns.ts";
 import type { Stock } from "../stock/stock.ts";

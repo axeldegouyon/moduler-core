@@ -5,7 +5,7 @@ import {
   type StoreConfig,
   type TransactionalMailer,
   type TransactionalMessage,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { type Db, json } from "../platform/database.js";
 import { newId } from "../platform/ids.js";
 import { defineJob, type Queue } from "../platform/queue.js";

@@ -1,5 +1,10 @@
-import type { StoreConfig } from "@moduler/sdk";
-import type { CardPayment, CheckoutResult, OpenedPayment, PlacedOrder } from "@moduler/sdk/shop";
+import type { StoreConfig } from "@moduler/contracts";
+import type {
+  CardPayment,
+  CheckoutResult,
+  OpenedPayment,
+  PlacedOrder,
+} from "@moduler/contracts/shop";
 import type { CartRecord, Carts, PricedCart } from "../cart/index.js";
 import { partsOf } from "../catalog/index.js";
 import type { Customers } from "../customers/index.js";

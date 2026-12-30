@@ -15,7 +15,7 @@ import {
   Text,
   useApi,
   useStore,
-} from "@moduler/admin";
+} from "@moduler/sdk/admin";
 import type { Promotion } from "./answers.ts";
 import { useText } from "./text.ts";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Tracker, TrackerFactory } from "@moduler/sdk/browser";
+import type { Tracker, TrackerFactory } from "@moduler/contracts/browser";
 import { useEffect } from "react";
 import { type ModuleLoader, useStore } from "../client/store.js";
 import type { PublicConfig } from "../data/public-config.js";

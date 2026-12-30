@@ -49,7 +49,7 @@ package "Store repo  (per brand)" as S #F3E5F5 {
   }
   class ShopFiles <<writeShop: written at each build>> {
     +app/(modules)/: the pages of the modules
-    +generated/: which file draws each screen in each theme
+    +dist/: which file draws each screen in each theme
   }
   class StoreFile <<JSON: categories, products, pages or accounts>>
   class Environment <<local/.env: database, Redis, addresses, security keys>>
@@ -119,7 +119,7 @@ package "Presentation   TB1: untrusted input" as P #E3F2FD {
     class Tracking <<track(), TrackingScripts>> {
       +track(name, properties)
     }
-    interface Tracker <<Strategy, @moduler/sdk/browser, of the modules in use>> {
+    interface Tracker <<Strategy, @moduler/contracts/browser, of the modules in use>> {
       +purposes: ConsentPurpose [0..*]
       +start(choice) / track(event)
     }
@@ -680,7 +680,7 @@ package "Features  (local/modules: one module each, on or off, with its own tabl
   }
 }
 
-package "Ports  (@moduler/sdk)" as DP #FFF8E1 {
+package "Ports  (@moduler/contracts, given to the modules by @moduler/sdk)" as DP #FFF8E1 {
   interface PaymentAdapter <<Strategy>> {
     +open(request): PaymentReport / read(ref)
     +capture(payment, key) / refund(payment, amount, key) / cancel(payment, key)

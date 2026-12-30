@@ -15,7 +15,7 @@ import {
   useList,
   useSession,
   useStore,
-} from "@moduler/admin";
+} from "@moduler/sdk/admin";
 import type { PromotionList } from "./answers.ts";
 import { useText } from "./text.ts";
 import { PromotionFields, readPromotion } from "./promotion-fields.tsx";

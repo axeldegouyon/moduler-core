@@ -1,4 +1,4 @@
-import { defineModule, z } from "@moduler/sdk";
+import { defineModule, z } from "@moduler/contracts";
 
 /** Payments that move no money. For development only: every order is free. */
 export const paymentSandbox = defineModule({

@@ -1,4 +1,4 @@
-import type { RegionSetup } from "@moduler/sdk";
+import type { RegionSetup } from "@moduler/contracts";
 import type { SetupPanelProps } from "./shared";
 import {
   Button,

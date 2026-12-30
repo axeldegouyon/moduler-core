@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { appendFileSync } from "node:fs";
-import { type InstalledModule, type ModuleFamily, moduleFolder } from "@moduler/sdk";
+import { type InstalledModule, type ModuleFamily, moduleFolder } from "@moduler/contracts";
 import type { Core, CoreOptions } from "../../packages/core/src/index.js";
 import {
   importStore,

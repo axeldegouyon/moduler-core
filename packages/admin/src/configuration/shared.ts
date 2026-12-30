@@ -1,4 +1,4 @@
-import type { StoreSetup } from "@moduler/sdk";
+import type { StoreSetup } from "@moduler/contracts";
 
 /** The setup of the store, without its id, which never changes, nor its theme, which is a module. */
 export type EditableSetup = Omit<StoreSetup, "id" | "theme">;

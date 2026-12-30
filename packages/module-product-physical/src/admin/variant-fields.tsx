@@ -1,4 +1,4 @@
-import { type AdminSlots, Input, Labelled, ModuleValue } from "@moduler/admin";
+import { type AdminSlots, Input, Labelled, ModuleValue } from "@moduler/sdk/admin";
 import { useState } from "react";
 import physicalModule from "../index.ts";
 import { useText } from "./text.ts";

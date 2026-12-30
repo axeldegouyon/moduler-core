@@ -1,4 +1,4 @@
-import type { ByLanguage, Text } from "@moduler/sdk/browser";
+import type { ByLanguage, Text } from "@moduler/contracts/browser";
 import type { LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
 import type { SaveProduct } from "./catalog/product-texts";

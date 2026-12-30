@@ -1,4 +1,4 @@
-import { FULFILMENT_STAGES, type FulfilmentStage, type StoreConfig } from "@moduler/sdk";
+import { FULFILMENT_STAGES, type FulfilmentStage, type StoreConfig } from "@moduler/contracts";
 import type { Selectable } from "kysely";
 import type { Events } from "../events/index.js";
 import type { Hooks, Kinds } from "../kernel/index.js";

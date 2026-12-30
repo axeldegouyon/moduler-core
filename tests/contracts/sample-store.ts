@@ -6,10 +6,15 @@ import {
   type ModuleContext,
   type ModuleDefinition,
   describeActive,
-} from "@moduler/sdk";
-import { changeSettings, defaultSettings, type SettingValues, withSettings } from "@moduler/sdk";
-import type { StoreConfig } from "@moduler/sdk";
-import { baseConfig, newSetup, type StoreSetupInput } from "@moduler/sdk";
+} from "@moduler/contracts";
+import {
+  changeSettings,
+  defaultSettings,
+  type SettingValues,
+  withSettings,
+} from "@moduler/contracts";
+import type { StoreConfig } from "@moduler/contracts";
+import { baseConfig, newSetup, type StoreSetupInput } from "@moduler/contracts";
 
 /** What a test changes in the sample store. */
 export interface SampleStore {

@@ -1,4 +1,4 @@
-import type { TextsLike } from "@moduler/sdk/browser";
+import type { TextsLike } from "@moduler/contracts/browser";
 import type { admin as en } from "./en";
 
 /** The texts of the admin in Spanish. */

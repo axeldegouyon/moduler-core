@@ -3,11 +3,10 @@ import {
   type ContextOf,
   defineServer,
   type DeliveryResult,
-  type EventName,
   type EventSink,
   type OutboundEvent,
-  storeUrl,
-} from "@moduler/sdk";
+} from "@moduler/sdk/service";
+import { type EventName, storeUrl } from "@moduler/sdk";
 import { contentsOf } from "./contents.ts";
 import meta, { META_EVENTS } from "./index.ts";
 

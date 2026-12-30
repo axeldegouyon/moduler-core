@@ -1,8 +1,8 @@
-import { decimalsOf, type StorefrontConfig, storeUrl } from "@moduler/sdk";
-import { publicPath } from "@moduler/sdk/browser";
+import { decimalsOf, type StorefrontConfig, storeUrl } from "@moduler/contracts";
+import { publicPath } from "@moduler/contracts/browser";
 import type { Metadata, MetadataRoute } from "next";
 import type { Catalog } from "../data/catalog.js";
-import type { Product, Seo } from "@moduler/sdk/shop";
+import type { Product, Seo } from "@moduler/contracts/shop";
 import { ARTICLES, isArticle, type Page, type PageLibrary } from "../pages/page-library.js";
 
 /** Pages about one visitor, which search engines must not list. */

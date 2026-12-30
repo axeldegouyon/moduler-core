@@ -1,4 +1,4 @@
-import { defineFeature, jobOf, ownTables } from "@moduler/core/module";
+import { defineFeature, jobOf, ownTables } from "@moduler/sdk/feature";
 import { PhysicalFields } from "./fields.ts";
 import { ALERTS } from "./i18n/index.ts";
 import physicalModule from "./index.ts";

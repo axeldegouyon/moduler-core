@@ -6,7 +6,7 @@ import {
   type EventProperties,
   type EventSchemas,
   parseEventProperties,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { sql } from "kysely";
 import type { Changes } from "../platform/changes.js";
 import { anyOf, type Db, json } from "../platform/database.js";

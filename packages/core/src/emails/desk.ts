@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { editedLocales, findModule, type StoreConfig, storeUrl } from "@moduler/sdk";
+import { editedLocales, findModule, type StoreConfig, storeUrl } from "@moduler/contracts";
 import type { Db } from "../platform/database.js";
 import type { EmailCatalog, EmailTemplate } from "./catalog.js";
 import type { EmailKey, EmailTexts, EmailWords } from "./words.js";

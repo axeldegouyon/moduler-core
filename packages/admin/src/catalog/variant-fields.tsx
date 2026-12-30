@@ -1,4 +1,4 @@
-import { decimalsOf } from "@moduler/sdk/browser";
+import { decimalsOf } from "@moduler/contracts/browser";
 import { X } from "lucide-react";
 import { Fragment, useState } from "react";
 import { useStore } from "../account/session";

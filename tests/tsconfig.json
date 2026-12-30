@@ -6,7 +6,8 @@
     "erasableSyntaxOnly": false,
     "paths": {
       "@moduler/core": ["../packages/core/src/index.ts"],
-      "@moduler/core/module": ["../packages/core/src/module.ts"]
+      "@moduler/core/module": ["../packages/core/src/module.ts"],
+      "@moduler/sdk/feature": ["../packages/sdk/src/feature.ts"]
     }
   },
   "include": ["."]

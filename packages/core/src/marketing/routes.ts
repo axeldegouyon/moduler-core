@@ -4,7 +4,7 @@ import {
   InvalidEventError,
   localeSchema,
   subjectIdSchema,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import { z } from "zod";
 import { type App, emailText, longText, readBody, shortText, tokenText } from "../http.js";
 import { invalid, notFound } from "../platform/errors.js";

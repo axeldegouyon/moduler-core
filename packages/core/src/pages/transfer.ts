@@ -4,7 +4,7 @@ import {
   type StoreFileOf,
   storeFileSchema,
 } from "../platform/store-file.js";
-import { editedLocales, type StoreConfig } from "@moduler/sdk";
+import { editedLocales, type StoreConfig } from "@moduler/contracts";
 import type { MediaLibrary } from "../media/index.js";
 import { anyOf, type Db } from "../platform/database.js";
 import { invalid, StoreError } from "../platform/errors.js";

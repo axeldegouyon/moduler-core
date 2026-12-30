@@ -1,4 +1,4 @@
-import type { StoreConfig } from "@moduler/sdk";
+import type { StoreConfig } from "@moduler/contracts";
 import type { Emails, EmailTemplate } from "../emails/index.js";
 import type { Changes } from "../platform/changes.js";
 import { hashToken } from "../platform/crypto.js";

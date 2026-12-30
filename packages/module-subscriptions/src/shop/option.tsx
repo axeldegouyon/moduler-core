@@ -1,6 +1,6 @@
 "use client";
 
-import { type Product, unitPrice, useCart, useSelection } from "@moduler/storefront";
+import { type Product, unitPrice, useCart, useSelection } from "@moduler/sdk/storefront";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { subscriptionPrice } from "../price.ts";

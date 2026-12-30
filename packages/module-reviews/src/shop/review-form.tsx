@@ -12,7 +12,7 @@ import {
   TextField,
   useErrorText,
   useLinkToken,
-} from "@moduler/storefront";
+} from "@moduler/sdk/storefront";
 import { useStore } from "./store.ts";
 
 const MAX_PHOTOS = 3;

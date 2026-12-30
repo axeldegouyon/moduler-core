@@ -1,8 +1,9 @@
 {
   "name": "@moduler/sdk",
   "version": "1.0.0",
-  "description": "What a module is made with: its definition, the contracts of the store, events and settings.",
+  "description": "What the modules and the themes of a Moduler store are written with.",
   "license": "UNLICENSED",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/axeldegouyon/moduler-core.git",
@@ -19,6 +20,22 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./feature": {
+      "types": "./dist/feature.d.ts",
+      "default": "./dist/feature.js"
+    },
+    "./service": {
+      "types": "./dist/service.d.ts",
+      "default": "./dist/service.js"
+    },
+    "./admin": {
+      "types": "./dist/admin.d.ts",
+      "default": "./dist/admin.js"
+    },
+    "./storefront": {
+      "types": "./dist/storefront.d.ts",
+      "default": "./dist/storefront.js"
+    },
     "./browser": {
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
@@ -26,10 +43,6 @@
     "./email": {
       "types": "./dist/email.d.ts",
       "default": "./dist/email.js"
-    },
-    "./shop": {
-      "types": "./dist/shop.d.ts",
-      "default": "./dist/shop.js"
     },
     "./theme": {
       "types": "./dist/theme.d.ts",
@@ -41,23 +54,46 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run --coverage"
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "zod": "4.6.7"
+    "@moduler/contracts": "1.0.0"
+  },
+  "peerDependencies": {
+    "@moduler/admin": "^1.0.0",
+    "@moduler/core": "^1.0.0",
+    "@moduler/storefront": "^1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@moduler/admin": {
+      "optional": true
+    },
+    "@moduler/core": {
+      "optional": true
+    },
+    "@moduler/storefront": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@moduler/admin": "1.0.0",
+    "@moduler/core": "1.0.0",
+    "@moduler/storefront": "1.0.0",
+    "@types/react": "19.3.4",
+    "react": "19.3.1",
+    "next": "16.5.3"
   },
   "typedocOptions": {
     "entryPoints": [
       "src/index.ts",
+      "src/feature.ts",
+      "src/service.ts",
+      "src/admin.ts",
+      "src/storefront.ts",
       "src/browser.ts",
       "src/email.ts",
-      "src/shop.ts",
       "src/theme.ts"
     ]
-  },
-  "devDependencies": {
-    "@moduler/tests": "0.0.0"
   }
 }

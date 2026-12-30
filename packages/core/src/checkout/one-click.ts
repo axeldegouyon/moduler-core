@@ -1,5 +1,5 @@
-import type { StoreConfig } from "@moduler/sdk";
-import type { CardPayment, OneClickSummary } from "@moduler/sdk/shop";
+import type { StoreConfig } from "@moduler/contracts";
+import type { CardPayment, OneClickSummary } from "@moduler/contracts/shop";
 import { type AccountCarts, summarize } from "../cart/index.js";
 import type { CustomerRecord, Customers } from "../customers/index.js";
 import { describeCard, type SavedCards } from "../payments/index.js";

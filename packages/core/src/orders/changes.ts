@@ -1,4 +1,4 @@
-import { type FulfilmentStage, roundMoney } from "@moduler/sdk";
+import { type FulfilmentStage, roundMoney } from "@moduler/contracts";
 import { sql } from "kysely";
 import type { Events } from "../events/index.js";
 import type { Hooks, Kinds, LineQuantity, ProductKind } from "../kernel/index.js";

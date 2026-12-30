@@ -1,4 +1,4 @@
-import type { TextsLike } from "@moduler/sdk";
+import type { TextsLike } from "@moduler/contracts";
 import type { pages as en } from "../en/pages.js";
 
 /** The sample pages in Spanish. */

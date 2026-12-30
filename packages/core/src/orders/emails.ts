@@ -4,7 +4,7 @@ import type {
   EventSink,
   OutboundEvent,
   StoreConfig,
-} from "@moduler/sdk";
+} from "@moduler/contracts";
 import type { Emails, EmailTemplate } from "../emails/index.js";
 import type { Invoices } from "../invoices/index.js";
 import type { Db } from "../platform/database.js";

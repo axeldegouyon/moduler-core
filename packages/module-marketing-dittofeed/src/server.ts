@@ -1,4 +1,4 @@
-import { defineServer } from "@moduler/sdk";
+import { defineServer } from "@moduler/sdk/service";
 import dittofeedMarketing from "./index.ts";
 import { DittofeedMarketing } from "./marketing.ts";
 

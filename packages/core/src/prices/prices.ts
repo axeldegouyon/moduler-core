@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
-import { roundMoney } from "@moduler/sdk";
-import type { ProductPrice } from "@moduler/sdk/shop";
+import { roundMoney } from "@moduler/contracts";
+import type { ProductPrice } from "@moduler/contracts/shop";
 import { type RawBuilder, sql } from "kysely";
 import { touchVariants } from "../tags/index.js";
 import type { Changes } from "../platform/changes.js";

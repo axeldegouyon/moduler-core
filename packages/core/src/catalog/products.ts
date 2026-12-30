@@ -1,4 +1,4 @@
-import { pathFromTitle, type StoreConfig } from "@moduler/sdk";
+import { pathFromTitle, type StoreConfig } from "@moduler/contracts";
 import { type Selectable, sql } from "kysely";
 import type { Addresses } from "../addresses/index.js";
 import type { Hooks, Kinds } from "../kernel/index.js";
